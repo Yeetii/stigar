@@ -11,9 +11,9 @@
 	import { settings } from '$lib/db';
 	import { locale } from 'svelte-i18n';
 	import { get } from 'svelte/store';
+	import { mapboxAccessToken } from '$lib/assets/layers';
 
-	mapboxgl.accessToken =
-		'REDACTED_MAPBOX_TOKEN';
+	mapboxgl.accessToken = mapboxAccessToken;
 
 	let fitBoundsOptions: mapboxgl.FitBoundsOptions = {
 		maxZoom: 15,
