@@ -51,10 +51,10 @@ namespace Backend
             [HttpTrigger(AuthorizationLevel.Function, "get", "post", Route = "fetchPeaks/{bbox}")] HttpRequestData req, string bbox)
         {
             string body = @"[out:json][timeout:300];" + "\n" +
-            $@"            node[""natural""=""peak""]({bbox});" + "\n" +
+            $"            node[\"natural\"=\"peak\"][\"name\"!~\"\"]({bbox});" + "\n" +
             @"            out body;" + "\n" +
             @"            >;" + "\n" +
-            @"            out skel qt;";
+            @"            out qt;";
             var buffer = System.Text.Encoding.UTF8.GetBytes(body);
             var byteContent = new ByteArrayContent(buffer);
             var response = await client.PostAsync(overpassUri, byteContent);
