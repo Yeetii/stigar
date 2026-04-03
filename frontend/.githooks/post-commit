@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Post-commit hook: push current lines-of-code count to the life dashboard API.
-# Requires LIFEDASH_API_KEY to be set in the environment (or in ~/.config/lifedash/env).
+# Requires LIFEDASH_API_KEY to be set in the environment (or in ~/.config/lifedash/env)
 
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 
