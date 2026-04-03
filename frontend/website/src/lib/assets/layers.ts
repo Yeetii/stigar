@@ -913,7 +913,7 @@ export const overpassTree: LayerTreeType = {
 };
 
 // Default basemap used
-export const defaultBasemap = 'maptilerStreets';
+export const defaultBasemap = 'maptilerOutdoors';
 
 // Default overlays used (none)
 export const defaultOverlays: LayerTreeType = {

@@ -37,6 +37,13 @@ export class Selection {
         this._selection.update(updater);
     }
 
+    clear() {
+        this._selection.update(($selection) => {
+            $selection.clear();
+            return $selection;
+        });
+    }
+
     selectItem(item: ListItem) {
         this._selection.update(($selection) => {
             $selection.clear();

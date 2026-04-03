@@ -11,11 +11,14 @@
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
     import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
+    import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
+    import { ListRootItem } from '$lib/components/file-list/file-list';
     import { i18n } from '$lib/i18n.svelte';
     import { settings } from '$lib/logic/settings';
     import { loadFiles } from '$lib/logic/file-actions';
+    import { selection } from '$lib/logic/selection';
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
     import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '$lib/logic/statistics';
@@ -33,8 +36,12 @@
     } = settings;
 
     let bottomPanelWidth: number | undefined = $state();
+    let hasSelectedFileOrRoute = $derived(
+        $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
+    );
+    let showBottomPanel = $derived($elevationProfile && hasSelectedFileOrRoute);
     let bottomPanelOrientation = $derived(
-        bottomPanelWidth && bottomPanelWidth >= 540 && $elevationProfile ? 'horizontal' : 'vertical'
+        bottomPanelWidth && bottomPanelWidth >= 540 && showBottomPanel ? 'horizontal' : 'vertical'
     );
 
     onMount(async () => {
@@ -119,6 +126,7 @@
             <GPXLayers />
             <PeaksLayer />
             <PeaksAuth />
+            <PeaksPanel />
             <CoordinatesPopup />
             <Toaster richColors />
             {#if !$treeFileView}
@@ -127,7 +135,7 @@
                 </div>
             {/if}
         </div>
-        {#if $elevationProfile}
+        {#if showBottomPanel}
             <Resizer
                 orientation="row"
                 bind:after={$bottomPanelSize}
@@ -135,19 +143,19 @@
                 maxAfter={300}
             />
         {/if}
-        <div
-            bind:offsetWidth={bottomPanelWidth}
-            class="flex {bottomPanelOrientation == 'vertical'
-                ? 'flex-col'
-                : 'flex-row py-2'} gap-1 px-4"
-            style={$elevationProfile ? `height: ${$bottomPanelSize}px` : ''}
-        >
-            <GPXStatistics
-                {gpxStatistics}
-                {slicedGPXStatistics}
-                orientation={bottomPanelOrientation == 'horizontal' ? 'vertical' : 'horizontal'}
-            />
-            {#if $elevationProfile}
+        {#if showBottomPanel}
+            <div
+                bind:offsetWidth={bottomPanelWidth}
+                class="flex {bottomPanelOrientation == 'vertical'
+                    ? 'flex-col'
+                    : 'flex-row py-2'} gap-1 px-4"
+                style={`height: ${$bottomPanelSize}px`}
+            >
+                <GPXStatistics
+                    {gpxStatistics}
+                    {slicedGPXStatistics}
+                    orientation={bottomPanelOrientation == 'horizontal' ? 'vertical' : 'horizontal'}
+                />
                 <ElevationProfile
                     {gpxStatistics}
                     {slicedGPXStatistics}
@@ -155,8 +163,8 @@
                     {additionalDatasets}
                     {elevationFill}
                 />
-            {/if}
-        </div>
+            </div>
+        {/if}
     </div>
     {#if $treeFileView}
         <Resizer orientation="col" bind:after={$rightPanelSize} minAfter={100} maxAfter={400} />

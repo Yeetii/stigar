@@ -1,16 +1,24 @@
-import { SphericalMercator } from '@mapbox/sphericalmercator';
-import { get, writable } from 'svelte/store';
+import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import { activeSession } from '$lib/stores/session-store';
-import { config } from '$lib/config';
+import { i18n } from '$lib/i18n.svelte';
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import peakIconUrl from '$lib/assets/peak.png';
 import summitedPeakIconUrl from '$lib/assets/peak-summited.png';
+import {
+    ensurePeaksForIds,
+    ensurePeaksNear,
+    getSelectedPeakIds,
+    peakGroups,
+    peaksData,
+    selectedPeakGroupIds,
+    summitedPeaksData,
+} from './peaks-store';
 
-const mercator = new SphericalMercator({ size: 256 });
 const TILE_ZOOM = 11;
 const MIN_FETCH_ZOOM = 6.5;
+const LABEL_TEXT_COLOR = '#0f172a';
+const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
 const SOURCE_IDS = {
     peaks: 'peaks',
     summitedPeaks: 'summited-peaks',
@@ -29,44 +37,16 @@ type PeakProperties = {
     country?: string;
     elevation?: number | string;
     summitsCount?: number | string;
+    firstAscent?: string;
+    lastAscent?: string;
     point_count?: number;
 };
-
-const peaksData = writable<GeoJSON.FeatureCollection>({ type: 'FeatureCollection', features: [] });
-const summitedPeaksData = writable<GeoJSON.FeatureCollection>({
-    type: 'FeatureCollection',
-    features: [],
-});
-
-const queriedTiles = new Set<string>();
-
-activeSession.subscribe(async (active) => {
-    if (!active) return;
-    try {
-        const response = await fetch(`${config.apiUrl}summitedPeaks`, { credentials: 'include' });
-        if (response.ok) {
-            summitedPeaksData.set(await response.json());
-        }
-    } catch {
-        // Session may not be ready yet
-    }
-});
-
-export function addSummitedPeak(peak: GeoJSON.Feature) {
-    summitedPeaksData.update((fc) => {
-        if (!fc.features.find((f) => f.id === peak.id)) {
-            fc.features.push(peak);
-        }
-        return { ...fc };
-    });
-}
 
 export class PeaksLayer {
     map: maplibregl.Map;
     layerEventManager: MapLayerEventManager;
     popup: maplibregl.Popup | null = null;
 
-    currentFetches = new Set<string>();
     unsubscribes: (() => void)[] = [];
     queryIfNeededBinded = this.queryIfNeeded.bind(this);
     updateBinded = this.update.bind(this);
@@ -85,6 +65,13 @@ export class PeaksLayer {
         this.map.on('style.load', this.updateBinded);
         this.unsubscribes.push(peaksData.subscribe(this.updateBinded));
         this.unsubscribes.push(summitedPeaksData.subscribe(this.updateBinded));
+        this.unsubscribes.push(
+            selectedPeakGroupIds.subscribe(() => {
+                void this.loadSelectedGroupPeaks();
+                this.update();
+            })
+        );
+        this.unsubscribes.push(peakGroups.subscribe(this.updateBinded));
 
         for (const layerId of [LAYER_IDS.peaks, LAYER_IDS.summitedPeaks]) {
             this.layerEventManager.on('click', layerId, this.handlePeakClickBinded);
@@ -105,40 +92,7 @@ export class PeaksLayer {
     queryIfNeeded() {
         if (this.map.getZoom() < MIN_FETCH_ZOOM) return;
 
-        const center = this.map.getCenter();
-        const tile = lngLatToTileIndices(center.lng, center.lat, TILE_ZOOM);
-
-        for (let x = tile.x - 1; x <= tile.x + 1; x++) {
-            for (let y = tile.y - 1; y <= tile.y + 1; y++) {
-                const key = `${x},${y}`;
-                if (queriedTiles.has(key) || this.currentFetches.has(key)) continue;
-                this.fetchTile(x, y);
-            }
-        }
-    }
-
-    fetchTile(x: number, y: number) {
-        const key = `${x},${y}`;
-        this.currentFetches.add(key);
-        queriedTiles.add(key);
-
-        fetch(`${config.apiUrl}peaks/${x}/${y}`)
-            .then((r) => {
-                if (!r.ok) throw new Error('Failed to fetch peaks');
-                return r.json();
-            })
-            .then((newPeaks: GeoJSON.FeatureCollection) => {
-                peaksData.update((fc) => {
-                    newPeaks.features.forEach((f) => fc.features.push(f));
-                    return { ...fc };
-                });
-            })
-            .catch(() => {
-                queriedTiles.delete(key);
-            })
-            .finally(() => {
-                this.currentFetches.delete(key);
-            });
+        ensurePeaksNear(this.map.getCenter(), TILE_ZOOM);
     }
 
     update() {
@@ -146,11 +100,14 @@ export class PeaksLayer {
 
         const peaks = get(peaksData);
         const summited = get(summitedPeaksData);
+        const allowedPeakIds = getAllowedPeakIds();
+        const filteredSummited = filterFeatureCollectionByIds(summited, allowedPeakIds);
 
-        const summitedIds = new Set(summited.features.map((f) => f.id));
+        const summitedIds = new Set(filteredSummited.features.map((feature) => feature.id));
+        const filteredPeaks = filterFeatureCollectionByIds(peaks, allowedPeakIds);
         const unsummitedPeaks: GeoJSON.FeatureCollection = {
             type: 'FeatureCollection',
-            features: peaks.features.filter((f) => !summitedIds.has(f.id)),
+            features: filteredPeaks.features.filter((feature) => !summitedIds.has(feature.id)),
         };
 
         try {
@@ -167,7 +124,7 @@ export class PeaksLayer {
             );
             this.setPeakLayer(LAYER_IDS.peaks, SOURCE_IDS.peaks, 'peak-icon');
 
-            this.setSource(SOURCE_IDS.summitedPeaks, summited, {
+            this.setSource(SOURCE_IDS.summitedPeaks, filteredSummited, {
                 cluster: true,
                 clusterMaxZoom: 8,
                 clusterRadius: 40,
@@ -210,6 +167,7 @@ export class PeaksLayer {
                         'icon-image': icon,
                         'icon-size': 0.75,
                         'icon-allow-overlap': true,
+                        'icon-ignore-placement': true,
                         'text-field': [
                             'concat',
                             ['coalesce', ['get', 'name'], 'Unknown peak'],
@@ -220,14 +178,17 @@ export class PeaksLayer {
                                 '',
                             ],
                         ],
-                        'text-size': 11,
+                        'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 10, 12, 14, 13],
                         'text-offset': [0, 1.35],
                         'text-anchor': 'top',
                         'text-optional': true,
+                        'text-font': ['Noto Sans Regular'],
                     },
                     paint: {
-                        'text-halo-color': 'white',
-                        'text-halo-width': 1,
+                        'text-color': LABEL_TEXT_COLOR,
+                        'text-halo-color': LABEL_HALO_COLOR,
+                        'text-halo-width': 2.25,
+                        'text-halo-blur': 0.35,
                     },
                 },
                 ANCHOR_LAYER_KEY.peaks
@@ -265,9 +226,12 @@ export class PeaksLayer {
                     layout: {
                         'text-field': ['to-string', ['get', 'point_count']],
                         'text-size': 12,
+                        'text-font': ['Noto Sans Bold'],
                     },
                     paint: {
                         'text-color': '#ffffff',
+                        'text-halo-color': 'rgba(15, 23, 42, 0.5)',
+                        'text-halo-width': 1,
                     },
                 },
                 ANCHOR_LAYER_KEY.peaks
@@ -284,12 +248,15 @@ export class PeaksLayer {
 
         const [lng, lat] = geometry.coordinates;
         const properties = (feature.properties ?? {}) as PeakProperties;
-        const elevation = properties.elevation ? `${properties.elevation} m` : '';
-        const country = properties.country ?? '';
-        const summitsCount = properties.summitsCount
-            ? `Summited ${properties.summitsCount} times`
-            : '';
-        const details = [elevation, country, summitsCount].filter(Boolean);
+        const rows = [
+            properties.elevation ? ['Height', `${properties.elevation} m`] : null,
+            properties.country ? ['Country', properties.country] : null,
+            properties.summitsCount ? ['Summits', String(properties.summitsCount)] : null,
+            properties.firstAscent
+                ? ['First ascent', formatAscentDate(properties.firstAscent)]
+                : null,
+            properties.lastAscent ? ['Last ascent', formatAscentDate(properties.lastAscent)] : null,
+        ].filter(Boolean) as [string, string][];
 
         this.map.easeTo({
             center: [lng, lat],
@@ -300,9 +267,7 @@ export class PeaksLayer {
         this.popup?.remove();
         this.popup = new maplibregl.Popup({ closeButton: false, offset: 18 })
             .setLngLat([lng, lat])
-            .setHTML(
-                `<div class="flex flex-col gap-1"><strong>${escapeHtml(properties.name ?? 'Unknown peak')}</strong>${details.length > 0 ? `<span>${escapeHtml(details.join(' • '))}</span>` : ''}</div>`
-            )
+            .setHTML(buildPeakPopupHtml(properties.name ?? 'Unknown peak', rows))
             .addTo(this.map);
     }
 
@@ -375,6 +340,19 @@ export class PeaksLayer {
             // Map not ready
         }
     }
+
+    async loadSelectedGroupPeaks() {
+        const selectedPeakIds = getSelectedPeakIds();
+        if (selectedPeakIds.length === 0) {
+            return;
+        }
+
+        try {
+            await ensurePeaksForIds(selectedPeakIds);
+        } catch {
+            // Ignore filter preload errors and leave the currently loaded peaks visible.
+        }
+    }
 }
 
 function escapeHtml(value: string) {
@@ -386,21 +364,54 @@ function escapeHtml(value: string) {
         .replaceAll("'", '&#39;');
 }
 
-function lngLatToTileIndices(lng: number, lat: number, zoom: number) {
-    const normalizedLat = Math.max(Math.min(lat, 85.05112878), -85.05112878);
-    const scale = 2 ** zoom;
+function buildPeakPopupHtml(name: string, rows: [string, string][]) {
+    const details = rows
+        .map(
+            ([label, value]) =>
+                `<div class="flex items-start justify-between gap-3"><span class="text-slate-500">${escapeHtml(label)}</span><span class="text-right">${escapeHtml(value)}</span></div>`
+        )
+        .join('');
+
+    return `<div class="flex min-w-55 flex-col gap-2 rounded-md border border-slate-200 bg-white/98 p-3 text-sm text-slate-950 shadow-xl"><strong class="text-base font-semibold">${escapeHtml(name)}</strong>${details}</div>`;
+}
+
+function filterFeatureCollectionByIds(
+    featureCollection: GeoJSON.FeatureCollection,
+    allowedPeakIds: Set<string> | null
+) {
+    if (!allowedPeakIds) {
+        return featureCollection;
+    }
 
     return {
-        x: Math.floor(((lng + 180) / 360) * scale),
-        y: Math.floor(
-            ((1 -
-                Math.log(
-                    Math.tan((normalizedLat * Math.PI) / 180) +
-                        1 / Math.cos((normalizedLat * Math.PI) / 180)
-                ) /
-                    Math.PI) /
-                2) *
-                scale
+        ...featureCollection,
+        features: featureCollection.features.filter((feature) =>
+            allowedPeakIds.has(String(feature.id))
         ),
     };
+}
+
+function getAllowedPeakIds() {
+    const selectedIds = get(selectedPeakGroupIds);
+    if (selectedIds.length === 0) {
+        return null;
+    }
+
+    return new Set(getSelectedPeakIds());
+}
+
+function formatAscentDate(value: string) {
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return new Intl.DateTimeFormat(i18n.lang || 'en', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    }).format(date);
 }

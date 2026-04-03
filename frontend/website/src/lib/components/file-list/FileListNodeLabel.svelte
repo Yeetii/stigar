@@ -96,8 +96,33 @@
     );
 
     let hidden = $derived(
-        item.level === ListLevel.WAYPOINTS ? node._data.hiddenWpt : node._data.hidden
+        item.level === ListLevel.WAYPOINTS
+            ? (node as GPXFile)._data.hiddenWpt
+            : (node as GPXTreeElement<AnyGPXTreeElement> | Waypoint)._data.hidden
     );
+
+    function handleSelectClick(event: MouseEvent) {
+        if (embedding || event.button !== 0) {
+            return;
+        }
+
+        if (event.ctrlKey || event.metaKey) {
+            selection.addSelectItem(item);
+            return;
+        }
+
+        if (
+            orientation === 'horizontal' &&
+            item instanceof ListFileItem &&
+            singleSelection &&
+            $selection.has(item)
+        ) {
+            selection.clear();
+            return;
+        }
+
+        selection.selectItem(item);
+    }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -118,6 +143,7 @@
             'vertical'
                 ? 'h-fit'
                 : 'h-9 px-1.5 shadow-md'} pointer-events-auto"
+            onclick={handleSelectClick}
         >
             {#if item instanceof ListFileItem || item instanceof ListTrackItem}
                 <MetadataDialog bind:open={openEditMetadata} {node} {item} />
