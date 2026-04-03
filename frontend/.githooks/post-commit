@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Post-commit hook: push current lines-of-code count to the life dashboard API.
+# Requires LIFEDASH_API_KEY to be set in the environment (or in ~/.config/lifedash/env).
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# Load env file if present (so the key doesn't have to be in shell profile)
+ENV_FILE="$HOME/.config/lifedash/env"
+if [[ -f "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+fi
+
+API_KEY="${LIFEDASH_API_KEY:-}"
+API_URL="${LIFEDASH_API_URL:-https://func-lifedashboard.azurewebsites.net}"
+
+if [[ -z "$API_KEY" ]]; then
+  # Silently skip — key not configured
+  exit 0
+fi
+
+# Count lines of code per extension, excluding generated/data/doc files
+TRACKED=$(git -C "$REPO_ROOT" ls-files \
+  | grep -v -E '\.(md|json|csv|lock|lockb|svg|png|jpg|jpeg|gif|ico|pdf|txt|toml|yaml|yml|env|example|sample|webmanifest|woff|woff2|ttf|eot|map)$' \
+  | grep -v -E '^(node_modules|\.git|dist|build|__pycache__|\.venv)/')
+
+LOC=$(echo "$TRACKED" | xargs wc -l 2>/dev/null | tail -1 | awk '{print $1}')
+
+if [[ -z "$LOC" || "$LOC" == "0" ]]; then
+  exit 0
+fi
+
+# Build per-extension JSON fragment: {"py":1234,"ts":5678,...}
+EXT_JSON=$(echo "$TRACKED" | awk -F. '
+  NF>1 { ext=tolower($NF); counts[ext] += 0 }
+  { file=$0 }
+' | while IFS= read -r file; do
+  ext="${file##*.}"
+  if [[ "$file" == "$ext" ]]; then ext="other"; else ext="${ext,,}"; fi
+  lines=$(wc -l < "$REPO_ROOT/$file" 2>/dev/null || echo 0)
+  echo "$ext $lines"
+done | awk '{counts[$1]+=$2} END {
+  sep=""; printf "{";
+  for (e in counts) { printf "%s\"%s\":%d", sep, e, counts[e]; sep="," }
+  printf "}"
+}')
+
+TODAY="$(date -u +%Y-%m-%d)"
+
+curl -s -o /dev/null -X POST \
+  "${API_URL}/api/metrics/manual?code=${API_KEY}" \
+  -H "Content-Type: application/json" \
+  -d "{\"metrics\":{\"trailscope_lines_of_code\":${LOC}},\"metadata\":{\"trailscope_lines_of_code\":${EXT_JSON}},\"date\":\"${TODAY}\"}"
+
+exit 0

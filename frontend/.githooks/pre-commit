@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Pre-commit hook: run linters and tests for changed areas.
+set -euo pipefail
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# ── Helpers ───────────────────────────────────────────────────
+GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; NC='\033[0m'
+pass() { echo -e "${GREEN}✔ $*${NC}"; }
+fail() { echo -e "${RED}✘ $*${NC}"; }
+info() { echo -e "${YELLOW}▶ $*${NC}"; }
+
+# Detect which areas have staged changes
+STAGED=$(git diff --cached --name-only)
+HAS_FRONTEND=$(echo "$STAGED" | grep -q '^website/' && echo 1 || echo 0)
+
+ERRORS=0
+
+# ── Frontend ──────────────────────────────────────────────────
+if [[ "$HAS_FRONTEND" == "1" ]]; then
+  info "Frontend: lint"
+  if npm run lint --prefix "$REPO_ROOT/website" 2>&1; then
+    pass "Frontend lint"
+  else
+    fail "Frontend lint"
+    ERRORS=$((ERRORS + 1))
+  fi
+fi
+
+# ── Result ────────────────────────────────────────────────────
+if [[ "$ERRORS" -gt 0 ]]; then
+  echo ""
+  fail "$ERRORS check(s) failed. Commit aborted."
+  echo "  Run with 'git commit --no-verify' to skip hooks."
+  exit 1
+fi
+
+exit 0
