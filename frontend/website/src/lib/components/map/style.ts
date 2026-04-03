@@ -28,6 +28,7 @@ export const ANCHOR_LAYER_KEY = {
     startEndMarkers: 'start-end-markers-end',
     interactions: 'interactions-end',
     overpass: 'overpass-end',
+    peaks: 'peaks-end',
     waypoints: 'waypoints-end',
     routingControls: 'routing-controls-end',
 };

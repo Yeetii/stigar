@@ -101,15 +101,6 @@
             </div>
             <div class="w-full flex flex-row flex-wrap gap-2">
                 <Button
-                    class="bg-support grow"
-                    href="https://opencollective.com/gpxstudio"
-                    target="_blank"
-                >
-                    {i18n._('menu.support_button')}
-                    <span>🙏</span>
-                </Button>
-                <Button
-                    variant="outline"
                     class="grow"
                     onclick={() => {
                         if (exportState.current === ExportState.SELECTION) {

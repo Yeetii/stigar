@@ -3,12 +3,10 @@
     import { Button } from '$lib/components/ui/button';
     import { Slider } from '$lib/components/ui/slider';
     import { ListRootItem } from '$lib/components/file-list/file-list';
-    import Help from '$lib/components/Help.svelte';
     import { Funnel } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import WithUnits from '$lib/components/WithUnits.svelte';
     import { onDestroy } from 'svelte';
-    import { getURLForLanguage } from '$lib/utils';
     import { selection } from '$lib/logic/selection';
     import { minTolerance, ReducedGPXLayerCollection, tolerance } from './utils.svelte';
 
@@ -50,12 +48,4 @@
         <Funnel size="16" />
         {i18n._('toolbar.reduce.button')}
     </Button>
-
-    <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/minify')}>
-        {#if validSelection}
-            {i18n._('toolbar.reduce.help')}
-        {:else}
-            {i18n._('toolbar.reduce.help_no_selection')}
-        {/if}
-    </Help>
 </div>

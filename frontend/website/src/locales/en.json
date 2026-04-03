@@ -1,11 +1,11 @@
 {
     "metadata": {
-        "home_title": "the online GPX file editor",
-        "app_title": "app",
-        "embed_title": "the online GPX file editor",
+        "home_title": "plan routes, hunt peaks, and edit GPX files",
+        "app_title": "map workspace",
+        "embed_title": "maps for routes, peaks, and GPX files",
         "help_title": "help",
         "404_title": "page not found",
-        "description": "View, edit, and create GPX files online with advanced route planning capabilities and file processing tools, beautiful maps and detailed data visualizations."
+        "description": "Adventure Hunters combines route planning, peak discovery, and powerful GPX editing in a single browser-based map workspace."
     },
     "menu": {
         "new": "New",
@@ -508,9 +508,9 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "community_description": "Adventure Hunters is built for route planning, peak discovery, and expedition prep, with the map workspace at the center of the experience.",
+        "support_button": "Open the Adventure Hunters map",
+        "translate_button": "Read the Adventure Hunters guide"
     },
     "docs": {
         "translate": "Improve the translation on Crowdin",

@@ -10,10 +10,8 @@
     import { Checkbox } from '$lib/components/ui/checkbox';
     import * as RadioGroup from '$lib/components/ui/radio-group';
     import { Button } from '$lib/components/ui/button';
-    import Help from '$lib/components/Help.svelte';
     import { i18n } from '$lib/i18n.svelte';
     import { onDestroy, onMount } from 'svelte';
-    import { getURLForLanguage } from '$lib/utils';
     import { Trash2 } from '@lucide/svelte';
     import { map } from '$lib/components/map/map';
     import type { GeoJSONSource } from 'maplibre-gl';
@@ -184,11 +182,4 @@
         <Trash2 size="16" />
         {i18n._('toolbar.clean.button')}
     </Button>
-    <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/clean')}>
-        {#if validSelection}
-            {i18n._('toolbar.clean.help')}
-        {:else}
-            {i18n._('toolbar.clean.help_no_selection')}
-        {/if}
-    </Help>
 </div>

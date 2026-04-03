@@ -77,7 +77,7 @@
             <a href={getURLForLanguage(i18n.lang, '/app')} aria-label="Link to the web app.">
                 <enhanced:img
                     src="/src/lib/assets/img/docs/getting-started/interface.webp"
-                    alt="The gpx.studio interface."
+                    alt="The Adventure Hunters interface."
                     class="rounded-xl shadow-2xl"
                 /></a
             >
@@ -187,14 +187,6 @@
                 </h3>
                 <p>
                     {i18n._('homepage.foss_description')}
-                    <Button
-                        variant="link"
-                        href="https://github.com/gpxstudio/gpx.studio"
-                        target="_blank"
-                        class="p-0 has-[>svg]:p-0 h-fit"
-                    >
-                        <ExternalLink size="20" class="inline-block align-baseline" />
-                    </Button>
                 </p>
             </div>
             <div>
@@ -216,20 +208,19 @@
             <div class="flex flex-row flex-wrap gap-4 justify-center mt-6">
                 <Button
                     variant="outline"
-                    href="https://opencollective.com/gpxstudio"
-                    target="_blank"
+                    data-sveltekit-reload
+                    href={getURLForLanguage(i18n.lang, '/app')}
                     class="text-support text-base max-w-full h-auto whitespace-normal"
                 >
                     <span>{i18n._('homepage.support_button')}</span>
-                    <Heart size="16" fill="var(--support)" color="var(--support)" />
+                    <Map size="16" />
                 </Button>
                 <Button
                     variant="outline"
-                    href="https://crowdin.com/project/gpxstudio"
-                    target="_blank"
+                    href={getURLForLanguage(i18n.lang, '/help')}
                     class="text-base max-w-full h-auto whitespace-normal"
                 >
-                    <Languages size="16" />
+                    <BookOpenText size="16" />
                     <span>{i18n._('homepage.translate_button')}</span>
                 </Button>
             </div>

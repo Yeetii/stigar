@@ -8,9 +8,7 @@
         ListWaypointItem,
         ListWaypointsItem,
     } from '$lib/components/file-list/file-list';
-    import Help from '$lib/components/Help.svelte';
     import { i18n } from '$lib/i18n.svelte';
-    import { getURLForLanguage } from '$lib/utils';
     import { selection } from '$lib/logic/selection';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { fileActions } from '$lib/logic/file-actions';
@@ -49,11 +47,4 @@
         <Ungroup size="16" />
         {i18n._('toolbar.extract.button')}
     </Button>
-    <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/extract')}>
-        {#if validSelection}
-            {i18n._('toolbar.extract.help')}
-        {:else}
-            {i18n._('toolbar.extract.help_invalid_selection')}
-        {/if}
-    </Help>
 </div>

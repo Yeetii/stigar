@@ -6,9 +6,7 @@
     import * as Select from '$lib/components/ui/select';
     import { i18n } from '$lib/i18n.svelte';
     import { ListWaypointItem } from '$lib/components/file-list/file-list';
-    import Help from '$lib/components/Help.svelte';
     import { onDestroy, onMount, untrack } from 'svelte';
-    import { getURLForLanguage } from '$lib/utils';
     import { MapPin, CircleX, Save } from '@lucide/svelte';
     import { getSymbolKey, symbols } from '$lib/assets/symbols';
     import { selection } from '$lib/logic/selection';
@@ -267,11 +265,4 @@
             <CircleX size="16" />
         </Button>
     </div>
-    <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/poi')}>
-        {#if $selectedWaypoint || canCreate}
-            {i18n._('toolbar.waypoint.help')}
-        {:else}
-            {i18n._('toolbar.waypoint.help_no_selection')}
-        {/if}
-    </Help>
 </div>

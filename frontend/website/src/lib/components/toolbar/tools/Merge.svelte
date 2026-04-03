@@ -7,15 +7,12 @@
 
 <script lang="ts">
     import { ListFileItem, ListTrackItem } from '$lib/components/file-list/file-list';
-    import Help from '$lib/components/Help.svelte';
     import { Button } from '$lib/components/ui/button';
     import { Label } from '$lib/components/ui/label/index.js';
     import { Checkbox } from '$lib/components/ui/checkbox';
     import * as RadioGroup from '$lib/components/ui/radio-group';
     import { i18n } from '$lib/i18n.svelte';
     import { Group } from '@lucide/svelte';
-    import { getURLForLanguage } from '$lib/utils';
-    import Shortcut from '$lib/components/Shortcut.svelte';
     import { selection } from '$lib/logic/selection';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { fileActions } from '$lib/logic/file-actions';
@@ -89,21 +86,4 @@
         <Group size="16" class="shrink-0" />
         {i18n._('toolbar.merge.merge_selection')}
     </Button>
-    <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/merge')}>
-        {#if mergeType === MergeType.TRACES && canMergeTraces}
-            {i18n._('toolbar.merge.help_merge_traces')}
-        {:else if mergeType === MergeType.TRACES && !canMergeTraces}
-            {i18n._('toolbar.merge.help_cannot_merge_traces')}
-            {i18n._('toolbar.merge.selection_tip').split('{KEYBOARD_SHORTCUT}')[0]}
-            <Shortcut ctrl={true} click={true} class="border" />
-            {i18n._('toolbar.merge.selection_tip').split('{KEYBOARD_SHORTCUT}')[1]}
-        {:else if mergeType === MergeType.CONTENTS && canMergeContents}
-            {i18n._('toolbar.merge.help_merge_contents')}
-        {:else if mergeType === MergeType.CONTENTS && !canMergeContents}
-            {i18n._('toolbar.merge.help_cannot_merge_contents')}
-            {i18n._('toolbar.merge.selection_tip').split('{KEYBOARD_SHORTCUT}')[0]}
-            <Shortcut ctrl={true} click={true} class="border" />
-            {i18n._('toolbar.merge.selection_tip').split('{KEYBOARD_SHORTCUT}')[1]}
-        {/if}
-    </Help>
 </div>

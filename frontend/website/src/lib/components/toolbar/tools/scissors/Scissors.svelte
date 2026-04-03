@@ -1,6 +1,5 @@
 <script lang="ts">
     import { splitAs, SplitType } from '$lib/components/toolbar/tools/scissors/scissors';
-    import Help from '$lib/components/Help.svelte';
     import { ListRootItem } from '$lib/components/file-list/file-list';
     import { Label } from '$lib/components/ui/label/index.js';
     import { Button } from '$lib/components/ui/button';
@@ -13,7 +12,6 @@
     import { onDestroy, onMount, untrack } from 'svelte';
     import { Crop } from '@lucide/svelte';
     import { SplitControls } from './split-controls';
-    import { getURLForLanguage } from '$lib/utils';
     import { selection } from '$lib/logic/selection';
     import { fileActions } from '$lib/logic/file-actions';
     import { gpxStatistics, slicedGPXStatistics } from '$lib/logic/statistics';
@@ -115,11 +113,4 @@
             </Select.Content>
         </Select.Root>
     </Label>
-    <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/scissors')}>
-        {#if validSelection}
-            {i18n._('toolbar.scissors.help')}
-        {:else}
-            {i18n._('toolbar.scissors.help_invalid_selection')}
-        {/if}
-    </Help>
 </div>

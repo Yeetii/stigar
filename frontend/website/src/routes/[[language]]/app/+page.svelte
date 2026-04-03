@@ -9,6 +9,8 @@
     import StreetViewControl from '$lib/components/map/street-view-control/StreetViewControl.svelte';
     import LayerControl from '$lib/components/map/layer-control/LayerControl.svelte';
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
+    import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
+    import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
     import { i18n } from '$lib/i18n.svelte';
@@ -115,6 +117,8 @@
             <StreetViewControl />
             <LayerControl />
             <GPXLayers />
+            <PeaksLayer />
+            <PeaksAuth />
             <CoordinatesPopup />
             <Toaster richColors />
             {#if !$treeFileView}

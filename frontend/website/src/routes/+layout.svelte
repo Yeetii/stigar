@@ -12,6 +12,8 @@
     import { browser } from '$app/environment';
     import { goto } from '$app/navigation';
     import { getURLForLanguage } from '$lib/utils';
+    import { config } from '$lib/config';
+    import { activeSession, refreshActiveSession } from '$lib/stores/session-store';
 
     let {
         data,
@@ -25,7 +27,34 @@
 
     const appRoutes = ['/[[language]]/app', '/[[language]]/embed'];
 
-    onMount(() => {
+    onMount(async () => {
+        const code = page.url.searchParams.get('code');
+        if (code) {
+            try {
+                const response = await fetch(`${config.apiUrl}${code}/login`, {
+                    method: 'POST',
+                    credentials: 'include',
+                });
+
+                if (response.ok) {
+                    activeSession.set(true);
+                    let lang = page.params.language?.replace('/', '') || 'en';
+                    if (!languages.hasOwnProperty(lang)) {
+                        lang = 'en';
+                    }
+                    goto(getURLForLanguage(lang, '/app'), {
+                        replaceState: true,
+                        invalidateAll: true,
+                    });
+                    return;
+                }
+            } catch {
+                activeSession.set(false);
+            }
+        }
+
+        refreshActiveSession();
+
         if (page.url.searchParams.has('embed')) {
             // convert old embedding options to new format and redirect to new embed page
             let folders = page.url.pathname.split('/');
@@ -56,7 +85,7 @@
 
     $effect(() => {
         if (i18n.isLoading) return;
-        let title = `gpx.studio — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
+        let title = `Adventure Hunters — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
         if (page.params.guide) {
             document.title = `${title} | ${data.guideTitles[page.params.guide]}`;
         } else {

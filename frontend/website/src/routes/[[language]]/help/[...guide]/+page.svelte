@@ -8,9 +8,10 @@
     import { i18n } from '$lib/i18n.svelte';
 
     let { data }: { data: { guideModule: any; guideTitles: Record<string, string> } } = $props();
+    let currentGuide = $derived(page.params.guide ?? '');
 
-    let previousGuide = $derived(getPreviousGuide(page.params.guide));
-    let nextGuide = $derived(getNextGuide(page.params.guide));
+    let previousGuide = $derived(getPreviousGuide(currentGuide));
+    let nextGuide = $derived(getNextGuide(currentGuide));
 </script>
 
 <div class="markdown flex flex-col gap-3">
@@ -45,34 +46,19 @@
         <p class="text-sm text-muted-foreground">{i18n._('docs.answer_not_found')}</p>
         <Button
             variant="link"
-            href="https://www.reddit.com/r/gpxstudio/"
-            target="_blank"
+            href={getURLForLanguage(i18n.lang, '/app')}
             class="p-0 h-6 text-link"
         >
             <CornerDownRight size="16" />
-            {i18n._('docs.ask_on_reddit')}
+            Open Adventure Hunters
         </Button>
     </div>
-    {#if i18n.lang === 'en'}
-        <Button
-            variant="link"
-            href="https://github.com/gpxstudio/gpx.studio/edit/dev/website/src/lib/docs/en/{page
-                .params.guide}.mdx"
-            target="_blank"
-            class="p-0 has-[>svg]:px-0 h-6 ml-auto text-link"
-        >
-            <PenLine size="16" />
-            Edit this page on GitHub
-        </Button>
-    {:else}
-        <Button
-            variant="link"
-            href="https://crowdin.com/project/gpxstudio/{i18n.lang}"
-            target="_blank"
-            class="p-0 h-6 ml-auto text-link"
-        >
-            <PenLine size="16" />
-            {i18n._('docs.translate')}
-        </Button>
-    {/if}
+    <Button
+        variant="link"
+        href={getURLForLanguage(i18n.lang, '/help')}
+        class="p-0 h-6 ml-auto text-link"
+    >
+        <PenLine size="16" />
+        Browse all guides
+    </Button>
 </div>

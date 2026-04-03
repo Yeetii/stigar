@@ -3,7 +3,6 @@
     import { Switch } from '$lib/components/ui/switch';
     import { Label } from '$lib/components/ui/label/index.js';
     import { Button } from '$lib/components/ui/button';
-    import Help from '$lib/components/Help.svelte';
     import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import Shortcut from '$lib/components/Shortcut.svelte';
@@ -29,9 +28,7 @@
         ListRootItem,
         ListTrackItem,
         ListTrackSegmentItem,
-        type ListItem,
     } from '$lib/components/file-list/file-list';
-    import { getURLForLanguage } from '$lib/utils';
     import { onDestroy, onMount } from 'svelte';
     import { TrackPoint } from 'gpx';
     import { settings } from '$lib/logic/settings';
@@ -244,13 +241,6 @@
             </ButtonWithTooltip>
         </div>
         <div class="w-full flex flex-row gap-2 items-end justify-between">
-            <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/routing')}>
-                {#if !validSelection}
-                    {i18n._('toolbar.routing.help_no_file')}
-                {:else}
-                    {i18n._('toolbar.routing.help')}
-                {/if}
-            </Help>
             <Button
                 variant="ghost"
                 size="icon-sm"

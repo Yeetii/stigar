@@ -12,8 +12,8 @@
             href={getURLForLanguage(i18n.lang, '/')}
             class="shrink-0 translate-y-0.25 justify-self-start"
         >
-            <Logo class="h-8 xs:hidden" iconOnly={true} width="26" />
-            <Logo class="h-8 hidden xs:block" width="153" />
+            <Logo class="h-8 xs:hidden" iconOnly={true} />
+            <Logo class="h-8 hidden xs:block" />
         </a>
         <Button
             variant="link"
@@ -31,14 +31,6 @@
         >
             <Map size="18" />
             {i18n._('homepage.app')}
-        </Button>
-        <Button
-            variant="link"
-            class="text-base px-0 has-[>svg]:px-0"
-            href={getURLForLanguage(i18n.lang, '/help')}
-        >
-            <BookOpenText size="18" />
-            {i18n._('menu.help')}
         </Button>
     </div>
 </nav>

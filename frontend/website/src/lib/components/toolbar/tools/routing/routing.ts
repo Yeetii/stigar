@@ -1,5 +1,6 @@
 import type { Coordinates } from 'gpx';
 import { TrackPoint, distance } from 'gpx';
+import { config } from '$lib/config';
 import { settings } from '$lib/logic/settings';
 import { getElevation } from '$lib/utils';
 import { get } from 'svelte/store';
@@ -109,7 +110,7 @@ async function getGraphHopperRoute(
     graphHopperProfile: string,
     privateRoads: boolean
 ): Promise<TrackPoint[]> {
-    let response = await fetch('https://graphhopper.gpx.studio/route', {
+    let response = await fetch(`${config.apiUrl}route`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

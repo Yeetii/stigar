@@ -1,12 +1,12 @@
 {
-  "name": "gpx.studio",
-  "short_name": "gpx.studio",
-  "description": "View, edit, and create GPX files online with advanced route planning capabilities and file processing tools, beautiful maps and detailed data visualizations.",
+  "name": "Adventure Hunters",
+  "short_name": "Adventure Hunters",
+  "description": "Adventure Hunters combines route planning, peak discovery, and powerful GPX editing in a single browser-based map workspace.",
   "start_url": "/app",
   "display": "standalone",
   "lang": "en",
   "scope": "/app",
-  "id": "https://gpx.studio/app",
+  "id": "https://adventureplanner.erikmagnusson.com/app",
   "icons": [
     {
       "src": "pwa-icon.svg",

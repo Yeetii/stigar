@@ -21,8 +21,6 @@
         ListTrackItem,
         ListTrackSegmentItem,
     } from '$lib/components/file-list/file-list';
-    import Help from '$lib/components/Help.svelte';
-    import { getURLForLanguage } from '$lib/utils';
     import { selection } from '$lib/logic/selection';
     import { settings } from '$lib/logic/settings';
     import { fileActionManager } from '$lib/logic/file-action-manager';
@@ -401,11 +399,4 @@
             <CircleX size="16" />
         </Button>
     </div>
-    <Help link={getURLForLanguage(i18n.lang, '/help/toolbar/time')}>
-        {#if canUpdate}
-            {i18n._('toolbar.time.help')}
-        {:else}
-            {i18n._('toolbar.time.help_invalid_selection')}
-        {/if}
-    </Help>
 </div>
