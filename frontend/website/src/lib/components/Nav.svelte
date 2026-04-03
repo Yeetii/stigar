@@ -6,18 +6,20 @@
     import { getURLForLanguage } from '$lib/utils';
 </script>
 
-<nav class="sticky top-0 w-full px-12 py-2 bg-background z-50 flex flex-col items-center border-b">
-    <div class="w-full max-w-5xl flex flex-row items-center gap-4 sm:gap-8">
+<nav
+    class="sticky top-0 z-50 flex w-full flex-col items-center border-b bg-background px-5 py-2 sm:px-8"
+>
+    <div class="flex w-full max-w-5xl flex-row items-center gap-3 sm:gap-6">
         <a
             href={getURLForLanguage(i18n.lang, '/')}
-            class="shrink-0 translate-y-0.25 justify-self-start"
+            class="shrink-0 translate-y-px justify-self-start"
         >
-            <Logo class="h-8 xs:hidden" iconOnly={true} />
-            <Logo class="h-8 hidden xs:block" />
+            <Logo class="h-8 md:hidden" iconOnly={true} />
+            <Logo class="hidden h-7 md:block lg:h-8" />
         </a>
         <Button
             variant="link"
-            class="text-base px-0 has-[>svg]:px-0 ml-auto"
+            class="ml-auto px-0 text-sm has-[>svg]:px-0 sm:text-base"
             href={getURLForLanguage(i18n.lang, '/')}
         >
             <House size="18" />
@@ -26,7 +28,7 @@
         <Button
             data-sveltekit-reload
             variant="link"
-            class="text-base px-0 has-[>svg]:px-0"
+            class="px-0 text-sm has-[>svg]:px-0 sm:text-base"
             href={getURLForLanguage(i18n.lang, '/app')}
         >
             <Map size="18" />

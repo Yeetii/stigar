@@ -4,34 +4,134 @@
 
     let {
         iconOnly = false,
-        company = 'adventure-hunters',
+        company = 'trailscope',
         class: className = '',
         ...others
     }: {
         iconOnly?: boolean;
-        company?: 'adventure-hunters' | 'maptiler' | 'github' | 'crowdin' | 'facebook' | 'reddit';
+        company?:
+            | 'trailscope'
+            | 'adventure-hunters'
+            | 'maptiler'
+            | 'github'
+            | 'crowdin'
+            | 'facebook'
+            | 'reddit';
         class?: string;
         [key: string]: any;
     } = $props();
 </script>
 
-{#if company === 'adventure-hunters'}
+{#if company === 'trailscope' || company === 'adventure-hunters'}
     {#if iconOnly}
-        <img src="{base}/icon.svg" alt="Adventure Hunters logo." class={className} {...others} />
+        <svg
+            viewBox="0 0 48 48"
+            role="img"
+            aria-label="Trailscope logo."
+            class={className}
+            {...others}
+        >
+            <circle
+                cx="24"
+                cy="24"
+                r="22"
+                fill="currentColor"
+                class="text-slate-900 dark:text-slate-100"
+            />
+            <circle
+                cx="24"
+                cy="24"
+                r="16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.6"
+                class="text-emerald-400 dark:text-emerald-300"
+                opacity="0.95"
+            />
+            <path
+                d="M14 29c3.4-5.4 6.8-8.1 10-8.1 2.9 0 5.6 1.9 8.2 5.7"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-width="2.7"
+                class="text-white dark:text-slate-950"
+            />
+            <path
+                d="M18 32.5l5.8-4.8 6.5 3.8 5.8-8.4"
+                fill="none"
+                stroke="currentColor"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2.7"
+                class="text-emerald-300 dark:text-emerald-400"
+            />
+            <circle
+                cx="30.5"
+                cy="16.5"
+                r="2.4"
+                fill="currentColor"
+                class="text-amber-300 dark:text-amber-400"
+            />
+            <title>Trailscope</title>
+        </svg>
     {:else}
-        <span class={`inline-flex items-center gap-2 text-foreground ${className}`} {...others}>
-            <img src="{base}/icon.svg" alt="Adventure Hunters logo." class="h-full w-auto" />
-            <span class="flex flex-col leading-none">
-                <span
-                    class="font-black tracking-[0.16em] uppercase text-[0.72rem] sm:text-[0.78rem]"
-                >
-                    Adventure
-                </span>
-                <span
-                    class="font-black tracking-[0.12em] uppercase text-[0.98rem] sm:text-[1.04rem]"
-                >
-                    Hunters
-                </span>
+        <span
+            class={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-foreground ${className}`}
+            {...others}
+        >
+            <svg
+                viewBox="0 0 48 48"
+                role="img"
+                aria-label="Trailscope logo."
+                class="h-full w-auto shrink-0"
+            >
+                <title>Trailscope</title>
+                <circle
+                    cx="24"
+                    cy="24"
+                    r="22"
+                    fill="currentColor"
+                    class="text-slate-900 dark:text-slate-100"
+                />
+                <circle
+                    cx="24"
+                    cy="24"
+                    r="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.6"
+                    class="text-emerald-400 dark:text-emerald-300"
+                    opacity="0.95"
+                />
+                <path
+                    d="M14 29c3.4-5.4 6.8-8.1 10-8.1 2.9 0 5.6 1.9 8.2 5.7"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-width="2.7"
+                    class="text-white dark:text-slate-950"
+                />
+                <path
+                    d="M18 32.5l5.8-4.8 6.5 3.8 5.8-8.4"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    stroke-width="2.7"
+                    class="text-emerald-300 dark:text-emerald-400"
+                />
+                <circle
+                    cx="30.5"
+                    cy="16.5"
+                    r="2.4"
+                    fill="currentColor"
+                    class="text-amber-300 dark:text-amber-400"
+                />
+            </svg>
+            <span
+                class="shrink-0 font-black leading-none tracking-[0.04em] text-[0.94rem] sm:text-[0.98rem]"
+            >
+                Trailscope
             </span>
         </span>
     {/if}
