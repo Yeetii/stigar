@@ -17,11 +17,15 @@
         Maximize,
         Scissors,
         FileStack,
+        FolderOpen,
+        Heart,
+        CircleOff,
     } from '@lucide/svelte';
     import {
         ListFileItem,
         ListLevel,
         ListTrackItem,
+        ListTrackSegmentItem,
         ListWaypointItem,
         type ListItem,
     } from './file-list';
@@ -41,6 +45,7 @@
     import { fileStateCollection } from '$lib/logic/file-state';
     import { waypointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
     import { allowedPastes } from './sortable-file-list';
+    import { getFolderMoveTargets, library } from '$lib/logic/library';
 
     let {
         node,
@@ -94,6 +99,8 @@
             $selection.has(item) &&
             $selection.getSelected().findIndex((i) => i.getFullId() === item.getFullId()) === 0
     );
+
+    let folderTargets = $derived(getFolderMoveTargets($library));
 
     let hidden = $derived(
         item.level === ListLevel.WAYPOINTS
@@ -208,7 +215,13 @@
                     }
                 }}
             >
-                {#if item.level === ListLevel.SEGMENT}
+                {#if item instanceof ListFileItem && node instanceof GPXFile}
+                    {#if node.trk.length > 0}
+                        <Waypoints size="16" class="mx-1 shrink-0" />
+                    {:else if node.wpt.length > 0}
+                        <MapPin size="16" class="mx-1 shrink-0" />
+                    {/if}
+                {:else if item.level === ListLevel.SEGMENT}
                     <Waypoints size="16" class="mx-1 shrink-0" />
                 {:else if item.level === ListLevel.WAYPOINT}
                     {#if symbolKey && symbols[symbolKey].icon}
@@ -291,6 +304,56 @@
                 </ContextMenu.Item>
                 <ContextMenu.Separator />
             {/if}
+        {/if}
+        {#if item instanceof ListFileItem}
+            <ContextMenu.Sub>
+                <ContextMenu.SubTrigger>
+                    <FolderOpen size="16" />
+                    Move to folder
+                </ContextMenu.SubTrigger>
+                <ContextMenu.SubContent>
+                    <ContextMenu.Item
+                        onclick={() => library.moveFileToFolder(item.getFileId(), null)}
+                    >
+                        Library root
+                    </ContextMenu.Item>
+                    {#each folderTargets as target (target.id)}
+                        <ContextMenu.Item
+                            onclick={() => library.moveFileToFolder(item.getFileId(), target.id)}
+                        >
+                            {target.name}
+                        </ContextMenu.Item>
+                    {/each}
+                </ContextMenu.SubContent>
+            </ContextMenu.Sub>
+        {/if}
+        {#if item instanceof ListFileItem || item instanceof ListTrackItem || item instanceof ListTrackSegmentItem}
+            <ContextMenu.Sub>
+                <ContextMenu.SubTrigger>
+                    <Heart size="16" />
+                    Save path to library
+                </ContextMenu.SubTrigger>
+                <ContextMenu.SubContent>
+                    <ContextMenu.Item
+                        onclick={() => library.createSavedPathFromItem(item, 'favorite')}
+                    >
+                        <Heart size="16" />
+                        Favorite path
+                    </ContextMenu.Item>
+                    <ContextMenu.Item
+                        onclick={() => library.createSavedPathFromItem(item, 'avoid')}
+                    >
+                        <CircleOff size="16" />
+                        Avoid path
+                    </ContextMenu.Item>
+                </ContextMenu.SubContent>
+            </ContextMenu.Sub>
+        {/if}
+        {#if item instanceof ListWaypointItem}
+            <ContextMenu.Item onclick={() => library.createLocationFromWaypoint(item)}>
+                <MapPin size="16" />
+                Save as location
+            </ContextMenu.Item>
         {/if}
         {#if item.level !== ListLevel.WAYPOINTS}
             <ContextMenu.Item onclick={() => selection.selectAll()}>

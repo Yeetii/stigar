@@ -2,6 +2,7 @@
     import * as Dialog from '$lib/components/ui/dialog';
     import { Button } from '$lib/components/ui/button';
     import { Checkbox } from '$lib/components/ui/checkbox';
+    import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
     import { activeSession } from '$lib/stores/session-store';
     import {
         loadPeakGroups,
@@ -12,7 +13,6 @@
         summitStats,
         summitStatsLoading,
     } from './peaks-store';
-
     let statsOpen = $state(false);
     let filtersOpen = $state(false);
     let search = $state('');
@@ -75,22 +75,24 @@
     }
 </script>
 
-<div class="fixed right-4 top-28 z-20 flex flex-col gap-2 pointer-events-auto">
-    <Button
-        variant="outline"
-        class="bg-background/95 backdrop-blur-sm"
-        onclick={() => (statsOpen = true)}
-    >
-        Peak stats
-    </Button>
-    <Button
-        variant="outline"
-        class="bg-background/95 backdrop-blur-sm"
-        onclick={() => (filtersOpen = true)}
-    >
-        Peak filters
-    </Button>
-</div>
+<CustomControl class="">
+    <div class="flex flex-col gap-2 p-1">
+        <Button
+            variant="outline"
+            class="bg-background/95 backdrop-blur-sm"
+            onclick={() => (statsOpen = true)}
+        >
+            Peak stats
+        </Button>
+        <Button
+            variant="outline"
+            class="bg-background/95 backdrop-blur-sm"
+            onclick={() => (filtersOpen = true)}
+        >
+            Peak filters
+        </Button>
+    </div>
+</CustomControl>
 
 <Dialog.Root bind:open={statsOpen}>
     <Dialog.Trigger class="hidden" />

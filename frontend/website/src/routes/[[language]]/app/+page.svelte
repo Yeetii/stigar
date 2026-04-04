@@ -1,7 +1,8 @@
 <script lang="ts">
     import GPXLayers from '$lib/components/map/gpx-layer/GPXLayers.svelte';
     import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
-    import FileList from '$lib/components/file-list/FileList.svelte';
+    import LibraryTree from '$lib/components/file-list/LibraryTree.svelte';
+    import RootFileTabs from '$lib/components/file-list/RootFileTabs.svelte';
     import GPXStatistics from '$lib/components/GPXStatistics.svelte';
     import Map from '$lib/components/map/Map.svelte';
     import Menu from '$lib/components/Menu.svelte';
@@ -9,6 +10,7 @@
     import StreetViewControl from '$lib/components/map/street-view-control/StreetViewControl.svelte';
     import LayerControl from '$lib/components/map/layer-control/LayerControl.svelte';
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
+    import SavedPathsLayer from '$lib/components/map/saved-paths/SavedPathsLayer.svelte';
     import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
@@ -124,6 +126,7 @@
             <StreetViewControl />
             <LayerControl />
             <GPXLayers />
+            <SavedPathsLayer />
             <PeaksLayer />
             <PeaksAuth />
             <PeaksPanel />
@@ -131,7 +134,7 @@
             <Toaster richColors />
             {#if !$treeFileView}
                 <div class="h-10 -translate-y-10 w-full pointer-events-none absolute z-30">
-                    <FileList orientation="horizontal" />
+                    <RootFileTabs />
                 </div>
             {/if}
         </div>
@@ -168,7 +171,7 @@
     </div>
     {#if $treeFileView}
         <Resizer orientation="col" bind:after={$rightPanelSize} minAfter={100} maxAfter={400} />
-        <FileList orientation="vertical" recursive={true} style="width: {$rightPanelSize}px" />
+        <LibraryTree style="width: {$rightPanelSize}px" />
     {/if}
 </div>
 
