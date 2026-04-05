@@ -1,6 +1,9 @@
 import { config } from '$lib/config';
+import { db } from '$lib/db';
 import { activeSession } from '$lib/stores/session-store';
 import { get, writable } from 'svelte/store';
+
+const PEAKS_TILE_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days in ms
 
 export type PeakGroup = {
     id: string;
@@ -73,6 +76,20 @@ export async function fetchTile(x: number, y: number) {
     currentFetches.add(key);
 
     try {
+        const now = Date.now();
+        const cachedTile = await db.peakstiles.get([x, y]);
+
+        if (cachedTile && now - cachedTile.time < PEAKS_TILE_TTL) {
+            const cachedFeatures = await db.peaksdata.where('[x+y]').equals([x, y]).toArray();
+            peaksData.update((fc) =>
+                mergeFeatureCollections(fc, {
+                    type: 'FeatureCollection',
+                    features: cachedFeatures.map((entry) => entry.feature),
+                })
+            );
+            return;
+        }
+
         const response = await fetch(`${config.apiUrl}peaks/${x}/${y}`);
         if (!response.ok) {
             throw new Error('Failed to fetch peaks');
@@ -82,6 +99,14 @@ export async function fetchTile(x: number, y: number) {
         peaksData.update((featureCollection) =>
             mergeFeatureCollections(featureCollection, newPeaks)
         );
+
+        db.transaction('rw', db.peakstiles, db.peaksdata, async () => {
+            await db.peakstiles.put({ x, y, time: now });
+            const peakEntries = newPeaks.features
+                .filter((f) => f.id != null)
+                .map((f) => ({ id: String(f.id), x, y, feature: f }));
+            await db.peaksdata.bulkPut(peakEntries);
+        }).catch((err) => console.error('Failed to cache peaks tile', x, y, err));
     } catch {
         queriedTiles.delete(key);
     } finally {
