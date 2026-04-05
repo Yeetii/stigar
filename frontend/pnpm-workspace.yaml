@@ -1,3 +1,7 @@
+packages:
+    - gpx
+    - website
+
 onlyBuiltDependencies:
     - esbuild
     - gpx

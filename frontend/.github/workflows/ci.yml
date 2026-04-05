@@ -1,0 +1,165 @@
+name: CI
+
+on:
+    push:
+        branches:
+            - main
+    pull_request:
+        types:
+            - opened
+            - synchronize
+            - reopened
+            - closed
+
+permissions:
+    contents: read
+    id-token: write
+    pull-requests: write
+
+jobs:
+    validate_and_build:
+        if: github.event_name != 'pull_request' || github.event.action != 'closed'
+        runs-on: ubuntu-latest
+        env:
+            PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || 'https://geo-api.erikmagnusson.com/api/' }}
+            PUBLIC_MAPTILER_KEY: ${{ vars.PUBLIC_MAPTILER_KEY || 'test-maptiler-key' }}
+            PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://adventureplanner.erikmagnusson.com' }}
+            PUBLIC_STRAVA_CLIENT_ID: ${{ vars.PUBLIC_STRAVA_CLIENT_ID || '26280' }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v5
+
+            - name: Setup pnpm
+              uses: pnpm/action-setup@v4
+              with:
+                  version: 10
+
+            - name: Install Node.js
+              uses: actions/setup-node@v6
+              with:
+                  node-version: 24
+                  cache: pnpm
+                  cache-dependency-path: pnpm-lock.yaml
+
+            - name: Install dependencies
+              run: pnpm install --frozen-lockfile
+
+            - name: Lint gpx
+              run: pnpm --dir gpx lint
+
+            - name: Test gpx
+              run: pnpm --dir gpx test
+
+            - name: Lint website
+              run: pnpm --dir website lint
+
+            - name: Test website
+              run: pnpm --dir website test
+
+            - name: Validate Bicep
+              run: az bicep build --file infra/main.bicep --stdout > /dev/null
+
+            - name: Build website
+              run: pnpm --dir website build
+
+            - name: Upload website artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: website-build
+                  path: website/build
+                  if-no-files-found: error
+
+    deploy:
+        needs: validate_and_build
+        if: github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
+        runs-on: ubuntu-latest
+        env:
+            AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
+            AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+            AZURE_STATIC_WEB_APP_NAME: ${{ vars.AZURE_STATIC_WEB_APP_NAME }}
+
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v5
+
+            - name: Download website artifact
+              uses: actions/download-artifact@v5
+              with:
+                  name: website-build
+                  path: website/build
+
+            - name: Azure login
+              uses: azure/login@v2
+              with:
+                  client-id: ${{ vars.AZURE_CLIENT_ID }}
+                  tenant-id: ${{ vars.AZURE_TENANT_ID }}
+                  subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+            - name: Ensure resource group exists
+              if: github.event_name == 'push'
+              run: az group create --name "$AZURE_RESOURCE_GROUP" --location "$AZURE_LOCATION"
+
+            - name: Deploy infrastructure
+              if: github.event_name == 'push'
+              run: >-
+                  az deployment group create
+                  --resource-group "$AZURE_RESOURCE_GROUP"
+                  --template-file infra/main.bicep
+                  --parameters @infra/main.bicepparam
+                  name="$AZURE_STATIC_WEB_APP_NAME"
+                  location="$AZURE_LOCATION"
+
+            - name: Get deployment token
+              id: deployment-token
+              run: |
+                  token=$(az staticwebapp secrets list \
+                    --name "$AZURE_STATIC_WEB_APP_NAME" \
+                    --resource-group "$AZURE_RESOURCE_GROUP" \
+                    --query properties.apiKey \
+                    --output tsv)
+                  echo "token=$token" >> "$GITHUB_OUTPUT"
+
+            - name: Deploy static website
+              uses: Azure/static-web-apps-deploy@v1
+              with:
+                  action: upload
+                  api_location: ''
+                  app_artifact_location: ''
+                  app_location: website/build
+                  azure_static_web_apps_api_token: ${{ steps.deployment-token.outputs.token }}
+                  output_location: ''
+                  repo_token: ${{ secrets.GITHUB_TOKEN }}
+                  skip_app_build: true
+
+    close_preview:
+        if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+        runs-on: ubuntu-latest
+        env:
+            AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+            AZURE_STATIC_WEB_APP_NAME: ${{ vars.AZURE_STATIC_WEB_APP_NAME }}
+
+        steps:
+            - name: Azure login
+              uses: azure/login@v2
+              with:
+                  client-id: ${{ vars.AZURE_CLIENT_ID }}
+                  tenant-id: ${{ vars.AZURE_TENANT_ID }}
+                  subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+            - name: Get deployment token
+              id: deployment-token
+              run: |
+                  token=$(az staticwebapp secrets list \
+                    --name "$AZURE_STATIC_WEB_APP_NAME" \
+                    --resource-group "$AZURE_RESOURCE_GROUP" \
+                    --query properties.apiKey \
+                    --output tsv)
+                  echo "token=$token" >> "$GITHUB_OUTPUT"
+
+            - name: Close preview environment
+              uses: Azure/static-web-apps-deploy@v1
+              with:
+                  action: close
+                  azure_static_web_apps_api_token: ${{ steps.deployment-token.outputs.token }}
+                  repo_token: ${{ secrets.GITHUB_TOKEN }}

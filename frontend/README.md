@@ -35,9 +35,9 @@ You will need [Node.js](https://nodejs.org/) to build and run these two parts.
 ### Building the `gpx` library
 
 ```bash
+pnpm install
 cd gpx
-npm install
-npm run build
+pnpm build
 ```
 
 ### Running the website
@@ -45,11 +45,41 @@ npm run build
 To be able to load the map, you will need to create your own <a href="https://cloud.maptiler.com/auth/widget?next=https://cloud.maptiler.com/maps/" target="_blank">MapTiler key</a> and store it in a `.env` file in the `website` directory.
 
 ```bash
+pnpm install
 cd website
-echo PUBLIC_MAPTILER_KEY={YOUR_MAPTILER_KEY} >> .env
-npm install
-npm run dev
+cp .env.example .env
+pnpm dev
 ```
+
+The website also supports these optional public variables:
+
+- `PUBLIC_API_URL` to point the frontend at a different backend API.
+- `PUBLIC_SITE_URL` to define the canonical production URL for non-browser build contexts.
+- `PUBLIC_STRAVA_CLIENT_ID` to override the Strava client ID.
+
+For Azure Static Web Apps preview environments, the frontend automatically uses the active browser origin for OAuth callback URLs so pull request previews do not stay pinned to the production host.
+
+## Deployment
+
+The repository includes Azure Static Web Apps infrastructure in `infra/main.bicep` and two GitHub Actions workflows:
+
+- `.github/workflows/ci.yml` runs build, lint, tests, and Bicep validation.
+- `.github/workflows/deploy.yml` deploys the Azure Static Web App on `main` and creates pull request preview environments for same-repository PRs.
+
+Set these repository variables before enabling deployments:
+
+- `AZURE_CLIENT_ID`
+- `AZURE_LOCATION`
+- `AZURE_RESOURCE_GROUP`
+- `AZURE_STATIC_WEB_APP_NAME`
+- `AZURE_SUBSCRIPTION_ID`
+- `AZURE_TENANT_ID`
+- `PUBLIC_API_URL`
+- `PUBLIC_MAPTILER_KEY`
+- `PUBLIC_SITE_URL`
+- `PUBLIC_STRAVA_CLIENT_ID`
+
+The Azure application used by GitHub Actions must have a federated credential for this repository and permissions to deploy the resource group that hosts the Static Web App.
 
 ## Credits
 
