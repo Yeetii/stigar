@@ -200,7 +200,6 @@
             "tooltip": "Beskjær eller splitt",
             "crop": "Beskjær",
             "split_as": "Dele opp sporet i",
-            "help_invalid_selection": "Velg spor for å beskjære eller dele.",
             "help": "Bruk glidebryteren for å beskjære sporet, eller splitte det ved å klikke på en av markørene, eller på selve sporet."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Velg en dato",
             "artificial": "Opprett realistiske tidsdata",
             "update": "Oppdater tidsdata",
-            "help": "Bruk skjemaet for å angi nye tidsdata.",
-            "help_invalid_selection": "Velg et spor for å administrere sine tidsdata."
+            "help": "Bruk skjemaet for å angi nye tidsdata."
         },
         "merge": {
             "merge_traces": "Koble sammen sporene",
@@ -221,21 +219,15 @@
             "remove_gaps": "Fjern tidsgap mellom spor",
             "tooltip": "Slå sammen elementer",
             "help_merge_traces": "Ved å koble sammen de valgte sporene vil det opprettes ett enkelt kontinuerlig spor.",
-            "help_cannot_merge_traces": "Ditt utvalg må inneholde flere spor for å koble dem sammen.",
-            "help_merge_contents": "Sammenslåing av innholdet i de valgte elementene vil gruppere alt innhold i det første elementet.",
-            "help_cannot_merge_contents": "Ditt valg må inneholde flere elementer for å slå sammen innholdet.",
-            "selection_tip": "Tips: bruk {KEYBOARD_SHORTCUT} for å legge til objekter i utvalget."
+            "help_merge_contents": "Sammenslåing av innholdet i de valgte elementene vil gruppere alt innhold i det første elementet."
         },
         "extract": {
             "tooltip": "Pakk ut innhold for å skille elementer",
-            "button": "Pakk ut",
-            "help": "Å pakke ut innholdet i de valgte elementene, vil opprette et eget element for hvert punkt.",
-            "help_invalid_selection": "Valget ditt må inneholde elementer med flere spor for å kunne hente dem ut."
+            "button": "Pakk ut"
         },
         "elevation": {
             "button": "Be om høydedata",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Velg et element for å be om høydedata."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Opprett og rediger interessepunkter",
@@ -245,16 +237,14 @@
             "latitude": "Breddegrad",
             "create": "Opprett interessepunkt",
             "add": "Legge til punkt av interesse i filen",
-            "help": "Fyll ut skjemaet for å opprette et nytt interessepunkt, eller klikk på et eksisterende for å redigere det. Klikk på kartet for å fylle inn koordinatene, eller dra interessepunktene for å flytte dem.",
-            "help_no_selection": "Velg en fil for å opprette eller redigere punkter av interesse."
+            "help": "Fyll ut skjemaet for å opprette et nytt interessepunkt, eller klikk på et eksisterende for å redigere det. Klikk på kartet for å fylle inn koordinatene, eller dra interessepunktene for å flytte dem."
         },
         "reduce": {
             "tooltip": "Reduser antall sporpunkter",
             "tolerance": "Toleranse",
             "number_of_points": "Antall GPS-punkter",
             "button": "Minimer",
-            "help": "Bruk glidebryteren for å velge hvor mange GPS-punkter som skal beholdes.",
-            "help_no_selection": "Velg et spor for å redusere antall GPS-punkter."
+            "help": "Bruk glidebryteren for å velge hvor mange GPS-punkter som skal beholdes."
         },
         "clean": {
             "tooltip": "Fjern GPS-punkter og interessepunkter med rektangelutvalg.",
@@ -263,8 +253,7 @@
             "delete_inside": "Slett i utvalg",
             "delete_outside": "Slett utenfor utvalg",
             "button": "Slett",
-            "help": "Velg et rektangelområde på kartet for å fjerne GPS-punkter og interessepunkter.",
-            "help_no_selection": "Velg et spor for å fjerne GPS-punkter og punkter av interesse."
+            "help": "Velg et rektangelområde på kartet for å fjerne GPS-punkter og interessepunkter."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Nettsted",
         "home": "Hjem",
         "app": "Applikasjon",
-        "contact": "Kontakt",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "E-post",
-        "contribute": "Bidra",
-        "supported_by": "støttet av",
         "features": "Features",
         "route_planning": "Ruteplanlegging",
         "route_planning_description": "Et intuitivt grensesnitt for å skape reiserute skreddersydd for enhver aktivitet, basert på OpenStreetMap data.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Forbedre oversettelsen på Crowdin",
@@ -520,12 +500,6 @@
             "search": "Søk",
             "clear": "Tøm",
             "cancel": "Avbryt",
-            "recent": "Nylige søk",
-            "no_recent": "Ingen nylige søk",
-            "save": "Lagre dette søket",
-            "remove": "Fjern dette søket fra historikk",
-            "favorites": "Favoritter",
-            "remove_favorite": "Fjern dette Søket fra favoritter",
             "to_select": "for å velge",
             "to_navigate": "for å navigere",
             "to_close": "for å lukke",

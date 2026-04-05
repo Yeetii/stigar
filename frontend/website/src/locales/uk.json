@@ -200,7 +200,6 @@
             "tooltip": "Обрізати або розділити",
             "crop": "Обрізати",
             "split_as": "Розділити слід на",
-            "help_invalid_selection": "Виберіть слід для обрізання чи розділення.",
             "help": "Використовуйте повзунок, щоб обрізати слід, або розділіть його, клацнувши на один з маркерів розбиття або на самому маршруті."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Оберіть дату",
             "artificial": "Створюйте реалістичні дані часу",
             "update": "Оновити дані часу",
-            "help": "Скористайтеся формою, щоб встановити нові дані часу.",
-            "help_invalid_selection": "Виберіть один трек для керування його часовими даними."
+            "help": "Скористайтеся формою, щоб встановити нові дані часу."
         },
         "merge": {
             "merge_traces": "З'єднайте треки",
@@ -221,21 +219,15 @@
             "remove_gaps": "Видалити проміжки часу між слідами",
             "tooltip": "Об'єднати елементи",
             "help_merge_traces": "Об'єднання вибраних слідів створить один безперервний слід.",
-            "help_cannot_merge_traces": "Ваш вибір повинен містити декілька слідів для їх об'єднання.",
-            "help_merge_contents": "Об'єднання вмісту вибраних елементів згрупує все у першому елементі.",
-            "help_cannot_merge_contents": "Ваш вибір має містити декілька елементів для об'єднання їх вмісту.",
-            "selection_tip": "Порада: використовуйте {KEYBOARD_SHORTCUT}, щоб додати елементи до виділення."
+            "help_merge_contents": "Об'єднання вмісту вибраних елементів згрупує все у першому елементі."
         },
         "extract": {
             "tooltip": "Видобути вміст для розділення елементів",
-            "button": "Витяг",
-            "help": "Вилучення вмісту вибраних елементів створить окремий елемент для кожного з їхніх елементів.",
-            "help_invalid_selection": "Щоб витягти елементи з кількома треками, ваш вибір має містити їх."
+            "button": "Витяг"
         },
         "elevation": {
             "button": "Запит даних висот",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Виберіть елемент файлу, щоб запросити дані про висоту."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Створення та редагування визначних місць",
@@ -245,16 +237,14 @@
             "latitude": "Широта",
             "create": "Створити точку інтересу",
             "add": "Додати точку інтересу до файлу",
-            "help": "Заповніть форму, щоб створити нову точку інтересу, або натисніть на чинну, щоб відредагувати її. Клацніть на карті для заповнення координат або перетягніть точки інтересу для їх переміщення.",
-            "help_no_selection": "Виберіть файл для створення або редагування точок інтересів."
+            "help": "Заповніть форму, щоб створити нову точку інтересу, або натисніть на чинну, щоб відредагувати її. Клацніть на карті для заповнення координат або перетягніть точки інтересу для їх переміщення."
         },
         "reduce": {
             "tooltip": "Зменшити кількість точок GPS",
             "tolerance": "Допустиме відхилення",
             "number_of_points": "Кількість точок GPS",
             "button": "Мінімізувати",
-            "help": "Використовуйте повзунок, щоб вибрати кількість точок GPS, які потрібно зберегти.",
-            "help_no_selection": "Оберіть слід для зменшення кількості його GPS точок."
+            "help": "Використовуйте повзунок, щоб вибрати кількість точок GPS, які потрібно зберегти."
         },
         "clean": {
             "tooltip": "Очистити GPS точки та точки інтересів, використовуючи прямокутний вибір",
@@ -263,8 +253,7 @@
             "delete_inside": "Видалити всередині виділення",
             "delete_outside": "Видалити зовнішній вибір",
             "button": "Видалити",
-            "help": "Виберіть прямокутну область на карті, щоб видалити точки GPS та точки інтересу.",
-            "help_no_selection": "Виберіть слід, щоб очистити точки GPS та точки інтересу."
+            "help": "Виберіть прямокутну область на карті, щоб видалити точки GPS та точки інтересу."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Сайт",
         "home": "Головна",
         "app": "Застосунок",
-        "contact": "Контакт",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Електронна пошта",
-        "contribute": "Зробити внесок",
-        "supported_by": "за підтримки",
         "features": "Features",
         "route_planning": "Планування маршруту",
         "route_planning_description": "Інтуїтивно зрозумілий інтерфейс для створення маршрутів, адаптованих під кожен вид спорту, на основі даних OpenStreetMap.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Покращити переклад на Crowdin",
@@ -520,12 +500,6 @@
             "search": "Пошук",
             "clear": "Очистити",
             "cancel": "Скасувати",
-            "recent": "Нещодавні пошукові запити",
-            "no_recent": "Нещодавні пошукові запити відсутні",
-            "save": "Зберегти цей пошук",
-            "remove": "Видалити цей пошук з історії",
-            "favorites": "Обране",
-            "remove_favorite": "Видалити цей пошук з обраного",
             "to_select": "вибрати",
             "to_navigate": "для навігації",
             "to_close": "для закриття",

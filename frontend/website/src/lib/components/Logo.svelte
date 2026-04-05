@@ -11,7 +11,6 @@
         iconOnly?: boolean;
         company?:
             | 'trailscope'
-            | 'adventure-hunters'
             | 'maptiler'
             | 'github'
             | 'crowdin'
@@ -22,7 +21,7 @@
     } = $props();
 </script>
 
-{#if company === 'trailscope' || company === 'adventure-hunters'}
+{#if company === 'trailscope'}
     {#if iconOnly}
         <svg
             viewBox="0 0 48 48"

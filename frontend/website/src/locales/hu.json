@@ -200,7 +200,6 @@
             "tooltip": "Vágja vagy hasítsa fel",
             "crop": "Vágás",
             "split_as": "Bontsd szét az útvonalat",
-            "help_invalid_selection": "Válassza ki a körbevágni vagy felosztani kívánt útvonalat.",
             "help": "Használja a csúszkát az útvonal kivágásához, vagy ossza fel az egyik jelölőre vagy magára az útvonalra kattintva."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Válassz dátumot",
             "artificial": "Valósághű időadatok hozzáadása",
             "update": "Használd  a formot új idő beállításához.",
-            "help": "Használd a form-ot az új idő beállításához.",
-            "help_invalid_selection": "Válasszon ki egyetlen nyomvonalat az időadatainak kezeléséhez."
+            "help": "Használd a form-ot az új idő beállításához."
         },
         "merge": {
             "merge_traces": "Kösd össze az útvonalakat",
@@ -221,21 +219,15 @@
             "remove_gaps": "Távolítsa el az időközöket az útvonalak között",
             "tooltip": "Egyesítse az elemeket",
             "help_merge_traces": "A kiválasztott útvonalak összekapcsolása egyetlen folyamatos útvonalat hoz létre.",
-            "help_cannot_merge_traces": "Kiválasztásának több útvonalat kell tartalmaznia ahhoz, hogy összekapcsolják őket.",
-            "help_merge_contents": "A kiválasztott elemek tartalmának egyesítésével az összes tartalom az első elemen belül csoportosul.",
-            "help_cannot_merge_contents": "Your selection must contain several items to merge their contents.",
-            "selection_tip": "Tip: use {KEYBOARD_SHORTCUT} to add items to the selection."
+            "help_merge_contents": "A kiválasztott elemek tartalmának egyesítésével az összes tartalom az első elemen belül csoportosul."
         },
         "extract": {
             "tooltip": "Extract contents to separate items",
-            "button": "Extract",
-            "help": "Extracting the contents of the selected items will create a separate item for each of their contents.",
-            "help_invalid_selection": "Több nyomvonalat kell tartalmazzon a kijelölés a kinyeréshez."
+            "button": "Extract"
         },
         "elevation": {
             "button": "Magassági információk lekérése",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Select a file item to request elevation data."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "PoI létrehozása és módosítása",
@@ -245,16 +237,14 @@
             "latitude": "Szélesség",
             "create": "POI fájlba mentése",
             "add": "PoI fájlhoz adása",
-            "help": "Töltsd ki az űrlapot egy új POI létrehozásához, vagy kattints egy meglévőre a szerkesztéshez. Kattints a térképre a koordináták megadásához, vagy áthelyezéshez egérrel húzd el a POI-kat.",
-            "help_no_selection": "Select a file to create or edit points of interest."
+            "help": "Töltsd ki az űrlapot egy új POI létrehozásához, vagy kattints egy meglévőre a szerkesztéshez. Kattints a térképre a koordináták megadásához, vagy áthelyezéshez egérrel húzd el a POI-kat."
         },
         "reduce": {
             "tooltip": "Reduce the number of GPS points",
             "tolerance": "Tűréshatár",
             "number_of_points": "GPS pontok száma",
             "button": "Minimalizálás",
-            "help": "",
-            "help_no_selection": "Select a trace to reduce the number of its GPS points."
+            "help": ""
         },
         "clean": {
             "tooltip": "Clean GPS points and points of interest with a rectangle selection",
@@ -263,8 +253,7 @@
             "delete_inside": "Delete inside selection",
             "delete_outside": "Delete outside selection",
             "button": "Törlés",
-            "help": "Select a rectangle area on the map to remove GPS points and points of interest.",
-            "help_no_selection": "Select a trace to clean GPS points and points of interest."
+            "help": "Select a rectangle area on the map to remove GPS points and points of interest."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Honlap",
         "home": "Kezdőlap",
         "app": "App",
-        "contact": "Kapcsolat",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Email",
-        "contribute": "Hozzájárulás",
-        "supported_by": "támogatók",
         "features": "Features",
         "route_planning": "Útvonal tervezés",
         "route_planning_description": "Intuitív kezelőfelület az egyes sportágakra szabott útvonalak létrehozásához, OpenStreetMap adatok alapján.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Javítsd ki a fordítást Crowdinon",
@@ -520,12 +500,6 @@
             "search": "Keresés",
             "clear": "Törlés",
             "cancel": "Mégsem",
-            "recent": "Legutóbbi keresések",
-            "no_recent": "Nincsenek keresési előzmények",
-            "save": "Keresés mentése",
-            "remove": "Keresés eltávolítása az előzményekből",
-            "favorites": "Kedvencek",
-            "remove_favorite": "Keresés eltávolítása a kedvencek közül",
             "to_select": "kiválasztás",
             "to_navigate": "navigálás",
             "to_close": "bezárni",

@@ -200,7 +200,6 @@
             "tooltip": "Cortar ou dividir",
             "crop": "Cortar",
             "split_as": "Dividir a trilha em",
-            "help_invalid_selection": "Selecione uma trilha para cortar ou dividir.",
             "help": "Use o controle deslizante para cortar o rastro ou divida-o clicando em um dos marcadores de divisão ou no próprio rastro."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Escolha uma data",
             "artificial": "Criar dados realista de tempo",
             "update": "Atualizar dados de temp",
-            "help": "Use o formulário para definir os novos dados horários.",
-            "help_invalid_selection": "Seleciona uma única trilha para gerenciar seus dados de tempo."
+            "help": "Use o formulário para definir os novos dados horários."
         },
         "merge": {
             "merge_traces": "Conecte as trilhas",
@@ -221,21 +219,15 @@
             "remove_gaps": "Remover intervalos de tempo entre registros",
             "tooltip": "Unir itens",
             "help_merge_traces": "Conectar as trilhas selecionadas criará uma trilha única contínua.",
-            "help_cannot_merge_traces": "Sua seleção deve conter várias trilhas para conectá-las.",
-            "help_merge_contents": "Mesclar o conteúdo dos itens selecionados agrupará todo o conteúdo dentro do primeiro item.",
-            "help_cannot_merge_contents": "Sua seleção deve conter vários itens para mesclar seu conteúdo.",
-            "selection_tip": "Dica: use {KEYBOARD_SHORTCUT} para adicionar itens à seleção."
+            "help_merge_contents": "Mesclar o conteúdo dos itens selecionados agrupará todo o conteúdo dentro do primeiro item."
         },
         "extract": {
             "tooltip": "Extrair conteúdo para itens separados",
-            "button": "Extrair",
-            "help": "Extrair o conteúdo dos itens selecionados criará um item separado para cada um de seu conteúdo.",
-            "help_invalid_selection": "Sua seleção deve conter itens com multiplas trilhas para extraí-las."
+            "button": "Extrair"
         },
         "elevation": {
             "button": "Solicitar dados de elevação",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Selecione um item de arquivo para solicitar os dados de elevação."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Criar e editar pontos de interesse",
@@ -245,16 +237,14 @@
             "latitude": "Latitude",
             "create": "Criar ponto de interesse",
             "add": "Adicionar ponto de interesse ao arquivo",
-            "help": "Preencha o formulário para criar um novo ponto de interesse, ou clique em um já existente para editá-lo. Clique no mapa para preencher as coordenadas ou arraste pontos de interesse para movê-las.",
-            "help_no_selection": "Selecione um arquivo para criar ou editar pontos de interesse."
+            "help": "Preencha o formulário para criar um novo ponto de interesse, ou clique em um já existente para editá-lo. Clique no mapa para preencher as coordenadas ou arraste pontos de interesse para movê-las."
         },
         "reduce": {
             "tooltip": "Reduzir o número de pontos GPS",
             "tolerance": "Tolerância",
             "number_of_points": "Número de pontos GPS",
             "button": "Minificar",
-            "help": "Use o controle deslizante para escolher o número de pontos GPS para manter.",
-            "help_no_selection": "Seleciona uma trilha para reduzir o número de pontos GPS."
+            "help": "Use o controle deslizante para escolher o número de pontos GPS para manter."
         },
         "clean": {
             "tooltip": "Limpar pontos de GPS e pontos de interesse com uma seleção retangular",
@@ -263,8 +253,7 @@
             "delete_inside": "Excluir dentro da seleção",
             "delete_outside": "Excluir fora da seleção",
             "button": "Apagar",
-            "help": "Selecione uma área retangular no mapa para remover pontos GPS e pontos de interesse.",
-            "help_no_selection": "Selecione uma trilha para limpar os pontos GPS e pontos de interesse."
+            "help": "Selecione uma área retangular no mapa para remover pontos GPS e pontos de interesse."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Website",
         "home": "Início",
         "app": "Aplicativo",
-        "contact": "Contato",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Email",
-        "contribute": "Contribuir",
-        "supported_by": "apoiado por",
         "features": "Features",
         "route_planning": "Planejamento de rota",
         "route_planning_description": "Uma interface intuitiva para criar itinerários adaptados a cada esporte, com base em dados do OpenStreetMap.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Melhore a tradução no Crowdin",
@@ -520,12 +500,6 @@
             "search": "Pesquisar",
             "clear": "Limpar",
             "cancel": "Cancelar",
-            "recent": "Pesquisas recentes",
-            "no_recent": "Nenhuma busca recente",
-            "save": "Salvar esta busca",
-            "remove": "Remover busca do histórico de pesquisa",
-            "favorites": "Favoritos",
-            "remove_favorite": "Remover esta busca dos favoritos",
             "to_select": "para selecionar",
             "to_navigate": "para navegar",
             "to_close": "para fechar",

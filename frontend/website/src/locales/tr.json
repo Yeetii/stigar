@@ -200,7 +200,6 @@
             "tooltip": "Kes ya da ayır",
             "crop": "Kes",
             "split_as": "İzi böl",
-            "help_invalid_selection": "Kesmek veya bölmek için iz seç.",
             "help": "Kaydırma çubuğunu kullunarak izi kırp, ya da bölma işaretcilerinden birine veya izin kendisine tıklayarak böl."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Bir tarih seç",
             "artificial": "Gerçekçi zaman verisi oluştur",
             "update": "Zaman verisini güncelle",
-            "help": "Yeni zaman verisi ayarlamak için formu kullan.",
-            "help_invalid_selection": "Zaman verisini yönetmek için tek bir iz seçin."
+            "help": "Yeni zaman verisi ayarlamak için formu kullan."
         },
         "merge": {
             "merge_traces": "İzleri bağla",
@@ -221,21 +219,15 @@
             "remove_gaps": "İzler arasındaki zaman boşlukları kaldır",
             "tooltip": "Öğeleri bir araya topla",
             "help_merge_traces": "İzleri bağlamak tek ve devamlı bir iz oluşturacak.",
-            "help_cannot_merge_traces": "Seçiminiz birleştirmek için bir kaç iz içermelidir.",
-            "help_merge_contents": "Seçilen öğelerin içeriklerini birleştirmek ilk öğenin içindeki bütün içeriği gruplar.",
-            "help_cannot_merge_contents": "İçeriğinin birleştirilebilmesi için seçiminiz bir kaç öğe içermelidir.",
-            "selection_tip": "İpucu: seçime öğe eklemek için {KEYBOARD_SHORTCUT} kısayolunu kullun."
+            "help_merge_contents": "Seçilen öğelerin içeriklerini birleştirmek ilk öğenin içindeki bütün içeriği gruplar."
         },
         "extract": {
             "tooltip": "İçeriği ayrı öğelere çıkar",
-            "button": "Çıkart",
-            "help": "Seçili öğelerin içeriğinin çıkarılması, her bir içerik için ayrı bir öğe oluşturacaktır.",
-            "help_invalid_selection": "Ayrıştırmak için seçiminiz birden fazla iz içeren öğeleden oluşmalıdır."
+            "button": "Çıkart"
         },
         "elevation": {
             "button": "Yükselti verisi talep et",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Yükselti verisi talep etmek için bir dosya öğesi seçin."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "İlgi noktaları oluştur ve düzenle",
@@ -245,16 +237,14 @@
             "latitude": "Enlem",
             "create": "İlgi noktası oluştur ve düzenle",
             "add": "Dosyaya ilgi noktası ekle",
-            "help": "Yeni bir ilgi noktası oluşturmak için formu doldurun veya düzenlemek için mevcut bir tanesine tıklayın. Koordinatları doldurmak için haritaya tıklayın veya ilgi noktalarını taşımak için sürükleyin.",
-            "help_no_selection": "İlgi noktaları oluşturmak veya düzenlemek için bir dosya seçin."
+            "help": "Yeni bir ilgi noktası oluşturmak için formu doldurun veya düzenlemek için mevcut bir tanesine tıklayın. Koordinatları doldurmak için haritaya tıklayın veya ilgi noktalarını taşımak için sürükleyin."
         },
         "reduce": {
             "tooltip": "GPS noktası sayısını azaltın",
             "tolerance": "Hata payı",
             "number_of_points": "GPS noktası sayısı",
             "button": "Küçült",
-            "help": "Tutulacak GPS noktası sayısını seçmek için kaydırma çubuğunu kullanın.",
-            "help_no_selection": "GPS noktası sayısını azaltmak için bir iz seçin."
+            "help": "Tutulacak GPS noktası sayısını seçmek için kaydırma çubuğunu kullanın."
         },
         "clean": {
             "tooltip": "Dikdörtgen seçim ile GPS noktaları ve ilgi noktalarını temizleyin",
@@ -263,8 +253,7 @@
             "delete_inside": "Seçimin içindekileri sil",
             "delete_outside": "Seçimin dışındakileri sil",
             "button": "Sil",
-            "help": "GPS noktalarını ve ilgi noktalarını kaldırmak için haritada dikdörtgen bir alan seçin.",
-            "help_no_selection": "GPS noktalarını ve ilgi noktalarını temilemet için bir yol seçin."
+            "help": "GPS noktalarını ve ilgi noktalarını kaldırmak için haritada dikdörtgen bir alan seçin."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Web sitesi",
         "home": "Ana Sayfa",
         "app": "Uygulama",
-        "contact": "İletişim",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "E-Posta",
-        "contribute": "Bağış Yap",
-        "supported_by": "sponsor",
         "features": "Features",
         "route_planning": "Rota Planlama",
         "route_planning_description": "OpenStreetMap verilerini kullanarak, her spora özel rotalar oluşturabileceğiniz, kullanımı kolay bir arayüz.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Çevirimleri Crowdin ile iyileştir",
@@ -520,12 +500,6 @@
             "search": "Ara",
             "clear": "Temizle",
             "cancel": "İptal Et",
-            "recent": "Son aramalar",
-            "no_recent": "Geçmiş arama yok",
-            "save": "Aramayı kaydet",
-            "remove": "Bu aramayı geçmişten kaldır",
-            "favorites": "Favoriler",
-            "remove_favorite": "Bu aramayı favorilerden kaldır",
             "to_select": "seç",
             "to_navigate": "hareket et",
             "to_close": "kapat",

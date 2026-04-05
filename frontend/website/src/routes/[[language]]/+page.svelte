@@ -72,7 +72,7 @@
             >
                 <enhanced:img
                     src="/src/lib/assets/img/docs/getting-started/interface.webp"
-                    alt="The Adventure Hunters interface."
+                    alt="The Trailscope interface."
                     class="rounded-xl shadow-2xl"
                 /></a
             >

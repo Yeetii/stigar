@@ -200,7 +200,6 @@
             "tooltip": "Przytnij lub podziel",
             "crop": "Przytnij",
             "split_as": "Podziel ślad na",
-            "help_invalid_selection": "Wybierz ślad do przycinania lub rozdzielenia.",
             "help": "Użyj suwaka, aby skrócić ślad lub podzielić go klikając na jeden ze znaczników lub na sam ślad."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Wybierz datę",
             "artificial": "Utwórz realistyczne dane czasu",
             "update": "Aktualizuj dane czasu",
-            "help": "Użyj formularza, aby ustawić nowe dane czasu.",
-            "help_invalid_selection": "Wybierz pojedynczy ślad do zarządzania danymi czasowymi."
+            "help": "Użyj formularza, aby ustawić nowe dane czasu."
         },
         "merge": {
             "merge_traces": "Połącz ślady",
@@ -221,21 +219,15 @@
             "remove_gaps": "Usuń przerwy czasowe między śladami",
             "tooltip": "Scal elementy razem",
             "help_merge_traces": "Połączenie zaznaczonych śladów stworzy pojedynczy ciągły ślad.",
-            "help_cannot_merge_traces": "Wybór musi zawierać kilka śladów, aby je połączyć.",
-            "help_merge_contents": "Scalanie zawartości zaznaczonych elementów zgrupuje całą zawartość wewnątrz pierwszego elementu.",
-            "help_cannot_merge_contents": "Twój wybór musi zawierać kilka elementów, aby scalić ich zawartość.",
-            "selection_tip": "Wskazówka: użyj {KEYBOARD_SHORTCUT} aby dodać elementy do wyboru."
+            "help_merge_contents": "Scalanie zawartości zaznaczonych elementów zgrupuje całą zawartość wewnątrz pierwszego elementu."
         },
         "extract": {
             "tooltip": "Wyodrębnij zawartość do rozdzielenia elementów",
-            "button": "Wyodrębnij",
-            "help": "Wyodrębnienie zawartości zaznaczonych elementów utworzy oddzielny element dla każdej z nich.",
-            "help_invalid_selection": "Twój wybór musi zawierać elementy z kilkoma śladami, aby je rozpakować."
+            "button": "Wyodrębnij"
         },
         "elevation": {
             "button": "Dodaj dane o wysokości terenu",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Wybierz plik do wczytania danych o wysokości w terenie."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Twórz i edytuj punkty zainteresowania",
@@ -245,16 +237,14 @@
             "latitude": "Szerokość",
             "create": "Utwórz punkt zainteresowania",
             "add": "Dodaj punkt zainteresowania do pliku",
-            "help": "Wypełnij formularz, aby utworzyć nowy punkt zainteresowania, lub kliknij istniejący, aby go edytować. Kliknij mapę, aby wypełnić współrzędne, lub przeciągnij interesujące punkty, aby je przenieść.",
-            "help_no_selection": "Wybierz plik, aby utworzyć lub edytować punkty zainteresowania."
+            "help": "Wypełnij formularz, aby utworzyć nowy punkt zainteresowania, lub kliknij istniejący, aby go edytować. Kliknij mapę, aby wypełnić współrzędne, lub przeciągnij interesujące punkty, aby je przenieść."
         },
         "reduce": {
             "tooltip": "Zredukuj liczbę punktów GPS",
             "tolerance": "Dokładność",
             "number_of_points": "Liczba punktów GPS",
             "button": "Zmniejsz",
-            "help": "Użyj suwaka, aby wybrać liczbę punktów GPS do zachowania.",
-            "help_no_selection": "Wybierz ślad, aby zmniejszyć liczbę punktów GPS."
+            "help": "Użyj suwaka, aby wybrać liczbę punktów GPS do zachowania."
         },
         "clean": {
             "tooltip": "Wyczyść punkty GPS i punkty zainteresowania za pomocą zaznaczenia prostokątnego",
@@ -263,8 +253,7 @@
             "delete_inside": "Usuń wewnątrz zaznaczenia",
             "delete_outside": "Usuń na zewnątrz zaznaczenia",
             "button": "Usuń",
-            "help": "Zaznacz prostokątnie obszar na mapie, z którego chcesz usunąć punkty GPS.",
-            "help_no_selection": "Wybierz ślad, z którego chcesz usunąć punkty GPS."
+            "help": "Zaznacz prostokątnie obszar na mapie, z którego chcesz usunąć punkty GPS."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Strona",
         "home": "Start",
         "app": "Aplikacja",
-        "contact": "Kontakt",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Email",
-        "contribute": "Wesprzyj",
-        "supported_by": "wspierane przez",
         "features": "Features",
         "route_planning": "Planowanie trasy",
         "route_planning_description": "Intuicyjny interfejs do tworzenia tras dostosowanych do każdego sportu, na bazie danych OpenStreetMap.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Ulepsz tłumaczenie na Crowdin",
@@ -520,12 +500,6 @@
             "search": "Szukaj",
             "clear": "Wyczyść",
             "cancel": "Anuluj",
-            "recent": "Ostatnie wyszukiwania",
-            "no_recent": "Brak ostatnich wyszukiwań",
-            "save": "Zapisz w historii wyszukiwań",
-            "remove": "Usuń to z historii wyszukiwań",
-            "favorites": "Ulubione",
-            "remove_favorite": "Usuń to wyszukiwanie z ulubionych",
             "to_select": "",
             "to_navigate": "aby nawigować",
             "to_close": "aby zamknąć",

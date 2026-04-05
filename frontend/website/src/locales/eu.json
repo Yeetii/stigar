@@ -200,7 +200,6 @@
             "tooltip": "Moztu edo banatu",
             "crop": "Moztu",
             "split_as": "Zatitu traza",
-            "help_invalid_selection": "Aukeratu moztu edo zatitu beharreko traza.",
             "help": "Erabili sliderra traza mozteko edo banatu markagailuetako baten edo trazan bertan klik eginez."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Aukeratu data bat",
             "artificial": "Sortu benetakoa dirudien denbora-datua",
             "update": "Eguneratu denbora-datuak",
-            "help": "Erabili formularioa denbora-datu berriak ezartzeko.",
-            "help_invalid_selection": "Aukeratu traza bakarra bere denbora-datuak kudeatzeko."
+            "help": "Erabili formularioa denbora-datu berriak ezartzeko."
         },
         "merge": {
             "merge_traces": "Konektatu trazak",
@@ -221,21 +219,15 @@
             "remove_gaps": "Kendu trazen arteko denbora saltoak",
             "tooltip": "Batu elementuak",
             "help_merge_traces": "Aukeratutako trazak konektatzeak traza bakarra sortuko du.",
-            "help_cannot_merge_traces": "Zure aukeraketan traza bat baino gehiago egon behar da konekatu ahal izateko.",
-            "help_merge_contents": "Aukeratutako elementuen edukia batzeak, eduki guztiak lehenengo elementuak batuko ditu.",
-            "help_cannot_merge_contents": "Zure aukeraketak beren edukiak batzeko elementuak behar ditu.",
-            "selection_tip": "Laguntza: erabili {KEYBOARD_SHORTCUT} aukeraketara elementuak gehitzeko."
+            "help_merge_contents": "Aukeratutako elementuen edukia batzeak, eduki guztiak lehenengo elementuak batuko ditu."
         },
         "extract": {
             "tooltip": "Erauzi edukiak banatutako elementuetara",
-            "button": "Erauzi",
-            "help": "Aukeratutako elementuen edukia erauztean bere edukiarentzat elementu berriak sortuko ditu.",
-            "help_invalid_selection": "Zure aukeraketak traza bat baino gehiago izan behar du erauzi ahal izateko."
+            "button": "Erauzi"
         },
         "elevation": {
             "button": "Eskatu altueraren datuak",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Aukeratu fitxategi bat altuera datuak eskatzeko."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Sortu eta editatu interes-puntuak",
@@ -245,16 +237,14 @@
             "latitude": "Latitudea",
             "create": "Sortu interes-puntua",
             "add": "Gehitu interes-puntua fitxategiari",
-            "help": "Klik egin mapan eta bete formularioa interesgunea gehitzeko edo egin klik interesgunean hura editatzeko. Interesgunea arrastatu tokiz aldatzeko.",
-            "help_no_selection": "Aukeratu fitxategia interes-puntuak sortu edo editatzeko."
+            "help": "Klik egin mapan eta bete formularioa interesgunea gehitzeko edo egin klik interesgunean hura editatzeko. Interesgunea arrastatu tokiz aldatzeko."
         },
         "reduce": {
             "tooltip": "Gutxitu GPS puntu kopurua",
             "tolerance": "Tolerantzia",
             "number_of_points": "GPS puntu kopurua",
             "button": "Txikitu",
-            "help": "Erabili sliderra mantendu beharreko GPS puntu kopurua aukeratzeko.",
-            "help_no_selection": "Aukeratu traza bat bere GPS puntu kopurua murrizteko."
+            "help": "Erabili sliderra mantendu beharreko GPS puntu kopurua aukeratzeko."
         },
         "clean": {
             "tooltip": "Garbitu GPS puntuak eta interes-puntuak aukeratutako laukiaren barruan",
@@ -263,8 +253,7 @@
             "delete_inside": "Ezabatu barneko aukeraketa",
             "delete_outside": "Ezabatu kanpoko aukeraketa",
             "button": "Ezabatu",
-            "help": "Aukeratu laukia mapan bertako GPS puntuak eta interes-puntuak ezabatzeko.",
-            "help_no_selection": "Aukeratu traza bat bere GPS puntuak eta interes-puntuak ezabatzeko."
+            "help": "Aukeratu laukia mapan bertako GPS puntuak eta interes-puntuak ezabatzeko."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Webgunea",
         "home": "Etxea",
         "app": "App",
-        "contact": "Kontaktua",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Eposta",
-        "contribute": "Lagundu",
-        "supported_by": "hauek lagunduta",
         "features": "Features",
         "route_planning": "Bideak planifikatzea",
         "route_planning_description": "OpenStreetMapen datuetan oinarritutako interfaze erabilterraza kirol bakoitzerako ibilbideak sortzeko.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Lagundu itzulpenarekin Crowdinen",
@@ -520,12 +500,6 @@
             "search": "Bilatu",
             "clear": "Garbitu",
             "cancel": "Utzi",
-            "recent": "Azken bilaketak",
-            "no_recent": "Ez dago azken bilaketarik",
-            "save": "Gorde bilaketa hau",
-            "remove": "Ezabatu bilaketa hau historiatik",
-            "favorites": "Gogokoak",
-            "remove_favorite": "Ezabatu bilaketa hau gogokoetatik",
             "to_select": "aukeratzeko",
             "to_navigate": "nabigatzeko",
             "to_close": "ixteko",

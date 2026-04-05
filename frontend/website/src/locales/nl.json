@@ -200,7 +200,6 @@
             "tooltip": "Bijsnijden of splitsen",
             "crop": "Bijsnijden",
             "split_as": "Splits het spoor in",
-            "help_invalid_selection": "Selecteer een spoor om bij te knippen of te splitsen.",
             "help": "Gebruik de schuifregelaar om de route te snijden of te splitsen door op een van de splitsingsmarkeringen te klikken of op de route zelf."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Kies een datum",
             "artificial": "Maak realistische tijddata",
             "update": "Tijddata bijwerken",
-            "help": "Gebruik het formulier om nieuwe tijddata in te stellen.",
-            "help_invalid_selection": "Selecteer één spoor om de tijddata te beheren."
+            "help": "Gebruik het formulier om nieuwe tijddata in te stellen."
         },
         "merge": {
             "merge_traces": "Verbind de routes",
@@ -221,21 +219,15 @@
             "remove_gaps": "Verwijder tijdsprongen tussen sporen",
             "tooltip": "Items samenvoegen",
             "help_merge_traces": "Het verbinden van de geselecteerde sporen creëert één continu spoor.",
-            "help_cannot_merge_traces": "Je selectie moet meerdere sporen bevatten om ze te verbinden.",
-            "help_merge_contents": "Het samenvoegen van de inhoud van de geselecteerde items zal alle inhoud binnen het eerste item groeperen.",
-            "help_cannot_merge_contents": "Je selectie moet meerdere items bevatten om hun inhoud samen te voegen.",
-            "selection_tip": "Tip: gebruik {KEYBOARD_SHORTCUT} om items toe te voegen aan de selectie."
+            "help_merge_contents": "Het samenvoegen van de inhoud van de geselecteerde items zal alle inhoud binnen het eerste item groeperen."
         },
         "extract": {
             "tooltip": "Splits inhoud naar afzonderlijke items",
-            "button": "Uitpakken",
-            "help": "Het uitpakken van de inhoud van de geselecteerde items maakt een apart item voor elk van de inhoud.",
-            "help_invalid_selection": "Je selectie moet items met meerdere sporen bevatten om ze uit te pakken."
+            "button": "Uitpakken"
         },
         "elevation": {
             "button": "Hoogtegegevens opvragen",
-            "help": "Het opvragen van hoogtegegevens verwijdert de bestaande hoogtegegevens, indien aanwezig, en vervangt deze door gegevens van MapTiler.",
-            "help_no_selection": "Selecteer een bestand om hoogte gegevens op te vragen."
+            "help": "Het opvragen van hoogtegegevens verwijdert de bestaande hoogtegegevens, indien aanwezig, en vervangt deze door gegevens van MapTiler."
         },
         "waypoint": {
             "tooltip": "Maken en bewerken van bezienswaardigheden",
@@ -245,16 +237,14 @@
             "latitude": "Breedtegraad",
             "create": "Maak bezienswaardigheid",
             "add": "Bezienswaardigheid toevoegen aan bestand",
-            "help": "Invullen om een nieuwe bezienswaardigheid te maken, of klik op een bestaande om te bewerken. Klik op de kaart om de coördinaten te vullen, of sleep de bezienswaardigheid om ze te verplaatsen.",
-            "help_no_selection": "Selecteer een bestand om bezienswaardigheden te maken of te bewerken."
+            "help": "Invullen om een nieuwe bezienswaardigheid te maken, of klik op een bestaande om te bewerken. Klik op de kaart om de coördinaten te vullen, of sleep de bezienswaardigheid om ze te verplaatsen."
         },
         "reduce": {
             "tooltip": "Verminder het aantal GPS-punten",
             "tolerance": "Tolerantie",
             "number_of_points": "Aantal gps-punten",
             "button": "Minimaliseren",
-            "help": "Gebruik de schuifregelaar om het aantal te behouden GPS-punten te kiezen.",
-            "help_no_selection": "Selecteer een spoor om het aantal GPS-punten te verminderen."
+            "help": "Gebruik de schuifregelaar om het aantal te behouden GPS-punten te kiezen."
         },
         "clean": {
             "tooltip": "Verwijder GPS-punten en aandachtspunten punten op met een selectie ( rechthoek )",
@@ -263,8 +253,7 @@
             "delete_inside": "Binnen selectie verwijderen",
             "delete_outside": "Verwijderen buiten selectie",
             "button": "Verwijder",
-            "help": "Selecteer een rechthoekig gebied op de kaart om GPS-punten en aandachtspunten te verwijderen.",
-            "help_no_selection": "Selecteer een route om GPS-punten en aandachtspunten op te ruimen."
+            "help": "Selecteer een rechthoekig gebied op de kaart om GPS-punten en aandachtspunten te verwijderen."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Website",
         "home": "Beginscherm",
         "app": "App",
-        "contact": "Contact",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "E-mail",
-        "contribute": "Draag bij",
-        "supported_by": "ondersteund door",
         "features": "Functies",
         "route_planning": "Routeplannersoftware",
         "route_planning_description": "Een intuïtieve interface voor het maken van routes, aangepast aan elke sport, gebaseerd op OpenStreetMap gegevens.",
@@ -509,8 +490,7 @@
         "privacy_description": "Uw GPX-bestanden verlaten nooit uw browser. Geen tracking, geen analyse.",
         "community": "Mogelijk gemaakt door de community",
         "community_description": "gpx.studio heeft een verbazingwekkende gemeenschap die zijn kosten al jaren dekt door donaties bij het vormgeven van het project door suggesties, foutrapporten en vertalingen in vele talen.",
-        "support_button": "Ondersteun gpx.studio op Open Collective",
-        "translate_button": "Help de website te vertalen op Crowdin"
+        "support_button": "Ondersteun gpx.studio op Open Collective"
     },
     "docs": {
         "translate": "Verbeter de vertaling op Crowdin",
@@ -520,12 +500,6 @@
             "search": "Zoeken",
             "clear": "Wissen",
             "cancel": "Annuleren",
-            "recent": "Recente zoekopdrachten",
-            "no_recent": "Geen recente zoekopdrachten",
-            "save": "Bewaar deze zoekopdracht",
-            "remove": "Verwijder deze zoekopdracht uit de geschiedenis",
-            "favorites": "Favorieten",
-            "remove_favorite": "Verwijder deze zoekopdracht uit favorieten",
             "to_select": "om te selecteren",
             "to_navigate": "om te navigeren",
             "to_close": "om te sluiten",

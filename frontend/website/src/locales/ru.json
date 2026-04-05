@@ -200,7 +200,6 @@
             "tooltip": "Обрезать или разделить",
             "crop": "Обрезать",
             "split_as": "Разделить трек на",
-            "help_invalid_selection": "Выберите трек, чтобы обрезать или разделить.",
             "help": "Используйте ползунок, чтобы обрезать трек, или разделите его, кликнув на один из маркеров разделения или на сам трек."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Выберите дату",
             "artificial": "Создать реалистичные данные времени",
             "update": "Обновить данные времени",
-            "help": "Используйте форму для установки новых временных данных.",
-            "help_invalid_selection": "Выберите один трек для управления данными времени."
+            "help": "Используйте форму для установки новых временных данных."
         },
         "merge": {
             "merge_traces": "Соединить треки",
@@ -221,21 +219,15 @@
             "remove_gaps": "Удалить промежутки времени между треками",
             "tooltip": "Объединить элементы вместе",
             "help_merge_traces": "Соединение выбранных треков создаст единый непрерывный трек.",
-            "help_cannot_merge_traces": "Ваша выборка должна содержать несколько треков для их подключения.",
-            "help_merge_contents": "Объединение содержимого выбранных элементов сгруппирует все внутри первого элемента.",
-            "help_cannot_merge_contents": "Ваш выбор должен содержать несколько элементов, чтобы объединить их содержимое.",
-            "selection_tip": "Совет: используйте {KEYBOARD_SHORTCUT}, чтобы добавить элементы в выделение."
+            "help_merge_contents": "Объединение содержимого выбранных элементов сгруппирует все внутри первого элемента."
         },
         "extract": {
             "tooltip": "Извлечь содержимое для разделения элементов",
-            "button": "Извлечь",
-            "help": "Извлечение содержимого выбранных элементов создаст отдельный элемент для каждого из них.",
-            "help_invalid_selection": "Ваша выборка должна содержать элементы с несколькими треками для их извлечения."
+            "button": "Извлечь"
         },
         "elevation": {
             "button": "Запросить данные о высоте",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Выберите файл для запроса данных о высоте."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Создание и редактирование точек интереса",
@@ -245,16 +237,14 @@
             "latitude": "Широта",
             "create": "Создать точку интереса",
             "add": "Добавить точку интереса в файл",
-            "help": "Заполните форму, чтобы создать новую точку интереса, или щелкните на существующую, чтобы отредактировать её. Нажмите на карту, чтобы заполнить координаты, или перетащите точки интереса, чтобы переместить их.",
-            "help_no_selection": "Выберите файл, чтобы создать или изменить точки интереса."
+            "help": "Заполните форму, чтобы создать новую точку интереса, или щелкните на существующую, чтобы отредактировать её. Нажмите на карту, чтобы заполнить координаты, или перетащите точки интереса, чтобы переместить их."
         },
         "reduce": {
             "tooltip": "Уменьшить количество точек GPS",
             "tolerance": "Допустимое отклонение",
             "number_of_points": "Количество точек GPS",
             "button": "Уменьшить",
-            "help": "Используйте ползунок, чтобы выбрать количество точек GPS для хранения.",
-            "help_no_selection": "Выберите трек, чтобы уменьшить количество точек GPS в нём."
+            "help": "Используйте ползунок, чтобы выбрать количество точек GPS для хранения."
         },
         "clean": {
             "tooltip": "Очистить точки GPS и точки интереса с помощью выделения прямоугольником",
@@ -263,8 +253,7 @@
             "delete_inside": "Удалить внутри выделения",
             "delete_outside": "Удалить снаружи выделения",
             "button": "Удалить",
-            "help": "Выберите область прямоугольника на карте, чтобы удалить точки GPS и точки интереса.",
-            "help_no_selection": "Выберите трек, чтобы очистить точки GPS и точки интереса."
+            "help": "Выберите область прямоугольника на карте, чтобы удалить точки GPS и точки интереса."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Вебсайт",
         "home": "Домашняя страница",
         "app": "Приложение",
-        "contact": "Контакт",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Электронная почта",
-        "contribute": "Внести вклад",
-        "supported_by": "при поддержке",
         "features": "Features",
         "route_planning": "Планирование маршрута",
         "route_planning_description": "Интуитивно понятный интерфейс для создания маршрутов, адаптированных к каждому виду спорта, на основе данных OpenStreetMap.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Улучшить перевод на Crowdin",
@@ -520,12 +500,6 @@
             "search": "Поиск",
             "clear": "Очистить",
             "cancel": "Отмена",
-            "recent": "Недавно искали",
-            "no_recent": "Нет недавних поисковых запросов",
-            "save": "Сохранить этот поиск",
-            "remove": "Удалить этот поисковый запрос из истории",
-            "favorites": "Избранное",
-            "remove_favorite": "Удалить этот поиск из избранного",
             "to_select": "выбрать",
             "to_navigate": "для навигации",
             "to_close": "чтобы закрыть",

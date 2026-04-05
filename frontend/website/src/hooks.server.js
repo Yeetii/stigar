@@ -17,24 +17,24 @@ export async function handle({ event, resolve }) {
     const htmlTag = `<html lang="${language}" translate="no">`;
 
     let headTag = `<head>
-    <title>Adventure Hunters — ${title}</title>
+    <title>Trailscope — ${title}</title>
     <script type="application/ld+json">
     {
         "@context": "https://schema.org",
         "@type": "WebSite",
-        "name": "Adventure Hunters",
+        "name": "Trailscope",
         "url": "${origin}"
     }
     </script>
     <meta name="description" content="${description}" />
-    <meta property="og:title" content="Adventure Hunters — ${title}" />
+    <meta property="og:title" content="Trailscope — ${title}" />
     <meta property="og:description" content="${description}" />
-    <meta name="twitter:title" content="Adventure Hunters — ${title}" />
+    <meta name="twitter:title" content="Trailscope — ${title}" />
     <meta name="twitter:description" content="${description}" />
     <meta property="og:image" content="${origin}${base}/og_logo.png" />
     <meta property="og:url" content="${origin}/" />
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Adventure Hunters" />
+    <meta property="og:site_name" content="Trailscope" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="${origin}${base}/og_logo.png" />
     <meta name="twitter:url" content="${origin}/" />

@@ -200,7 +200,6 @@
             "tooltip": "Retallar o dividir",
             "crop": "Retallar",
             "split_as": "Dividir la traça en",
-            "help_invalid_selection": "Seleccioneu una traça per retallar o dividir.",
             "help": "Utilitzeu el control lliscant per retallar la traça, o talleu-la clicant en un dels marcadors de tall o a la mateixa traça."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Triar una data",
             "artificial": "Crear dades de temps realistes",
             "update": "Actualitzar dades de temps",
-            "help": "Utilitzar el formulari per establir noves dates de temps.",
-            "help_invalid_selection": "Triar una sola traçada per gestionar-ne les dades de temps."
+            "help": "Utilitzar el formulari per establir noves dates de temps."
         },
         "merge": {
             "merge_traces": "Connectar les traçades",
@@ -221,21 +219,15 @@
             "remove_gaps": "Elimineu els buits de temps entre les traces",
             "tooltip": "Unir els elements",
             "help_merge_traces": "Unir les traçades crearà una única traçada contínua.",
-            "help_cannot_merge_traces": "Has de sel·leccionar diverses traçades per tal d'unir-les.",
-            "help_merge_contents": "Fusionant els continguts dels elements seleccionats agruparà tots els continguts en el primer element.",
-            "help_cannot_merge_contents": "La vostra selecció ha de contenir diversos elements per poder fusionar els seus continguts.",
-            "selection_tip": "Consell: useu {KEYBOARD_SHORTCUT} per afegir elements a la selecció."
+            "help_merge_contents": "Fusionant els continguts dels elements seleccionats agruparà tots els continguts en el primer element."
         },
         "extract": {
             "tooltip": "Extreu continguts a elements separats",
-            "button": "Extreu",
-            "help": "Extreure el contingut dels elements seleccionats crearà un element separat per cada contingut.",
-            "help_invalid_selection": "La vostra selecció ha de contenir elements amb múltiples traces per extreure-les."
+            "button": "Extreu"
         },
         "elevation": {
             "button": "Sol·licita dades d'altimetria",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Seleccioneu un fitxer per sol·licitar dades d'altimetria."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Crea i edita punts d'interès",
@@ -245,16 +237,14 @@
             "latitude": "Latitud",
             "create": "Crea un punt d'interès",
             "add": "Afegeix un punt d'interès a un fitxer",
-            "help": "Ompliu el formulari per crear un nou punt d'interès o cliqueu en un existent per editar-lo. Cliqueu al mapa per omplir les coordenades o arrossegueu els punts d'interès per moure'ls.",
-            "help_no_selection": "Selecciona un fitxer per crear o editar punts d'interès."
+            "help": "Ompliu el formulari per crear un nou punt d'interès o cliqueu en un existent per editar-lo. Cliqueu al mapa per omplir les coordenades o arrossegueu els punts d'interès per moure'ls."
         },
         "reduce": {
             "tooltip": "Redueix el nombre de punts GPS",
             "tolerance": "Tolerància",
             "number_of_points": "Nombre de punts GPS",
             "button": "Minimitza",
-            "help": "Useu el lliscador per escollir el nombre de punts GPS que cal mantenir.",
-            "help_no_selection": "Seleccioneu una traça per reduir el nombre de punts GPS."
+            "help": "Useu el lliscador per escollir el nombre de punts GPS que cal mantenir."
         },
         "clean": {
             "tooltip": "Neteja els punts GPS i els punts d'interès amb una selecció rectangular",
@@ -263,8 +253,7 @@
             "delete_inside": "Elimina dins la selecció",
             "delete_outside": "Elimina fora de la selecció",
             "button": "Elimina el track",
-            "help": "Seleccioneu una àrea rectangular al mapa per eliminar els punts GPS i els punts d'interès.",
-            "help_no_selection": "Seleccioneu una traça per netejar els punts GPS i els punts d'interès."
+            "help": "Seleccioneu una àrea rectangular al mapa per eliminar els punts GPS i els punts d'interès."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Lloc web",
         "home": "Inici",
         "app": "App",
-        "contact": "Contacte",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Correu electrònic",
-        "contribute": "Contribuir-hi",
-        "supported_by": "amb la col·laboració de",
         "features": "Features",
         "route_planning": "Planificació de rutes",
         "route_planning_description": "Una interfície intuïtiva per crear itineraris a mida per cada esport basat en les dades d'OpenStreetMap.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Milloreu la traducció a Crowdin",
@@ -520,12 +500,6 @@
             "search": "Cerca",
             "clear": "Neteja",
             "cancel": "Cancel·lar",
-            "recent": "Cerques recents",
-            "no_recent": "No hi ha cerques recents",
-            "save": "Desa aquesta cerca",
-            "remove": "Elimina aquesta cerca de l'historial",
-            "favorites": "Preferits",
-            "remove_favorite": "Elimina aquesta cerca dels preferits",
             "to_select": "per seleccionar",
             "to_navigate": "per navegar",
             "to_close": "per tancar",

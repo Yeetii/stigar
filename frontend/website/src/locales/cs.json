@@ -200,7 +200,6 @@
             "tooltip": "Oříznout nebo rozdělit",
             "crop": "Oříznout",
             "split_as": "Rozdělit trasu na",
-            "help_invalid_selection": "Vyberte trasu k oříznutí nebo rozdělení.",
             "help": "Použijte posuvník k oříznutí trasy nebo ji rozdělte kliknutím na jednu z rozdělovacích značek nebo na trasu samotnou."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Zvolte datum",
             "artificial": "Vytvořit realistické časové údaje",
             "update": "Aktualizovat časové údaje",
-            "help": "Pomocí formuláře nastavte nové časové údaje.",
-            "help_invalid_selection": "Vyberte jednu stopu pro správu časových údajů."
+            "help": "Pomocí formuláře nastavte nové časové údaje."
         },
         "merge": {
             "merge_traces": "Spojit stopy",
@@ -221,21 +219,15 @@
             "remove_gaps": "Odstranit časové mezery mezi stopami",
             "tooltip": "Sloučit prvky",
             "help_merge_traces": "Spojení vybraných stop vytvoří jednu spojitou stopu.",
-            "help_cannot_merge_traces": "Váš výběr musí obsahovat několik stop, aby se spojily.",
-            "help_merge_contents": "Sloučení obsahu vybraných prvků seskupí veškerý obsah do prvního z prvků.",
-            "help_cannot_merge_contents": "Váš výběr musí obsahovat několik prvků, aby se jejich obsah sloučil.",
-            "selection_tip": "Tip: pro přidání prvků do výběru použijte {KEYBOARD_SHORTCUT}."
+            "help_merge_contents": "Sloučení obsahu vybraných prvků seskupí veškerý obsah do prvního z prvků."
         },
         "extract": {
             "tooltip": "Extrahovat obsah do oddělených prvků",
-            "button": "Extrahovat",
-            "help": "Extrahování obsahu vybraných prvků vytvoří samostatný prvek pro každou část jejich obsahu.",
-            "help_invalid_selection": "Váš výběr musí obsahovat prvky s více stopami, abyste je mohli extrahovat."
+            "button": "Extrahovat"
         },
         "elevation": {
             "button": "Vyžádat si výškové údaje",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Vyberte položku souboru pro vyžádání výškových dat."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Vytvořit a upravit body zájmu",
@@ -245,16 +237,14 @@
             "latitude": "Zeměpisná šířka",
             "create": "Vytvořit bod zájmu",
             "add": "Přidat bod zájmu do souboru",
-            "help": "Vyplňte formulář pro vytvoření nového bodu zájmu nebo klikněte na existující bod zájmu pro jeho úpravu. Pro vyplnění souřadnic klikněte na mapu nebo přetáhněte bod zájmu pro jeho změnu.",
-            "help_no_selection": "Vyberte soubor pro vytvoření nebo úpravu bodů zájmu."
+            "help": "Vyplňte formulář pro vytvoření nového bodu zájmu nebo klikněte na existující bod zájmu pro jeho úpravu. Pro vyplnění souřadnic klikněte na mapu nebo přetáhněte bod zájmu pro jeho změnu."
         },
         "reduce": {
             "tooltip": "Snížit počet bodů GPS",
             "tolerance": "Tolerance",
             "number_of_points": "Počet bodů GPS",
             "button": "Zjednodušit",
-            "help": "Pomocí posuvníku zvolte počet bodů, které chcete zachovat.",
-            "help_no_selection": "Vyberte trasu pro snížení počtu jejích GPS bodů."
+            "help": "Pomocí posuvníku zvolte počet bodů, které chcete zachovat."
         },
         "clean": {
             "tooltip": "Vyčistit body GPS a body zájmu v obdélníkovém výběru",
@@ -263,8 +253,7 @@
             "delete_inside": "Odstranit uvnitř výběru",
             "delete_outside": "Odstranit mimo výběr",
             "button": "Odstranit",
-            "help": "Vyberte obdélníkovou oblast na mapě pro odstranění bodů GPS a bodů zájmu.",
-            "help_no_selection": "Vyberte trasu pro vyčištění bodů GPS a bodů zájmu."
+            "help": "Vyberte obdélníkovou oblast na mapě pro odstranění bodů GPS a bodů zájmu."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Webová stránka",
         "home": "Domů",
         "app": "Aplikace",
-        "contact": "Kontakt",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "E-mail",
-        "contribute": "Zapojte se",
-        "supported_by": "podporuje",
         "features": "Features",
         "route_planning": "Plánování trasy",
         "route_planning_description": "Intuitivní rozhraní pro vytváření itinerářů přizpůsobených jakémukoli sportu založené na OpenStreetMap datech.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Zlepšete překlad na Crowdin",
@@ -520,12 +500,6 @@
             "search": "Hledat",
             "clear": "Vyčistit",
             "cancel": "Storno",
-            "recent": "Nedávná hledání",
-            "no_recent": "Žádná nedávná vyhledávání",
-            "save": "Uložit toto vyhledávání",
-            "remove": "Odebrat toto vyhledávání z historie",
-            "favorites": "Oblíbené",
-            "remove_favorite": "Odstranit toto hledání z oblíbených",
             "to_select": "vybrat",
             "to_navigate": "procházet",
             "to_close": "zavřít",

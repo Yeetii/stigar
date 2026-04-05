@@ -200,7 +200,6 @@
             "tooltip": "裁剪或拆分",
             "crop": "裁剪",
             "split_as": "将轨迹拆分为",
-            "help_invalid_selection": "须先选择要裁剪或拆分的轨迹。",
             "help": "移动滑块以确认裁剪范围，或点击轨迹上的分割标记以拆分。"
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "选择日期",
             "artificial": "创建实际时间数据",
             "update": "更新时间数据",
-            "help": "使用表单设置新的时间数据。",
-            "help_invalid_selection": "选择一个单一的轨迹来管理其时间数据。"
+            "help": "使用表单设置新的时间数据。"
         },
         "merge": {
             "merge_traces": "合并为一条连续轨迹",
@@ -221,21 +219,15 @@
             "remove_gaps": "删除轨迹间的时间间隔",
             "tooltip": "合并要素",
             "help_merge_traces": "连接所选内容并生成一个连续轨迹。",
-            "help_cannot_merge_traces": "须先选择多个文件以合并，",
-            "help_merge_contents": "合并所选内容并将结果存储于第一个文件。",
-            "help_cannot_merge_contents": "须先选择多个文件以合并，",
-            "selection_tip": "可使用 {KEYBOARD_SHORTCUT} 进行多选。"
+            "help_merge_contents": "合并所选内容并将结果存储于第一个文件。"
         },
         "extract": {
             "tooltip": "提取为多个独立要素",
-            "button": "提取",
-            "help": "该操作将为每个轨迹创建一个单独的文件。",
-            "help_invalid_selection": "须先选择包含多个轨迹的文件以提取。"
+            "button": "提取"
         },
         "elevation": {
             "button": "请求海拔数据",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "选择要请求海拔数据的文件。"
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "创建或编辑兴趣点",
@@ -245,16 +237,14 @@
             "latitude": "纬度",
             "create": "创建兴趣点",
             "add": "将兴趣点添加到文件",
-            "help": "通过表单创建新兴趣点，或点击现有兴趣点以编辑。 点击地图并填充坐标点，或拖动兴趣点以移动坐标。",
-            "help_no_selection": "选择文件以创建或编辑兴趣点。"
+            "help": "通过表单创建新兴趣点，或点击现有兴趣点以编辑。 点击地图并填充坐标点，或拖动兴趣点以移动坐标。"
         },
         "reduce": {
             "tooltip": "精简 GPS 点数量",
             "tolerance": "最大间距",
             "number_of_points": "GPS 点数量",
             "button": "简化",
-            "help": "移动滑块以调整要保留的 GPS 点数量。",
-            "help_no_selection": "选择一个轨迹以减少其 GPS 点的数量。"
+            "help": "移动滑块以调整要保留的 GPS 点数量。"
         },
         "clean": {
             "tooltip": "使用矩形选区清除要素",
@@ -263,8 +253,7 @@
             "delete_inside": "清除选区内部要素",
             "delete_outside": "清除选区外部要素",
             "button": "删除",
-            "help": "在地图上绘制矩形选区以清除",
-            "help_no_selection": "选择一个轨迹以清除其 GPS 点和兴趣点"
+            "help": "在地图上绘制矩形选区以清除"
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "官方网站",
         "home": "首页",
         "app": "应用",
-        "contact": "联系方式",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "电子邮箱",
-        "contribute": "参与贡献",
-        "supported_by": "技术支持",
         "features": "Features",
         "route_planning": "路线规划",
         "route_planning_description": "基于 OpenStreetMap 数据，在直观的界面中为每项运动创建量身定制的行程。",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "在 Open Collective 上支持 gpx.studio",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "在 Open Collective 上支持 gpx.studio"
     },
     "docs": {
         "translate": "在 Crowdin 上改进此翻译",
@@ -520,12 +500,6 @@
             "search": "搜索",
             "clear": "清除",
             "cancel": "取消",
-            "recent": "近期搜索",
-            "no_recent": "没有最近的搜索记录",
-            "save": "保存至搜索历史",
-            "remove": "从搜索历史中移除",
-            "favorites": "收藏夹",
-            "remove_favorite": "取消收藏",
             "to_select": "选择",
             "to_navigate": "切换",
             "to_close": "退出",

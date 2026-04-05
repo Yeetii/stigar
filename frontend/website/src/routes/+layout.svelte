@@ -77,7 +77,7 @@
 
     $effect(() => {
         if (i18n.isLoading) return;
-        let title = `Adventure Hunters — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
+        let title = `Trailscope — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
         document.title = title;
     });
 

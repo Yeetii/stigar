@@ -30,7 +30,7 @@
                     <div>
                         <p class="text-sm font-semibold">Connect Strava for Peaks</p>
                         <p class="text-sm text-muted-foreground">
-                            Sign in to load your summited peaks from the existing Peaks Hunters
+                            Sign in to load your summited peaks from the existing peaks
                             backend.
                         </p>
                     </div>

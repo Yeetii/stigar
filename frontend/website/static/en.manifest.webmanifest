@@ -1,12 +1,12 @@
 {
-  "name": "Adventure Hunters",
-  "short_name": "Adventure Hunters",
-  "description": "Adventure Hunters combines route planning, peak discovery, and powerful GPX editing in a single browser-based map workspace.",
+  "name": "Trailscope",
+  "short_name": "Trailscope",
+  "description": "Trailscope combines route planning, peak discovery, and powerful GPX editing in a single browser-based map workspace.",
   "start_url": "/app",
   "display": "standalone",
   "lang": "en",
   "scope": "/app",
-  "id": "https://adventureplanner.erikmagnusson.com/app",
+  "id": "https://trailscope.magnussn.se/app",
   "icons": [
     {
       "src": "pwa-icon.svg",

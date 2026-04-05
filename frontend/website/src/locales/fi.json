@@ -200,7 +200,6 @@
             "tooltip": "Rajaa tai katkaise",
             "crop": "Rajaa",
             "split_as": "Pilkottujen reittien muoto",
-            "help_invalid_selection": "Valitse rajattava/pilkottava reitti.",
             "help": "Rajaa reittiä säätimellä tai pilko reitti klikkaamalla reittipisteitä tai reittiä."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Valitse päivä",
             "artificial": "Luo todenmukaiset aikaleimat",
             "update": "Päivitä aikaleimat",
-            "help": "Muuta aikaleimoja täyttämällä lomake.",
-            "help_invalid_selection": "Valitse reitti muuttaaksesi sen aikaleimoja."
+            "help": "Muuta aikaleimoja täyttämällä lomake."
         },
         "merge": {
             "merge_traces": "Yhdistä reitit",
@@ -221,21 +219,15 @@
             "remove_gaps": "Remove time gaps between traces",
             "tooltip": "Yhdistä tiedostot",
             "help_merge_traces": "Yhdistäminen luo valituista reiteistä yhden yhtenäisen reitin.",
-            "help_cannot_merge_traces": "Valitse useampia reittejä yhdistääksesi ne.",
-            "help_merge_contents": "Valittujen tiedostojen yhdistäminen kokoaa reitit ensimmäisenä valittuun tiedostoon.",
-            "help_cannot_merge_contents": "Valitse useampi tiedosto yhdistääksesi ne.",
-            "selection_tip": "Tip: use {KEYBOARD_SHORTCUT} to add items to the selection."
+            "help_merge_contents": "Valittujen tiedostojen yhdistäminen kokoaa reitit ensimmäisenä valittuun tiedostoon."
         },
         "extract": {
             "tooltip": "Pura tiedosto osiin",
-            "button": "Pura",
-            "help": "Erota valittujen tiedostojen osat omiksi tiedostoiksi.",
-            "help_invalid_selection": "Valitse tiedosto, joka sisältää useita reittejä."
+            "button": "Pura"
         },
         "elevation": {
             "button": "Hae korkeustiedot",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Valitse tiedosto, jolle haet korkeustietoja."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Lisää ja muokkaa kohdepisteitä",
@@ -245,16 +237,14 @@
             "latitude": "Leveysaste",
             "create": "Lisää kohdepiste",
             "add": "Lisää kohdepiste tiedostoon",
-            "help": "Fill in the form to create a new point of interest, or click on an existing one to edit it. Click on the map to fill the coordinates, or drag points of interest to move them.",
-            "help_no_selection": "Select a file to create or edit points of interest."
+            "help": "Fill in the form to create a new point of interest, or click on an existing one to edit it. Click on the map to fill the coordinates, or drag points of interest to move them."
         },
         "reduce": {
             "tooltip": "Harvenna GPS pisteiden määrää",
             "tolerance": "Poikkeamaraja",
             "number_of_points": "GPS pisteiden määrä",
             "button": "Harvenna",
-            "help": "Aseta reittiviivan yksityiskohtaisuus säätimellä.",
-            "help_no_selection": "Valitse harvennettava reitti."
+            "help": "Aseta reittiviivan yksityiskohtaisuus säätimellä."
         },
         "clean": {
             "tooltip": "Clean GPS points and points of interest with a rectangle selection",
@@ -263,8 +253,7 @@
             "delete_inside": "Poista valitut",
             "delete_outside": "Poista valinnan ulkopuoliset",
             "button": "Poista",
-            "help": "Poista reittipisteitä ja kohdepisteitä suorakulmaiselta alueelta.",
-            "help_no_selection": "Select a trace to clean GPS points and points of interest."
+            "help": "Poista reittipisteitä ja kohdepisteitä suorakulmaiselta alueelta."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Verkkosivusto",
         "home": "Home",
         "app": "App",
-        "contact": "Yhteystiedot",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "Sähköposti",
-        "contribute": "Osallistu",
-        "supported_by": "tukijat:",
         "features": "Features",
         "route_planning": "Reittisuunnittelu",
         "route_planning_description": "Käyttäjäystävällinen, OpenStreetMap-aineistoon pohjautuva reittisuunnittelutyökalu.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Paranna käännöstä Crowdinissa",
@@ -520,12 +500,6 @@
             "search": "Haku",
             "clear": "Tyhjennä",
             "cancel": "Peruuta",
-            "recent": "Viimeisimmät haut",
-            "no_recent": "Ei aiempia hakuja",
-            "save": "Tallenna haku",
-            "remove": "Poista haku historiasta",
-            "favorites": "Suosikit",
-            "remove_favorite": "Poista haku suosikeista",
             "to_select": "to select",
             "to_navigate": "to navigate",
             "to_close": "to close",

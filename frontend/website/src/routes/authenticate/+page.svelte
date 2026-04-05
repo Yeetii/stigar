@@ -47,7 +47,7 @@
         <h1 class="text-xl font-semibold">Connecting Strava</h1>
         {#if working}
             <p class="mt-2 text-sm text-muted-foreground">
-                Finishing authentication with the existing Peaks Hunters backend.
+                Finishing authentication with the existing peaks backend.
             </p>
         {:else}
             <p class="mt-2 text-sm text-destructive">{error}</p>

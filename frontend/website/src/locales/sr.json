@@ -200,7 +200,6 @@
             "tooltip": "Iseci ili razdvoj",
             "crop": "Iseci",
             "split_as": "Razdvoj trek na",
-            "help_invalid_selection": "Izaberi trek za isecanje ili razdvajanje.",
             "help": "Koristite klizač da isečete trek ili ga razdvojte klikom na jedan od markera za podele ili na sam trek."
         },
         "time": {
@@ -211,8 +210,7 @@
             "pick_date": "Izaberi datum",
             "artificial": "Kreiraj realistične podatke o vremenu",
             "update": "Ažuriraj podatke o vremenu",
-            "help": "Koristite obrazac za postavljanje novih podataka o vremenu.",
-            "help_invalid_selection": "Izaberite jedan trek da biste upravljali njegovim podacima o vremenu."
+            "help": "Koristite obrazac za postavljanje novih podataka o vremenu."
         },
         "merge": {
             "merge_traces": "Poveži trekove",
@@ -221,21 +219,15 @@
             "remove_gaps": "Izbriši vremenske rupe između trekova",
             "tooltip": "Spoji stavke",
             "help_merge_traces": "Povezivanje izabranih trekova će stvoriti jedan kontinuirani trek.",
-            "help_cannot_merge_traces": "Vaš izbor mora da sadrži nekoliko trekova da biste ih povezali.",
-            "help_merge_contents": "Spajanje sadržaja izabranih stavki grupisaće sav sadržaj unutar prve stavke.",
-            "help_cannot_merge_contents": "Vaš izbor mora da sadrži nekoliko stavki da biste spojili njihov sadržaj.",
-            "selection_tip": "Savet: koristite {KEYBOARD_SHORTCUT} da biste dodali stavke u izbor."
+            "help_merge_contents": "Spajanje sadržaja izabranih stavki grupisaće sav sadržaj unutar prve stavke."
         },
         "extract": {
             "tooltip": "Izdvojite sadržaj u odvojene stavke",
-            "button": "Izdvoj",
-            "help": "Izdvajanjem sadržaja izabranih stavki kreiraće se posebna stavka za svaki sadržaj.",
-            "help_invalid_selection": "Vaš izbor mora da sadrži stavke sa više trekova da biste ih izdvojili."
+            "button": "Izdvoj"
         },
         "elevation": {
             "button": "Zatražite podatke o nadmorskoj visini",
-            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler.",
-            "help_no_selection": "Izaberite stavku datoteke da biste zatražili podatke o nadmorskoj visini."
+            "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
             "tooltip": "Kreirajte i uredite tačke od interesa",
@@ -245,16 +237,14 @@
             "latitude": "Geografska širina",
             "create": "Kreirajte tačku od interesa",
             "add": "Dodajte tačku od interesa u datoteku",
-            "help": "Popunite formular da biste kreirali novu tačku od interesa ili kliknite na postojeću da biste je uredili. Kliknite na mapu da popunite koordinate ili prevucite tačke od interesa da biste ih pomerili.",
-            "help_no_selection": "Izaberite datoteku da biste kreirali ili izmenili tačaka od interesa."
+            "help": "Popunite formular da biste kreirali novu tačku od interesa ili kliknite na postojeću da biste je uredili. Kliknite na mapu da popunite koordinate ili prevucite tačke od interesa da biste ih pomerili."
         },
         "reduce": {
             "tooltip": "Smanji broj GPS tačaka",
             "tolerance": "Tolerancija",
             "number_of_points": "Broj GPS tačaka",
             "button": "Smanji",
-            "help": "Koristite klizač da izaberete broj GPS tačaka koje želite da zadržite",
-            "help_no_selection": "Izaberite trek da biste smanjili broj njegovih GPS tačaka."
+            "help": "Koristite klizač da izaberete broj GPS tačaka koje želite da zadržite"
         },
         "clean": {
             "tooltip": "Izbrišite GPS tačke i tačke od interesa unutar pravougaonika",
@@ -263,8 +253,7 @@
             "delete_inside": "Izbrišite unutar selekcije",
             "delete_outside": "Izbrišite izvan selekcije",
             "button": "Izbrišite",
-            "help": "Odaberite pravougaonu sekciju na mapi ged želite da izbrišete GPS tačke i tačke od interesa.",
-            "help_no_selection": "Odaberite trek da biste izbrisali GPS tačke i tačke od interesa."
+            "help": "Odaberite pravougaonu sekciju na mapi ged želite da izbrišete GPS tačke i tačke od interesa."
         }
     },
     "layers": {
@@ -485,14 +474,6 @@
         "website": "Veb stranica",
         "home": "Početna stranica",
         "app": "Aplikacija",
-        "contact": "Kontakt",
-        "reddit": "Reddit",
-        "facebook": "Facebook",
-        "github": "GitHub",
-        "crowdin": "Crowdin",
-        "email": "E-mail adresa",
-        "contribute": "Doprinesi",
-        "supported_by": "Podržan od strane",
         "features": "Features",
         "route_planning": "Planiranje rute",
         "route_planning_description": "Intuitivan interfejs za kreiranje itinerera prilagođenih svakom sportu, na osnovu OpenStreetMap podataka.",
@@ -509,8 +490,7 @@
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective",
-        "translate_button": "Help translate the website on Crowdin"
+        "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
         "translate": "Poboljšajte prevod na Crowdin-u",
@@ -520,12 +500,6 @@
             "search": "Pretraga",
             "clear": "Obriši",
             "cancel": "Otkaži",
-            "recent": "Nеdavnе prеtragе",
-            "no_recent": "Nеma nеdavnih prеtraga",
-            "save": "Sačuvaj ovu pretragu",
-            "remove": "Ukloni ovu pretragu iz istorije",
-            "favorites": "Omiljeno",
-            "remove_favorite": "Ukloni ovu pretragu iz omiljenih",
             "to_select": "za odabir",
             "to_navigate": "za navigaciju",
             "to_close": "za zatvaranje",

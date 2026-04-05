@@ -6,13 +6,14 @@
     import { House, Map } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import { getURLForLanguage } from '$lib/utils';
+    import { base } from '$app/paths';
 </script>
 
 <footer class="w-full px-12 py-10 border-t flex flex-col items-center">
     <div class="w-full max-w-5xl flex flex-row flex-wrap justify-between gap-x-10 gap-y-6">
         <div class="grow flex flex-col items-start">
             <Logo class="h-8" />
-            <span class="mt-1 text-sm text-muted-foreground">MIT © 2026 Adventure Hunters</span>
+            <span class="mt-1 text-sm text-muted-foreground">MIT © 2026 Trailscope</span>
             <div class="mt-3 flex flex-row gap-1.5">
                 <LanguageSelect />
                 <ModeSwitch />
@@ -40,8 +41,18 @@
                 </Button>
             </div>
             <div class="max-w-md text-sm text-muted-foreground">
-                Adventure Hunters brings peak discovery, route planning, and GPX editing into a
-                single map workspace.
+                Trailscope brings peak discovery, route planning, and GPX editing into a single map
+                workspace. Based on <a
+                    href="https://gpx.studio"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="underline underline-offset-2 hover:text-foreground"
+                    ><img
+                        src="{base}/logo.svg"
+                        alt="gpx.studio logo"
+                        class="inline-block h-4 w-auto align-middle mr-0.5"
+                    />gpx.studio</a
+                > (MIT).
             </div>
         </div>
     </div>
