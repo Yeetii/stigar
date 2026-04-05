@@ -8,6 +8,7 @@ export async function handle({ event, resolve }) {
 
     const path = event.url.pathname;
     const origin = event.url.origin;
+    const isLocalizedRoute = event.route.id?.includes('[[language]]') ?? false;
     const page = event.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home';
 
     let title = strings.metadata[`${page}_title`];
@@ -37,10 +38,10 @@ export async function handle({ event, resolve }) {
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:image" content="${origin}${base}/og_logo.png" />
     <meta name="twitter:url" content="${origin}/" />
-    <link rel="alternate" hreflang="x-default" href="${origin}${getURLForLanguage('en', path)}" />
+    <link rel="alternate" hreflang="x-default" href="${origin}${isLocalizedRoute ? getURLForLanguage('en', path) : path}" />
     <link rel="manifest" href="/${language}.manifest.webmanifest" />`;
 
-    if (page !== '404') {
+    if (isLocalizedRoute && page !== '404') {
         for (let lang of Object.keys(languages)) {
             headTag += `   <link rel="alternate" hreflang="${lang}" href="${origin}${getURLForLanguage(lang, path)}" />
 `;
