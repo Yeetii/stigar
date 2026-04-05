@@ -16,15 +16,21 @@ permissions:
     id-token: write
     pull-requests: write
 
+env:
+    FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    PUBLIC_API_URL: https://geo-api.erikmagnusson.com/api/
+    PUBLIC_SITE_URL: https://adventureplanner.erikmagnusson.com
+    PUBLIC_STRAVA_CLIENT_ID: '26280'
+    AZURE_LOCATION: westeurope
+    AZURE_RESOURCE_GROUP: rg-trailscope
+    AZURE_STATIC_WEB_APP_NAME: swa-trailscope
+
 jobs:
     validate_and_build:
         if: github.event_name != 'pull_request' || github.event.action != 'closed'
         runs-on: ubuntu-latest
         env:
-            PUBLIC_API_URL: ${{ vars.PUBLIC_API_URL || 'https://geo-api.erikmagnusson.com/api/' }}
-            PUBLIC_MAPTILER_KEY: ${{ vars.PUBLIC_MAPTILER_KEY || 'test-maptiler-key' }}
-            PUBLIC_SITE_URL: ${{ vars.PUBLIC_SITE_URL || 'https://adventureplanner.erikmagnusson.com' }}
-            PUBLIC_STRAVA_CLIENT_ID: ${{ vars.PUBLIC_STRAVA_CLIENT_ID || '26280' }}
+            PUBLIC_MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
 
         steps:
             - name: Checkout
@@ -74,10 +80,6 @@ jobs:
         needs: validate_and_build
         if: github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
         runs-on: ubuntu-latest
-        env:
-            AZURE_LOCATION: ${{ vars.AZURE_LOCATION }}
-            AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-            AZURE_STATIC_WEB_APP_NAME: ${{ vars.AZURE_STATIC_WEB_APP_NAME }}
 
         steps:
             - name: Checkout
@@ -92,9 +94,9 @@ jobs:
             - name: Azure login
               uses: azure/login@v2
               with:
-                  client-id: ${{ vars.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ vars.AZURE_TENANT_ID }}
-                  subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+                  client-id: ${{ secrets.AZURE_CLIENT_ID }}
+                  tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+                  subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
             - name: Ensure resource group exists
               if: github.event_name == 'push'
@@ -135,17 +137,14 @@ jobs:
     close_preview:
         if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
         runs-on: ubuntu-latest
-        env:
-            AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
-            AZURE_STATIC_WEB_APP_NAME: ${{ vars.AZURE_STATIC_WEB_APP_NAME }}
 
         steps:
             - name: Azure login
               uses: azure/login@v2
               with:
-                  client-id: ${{ vars.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ vars.AZURE_TENANT_ID }}
-                  subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+                  client-id: ${{ secrets.AZURE_CLIENT_ID }}
+                  tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+                  subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
             - name: Get deployment token
               id: deployment-token

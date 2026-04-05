@@ -59,6 +59,14 @@ The website also supports these optional public variables:
 
 For Azure Static Web Apps preview environments, the frontend automatically uses the active browser origin for OAuth callback URLs so pull request previews do not stay pinned to the production host.
 
+### Performance Notes
+
+- A slow homepage to `/app` transition in development was traced to `data-sveltekit-reload` links forcing a full page reload into the heaviest route. Using normal SvelteKit navigation with route-code preloading made that transition much faster.
+- The root layout previously did work for removed `/help` pages on every navigation. That extra route-level work was removed so `/app` no longer pays for unrelated metadata loading.
+- The large JavaScript footprint is not primarily caused by the separate `gpx` package build. The built `gpx` output is small compared with the website client bundle.
+- The main bundle weight comes from the `/app` route and its shared chunks, which pull in the map/editor stack, charting, XML parsing, and related UI logic.
+- If load performance needs more work later, the highest-value next step is to lazy-load optional `/app` features instead of changing the `gpx` and `website` package split.
+
 ## Deployment
 
 The repository includes Azure Static Web Apps infrastructure in `infra/main.bicep` and two GitHub Actions workflows:
@@ -66,20 +74,16 @@ The repository includes Azure Static Web Apps infrastructure in `infra/main.bice
 - `.github/workflows/ci.yml` runs build, lint, tests, and Bicep validation.
 - `.github/workflows/deploy.yml` deploys the Azure Static Web App on `main` and creates pull request preview environments for same-repository PRs.
 
-Set these repository variables before enabling deployments:
+The workflow now defines the non-secret deployment constants directly in [.github/workflows/ci.yml](.github/workflows/ci.yml), including the public frontend URLs, Azure location, resource group, and Static Web App name.
 
-- `AZURE_CLIENT_ID`
-- `AZURE_LOCATION`
-- `AZURE_RESOURCE_GROUP`
-- `AZURE_STATIC_WEB_APP_NAME`
-- `AZURE_SUBSCRIPTION_ID`
-- `AZURE_TENANT_ID`
-- `PUBLIC_API_URL`
+Keep these GitHub secrets configured for the workflow:
+
 - `PUBLIC_MAPTILER_KEY`
-- `PUBLIC_SITE_URL`
-- `PUBLIC_STRAVA_CLIENT_ID`
+- `AZURE_CLIENT_ID`
+- `AZURE_TENANT_ID`
+- `AZURE_SUBSCRIPTION_ID`
 
-The Azure application used by GitHub Actions must have a federated credential for this repository and permissions to deploy the resource group that hosts the Static Web App.
+The Azure application used by GitHub Actions must still have a federated credential for this repository and permissions to deploy the resource group that hosts the Static Web App.
 
 ## Credits
 
