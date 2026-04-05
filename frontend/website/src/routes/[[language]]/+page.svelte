@@ -4,7 +4,6 @@
     import GPXStatistics from '$lib/components/GPXStatistics.svelte';
     import Routing from '$lib/components/toolbar/tools/routing/Routing.svelte';
     import {
-        BookOpenText,
         Heart,
         HeartHandshake,
         ChartArea,
@@ -57,24 +56,20 @@
                 </div>
                 <div class="w-full flex flex-row xs:justify-center gap-3">
                     <Button
-                        data-sveltekit-reload
+                        data-sveltekit-preload-code
                         href={getURLForLanguage(i18n.lang, '/app')}
-                        class="w-1/3 min-w-fit"
+                        class="min-w-fit"
                     >
                         <Map size="18" />
                         {i18n._('homepage.app')}
                     </Button>
-                    <Button
-                        variant="secondary"
-                        href={getURLForLanguage(i18n.lang, '/help')}
-                        class="w-1/3 min-w-fit"
-                    >
-                        <BookOpenText size="18" />
-                        <span>{i18n._('menu.help')}</span>
-                    </Button>
                 </div>
             </div>
-            <a href={getURLForLanguage(i18n.lang, '/app')} aria-label="Link to the web app.">
+            <a
+                data-sveltekit-preload-code
+                href={getURLForLanguage(i18n.lang, '/app')}
+                aria-label="Link to the web app."
+            >
                 <enhanced:img
                     src="/src/lib/assets/img/docs/getting-started/interface.webp"
                     alt="The Adventure Hunters interface."
@@ -208,20 +203,12 @@
             <div class="flex flex-row flex-wrap gap-4 justify-center mt-6">
                 <Button
                     variant="outline"
-                    data-sveltekit-reload
+                    data-sveltekit-preload-code
                     href={getURLForLanguage(i18n.lang, '/app')}
                     class="text-support text-base max-w-full h-auto whitespace-normal"
                 >
                     <span>{i18n._('homepage.support_button')}</span>
                     <Map size="16" />
-                </Button>
-                <Button
-                    variant="outline"
-                    href={getURLForLanguage(i18n.lang, '/help')}
-                    class="text-base max-w-full h-auto whitespace-normal"
-                >
-                    <BookOpenText size="16" />
-                    <span>{i18n._('homepage.translate_button')}</span>
                 </Button>
             </div>
         </div>

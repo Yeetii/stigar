@@ -1,7 +1,7 @@
 <script lang="ts">
     import Logo from '$lib/components/Logo.svelte';
     import { Button } from '$lib/components/ui/button';
-    import { BookOpenText, House, Map } from '@lucide/svelte';
+    import { House, Map } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import { getURLForLanguage } from '$lib/utils';
 </script>
@@ -26,7 +26,7 @@
             {i18n._('homepage.home')}
         </Button>
         <Button
-            data-sveltekit-reload
+            data-sveltekit-preload-code
             variant="link"
             class="px-0 text-sm has-[>svg]:px-0 sm:text-base"
             href={getURLForLanguage(i18n.lang, '/app')}

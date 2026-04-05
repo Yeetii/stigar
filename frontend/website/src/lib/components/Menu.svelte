@@ -40,7 +40,6 @@
         FolderOpen,
         FileStack,
         FileX,
-        BookOpenText,
         ChartArea,
         Maximize,
     } from '@lucide/svelte';

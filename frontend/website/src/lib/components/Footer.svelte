@@ -3,7 +3,7 @@
     import LanguageSelect from '$lib/components/LanguageSelect.svelte';
     import ModeSwitch from '$lib/components/ModeSwitch.svelte';
     import Logo from '$lib/components/Logo.svelte';
-    import { BookOpenText, House, Map } from '@lucide/svelte';
+    import { House, Map } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import { getURLForLanguage } from '$lib/utils';
 </script>
@@ -30,7 +30,7 @@
                     {i18n._('homepage.home')}
                 </Button>
                 <Button
-                    data-sveltekit-reload
+                    data-sveltekit-preload-code
                     variant="link"
                     class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
                     href={getURLForLanguage(i18n.lang, '/app')}

@@ -15,15 +15,7 @@
     import { config } from '$lib/config';
     import { activeSession, refreshActiveSession } from '$lib/stores/session-store';
 
-    let {
-        data,
-        children,
-    }: {
-        data: {
-            guideTitles: Record<string, string>;
-        };
-        children: Snippet;
-    } = $props();
+    let { children }: { children: Snippet } = $props();
 
     const appRoutes = ['/[[language]]/app', '/[[language]]/embed'];
 
@@ -86,11 +78,7 @@
     $effect(() => {
         if (i18n.isLoading) return;
         let title = `Adventure Hunters — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
-        if (page.params.guide) {
-            document.title = `${title} | ${data.guideTitles[page.params.guide]}`;
-        } else {
-            document.title = title;
-        }
+        document.title = title;
     });
 
     let showNavAndFooter = $derived(page.route.id === null || !appRoutes.includes(page.route.id));
