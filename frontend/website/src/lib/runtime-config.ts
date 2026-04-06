@@ -17,6 +17,7 @@ export type RuntimeConfig = {
 const defaultProductionApiUrl = 'https://geo-api.erikmagnusson.com/api/';
 const defaultProductionSiteUrl = 'https://adventureplanner.erikmagnusson.com';
 const defaultStravaClientId = '26280';
+const localApiUrl = 'http://localhost:7071/api/';
 
 function trimTrailingSlash(value: string) {
     return value.replace(/\/+$/, '');
@@ -45,7 +46,7 @@ export function resolveSiteUrl({ browser, dev, origin, publicSiteUrl }: RuntimeC
 export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
     const siteUrl = resolveSiteUrl(input);
     const apiUrl = input.dev
-        ? 'http://localhost:7071/api/'
+        ? localApiUrl
         : toUrlWithTrailingSlash(input.publicApiUrl || defaultProductionApiUrl);
 
     return {
@@ -54,4 +55,33 @@ export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
         callBackUriAuth: `${siteUrl}/authenticate`,
         stravaClientId: input.publicStravaClientId || defaultStravaClientId,
     };
+}
+
+let localApiAvailable: boolean | null = null;
+
+export async function isLocalApiAvailable(): Promise<boolean> {
+    if (localApiAvailable !== null) {
+        return localApiAvailable;
+    }
+
+    try {
+        const response = await fetch(`${localApiUrl}health`, { method: 'HEAD', mode: 'cors' });
+        localApiAvailable = response.ok;
+    } catch {
+        localApiAvailable = false;
+    }
+
+    return localApiAvailable;
+}
+
+export async function getApiUrl(dev: boolean, initialApiUrl: string): Promise<string> {
+    if (!dev) {
+        return initialApiUrl;
+    }
+
+    if (await isLocalApiAvailable()) {
+        return localApiUrl;
+    }
+
+    return defaultProductionApiUrl;
 }

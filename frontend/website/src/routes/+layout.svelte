@@ -12,7 +12,7 @@
     import { browser } from '$app/environment';
     import { goto } from '$app/navigation';
     import { getURLForLanguage } from '$lib/utils';
-    import { config } from '$lib/config';
+    import { config, initializeConfig } from '$lib/config';
     import { activeSession, refreshActiveSession } from '$lib/stores/session-store';
 
     let { children }: { children: Snippet } = $props();
@@ -20,6 +20,7 @@
     const appRoutes = ['/[[language]]/app', '/[[language]]/embed'];
 
     onMount(async () => {
+        await initializeConfig();
         const code = page.url.searchParams.get('code');
         if (code) {
             try {
