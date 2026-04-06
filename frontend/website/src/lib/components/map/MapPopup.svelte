@@ -3,6 +3,7 @@
     import WaypointPopup from '$lib/components/map/gpx-layer/WaypointPopup.svelte';
     import TrackpointPopup from '$lib/components/map/gpx-layer/TrackpointPopup.svelte';
     import OverpassPopup from '$lib/components/map/layer-control/OverpassPopup.svelte';
+    import TrailMarkingPopup from '$lib/components/map/trail-marking/TrailMarkingPopup.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import type { Writable } from 'svelte/store';
 
@@ -27,6 +28,8 @@
             <WaypointPopup waypoint={$item} />
         {:else if $item.item instanceof TrackPoint}
             <TrackpointPopup trackpoint={$item} />
+        {:else if $item.item?._type === 'trail-marking'}
+            <TrailMarkingPopup item={$item} />
         {:else}
             <OverpassPopup poi={$item} />
         {/if}

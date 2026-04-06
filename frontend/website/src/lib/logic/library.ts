@@ -31,6 +31,7 @@ export interface SavedPathEntry {
     mode: SavedPathMode;
     hidden: boolean;
     geometry: SavedPathGeometry;
+    osmId?: string;
 }
 
 export interface LibraryLocationEntry {
@@ -109,6 +110,10 @@ function normalizeLibraryState(value: unknown): LibraryState {
                 ) {
                     return [];
                 }
+                const osmId =
+                    typeof pathRecord.osmId === 'string' && pathRecord.osmId.trim() !== ''
+                        ? pathRecord.osmId
+                        : undefined;
                 return [
                     [
                         id,
@@ -121,6 +126,7 @@ function normalizeLibraryState(value: unknown): LibraryState {
                             mode: pathRecord.mode === 'avoid' ? 'avoid' : 'favorite',
                             hidden: pathRecord.hidden === true,
                             geometry,
+                            ...(osmId !== undefined ? { osmId } : {}),
                         } satisfies SavedPathEntry,
                     ],
                 ];
@@ -971,6 +977,54 @@ class LibraryStore {
         }
 
         this.extractingFileIds.delete(fileId);
+    }
+
+    findSavedPathByOsmId(osmId: string): SavedPathEntry | undefined {
+        const state = normalizeLibraryState(get(settings.libraryData));
+        return Object.values(state.savedPaths).find((path) => path.osmId === osmId);
+    }
+
+    setOsmTrailMarking(
+        osmId: string,
+        name: string,
+        mode: SavedPathMode,
+        geometry: SavedPathGeometry,
+        parentFolderId: string | null = null
+    ) {
+        const existing = this.findSavedPathByOsmId(osmId);
+        if (existing) {
+            this.update((state) => {
+                if (state.savedPaths[existing.id]) {
+                    state.savedPaths[existing.id].mode = mode;
+                    state.savedPaths[existing.id].name = name;
+                    state.savedPaths[existing.id].geometry = geometry;
+                }
+                return state;
+            });
+            return existing.id;
+        }
+
+        const pathId = crypto.randomUUID();
+        this.update((state) => {
+            state.savedPaths[pathId] = {
+                id: pathId,
+                name,
+                mode,
+                hidden: false,
+                geometry,
+                osmId,
+            };
+            insertRef(state, parentFolderId, pathRef(pathId));
+            return state;
+        });
+        return pathId;
+    }
+
+    removeOsmTrailMarking(osmId: string) {
+        const existing = this.findSavedPathByOsmId(osmId);
+        if (existing) {
+            this.deleteSavedPath(existing.id);
+        }
     }
 }
 
