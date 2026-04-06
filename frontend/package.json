@@ -1,0 +1,14 @@
+{
+  "name": "trailscope",
+  "version": "1.0.0",
+  "description": "Trail scope application",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "scripts": {
+    "postinstall": "husky install",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "^9.1.7"
+  }
+}

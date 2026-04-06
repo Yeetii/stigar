@@ -3,18 +3,14 @@ title: Dateien und Statistiken
 ---
 
 <script lang="ts">
-    import { ChartNoAxesColumn } from '@lucide/svelte';
-    import DocsNote from '$lib/components/docs/DocsNote.svelte';
-    import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
-    import GPXStatistics from '$lib/components/GPXStatistics.svelte';
-    import { exampleGPXFile } from '$lib/assets/example';
-    import { writable } from 'svelte/store';
-
-    let gpxStatistics = writable(exampleGPXFile.getStatistics());
-    let slicedGPXStatistics = writable(undefined);
-    let hoveredPoint = writable(null);
-    let additionalDatasets = writable(['speed', 'atemp']);
-    let elevationFill = writable(undefined);
+    import {ChartNoAxesColumn} from '@lucide/svelte'; import DocsNote from
+    '$lib/components/docs/DocsNote.svelte'; import ElevationProfile from
+    '$lib/components/elevation-profile/ElevationProfile.svelte'; import GPXStatistics from
+    '$lib/components/GPXStatistics.svelte'; import {exampleGPXFile} from '$lib/assets/example';
+    import {writable} from 'svelte/store'; let gpxStatistics =
+    writable(exampleGPXFile.getStatistics()); let slicedGPXStatistics = writable(undefined); let
+    hoveredPoint = writable(null); let additionalDatasets = writable(['speed', 'atemp']); let
+    elevationFill = writable(undefined);
 </script>
 
 # { title }

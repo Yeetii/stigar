@@ -3,18 +3,14 @@ title: Dosyalar ve istatistikler
 ---
 
 <script lang="ts">
-    import { ChartNoAxesColumn } from '@lucide/svelte';
-    import DocsNote from '$lib/components/docs/DocsNote.svelte';
-    import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
-    import GPXStatistics from '$lib/components/GPXStatistics.svelte';
-    import { exampleGPXFile } from '$lib/assets/example';
-    import { writable } from 'svelte/store';
-
-    let gpxStatistics = writable(exampleGPXFile.getStatistics());
-    let slicedGPXStatistics = writable(undefined);
-    let hoveredPoint = writable(null);
-    let additionalDatasets = writable(['speed', 'atemp']);
-    let elevationFill = writable(undefined);
+    import {ChartNoAxesColumn} from '@lucide/svelte'; import DocsNote from
+    '$lib/components/docs/DocsNote.svelte'; import ElevationProfile from
+    '$lib/components/elevation-profile/ElevationProfile.svelte'; import GPXStatistics from
+    '$lib/components/GPXStatistics.svelte'; import {exampleGPXFile} from '$lib/assets/example';
+    import {writable} from 'svelte/store'; let gpxStatistics =
+    writable(exampleGPXFile.getStatistics()); let slicedGPXStatistics = writable(undefined); let
+    hoveredPoint = writable(null); let additionalDatasets = writable(['speed', 'atemp']); let
+    elevationFill = writable(undefined);
 </script>
 
 # { title }
@@ -102,7 +98,18 @@ Ayrıca, fare tekerleği ile yükselti profiline yakınlaşıp uzaklaşabilir ve
 Yükselti profilinin sağ alt köşesindeki <kbd><ChartNoAxesColumn size="16" class="inline-block" style="margin-bottom: 2px"/></kbd> düğmesini kullanarak, yükselti profilini isteğe bağlı olarak şunlara göre renklendirebilirsiniz:
 
 - yükseklik verisinden hesaplanmış **eğim** bilgisi
-- <a href="https://www.openstreetmap.org/" target="_blank">OpenStreetMap</a>'in <a href="https://wiki.openstreetmap.org/wiki/Key:surface" target="_blank">yüzey</a> ve <a href="https://wiki.openstreetmap.org/wiki/Key:highway" target="_blank">otoyol</a> etiketlerinden gelen <b>yüzey</b> veya <b>kategori</b> verisi.
-  Bu sadece <b>gpx.studio</b> tarafından oluşturulan dosyalar için geçerlidir.
+- <a href="https://www.openstreetmap.org/" target="_blank">
+      OpenStreetMap
+  </a>
+  'in
+  <a href="https://wiki.openstreetmap.org/wiki/Key:surface" target="_blank">
+      yüzey
+  </a>
+  ve
+  <a href="https://wiki.openstreetmap.org/wiki/Key:highway" target="_blank">
+      otoyol
+  </a>
+  etiketlerinden gelen <b>yüzey</b> veya <b>kategori</b> verisi. Bu sadece <b>gpx.studio</b>
+  tarafından oluşturulan dosyalar için geçerlidir.
 
 Eğer seçiminiz içeriyorsa, **hız**, **nabız**, **kadans**, **sıcaklık** ve **güç** verileri yükseklik profil penceresinde görünür.

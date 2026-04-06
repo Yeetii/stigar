@@ -9,13 +9,7 @@
         ...others
     }: {
         iconOnly?: boolean;
-        company?:
-            | 'trailscope'
-            | 'maptiler'
-            | 'github'
-            | 'crowdin'
-            | 'facebook'
-            | 'reddit';
+        company?: 'trailscope' | 'maptiler' | 'github' | 'crowdin' | 'facebook' | 'reddit';
         class?: string;
         [key: string]: any;
     } = $props();
