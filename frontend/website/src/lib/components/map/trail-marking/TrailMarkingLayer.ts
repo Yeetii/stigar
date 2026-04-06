@@ -110,7 +110,8 @@ export class TrailMarkingLayer {
 
                 const osmId = `way:${way.id}`;
                 const existing = library.findSavedPathByOsmId(osmId);
-                const name: string = way.tags?.name ?? way.tags?.['name:en'] ?? `Trail ${way.id}`;
+                const name: string =
+                    way.tags?.name ?? way.tags?.['name:en'] ?? `Unnamed Trail (${way.id})`;
 
                 const item: TrailMarkingPopupItem = {
                     _type: 'trail-marking',
@@ -122,7 +123,7 @@ export class TrailMarkingLayer {
                 };
 
                 if (existing) {
-                    // Re-use existing entry's name if user hasn't been given a custom one
+                    // Preserve the name the user may have customised via the library
                     item.name = existing.name;
                 }
 

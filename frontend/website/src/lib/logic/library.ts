@@ -994,10 +994,9 @@ class LibraryStore {
         const existing = this.findSavedPathByOsmId(osmId);
         if (existing) {
             this.update((state) => {
-                if (state.savedPaths[existing.id]) {
-                    state.savedPaths[existing.id].mode = mode;
-                    state.savedPaths[existing.id].name = name;
-                    state.savedPaths[existing.id].geometry = geometry;
+                const entry = state.savedPaths[existing.id];
+                if (entry) {
+                    Object.assign(entry, { mode, name, geometry });
                 }
                 return state;
             });
