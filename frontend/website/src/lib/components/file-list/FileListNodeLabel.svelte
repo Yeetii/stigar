@@ -20,6 +20,8 @@
         FolderOpen,
         Heart,
         CircleOff,
+        Check,
+        Link2,
     } from '@lucide/svelte';
     import {
         ListFileItem,
@@ -45,7 +47,13 @@
     import { fileStateCollection } from '$lib/logic/file-state';
     import { waypointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
     import { allowedPastes } from './sortable-file-list';
-    import { getFolderMoveTargets, library } from '$lib/logic/library';
+    import { librarySelection } from '$lib/components/file-list/library-selection';
+    import {
+        getFolderMoveTargets,
+        getLinkedLocationsForFile,
+        getLocationName,
+        library,
+    } from '$lib/logic/library';
 
     let {
         node,
@@ -101,11 +109,22 @@
     );
 
     let folderTargets = $derived(getFolderMoveTargets($library));
+    let libraryLocations = $derived(
+        Object.values($library.locations).sort((left, right) =>
+            getLocationName(left).localeCompare(getLocationName(right))
+        )
+    );
 
     let hidden = $derived(
         item.level === ListLevel.WAYPOINTS
             ? (node as GPXFile)._data.hiddenWpt
             : (node as GPXTreeElement<AnyGPXTreeElement> | Waypoint)._data.hidden
+    );
+    let isSelected = $derived($selection.has(item));
+    let linkedLocationsCount = $derived(
+        item instanceof ListFileItem
+            ? getLinkedLocationsForFile($library, item.getFileId()).length
+            : 0
     );
 
     function handleSelectClick(event: MouseEvent) {
@@ -113,22 +132,48 @@
             return;
         }
 
+        if (
+            (event as MouseEvent & { __collapsibleDisclosureHandled?: boolean })
+                .__collapsibleDisclosureHandled
+        ) {
+            return;
+        }
+
+        if ((event.target as HTMLElement | null)?.closest('[data-collapsible-disclosure="true"]')) {
+            return;
+        }
+
+        if ((event as MouseEvent & { __libraryTreeHandled?: boolean }).__libraryTreeHandled) {
+            return;
+        }
+
+        const isSingleSelected = singleSelection && $selection.has(item);
+
         if (event.ctrlKey || event.metaKey) {
+            librarySelection.clear();
             selection.addSelectItem(item);
             return;
         }
 
-        if (
-            orientation === 'horizontal' &&
-            item instanceof ListFileItem &&
-            singleSelection &&
-            $selection.has(item)
-        ) {
+        if (isSingleSelected) {
+            librarySelection.clear();
             selection.clear();
             return;
         }
 
+        librarySelection.clear();
         selection.selectItem(item);
+    }
+
+    function handleContextMenu(event: MouseEvent) {
+        if (embedding || event.ctrlKey || event.metaKey) {
+            return;
+        }
+
+        librarySelection.clear();
+        if (!$selection.has(item) || $selection.size > 1) {
+            selection.selectItem(item);
+        }
     }
 </script>
 
@@ -146,11 +191,17 @@
     <ContextMenu.Trigger class="grow truncate">
         <Button
             variant="ghost"
+            data-list-item-full-id={item.getFullId()}
             class="relative w-full p-0 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {orientation ===
             'vertical'
                 ? 'h-fit'
-                : 'h-9 px-1.5 shadow-md'} pointer-events-auto"
+                : 'h-9 px-1.5 shadow-md'} pointer-events-auto {isSelected
+                ? orientation === 'vertical'
+                    ? 'bg-[var(--selection)]'
+                    : 'bg-background'
+                : ''}"
             onclick={handleSelectClick}
+            oncontextmenu={handleContextMenu}
         >
             {#if item instanceof ListFileItem || item instanceof ListTrackItem}
                 <MetadataDialog bind:open={openEditMetadata} {node} {item} />
@@ -238,6 +289,12 @@
                 >
                     {label}
                 </span>
+                {#if item instanceof ListFileItem && linkedLocationsCount > 0}
+                    <span class="inline-flex items-center gap-1 text-xs text-muted-foreground mr-1">
+                        <Link2 size="12" class="shrink-0" />
+                        {linkedLocationsCount}
+                    </span>
+                {/if}
                 {#if hidden}
                     <EyeOff
                         size="10"
@@ -285,17 +342,13 @@
         <ContextMenu.Separator />
         {#if orientation === 'vertical'}
             {#if item instanceof ListFileItem}
-                <ContextMenu.Item
-                    disabled={!singleSelection}
-                    onclick={() => fileActions.addNewTrack(item.getFileId())}
-                >
+                <ContextMenu.Item onclick={() => fileActions.addNewTrack(item.getFileId())}>
                     <Plus size="16" />
                     {i18n._('menu.new_track')}
                 </ContextMenu.Item>
                 <ContextMenu.Separator />
             {:else if item instanceof ListTrackItem}
                 <ContextMenu.Item
-                    disabled={!singleSelection}
                     onclick={() =>
                         fileActions.addNewSegment(item.getFileId(), item.getTrackIndex())}
                 >
@@ -348,11 +401,36 @@
                     </ContextMenu.Item>
                 </ContextMenu.SubContent>
             </ContextMenu.Sub>
+            <ContextMenu.Sub>
+                <ContextMenu.SubTrigger>
+                    <MapPin size="16" />
+                    Link library POI
+                </ContextMenu.SubTrigger>
+                <ContextMenu.SubContent>
+                    {#if libraryLocations.length === 0}
+                        <ContextMenu.Item disabled={true}>No library POIs yet</ContextMenu.Item>
+                    {:else}
+                        {#each libraryLocations as location (location.id)}
+                            <ContextMenu.Item
+                                onclick={() =>
+                                    library.toggleLocationFileLink(location.id, item.getFileId())}
+                            >
+                                {#if location.linkedFileIds.includes(item.getFileId())}
+                                    <Check size="16" />
+                                {:else}
+                                    <MapPin size="16" />
+                                {/if}
+                                {getLocationName(location)}
+                            </ContextMenu.Item>
+                        {/each}
+                    {/if}
+                </ContextMenu.SubContent>
+            </ContextMenu.Sub>
         {/if}
         {#if item instanceof ListWaypointItem}
             <ContextMenu.Item onclick={() => library.createLocationFromWaypoint(item)}>
                 <MapPin size="16" />
-                Save as location
+                Extract to library
             </ContextMenu.Item>
         {/if}
         {#if item.level !== ListLevel.WAYPOINTS}

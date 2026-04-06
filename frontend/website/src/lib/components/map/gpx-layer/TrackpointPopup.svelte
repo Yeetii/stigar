@@ -4,12 +4,13 @@
     import CopyCoordinates from '$lib/components/map/gpx-layer/CopyCoordinates.svelte';
     import * as Card from '$lib/components/ui/card';
     import WithUnits from '$lib/components/WithUnits.svelte';
-    import { Compass, Earth, Mountain, Timer } from '@lucide/svelte';
+    import { Compass, Earth, Mountain, Timer, Construction, BrickWall, Bike } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import { map } from '$lib/components/map/map';
 
     let { trackpoint }: { trackpoint: PopupItem<TrackPoint> } = $props();
+    let extensions = $derived(trackpoint.item.getExtensions());
 </script>
 
 <Card.Root class="border-none shadow-md text-base p-2">
@@ -30,6 +31,27 @@
             <div class="flex flex-row items-center gap-1">
                 <Timer size="14" />
                 {i18n.df.format(trackpoint.item.time)}
+            </div>
+        {/if}
+        {#if extensions.highway}
+            <div class="flex flex-row items-center gap-1">
+                <Construction size="14" />
+                {i18n._(`toolbar.routing.highway.${extensions.highway}`)}
+                {#if extensions.sac_scale}
+                    ({i18n._(`toolbar.routing.sac_scale.${extensions.sac_scale}`)})
+                {/if}
+            </div>
+        {/if}
+        {#if extensions.surface}
+            <div class="flex flex-row items-center gap-1">
+                <BrickWall size="14" />
+                {i18n._(`toolbar.routing.surface.${extensions.surface}`)}
+            </div>
+        {/if}
+        {#if extensions.mtb_scale}
+            <div class="flex flex-row items-center gap-1">
+                <Bike size="14" />
+                {i18n._('toolbar.routing.mtb_scale')}: {extensions.mtb_scale}
             </div>
         {/if}
         <CopyCoordinates

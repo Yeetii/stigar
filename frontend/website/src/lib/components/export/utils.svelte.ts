@@ -1,5 +1,6 @@
 import { selection } from '$lib/logic/selection';
 import { fileStateCollection } from '$lib/logic/file-state';
+import { buildFileForExport } from '$lib/logic/library';
 import { settings } from '$lib/logic/settings';
 import { buildGPX, type GPXFile } from 'gpx';
 import FileSaver from 'file-saver';
@@ -23,7 +24,7 @@ async function exportFiles(fileIds: string[], exclude: string[]) {
         if (firstFileId != null) {
             const file = fileStateCollection.getFile(firstFileId);
             if (file) {
-                exportFile(file, exclude);
+                exportFile(firstFileId, file, exclude);
             }
         }
     }
@@ -31,7 +32,7 @@ async function exportFiles(fileIds: string[], exclude: string[]) {
 
 export async function exportSelectedFiles(exclude: string[]) {
     const fileIds: string[] = [];
-    selection.applyToOrderedSelectedItemsFromFile(async (fileId, level, items) => {
+    selection.applyToOrderedSelectedItemsFromFile(async (fileId, _level, _items) => {
         fileIds.push(fileId);
     });
     await exportFiles(fileIds, exclude);
@@ -41,8 +42,9 @@ export async function exportAllFiles(exclude: string[]) {
     await exportFiles(get(settings.fileOrder), exclude);
 }
 
-function exportFile(file: GPXFile, exclude: string[]) {
-    const blob = new Blob([buildGPX(file, exclude)], { type: 'application/gpx+xml' });
+function exportFile(fileId: string, file: GPXFile, exclude: string[]) {
+    const exportFile = buildFileForExport(fileId, file);
+    const blob = new Blob([buildGPX(exportFile, exclude)], { type: 'application/gpx+xml' });
     FileSaver.saveAs(blob, `${file.metadata.name}.gpx`);
 }
 
@@ -51,7 +53,7 @@ async function exportFilesAsZip(fileIds: string[], exclude: string[]) {
     for (const fileId of fileIds) {
         const file = fileStateCollection.getFile(fileId);
         if (file) {
-            const gpx = buildGPX(file, exclude);
+            const gpx = buildGPX(buildFileForExport(fileId, file), exclude);
             let filename = file.metadata.name;
             for (let i = 1; zip.files[filename + '.gpx']; i++) {
                 filename = file.metadata.name + `-${i}`;

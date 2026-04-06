@@ -9,10 +9,10 @@ export interface LibraryDropTarget {
     position: LibraryDropPosition;
 }
 
-export const libraryDragRef = writable<LibraryRef | null>(null);
+export const libraryDragRefs = writable<LibraryRef[]>([]);
 export const libraryDropTarget = writable<LibraryDropTarget | null>(null);
 
 export function clearLibraryDndState() {
-    libraryDragRef.set(null);
+    libraryDragRefs.set([]);
     libraryDropTarget.set(null);
 }

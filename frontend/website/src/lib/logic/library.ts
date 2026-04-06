@@ -1,18 +1,21 @@
-import { GPXFile, type TrackSegment } from 'gpx';
+import { GPXFile, Waypoint, type TrackSegment, type WaypointType } from 'gpx';
 import {
     ListFileItem,
     ListTrackItem,
     ListTrackSegmentItem,
     ListWaypointItem,
 } from '$lib/components/file-list/file-list';
-import { fileActions } from '$lib/logic/file-actions';
 import { fileStateCollection } from '$lib/logic/file-state';
 import { fileActionManager } from '$lib/logic/file-action-manager';
 import { settings } from '$lib/logic/settings';
 import { get } from 'svelte/store';
 
 export type SavedPathMode = 'favorite' | 'avoid';
-export type LibraryRef = `folder:${string}` | `file:${string}` | `path:${string}`;
+export type LibraryRef =
+    | `folder:${string}`
+    | `file:${string}`
+    | `path:${string}`
+    | `location:${string}`;
 
 export type SavedPathGeometry = GeoJSON.LineString | GeoJSON.MultiLineString;
 
@@ -30,20 +33,29 @@ export interface SavedPathEntry {
     geometry: SavedPathGeometry;
 }
 
+export interface LibraryLocationEntry {
+    id: string;
+    hidden: boolean;
+    waypoint: WaypointType;
+    linkedFileIds: string[];
+}
+
 export interface LibraryState {
-    version: 1;
+    version: 2;
     rootIds: LibraryRef[];
     folderChildren: Record<string, LibraryRef[]>;
     folders: Record<string, LibraryFolder>;
     savedPaths: Record<string, SavedPathEntry>;
+    locations: Record<string, LibraryLocationEntry>;
 }
 
 const defaultLibraryState: LibraryState = {
-    version: 1,
+    version: 2,
     rootIds: [],
     folderChildren: {},
     folders: {},
     savedPaths: {},
+    locations: {},
 };
 
 function cloneState<T>(value: T): T {
@@ -51,7 +63,7 @@ function cloneState<T>(value: T): T {
 }
 
 function asLibraryRef(value: string): LibraryRef | undefined {
-    if (isFolderRef(value) || isFileRef(value) || isPathRef(value)) {
+    if (isFolderRef(value) || isFileRef(value) || isPathRef(value) || isLocationRef(value)) {
         return value;
     }
     return undefined;
@@ -115,6 +127,37 @@ function normalizeLibraryState(value: unknown): LibraryState {
             }
         )
     );
+    const locations = Object.fromEntries(
+        Object.entries((record.locations as Record<string, unknown>) ?? {}).flatMap(
+            ([id, location]) => {
+                const locationRecord = location as Record<string, unknown>;
+                const waypoint = normalizeWaypointType(locationRecord?.waypoint);
+                if (!waypoint) {
+                    return [];
+                }
+                const linkedFileIds = Array.isArray(locationRecord?.linkedFileIds)
+                    ? Array.from(
+                          new Set(
+                              locationRecord.linkedFileIds
+                                  .map((fileId) => String(fileId))
+                                  .filter((fileId) => fileId !== '')
+                          )
+                      )
+                    : [];
+                return [
+                    [
+                        id,
+                        {
+                            id,
+                            hidden: locationRecord.hidden === true,
+                            waypoint,
+                            linkedFileIds,
+                        } satisfies LibraryLocationEntry,
+                    ],
+                ];
+            }
+        )
+    );
     const folderChildren = Object.fromEntries(
         Object.entries((record.folderChildren as Record<string, unknown>) ?? {}).map(
             ([folderId, children]) => [folderId, normalizeArray(children)]
@@ -122,12 +165,72 @@ function normalizeLibraryState(value: unknown): LibraryState {
     );
 
     return {
-        version: 1,
+        version: 2,
         rootIds: normalizeArray(record.rootIds),
         folderChildren,
         folders,
         savedPaths,
+        locations,
     };
+}
+
+function normalizeWaypointType(value: unknown): WaypointType | null {
+    if (!value || typeof value !== 'object') {
+        return null;
+    }
+
+    const record = value as Record<string, unknown>;
+    const attributes = record.attributes as Record<string, unknown> | undefined;
+    const lat = Number(attributes?.lat);
+    const lon = Number(attributes?.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+        return null;
+    }
+
+    const normalized: WaypointType = {
+        attributes: { lat, lon },
+    };
+
+    if (typeof record.ele === 'number') {
+        normalized.ele = record.ele;
+    }
+    if (record.time instanceof Date) {
+        normalized.time = record.time;
+    } else if (typeof record.time === 'string' || typeof record.time === 'number') {
+        const parsed = new Date(record.time);
+        if (!isNaN(parsed.getTime())) {
+            normalized.time = parsed;
+        }
+    }
+    if (typeof record.name === 'string' && record.name.trim() !== '') {
+        normalized.name = record.name;
+    }
+    if (typeof record.cmt === 'string' && record.cmt.trim() !== '') {
+        normalized.cmt = record.cmt;
+    }
+    if (typeof record.desc === 'string' && record.desc.trim() !== '') {
+        normalized.desc = record.desc;
+    }
+    if (typeof record.sym === 'string' && record.sym.trim() !== '') {
+        normalized.sym = record.sym;
+    }
+    if (typeof record.type === 'string' && record.type.trim() !== '') {
+        normalized.type = record.type;
+    }
+
+    const link = record.link as Record<string, unknown> | undefined;
+    const linkAttributes = link?.attributes as Record<string, unknown> | undefined;
+    if (typeof linkAttributes?.href === 'string' && linkAttributes.href.trim() !== '') {
+        normalized.link = {
+            attributes: {
+                href: linkAttributes.href,
+            },
+            text: typeof link?.text === 'string' ? link.text : undefined,
+            type: typeof link?.type === 'string' ? link.type : undefined,
+        };
+    }
+
+    return normalized;
 }
 
 function uniqueRefs(entries: LibraryRef[]) {
@@ -146,6 +249,10 @@ function pathRef(pathId: string): LibraryRef {
     return `path:${pathId}`;
 }
 
+function locationRef(locationId: string): LibraryRef {
+    return `location:${locationId}`;
+}
+
 export function isFolderRef(refId: string): refId is `folder:${string}` {
     return refId.startsWith('folder:');
 }
@@ -156,6 +263,10 @@ export function isFileRef(refId: string): refId is `file:${string}` {
 
 export function isPathRef(refId: string): refId is `path:${string}` {
     return refId.startsWith('path:');
+}
+
+export function isLocationRef(refId: string): refId is `location:${string}` {
+    return refId.startsWith('location:');
 }
 
 export function getFolderIdFromRef(refId: `folder:${string}`): string {
@@ -170,6 +281,10 @@ export function getPathIdFromRef(refId: `path:${string}`): string {
     return refId.slice('path:'.length);
 }
 
+export function getLocationIdFromRef(refId: `location:${string}`): string {
+    return refId.slice('location:'.length);
+}
+
 export function getChildren(state: LibraryState, folderId: string | null): LibraryRef[] {
     const entries = folderId === null ? state.rootIds : (state.folderChildren[folderId] ?? []);
     return uniqueRefs(entries).filter((refId) => isValidRef(state, refId));
@@ -182,6 +297,9 @@ function isValidRef(state: LibraryState, refId: LibraryRef) {
     if (isPathRef(refId)) {
         return state.savedPaths[getPathIdFromRef(refId)] !== undefined;
     }
+    if (isLocationRef(refId)) {
+        return state.locations[getLocationIdFromRef(refId)] !== undefined;
+    }
     return true;
 }
 
@@ -191,6 +309,21 @@ function removeRefEverywhere(state: LibraryState, refId: LibraryRef) {
         state.folderChildren[folderId] = (state.folderChildren[folderId] ?? []).filter(
             (entry) => entry !== refId
         );
+    });
+}
+
+function normalizeMovableRefs(state: LibraryState, refIds: LibraryRef[]) {
+    const uniqueRefIds = uniqueRefs(refIds).filter((refId) => isValidRef(state, refId));
+
+    return uniqueRefIds.filter((refId) => {
+        let parentFolderId = findParentFolderId(state, refId);
+        while (parentFolderId !== undefined && parentFolderId !== null) {
+            if (uniqueRefIds.includes(folderRef(parentFolderId))) {
+                return false;
+            }
+            parentFolderId = findParentFolderId(state, folderRef(parentFolderId));
+        }
+        return true;
     });
 }
 
@@ -265,6 +398,7 @@ function flattenFileIds(
 
 function syncFileRefs(state: LibraryState, fileIds: string[]) {
     const validFileRefs = new Set(fileIds.map((fileId) => fileRef(fileId)));
+    const validFileIds = new Set(fileIds);
 
     state.rootIds = uniqueRefs(state.rootIds).filter(
         (refId) => !isFileRef(refId) || validFileRefs.has(refId)
@@ -283,9 +417,60 @@ function syncFileRefs(state: LibraryState, fileIds: string[]) {
         }
     });
 
+    Object.values(state.locations).forEach((location) => {
+        location.linkedFileIds = Array.from(
+            new Set(location.linkedFileIds.filter((fileId) => validFileIds.has(fileId)))
+        );
+    });
+
     state.rootIds = uniqueRefs(state.rootIds);
     settings.fileOrder.set(flattenFileIds(state));
     return state;
+}
+
+export function getLocationName(location: LibraryLocationEntry): string {
+    return location.waypoint.name?.trim() || 'Saved location';
+}
+
+function createLocationWaypoint(waypoint: Waypoint): WaypointType {
+    const normalized = normalizeWaypointType(waypoint.toWaypointType());
+    return normalized ?? { attributes: waypoint.getCoordinates() };
+}
+
+function locationEqualsWaypoint(location: LibraryLocationEntry, waypoint: Waypoint) {
+    return new Waypoint(location.waypoint).equals(waypoint);
+}
+
+export function getLinkedLocationsForFile(state: LibraryState, fileId: string) {
+    return Object.values(state.locations).filter((location) =>
+        location.linkedFileIds.includes(fileId)
+    );
+}
+
+export function buildFileForExport(fileId: string, file: GPXFile) {
+    const state = normalizeLibraryState(get(settings.libraryData));
+    const linkedLocations = getLinkedLocationsForFile(state, fileId);
+    if (linkedLocations.length === 0) {
+        return file;
+    }
+
+    const exportFile = file.clone();
+    const linkedWaypoints = linkedLocations
+        .map((location) => new Waypoint(location.waypoint))
+        .filter(
+            (waypoint) =>
+                !exportFile.wpt.some((existingWaypoint) => existingWaypoint.equals(waypoint))
+        );
+
+    if (linkedWaypoints.length > 0) {
+        exportFile.replaceWaypoints(
+            exportFile.wpt.length,
+            exportFile.wpt.length - 1,
+            linkedWaypoints
+        );
+    }
+
+    return exportFile;
 }
 
 function getSegmentsForItem(
@@ -379,9 +564,31 @@ export function isFolderHidden(state: LibraryState, folderId: string): boolean {
 }
 
 class LibraryStore {
+    private extractingFileIds = new Set<string>();
+    private fileSubscriptions = new Map<string, () => void>();
+
     constructor() {
         fileStateCollection.subscribe((files) => {
-            this.update((state) => syncFileRefs(state, Array.from(files.keys())));
+            const fileIds = Array.from(files.keys());
+            this.update((state) => syncFileRefs(state, fileIds));
+
+            files.forEach((fileState, fileId) => {
+                if (!this.fileSubscriptions.has(fileId)) {
+                    const unsubscribe = fileState.subscribe((value) => {
+                        if (value?.file?.wpt.length) {
+                            this.extractLocationsFromFile(fileId);
+                        }
+                    });
+                    this.fileSubscriptions.set(fileId, unsubscribe);
+                }
+            });
+
+            Array.from(this.fileSubscriptions.keys()).forEach((fileId) => {
+                if (!files.has(fileId)) {
+                    this.fileSubscriptions.get(fileId)?.();
+                    this.fileSubscriptions.delete(fileId);
+                }
+            });
         });
     }
 
@@ -418,6 +625,31 @@ class LibraryStore {
         return folderId;
     }
 
+    createLocation(
+        waypoint: WaypointType,
+        parentFolderId: string | null = null,
+        linkedFileIds: string[] = []
+    ) {
+        const normalizedWaypoint = normalizeWaypointType(waypoint);
+        if (!normalizedWaypoint) {
+            return;
+        }
+
+        const locationId = crypto.randomUUID();
+        this.update((state) => {
+            state.locations[locationId] = {
+                id: locationId,
+                hidden: false,
+                waypoint: normalizedWaypoint,
+                linkedFileIds: Array.from(new Set(linkedFileIds)),
+            };
+            insertRef(state, parentFolderId, locationRef(locationId));
+            return state;
+        });
+
+        return locationId;
+    }
+
     renameFolder(folderId: string, name: string) {
         this.update((state) => {
             if (state.folders[folderId]) {
@@ -443,40 +675,42 @@ class LibraryStore {
         this.moveRefToPosition(refId, targetFolderId);
     }
 
-    moveRefToPosition(refId: LibraryRef, targetFolderId: string | null, index?: number) {
+    moveRefsToPosition(refIds: LibraryRef[], targetFolderId: string | null, index?: number) {
         this.update((state) => {
-            if (isFolderRef(refId) && targetFolderId) {
-                const folderId = getFolderIdFromRef(refId);
-                if (
-                    folderId === targetFolderId ||
-                    getDescendantFolderIds(state, folderId).includes(targetFolderId)
-                ) {
-                    return state;
+            const movableRefs = normalizeMovableRefs(state, refIds).filter((refId) => {
+                if (isFolderRef(refId) && targetFolderId) {
+                    const folderId = getFolderIdFromRef(refId);
+                    return (
+                        folderId !== targetFolderId &&
+                        !getDescendantFolderIds(state, folderId).includes(targetFolderId)
+                    );
                 }
+                return true;
+            });
+
+            if (movableRefs.length === 0) {
+                return state;
             }
 
-            const currentParentFolderId = findParentFolderId(state, refId);
-            const source =
-                currentParentFolderId === null
-                    ? state.rootIds
-                    : (state.folderChildren[currentParentFolderId ?? ''] ?? []);
-            const currentIndex = source.indexOf(refId);
+            const targetChildren = getChildren(state, targetFolderId);
+            let targetIndex = index ?? targetChildren.length;
+            const removedBeforeTarget = targetChildren
+                .slice(0, targetIndex)
+                .filter((refId) => movableRefs.includes(refId)).length;
 
-            removeRefEverywhere(state, refId);
+            movableRefs.forEach((refId) => removeRefEverywhere(state, refId));
+            targetIndex -= removedBeforeTarget;
 
-            let targetIndex = index;
-            if (
-                targetIndex !== undefined &&
-                currentParentFolderId === targetFolderId &&
-                currentIndex !== -1 &&
-                currentIndex < targetIndex
-            ) {
-                targetIndex -= 1;
-            }
+            movableRefs.forEach((refId, refIndex) => {
+                insertRef(state, targetFolderId, refId, targetIndex + refIndex);
+            });
 
-            insertRef(state, targetFolderId, refId, targetIndex);
             return state;
         });
+    }
+
+    moveRefToPosition(refId: LibraryRef, targetFolderId: string | null, index?: number) {
+        this.moveRefsToPosition([refId], targetFolderId, index);
     }
 
     moveFileToFolder(fileId: string, targetFolderId: string | null) {
@@ -485,6 +719,10 @@ class LibraryStore {
 
     moveSavedPathToFolder(pathId: string, targetFolderId: string | null) {
         this.moveRef(pathRef(pathId), targetFolderId);
+    }
+
+    moveLocationToFolder(locationId: string, targetFolderId: string | null) {
+        this.moveRef(locationRef(locationId), targetFolderId);
     }
 
     moveFolder(folderId: string, targetFolderId: string | null) {
@@ -509,6 +747,67 @@ class LibraryStore {
         });
     }
 
+    setLocationHidden(locationId: string, hidden: boolean) {
+        this.update((state) => {
+            if (state.locations[locationId]) {
+                state.locations[locationId].hidden = hidden;
+            }
+            return state;
+        });
+    }
+
+    renameLocation(locationId: string, name: string) {
+        this.update((state) => {
+            const location = state.locations[locationId];
+            if (location) {
+                location.waypoint.name = name.trim() || getLocationName(location);
+            }
+            return state;
+        });
+    }
+
+    deleteLocation(locationId: string) {
+        this.update((state) => {
+            removeRefEverywhere(state, locationRef(locationId));
+            delete state.locations[locationId];
+            return state;
+        });
+    }
+
+    toggleLocationFileLink(locationId: string, fileId: string) {
+        this.update((state) => {
+            const location = state.locations[locationId];
+            if (!location) {
+                return state;
+            }
+
+            if (location.linkedFileIds.includes(fileId)) {
+                location.linkedFileIds = location.linkedFileIds.filter(
+                    (linkedFileId) => linkedFileId !== fileId
+                );
+            } else {
+                location.linkedFileIds = [...location.linkedFileIds, fileId];
+            }
+
+            return state;
+        });
+    }
+
+    linkLocationsToFile(locationIds: string[], fileId: string) {
+        this.update((state) => {
+            locationIds.forEach((locationId) => {
+                const location = state.locations[locationId];
+                if (!location || location.linkedFileIds.includes(fileId)) {
+                    return;
+                }
+
+                location.linkedFileIds = [...location.linkedFileIds, fileId];
+            });
+
+            return state;
+        });
+    }
+
     deleteSavedPath(pathId: string) {
         this.update((state) => {
             removeRefEverywhere(state, pathRef(pathId));
@@ -526,12 +825,15 @@ class LibraryStore {
         const pathIds = descendants
             .filter((refId): refId is `path:${string}` => isPathRef(refId))
             .map((refId) => getPathIdFromRef(refId));
+        const locationIds = descendants
+            .filter((refId): refId is `location:${string}` => isLocationRef(refId))
+            .map((refId) => getLocationIdFromRef(refId));
 
         if (fileIds.length > 0) {
             fileActionManager.applyToFiles(fileIds, (file) => file.setHidden(hidden));
         }
 
-        if (pathIds.length > 0) {
+        if (pathIds.length > 0 || locationIds.length > 0) {
             this.update((current) => {
                 if (current.folders[folderId]) {
                     current.folders[folderId].hidden = hidden;
@@ -539,6 +841,11 @@ class LibraryStore {
                 pathIds.forEach((pathId) => {
                     if (current.savedPaths[pathId]) {
                         current.savedPaths[pathId].hidden = hidden;
+                    }
+                });
+                locationIds.forEach((locationId) => {
+                    if (current.locations[locationId]) {
+                        current.locations[locationId].hidden = hidden;
                     }
                 });
                 return current;
@@ -559,15 +866,26 @@ class LibraryStore {
         if (!waypoint) {
             return;
         }
+        const shouldDeleteFile = file.getNumberOfTrackPoints() === 0 && file.wpt.length === 1;
 
-        const locationFile = new GPXFile();
-        locationFile.metadata.name = waypoint.name?.trim() || 'Saved location';
-        locationFile.replaceWaypoints(0, -1, [waypoint.clone()]);
-        fileActions.add(locationFile);
-
-        if (locationFile._data.id) {
-            this.moveFileToFolder(locationFile._data.id, parentFolderId);
+        const locationId = this.createLocation(createLocationWaypoint(waypoint), parentFolderId, [
+            item.getFileId(),
+        ]);
+        if (!locationId) {
+            return;
         }
+
+        if (shouldDeleteFile) {
+            fileActionManager.applyGlobal((draft) => {
+                draft.delete(item.getFileId());
+            });
+        } else {
+            fileActionManager.applyToFile(item.getFileId(), (currentFile) => {
+                currentFile.replaceWaypoints(item.getWaypointIndex(), item.getWaypointIndex(), []);
+            });
+        }
+
+        return locationId;
     }
 
     createSavedPathFromItem(
@@ -592,6 +910,67 @@ class LibraryStore {
             insertRef(state, parentFolderId, pathRef(pathId));
             return state;
         });
+    }
+
+    extractLocationsFromFile(fileId: string) {
+        if (this.extractingFileIds.has(fileId)) {
+            return;
+        }
+
+        const file = fileStateCollection.getFile(fileId);
+        if (!file || file.wpt.length === 0) {
+            return;
+        }
+
+        this.extractingFileIds.add(fileId);
+
+        const parentFolderId = getParentFolderId(
+            normalizeLibraryState(get(settings.libraryData)),
+            fileRef(fileId)
+        );
+        const waypoints = file.wpt.map((waypoint) => waypoint.clone());
+        const shouldDeleteFile = file.getNumberOfTrackPoints() === 0;
+
+        this.update((state) => {
+            const existingLocations = Object.values(state.locations);
+            waypoints.forEach((waypoint) => {
+                const existingLocation = existingLocations.find((location) =>
+                    locationEqualsWaypoint(location, waypoint)
+                );
+                if (existingLocation) {
+                    if (!existingLocation.linkedFileIds.includes(fileId)) {
+                        existingLocation.linkedFileIds = [
+                            ...existingLocation.linkedFileIds,
+                            fileId,
+                        ];
+                    }
+                    return;
+                }
+
+                const locationId = crypto.randomUUID();
+                state.locations[locationId] = {
+                    id: locationId,
+                    hidden: false,
+                    waypoint: createLocationWaypoint(waypoint),
+                    linkedFileIds: [fileId],
+                };
+                insertRef(state, parentFolderId ?? null, locationRef(locationId));
+                existingLocations.push(state.locations[locationId]);
+            });
+            return state;
+        });
+
+        if (shouldDeleteFile) {
+            fileActionManager.applyGlobal((draft) => {
+                draft.delete(fileId);
+            });
+        } else {
+            fileActionManager.applyToFile(fileId, (currentFile) => {
+                currentFile.replaceWaypoints(0, currentFile.wpt.length - 1, []);
+            });
+        }
+
+        this.extractingFileIds.delete(fileId);
     }
 }
 

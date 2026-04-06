@@ -46,7 +46,7 @@
             }
         }
 
-        refreshActiveSession();
+        await refreshActiveSession();
 
         if (page.url.searchParams.has('embed')) {
             // convert old embedding options to new format and redirect to new embed page

@@ -323,11 +323,12 @@ export const settings = {
         getValueValidator<StreetViewSource>(['mapillary', 'google'], 'mapillary')
     ),
     libraryData: new Setting<any>('libraryData', {
-        version: 1,
+        version: 2,
         rootIds: [],
         folderChildren: {},
         folders: {},
         savedPaths: {},
+        locations: {},
     }),
     fileOrder: new Setting<string[]>('fileOrder', []),
     defaultOpacity: new Setting('defaultOpacity', 0.7),

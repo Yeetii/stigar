@@ -2,11 +2,16 @@
     import * as Collapsible from '$lib/components/ui/collapsible';
     import { Button } from '$lib/components/ui/button';
     import { ChevronDown, ChevronLeft, ChevronRight } from '@lucide/svelte';
-    import { getContext, setContext, type Snippet } from 'svelte';
+    import { getContext, setContext, untrack, type Snippet } from 'svelte';
     import type { ClassValue } from 'svelte/elements';
     import type { CollapsibleTreeState } from './utils.svelte';
 
-    const props: {
+    let {
+        id,
+        class: className,
+        trigger,
+        content,
+    }: {
         id: string | number;
         class?: ClassValue;
         trigger: Snippet;
@@ -19,19 +24,27 @@
     let slotInsideTrigger = getContext<boolean>('collapsible-tree-slot-inside-trigger');
     let parentId = getContext<string>('collapsible-tree-parent-id');
 
-    let fullId = `${parentId}.${props.id}`;
+    const fullId = `${parentId}.${untrack(() => id)}`;
     setContext('collapsible-tree-parent-id', fullId);
 
     let open = state.get(fullId);
+
+    function handleDisclosureClick(event: MouseEvent) {
+        Object.defineProperty(event, '__collapsibleDisclosureHandled', {
+            value: true,
+            configurable: true,
+        });
+        event.stopPropagation();
+    }
 
     export function openNode() {
         open.current = true;
     }
 </script>
 
-<Collapsible.Root bind:open={open.current} class={props.class}>
+<Collapsible.Root bind:open={open.current} class={className}>
     {#if slotInsideTrigger}
-        <Collapsible.Trigger class="w-full">
+        <Collapsible.Trigger class="w-full" onclick={handleDisclosureClick}>
             <Button
                 variant="ghost"
                 size="icon"
@@ -42,19 +55,23 @@
                     : ''} pointer-events-none"
             >
                 {#if side === 'left'}
-                    {#if open.current}
-                        <ChevronDown size="16" class="shrink-0" />
-                    {:else}
-                        <ChevronRight size="16" class="shrink-0" />
-                    {/if}
+                    <span data-collapsible-disclosure="true" class="contents">
+                        {#if open.current}
+                            <ChevronDown size="16" class="shrink-0" />
+                        {:else}
+                            <ChevronRight size="16" class="shrink-0" />
+                        {/if}
+                    </span>
                 {/if}
-                {@render props.trigger()}
+                {@render trigger()}
                 {#if side === 'right'}
-                    {#if open.current}
-                        <ChevronDown size="16" class="shrink-0" />
-                    {:else}
-                        <ChevronLeft size="16" class="shrink-0" />
-                    {/if}
+                    <span data-collapsible-disclosure="true" class="contents">
+                        {#if open.current}
+                            <ChevronDown size="16" class="shrink-0" />
+                        {:else}
+                            <ChevronLeft size="16" class="shrink-0" />
+                        {/if}
+                    </span>
                 {/if}
             </Button>
         </Collapsible.Trigger>
@@ -67,27 +84,31 @@
                 : 'justify-start pl-1'} h-fit {nohover ? 'hover:bg-background' : ''}"
         >
             {#if side === 'left'}
-                <Collapsible.Trigger>
-                    {#if open.current}
-                        <ChevronDown size="16" class="shrink-0" />
-                    {:else}
-                        <ChevronRight size="16" class="shrink-0" />
-                    {/if}
+                <Collapsible.Trigger onclick={handleDisclosureClick}>
+                    <span data-collapsible-disclosure="true" class="contents">
+                        {#if open.current}
+                            <ChevronDown size="16" class="shrink-0" />
+                        {:else}
+                            <ChevronRight size="16" class="shrink-0" />
+                        {/if}
+                    </span>
                 </Collapsible.Trigger>
             {/if}
-            {@render props.trigger()}
+            {@render trigger()}
             {#if side === 'right'}
-                <Collapsible.Trigger>
-                    {#if open.current}
-                        <ChevronDown size="16" class="shrink-0" />
-                    {:else}
-                        <ChevronLeft size="16" class="shrink-0" />
-                    {/if}
+                <Collapsible.Trigger onclick={handleDisclosureClick}>
+                    <span data-collapsible-disclosure="true" class="contents">
+                        {#if open.current}
+                            <ChevronDown size="16" class="shrink-0" />
+                        {:else}
+                            <ChevronLeft size="16" class="shrink-0" />
+                        {/if}
+                    </span>
                 </Collapsible.Trigger>
             {/if}
         </Button>
     {/if}
     <Collapsible.Content>
-        {@render props.content()}
+        {@render content()}
     </Collapsible.Content>
 </Collapsible.Root>

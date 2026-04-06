@@ -200,17 +200,30 @@ export const fileActions = {
         });
     },
     addNewTrack: (fileId: string) => {
-        fileActionManager.applyToFile(fileId, (file) =>
-            file.replaceTracks(file.trk.length, file.trk.length, [new Track()])
-        );
+        const trackIndex = fileStateCollection.getFile(fileId)?.trk.length ?? 0;
+
+        return fileActionManager
+            .applyToFile(fileId, (file) =>
+                file.replaceTracks(file.trk.length, file.trk.length, [new Track()])
+            )
+            .then(() => {
+                selection.selectItem(new ListTrackItem(fileId, trackIndex));
+            });
     },
     addNewSegment: (fileId: string, trackIndex: number) => {
-        fileActionManager.applyToFile(fileId, (file) => {
-            let track = file.trk[trackIndex];
-            track.replaceTrackSegments(track.trkseg.length, track.trkseg.length, [
-                new TrackSegment(),
-            ]);
-        });
+        const segmentIndex =
+            fileStateCollection.getFile(fileId)?.trk[trackIndex]?.trkseg.length ?? 0;
+
+        return fileActionManager
+            .applyToFile(fileId, (file) => {
+                let track = file.trk[trackIndex];
+                track.replaceTrackSegments(track.trkseg.length, track.trkseg.length, [
+                    new TrackSegment(),
+                ]);
+            })
+            .then(() => {
+                selection.selectItem(new ListTrackSegmentItem(fileId, trackIndex, segmentIndex));
+            });
     },
     reverseSelection: () => {
         if (

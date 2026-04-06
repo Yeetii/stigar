@@ -7,11 +7,12 @@
     import { CollapsibleTree } from '$lib/components/collapsible-tree';
     import { createFile } from '$lib/logic/file-actions';
     import { library, getChildren } from '$lib/logic/library';
-    import { FolderPlus, Plus } from '@lucide/svelte';
+    import { map } from '$lib/components/map/map';
+    import { FolderPlus, MapPin, Plus } from '@lucide/svelte';
     import { setContext } from 'svelte';
     import {
         clearLibraryDndState,
-        libraryDragRef,
+        libraryDragRefs,
         libraryDropTarget,
     } from '$lib/components/file-list/library-dnd';
 
@@ -28,8 +29,22 @@
 
     let createFolderOpen = $state(false);
 
+    function createLocationAtMapCenter(parentFolderId: string | null = null) {
+        const center = $map?.getCenter();
+        library.createLocation(
+            {
+                attributes: {
+                    lat: center?.lat ?? 0,
+                    lon: center?.lng ?? 0,
+                },
+                name: 'Point of interest',
+            },
+            parentFolderId
+        );
+    }
+
     function handleRootDragOver(event: DragEvent) {
-        if (!$libraryDragRef) {
+        if ($libraryDragRefs.length === 0) {
             return;
         }
         event.preventDefault();
@@ -42,11 +57,11 @@
 
     function handleRootDrop(event: DragEvent) {
         event.preventDefault();
-        if (!$libraryDragRef) {
+        if ($libraryDragRefs.length === 0) {
             return;
         }
         const rootChildren = getChildren($library, null);
-        library.moveRefToPosition($libraryDragRef, null, rootChildren.length);
+        library.moveRefsToPosition($libraryDragRefs, null, rootChildren.length);
         clearLibraryDndState();
     }
 </script>
@@ -60,8 +75,8 @@
     />
     <CollapsibleTree side="left" defaultState="closed" slotInsideTrigger={false}>
         <ContextMenu.Root>
-            <ContextMenu.Trigger class="block min-h-screen">
-                <div class="flex flex-col py-1 pl-1 min-h-screen">
+            <ContextMenu.Trigger class="block">
+                <div class="flex flex-col py-1 pl-1">
                     {#each getChildren($library, null) as refId (refId)}
                         <LibraryTreeNode {refId} />
                     {/each}
@@ -75,7 +90,7 @@
                         ondrop={handleRootDrop}
                         onclick={() => (createFolderOpen = true)}
                     >
-                        {$libraryDragRef
+                        {$libraryDragRefs.length > 0
                             ? 'Drop here to move to library root'
                             : 'Create folder or drop items here'}
                     </button>
@@ -90,6 +105,10 @@
                 <ContextMenu.Item onclick={() => (createFolderOpen = true)}>
                     <FolderPlus size="16" />
                     New folder
+                </ContextMenu.Item>
+                <ContextMenu.Item onclick={() => createLocationAtMapCenter()}>
+                    <MapPin size="16" />
+                    New point of interest
                 </ContextMenu.Item>
             </ContextMenu.Content>
         </ContextMenu.Root>
