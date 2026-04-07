@@ -1,6 +1,7 @@
 import type { Coordinates } from 'gpx';
 import { TrackPoint, distance } from 'gpx';
 import { config } from '$lib/config';
+import { library, type SavedPathEntry, type SavedPathGeometry } from '$lib/logic/library';
 import { settings } from '$lib/logic/settings';
 import { getElevation } from '$lib/utils';
 import { get } from 'svelte/store';
@@ -60,6 +61,36 @@ const mtbRatingToScale: { [key: string]: string } = {
     '7': '6',
 };
 
+type GraphHopperStatement = {
+    if?: string;
+    else_if?: string;
+    else?: string;
+    multiply_by?: string;
+    limit_to?: string;
+};
+
+type GraphHopperCustomModel = {
+    priority?: GraphHopperStatement[];
+    speed?: GraphHopperStatement[];
+    distance_influence?: number;
+    areas?: GeoJSON.FeatureCollection<GeoJSON.Polygon>;
+};
+
+type RoutingPreferenceArea = {
+    id: string;
+    mode: 'favorite' | 'avoid';
+    feature: GeoJSON.Feature<GeoJSON.Polygon>;
+};
+
+const MAX_ROUTING_PREFERENCE_AREAS = 24;
+const MAX_ROUTING_PREFERENCE_AREAS_PER_PATH = 12;
+const ROUTING_PREFERENCE_BUFFER_METERS = 120;
+const ROUTING_PREFERENCE_SIMPLIFY_METERS = 8;
+const ROUTING_PREFERENCE_MAX_DISTANCE_METERS = 2000;
+const FAVORITE_PRIORITY_MULTIPLIER = '6.0';
+const AVOID_PRIORITY_MULTIPLIER = '0.1';
+const ROUTING_PREFERENCE_DISTANCE_INFLUENCE = 1;
+
 const graphhopperPrivateAccessConditions: { [key: string]: string } = {
     bike: 'bike_road_access == PRIVATE',
     racingbike: 'bike_road_access == PRIVATE',
@@ -69,7 +100,7 @@ const graphhopperPrivateAccessConditions: { [key: string]: string } = {
     motorcycle: 'road_access == PRIVATE',
 };
 
-const preferTrailsPriority: { if: string; multiply_by: string }[] = [
+const preferTrailsPriority: GraphHopperStatement[] = [
     {
         if: 'surface == COMPACTED || surface == GROUND || surface == DIRT',
         multiply_by: '2.0',
@@ -85,16 +116,268 @@ const preferTrailsPriority: { if: string; multiply_by: string }[] = [
     { if: 'road_class == TRACK', multiply_by: '1.2' },
 ];
 
-function buildGraphHopperRequestExtras(
-    profile: string,
-    allowPrivate: boolean,
-    preferTrails: boolean
-): Record<string, unknown> {
-    const priority: { if: string; multiply_by: string }[] = [];
+function getMetersPerLongitudeDegree(latitude: number): number {
+    return Math.max(1e-6, Math.cos((latitude * Math.PI) / 180) * 111320);
+}
 
-    if (!allowPrivate && graphhopperPrivateAccessConditions[profile]) {
+function planarDistanceMeters(a: Coordinates, b: Coordinates): number {
+    const latitude = (a.lat + b.lat) / 2;
+    const metersPerLongitudeDegree = getMetersPerLongitudeDegree(latitude);
+    const dx = (a.lon - b.lon) * metersPerLongitudeDegree;
+    const dy = (a.lat - b.lat) * 111320;
+    return Math.hypot(dx, dy);
+}
+
+function perpendicularDistanceMeters(
+    start: Coordinates,
+    end: Coordinates,
+    point: Coordinates
+): number {
+    const latitude = (start.lat + end.lat + point.lat) / 3;
+    const metersPerLongitudeDegree = getMetersPerLongitudeDegree(latitude);
+
+    const x1 = start.lon * metersPerLongitudeDegree;
+    const y1 = start.lat * 111320;
+    const x2 = end.lon * metersPerLongitudeDegree;
+    const y2 = end.lat * 111320;
+    const x3 = point.lon * metersPerLongitudeDegree;
+    const y3 = point.lat * 111320;
+
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const segmentLengthSquared = dx * dx + dy * dy;
+
+    if (segmentLengthSquared === 0) {
+        return Math.hypot(x3 - x1, y3 - y1);
+    }
+
+    const t = Math.max(0, Math.min(1, ((x3 - x1) * dx + (y3 - y1) * dy) / segmentLengthSquared));
+    const projX = x1 + t * dx;
+    const projY = y1 + t * dy;
+    return Math.hypot(x3 - projX, y3 - projY);
+}
+
+function simplifyLineCoordinates(
+    coordinates: GeoJSON.Position[],
+    epsilonMeters: number,
+    maxPoints: number
+): GeoJSON.Position[] {
+    if (coordinates.length <= 2) {
+        return coordinates;
+    }
+
+    const points = coordinates.map(([lon, lat]) => ({ lon, lat }) satisfies Coordinates);
+    const keep = new Set<number>([0, points.length - 1]);
+
+    function recurse(startIndex: number, endIndex: number) {
+        let largestDistance = 0;
+        let largestIndex = -1;
+
+        for (let index = startIndex + 1; index < endIndex; index++) {
+            const currentDistance = perpendicularDistanceMeters(
+                points[startIndex],
+                points[endIndex],
+                points[index]
+            );
+            if (currentDistance > largestDistance) {
+                largestDistance = currentDistance;
+                largestIndex = index;
+            }
+        }
+
+        if (largestIndex !== -1 && largestDistance > epsilonMeters) {
+            keep.add(largestIndex);
+            recurse(startIndex, largestIndex);
+            recurse(largestIndex, endIndex);
+        }
+    }
+
+    recurse(0, points.length - 1);
+
+    let simplified = Array.from(keep)
+        .sort((a, b) => a - b)
+        .map((index) => coordinates[index]);
+
+    if (simplified.length <= maxPoints) {
+        return simplified;
+    }
+
+    const resampled: GeoJSON.Position[] = [];
+    for (let index = 0; index < maxPoints; index++) {
+        const sourceIndex = Math.round((index * (simplified.length - 1)) / (maxPoints - 1));
+        const point = simplified[sourceIndex];
+        if (resampled.length === 0 || resampled[resampled.length - 1] !== point) {
+            resampled.push(point);
+        }
+    }
+
+    if (resampled.length === 1) {
+        return [coordinates[0], coordinates[coordinates.length - 1]];
+    }
+
+    return resampled;
+}
+
+function toLineCoordinateGroups(geometry: SavedPathGeometry): GeoJSON.Position[][] {
+    return geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+}
+
+function toCoordinates(position: GeoJSON.Position): Coordinates {
+    return {
+        lon: position[0],
+        lat: position[1],
+    };
+}
+
+function getPathDistanceToRouteMeters(path: SavedPathEntry, routePoints: Coordinates[]): number {
+    if (routePoints.length === 0) {
+        return Infinity;
+    }
+
+    let minDistance = Infinity;
+    const lineGroups = toLineCoordinateGroups(path.geometry);
+
+    for (const line of lineGroups) {
+        for (const position of line) {
+            const point = toCoordinates(position);
+
+            if (routePoints.length === 1) {
+                minDistance = Math.min(minDistance, planarDistanceMeters(point, routePoints[0]));
+                continue;
+            }
+
+            for (let index = 0; index < routePoints.length - 1; index++) {
+                minDistance = Math.min(
+                    minDistance,
+                    perpendicularDistanceMeters(routePoints[index], routePoints[index + 1], point)
+                );
+            }
+        }
+    }
+
+    return minDistance;
+}
+
+function createSegmentCorridorPolygon(
+    start: GeoJSON.Position,
+    end: GeoJSON.Position,
+    bufferMeters: number
+): GeoJSON.Polygon {
+    const [startLon, startLat] = start;
+    const [endLon, endLat] = end;
+    const latitude = (startLat + endLat) / 2;
+    const metersPerLongitudeDegree = getMetersPerLongitudeDegree(latitude);
+    const metersPerLatitudeDegree = 111320;
+
+    const startX = startLon * metersPerLongitudeDegree;
+    const startY = startLat * metersPerLatitudeDegree;
+    const endX = endLon * metersPerLongitudeDegree;
+    const endY = endLat * metersPerLatitudeDegree;
+
+    const dx = endX - startX;
+    const dy = endY - startY;
+    const length = Math.hypot(dx, dy);
+
+    let offsetX = bufferMeters;
+    let offsetY = 0;
+
+    if (length > 0) {
+        offsetX = (-dy / length) * bufferMeters;
+        offsetY = (dx / length) * bufferMeters;
+    }
+
+    const toCoordinate = (x: number, y: number): GeoJSON.Position => [
+        x / metersPerLongitudeDegree,
+        y / metersPerLatitudeDegree,
+    ];
+
+    const ring = [
+        toCoordinate(startX + offsetX, startY + offsetY),
+        toCoordinate(endX + offsetX, endY + offsetY),
+        toCoordinate(endX - offsetX, endY - offsetY),
+        toCoordinate(startX - offsetX, startY - offsetY),
+        toCoordinate(startX + offsetX, startY + offsetY),
+    ];
+
+    return {
+        type: 'Polygon',
+        coordinates: [ring],
+    };
+}
+
+function buildRoutingPreferenceAreas(savedPaths: SavedPathEntry[]): RoutingPreferenceArea[] {
+    const areas: RoutingPreferenceArea[] = [];
+    let areaIndex = 0;
+
+    for (const path of savedPaths) {
+        const lineGroups = toLineCoordinateGroups(path.geometry);
+        let areasForPath = 0;
+
+        for (const line of lineGroups) {
+            if (areas.length >= MAX_ROUTING_PREFERENCE_AREAS) {
+                return areas;
+            }
+            if (line.length < 2) {
+                continue;
+            }
+
+            const simplified = simplifyLineCoordinates(
+                line,
+                ROUTING_PREFERENCE_SIMPLIFY_METERS,
+                MAX_ROUTING_PREFERENCE_AREAS_PER_PATH + 1
+            );
+
+            for (let index = 0; index < simplified.length - 1; index++) {
+                if (areas.length >= MAX_ROUTING_PREFERENCE_AREAS) {
+                    return areas;
+                }
+                if (areasForPath >= MAX_ROUTING_PREFERENCE_AREAS_PER_PATH) {
+                    break;
+                }
+
+                const id = `${path.mode}_${areaIndex++}`;
+                areas.push({
+                    id,
+                    mode: path.mode,
+                    feature: {
+                        type: 'Feature',
+                        id,
+                        geometry: createSegmentCorridorPolygon(
+                            simplified[index],
+                            simplified[index + 1],
+                            ROUTING_PREFERENCE_BUFFER_METERS
+                        ),
+                        properties: {},
+                    },
+                });
+                areasForPath++;
+            }
+        }
+    }
+
+    return areas;
+}
+
+function buildAreaCondition(areaIds: string[]): string | undefined {
+    if (areaIds.length === 0) {
+        return undefined;
+    }
+
+    return areaIds.map((id) => `in_${id}`).join(' || ');
+}
+
+export function buildGraphHopperCustomModel(
+    graphHopperProfile: string,
+    privateRoads: boolean,
+    preferTrails: boolean,
+    savedPaths: SavedPathEntry[],
+    routePoints: Coordinates[]
+): GraphHopperCustomModel {
+    const priority: GraphHopperStatement[] = [];
+
+    if (!privateRoads && graphhopperPrivateAccessConditions[graphHopperProfile]) {
         priority.push({
-            if: graphhopperPrivateAccessConditions[profile],
+            if: graphhopperPrivateAccessConditions[graphHopperProfile],
             multiply_by: '0.0',
         });
     }
@@ -103,8 +386,64 @@ function buildGraphHopperRequestExtras(
         priority.push(...preferTrailsPriority);
     }
 
-    if (priority.length === 0) return {};
-    return { custom_model: { priority }, 'ch.disable': true };
+    const relevantSavedPaths = savedPaths
+        .filter((path) => !path.hidden && (path.mode === 'favorite' || path.mode === 'avoid'))
+        .map((path) => ({
+            path,
+            distance: getPathDistanceToRouteMeters(path, routePoints),
+        }))
+        .filter(({ distance }) => distance <= ROUTING_PREFERENCE_MAX_DISTANCE_METERS)
+        .sort((a, b) => a.distance - b.distance)
+        .map(({ path }) => path);
+    const preferenceAreas = buildRoutingPreferenceAreas(relevantSavedPaths);
+
+    const avoidCondition = buildAreaCondition(
+        preferenceAreas.filter((area) => area.mode === 'avoid').map((area) => area.id)
+    );
+    const favoriteCondition = buildAreaCondition(
+        preferenceAreas.filter((area) => area.mode === 'favorite').map((area) => area.id)
+    );
+
+    if (avoidCondition && favoriteCondition) {
+        priority.push(
+            {
+                if: avoidCondition,
+                multiply_by: AVOID_PRIORITY_MULTIPLIER,
+            },
+            {
+                else_if: favoriteCondition,
+                multiply_by: FAVORITE_PRIORITY_MULTIPLIER,
+            }
+        );
+    } else if (avoidCondition) {
+        priority.push({
+            if: avoidCondition,
+            multiply_by: AVOID_PRIORITY_MULTIPLIER,
+        });
+    } else if (favoriteCondition) {
+        priority.push({
+            if: favoriteCondition,
+            multiply_by: FAVORITE_PRIORITY_MULTIPLIER,
+        });
+    }
+
+    if (priority.length === 0 && preferenceAreas.length === 0) {
+        return {};
+    }
+
+    const customModel: GraphHopperCustomModel = {};
+    if (priority.length > 0) {
+        customModel.priority = priority;
+    }
+    if (preferenceAreas.length > 0) {
+        customModel.distance_influence = ROUTING_PREFERENCE_DISTANCE_INFLUENCE;
+        customModel.areas = {
+            type: 'FeatureCollection',
+            features: preferenceAreas.map((area) => area.feature),
+        };
+    }
+
+    return customModel;
 }
 
 async function getGraphHopperRoute(
@@ -113,6 +452,14 @@ async function getGraphHopperRoute(
     privateRoads: boolean,
     preferTrails: boolean
 ): Promise<TrackPoint[]> {
+    const customModel = buildGraphHopperCustomModel(
+        graphHopperProfile,
+        privateRoads,
+        preferTrails,
+        Object.values(get(library).savedPaths),
+        points
+    );
+
     let response = await fetch(`${config.apiUrl}route`, {
         method: 'POST',
         headers: {
@@ -124,7 +471,9 @@ async function getGraphHopperRoute(
             elevation: true,
             points_encoded: false,
             details: graphhopperDetails,
-            ...buildGraphHopperRequestExtras(graphHopperProfile, privateRoads, preferTrails),
+            ...(Object.keys(customModel).length > 0
+                ? { custom_model: customModel, 'ch.disable': true }
+                : {}),
         }),
     });
 
