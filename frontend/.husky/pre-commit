@@ -1,4 +1,4 @@
-set -euo pipefail
+set -eu
 
 STAGED=$(git diff --cached --name-only)
 HAS_GPX=$(echo "$STAGED" | grep -q '^gpx/' && echo 1 || echo 0)
@@ -6,42 +6,30 @@ HAS_WEBSITE=$(echo "$STAGED" | grep -q '^website/' && echo 1 || echo 0)
 
 ERRORS=0
 
+run_check() {
+  local label="$1"
+  shift
+  echo "▶ $label"
+  local output
+  if output=$("$@" 2>&1); then
+    echo "✔ $label"
+  else
+    echo "✘ $label FAILED:"
+    echo "$output" | sed 's/^/  /'
+    ERRORS=$((ERRORS + 1))
+  fi
+}
+
 # GPX checks
 if [ "$HAS_GPX" = "1" ]; then
-  echo "▶ GPX: lint"
-  if pnpm --dir gpx lint 2>&1; then
-    echo "✔ GPX lint"
-  else
-    echo "✘ GPX lint"
-    ERRORS=$((ERRORS + 1))
-  fi
-
-  echo "▶ GPX: test"
-  if pnpm --dir gpx test 2>&1; then
-    echo "✔ GPX test"
-  else
-    echo "✘ GPX test"
-    ERRORS=$((ERRORS + 1))
-  fi
+  run_check "GPX: lint" pnpm --dir gpx lint
+  run_check "GPX: test" pnpm --dir gpx test
 fi
 
 # Website checks
 if [ "$HAS_WEBSITE" = "1" ]; then
-  echo "▶ Website: lint"
-  if pnpm --dir website lint 2>&1; then
-    echo "✔ Website lint"
-  else
-    echo "✘ Website lint"
-    ERRORS=$((ERRORS + 1))
-  fi
-
-  echo "▶ Website: test"
-  if pnpm --dir website test 2>&1; then
-    echo "✔ Website test"
-  else
-    echo "✘ Website test"
-    ERRORS=$((ERRORS + 1))
-  fi
+  run_check "Website: lint" pnpm --dir website lint
+  run_check "Website: test" pnpm --dir website test
 fi
 
 if [ "$ERRORS" -gt 0 ]; then

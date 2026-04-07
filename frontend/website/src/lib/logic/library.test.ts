@@ -330,7 +330,9 @@ describe('getParentFolderId', () => {
 // ===========================================================================
 describe('getLocationName', () => {
     it('returns the waypoint name when present', () => {
-        const loc = makeLocation('l1', 1, 2, { waypoint: { attributes: { lat: 1, lon: 2 }, name: 'Summit' } });
+        const loc = makeLocation('l1', 1, 2, {
+            waypoint: { attributes: { lat: 1, lon: 2 }, name: 'Summit' },
+        });
         expect(getLocationName(loc)).toBe('Summit');
     });
 
@@ -340,7 +342,9 @@ describe('getLocationName', () => {
     });
 
     it('returns "Saved location" when name is only whitespace', () => {
-        const loc = makeLocation('l1', 1, 2, { waypoint: { attributes: { lat: 1, lon: 2 }, name: '   ' } });
+        const loc = makeLocation('l1', 1, 2, {
+            waypoint: { attributes: { lat: 1, lon: 2 }, name: '   ' },
+        });
         expect(getLocationName(loc)).toBe('Saved location');
     });
 });
@@ -491,7 +495,13 @@ describe('buildFileForExport', () => {
 
         // Build a file that already contains the same waypoint
         const existingWpt = new Waypoint({ attributes: { lat: 10, lon: 20 }, name: 'Peak' });
-        const file = new GPXFile({ attributes: {}, metadata: {}, wpt: [existingWpt.toWaypointType()], trk: [], rte: [] });
+        const file = new GPXFile({
+            attributes: {},
+            metadata: {},
+            wpt: [existingWpt.toWaypointType()],
+            trk: [],
+            rte: [],
+        });
         const result = buildFileForExport('file-x', file);
 
         // Waypoint already present – should not be added again
@@ -607,10 +617,7 @@ describe('library store – moveRefsToPosition', () => {
         const [id1, id2, id3] = Object.keys(state0.locations);
 
         const folderId = library.createFolder(null, 'Dest');
-        library.moveRefsToPosition(
-            [`location:${id1}`, `location:${id3}`],
-            folderId
-        );
+        library.moveRefsToPosition([`location:${id1}`, `location:${id3}`], folderId);
         const state = getState();
         const children = getChildren(state, folderId);
         // Both moved, in their original relative order
@@ -656,10 +663,7 @@ describe('library store – moveRefsToPosition', () => {
 
         const dest = library.createFolder(null, 'Dest');
         // Both folder and its child location are in the selection
-        library.moveRefsToPosition(
-            [`folder:${f1}`, `location:${locationId}`],
-            dest
-        );
+        library.moveRefsToPosition([`folder:${f1}`, `location:${locationId}`], dest);
         const state = getState();
 
         // f1 (the folder) moves to dest
