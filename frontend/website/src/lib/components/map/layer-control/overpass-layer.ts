@@ -38,7 +38,9 @@ export class OverpassLayer {
     unsubscribes: (() => void)[] = [];
     queryIfNeededBinded = this.queryIfNeeded.bind(this);
     updateBinded = this.update.bind(this);
-    onHoverBinded = this.onHover.bind(this);
+    onMouseEnterBinded = this.onMouseEnter.bind(this);
+    onMouseLeaveBinded = this.onMouseLeave.bind(this);
+    onClickBinded = this.onClick.bind(this);
 
     constructor(map: maplibregl.Map, layerEventManager: MapLayerEventManager) {
         this.map = map;
@@ -48,6 +50,7 @@ export class OverpassLayer {
             focusAfterOpen: false,
             maxWidth: undefined,
             offset: 15,
+            hideDistance: 150,
         });
     }
 
@@ -113,8 +116,9 @@ export class OverpassLayer {
                     ANCHOR_LAYER_KEY.overpass
                 );
 
-                this.layerEventManager.on('mouseenter', 'overpass', this.onHoverBinded);
-                this.layerEventManager.on('click', 'overpass', this.onHoverBinded);
+                this.layerEventManager.on('mouseenter', 'overpass', this.onMouseEnterBinded);
+                this.layerEventManager.on('mouseleave', 'overpass', this.onMouseLeaveBinded);
+                this.layerEventManager.on('click', 'overpass', this.onClickBinded);
             }
         } catch (_error) {
             // No reliable way to check if the map is ready to add sources and layers
@@ -124,8 +128,9 @@ export class OverpassLayer {
     remove() {
         this.map.off('moveend', this.queryIfNeededBinded);
         this.map.off('style.load', this.updateBinded);
-        this.layerEventManager.off('mouseenter', 'overpass', this.onHoverBinded);
-        this.layerEventManager.off('click', 'overpass', this.onHoverBinded);
+        this.layerEventManager.off('mouseenter', 'overpass', this.onMouseEnterBinded);
+        this.layerEventManager.off('mouseleave', 'overpass', this.onMouseLeaveBinded);
+        this.layerEventManager.off('click', 'overpass', this.onClickBinded);
         this.unsubscribes.forEach((unsubscribe) => unsubscribe());
 
         try {
@@ -141,13 +146,27 @@ export class OverpassLayer {
         }
     }
 
-    onHover(e: any) {
+    onMouseEnter(e: any) {
         this.popup.setItem({
             item: {
                 ...e.features[0].properties,
                 sym: overpassQueryData[e.features[0].properties.query].symbol ?? '',
             },
         });
+    }
+
+    onMouseLeave() {}
+
+    onClick(e: any) {
+        this.popup.setItem(
+            {
+                item: {
+                    ...e.features[0].properties,
+                    sym: overpassQueryData[e.features[0].properties.query].symbol ?? '',
+                },
+            },
+            { pinned: true }
+        );
     }
 
     query(bbox: [number, number, number, number]) {

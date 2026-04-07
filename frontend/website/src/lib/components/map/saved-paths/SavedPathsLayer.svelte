@@ -4,7 +4,7 @@
     import type { GeoJSONSource } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { library } from '$lib/logic/library';
+    import { library, isPathRef, getPathIdFromRef } from '$lib/logic/library';
     import { selection } from '$lib/logic/selection';
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
@@ -15,6 +15,10 @@
     const avoidLayerId = 'library-saved-paths-avoid';
 
     let listenersInstalled = false;
+
+    let selectedPathId = $derived(
+        $librarySelection.selectedRefs.filter(isPathRef).map(getPathIdFromRef)[0] ?? null
+    );
 
     function getFeatureCollection(): GeoJSON.FeatureCollection {
         return {
@@ -28,6 +32,7 @@
                         id: path.id,
                         mode: path.mode,
                         name: path.name,
+                        selected: path.id === selectedPathId,
                     },
                 })),
         };
@@ -44,6 +49,7 @@
             return;
         }
 
+        (e.originalEvent as any).__mapLayerHandled = true;
         selection.clear();
         librarySelection.selectOnly(`path:${pathId}`);
 
@@ -114,7 +120,7 @@
                     },
                     paint: {
                         'line-color': 'rgba(255,255,255,0.85)',
-                        'line-width': 7,
+                        'line-width': ['case', ['get', 'selected'], 10, 7],
                         'line-opacity': 0.85,
                     },
                 },
@@ -135,7 +141,7 @@
                     },
                     paint: {
                         'line-color': '#16a34a',
-                        'line-width': 4,
+                        'line-width': ['case', ['get', 'selected'], 6, 4],
                         'line-opacity': 0.95,
                     },
                 },
@@ -156,7 +162,7 @@
                     },
                     paint: {
                         'line-color': '#dc2626',
-                        'line-width': 4,
+                        'line-width': ['case', ['get', 'selected'], 6, 4],
                         'line-opacity': 0.95,
                         'line-dasharray': [2, 1.4],
                     },
@@ -213,6 +219,7 @@
 
     $effect(() => {
         $library.savedPaths;
+        $librarySelection.selectedRefs;
         ensureLayers();
     });
 

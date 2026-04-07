@@ -529,6 +529,8 @@ export class RoutingControls {
             // Clicked on routing control, ignoring
             return;
         }
+        // Mark as handled so the empty-click deselection handler doesn't clear the selection
+        (e.originalEvent as any).__mapLayerHandled = true;
         this.appendAnchorWithCoordinates({
             lat: e.lngLat.lat,
             lon: e.lngLat.lng,

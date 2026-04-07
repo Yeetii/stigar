@@ -143,6 +143,10 @@
             return;
         }
 
+        if ((event.target as HTMLElement | null)?.closest('[data-visibility-toggle="true"]')) {
+            return;
+        }
+
         if ((event as MouseEvent & { __libraryTreeHandled?: boolean }).__libraryTreeHandled) {
             return;
         }
@@ -165,15 +169,34 @@
         selection.selectItem(item);
     }
 
+    function toggleHidden(event: MouseEvent | KeyboardEvent) {
+        event.stopPropagation();
+        fileActions.setHiddenToItem(item, !hidden);
+    }
+
     function handleContextMenu(event: MouseEvent) {
         if (embedding || event.ctrlKey || event.metaKey) {
             return;
         }
 
-        librarySelection.clear();
-        if (!$selection.has(item) || $selection.size > 1) {
+        if (!$selection.has(item)) {
+            librarySelection.clear();
             selection.selectItem(item);
         }
+    }
+
+    function deleteContextSelection() {
+        if (
+            item instanceof ListFileItem &&
+            $librarySelection.selectedRefs.includes(`file:${item.getFileId()}`)
+        ) {
+            library.deleteRefs($librarySelection.selectedRefs);
+            librarySelection.clear();
+            selection.clear();
+            return;
+        }
+
+        fileActions.deleteSelection();
     }
 </script>
 
@@ -181,7 +204,8 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <ContextMenu.Root
     onOpenChange={(open) => {
-        if (open) {
+        if (open && !$selection.has(item)) {
+            librarySelection.clear();
             if (!$selection.has(item)) {
                 selection.selectItem(item);
             }
@@ -192,7 +216,7 @@
         <Button
             variant="ghost"
             data-list-item-full-id={item.getFullId()}
-            class="relative w-full p-0 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {orientation ===
+            class="group relative w-full p-0 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {orientation ===
             'vertical'
                 ? 'h-fit'
                 : 'h-9 px-1.5 shadow-md'} pointer-events-auto {isSelected
@@ -296,12 +320,31 @@
                     </span>
                 {/if}
                 {#if hidden}
-                    <EyeOff
-                        size="10"
-                        class="shrink-0 size-3.5 ml-1 {orientation === 'vertical'
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <span
+                        role="button"
+                        tabindex="0"
+                        data-visibility-toggle="true"
+                        class="shrink-0 ml-1 {orientation === 'vertical'
                             ? 'mr-3'
-                            : 'mt-0.5'}"
-                    />
+                            : 'mt-0.5'} hover:text-foreground cursor-pointer"
+                        onclick={toggleHidden}
+                        onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleHidden(e)}
+                    >
+                        <EyeOff size="10" class="size-3.5" />
+                    </span>
+                {:else if orientation === 'vertical'}
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <span
+                        role="button"
+                        tabindex="0"
+                        data-visibility-toggle="true"
+                        class="shrink-0 ml-1 mr-3 opacity-0 group-hover:opacity-100 hover:text-foreground cursor-pointer"
+                        onclick={toggleHidden}
+                        onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleHidden(e)}
+                    >
+                        <Eye size="10" class="size-3.5" />
+                    </span>
                 {/if}
             </span>
         </Button>
@@ -474,7 +517,7 @@
             </ContextMenu.Item>
         {/if}
         <ContextMenu.Separator />
-        <ContextMenu.Item onclick={fileActions.deleteSelection}>
+        <ContextMenu.Item onclick={deleteContextSelection}>
             <Trash2 size="16" />
             {i18n._('menu.delete')}
             <Shortcut key="⌫" ctrl={true} />

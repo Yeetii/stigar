@@ -4,7 +4,8 @@
     import Shortcut from '$lib/components/Shortcut.svelte';
     import CopyCoordinates from '$lib/components/map/gpx-layer/CopyCoordinates.svelte';
     import WithUnits from '$lib/components/WithUnits.svelte';
-    import { Dot, ExternalLink, Trash2 } from '@lucide/svelte';
+    import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
+    import { Dot, ExternalLink, Pencil, Trash2 } from '@lucide/svelte';
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import { getSymbolKey, symbols } from '$lib/assets/symbols';
     import { i18n } from '$lib/i18n.svelte';
@@ -15,6 +16,7 @@
     import type { PopupItem } from '$lib/components/map/map-popup';
     import { selection } from '$lib/logic/selection';
     import { ListFileItem } from '$lib/components/file-list/file-list';
+    import { library, getLocationName } from '$lib/logic/library';
 
     let {
         waypoint,
@@ -26,6 +28,7 @@
         waypoint.fileId ? $selection.hasAnyChildren(new ListFileItem(waypoint.fileId)) : false
     );
     let symbolKey = $derived(waypoint ? getSymbolKey(waypoint.item.sym) : undefined);
+    let renameOpen = $state(false);
 
     function sanitize(text: string | undefined): string {
         if (text === undefined) {
@@ -39,7 +42,23 @@
             },
         }).trim();
     }
+
+    function getLocationForEdit() {
+        return waypoint.locationId ? $library.locations[waypoint.locationId] : undefined;
+    }
 </script>
+
+{#if waypoint.locationId}
+    {@const loc = getLocationForEdit()}
+    {#if loc}
+        <LibraryNameDialog
+            bind:open={renameOpen}
+            title="Rename point of interest"
+            value={getLocationName(loc)}
+            onSave={(name) => library.renameLocation(waypoint.locationId!, name)}
+        />
+    {/if}
+{/if}
 
 <Card.Root class="border-none shadow-md text-base p-2 max-w-[50dvw] gap-0">
     <Card.Header class="p-0 gap-0">
@@ -86,6 +105,16 @@
         </ScrollArea>
         <div class="mt-2 flex flex-col gap-1">
             <CopyCoordinates coordinates={waypoint.item.attributes} />
+            {#if waypoint.locationId}
+                <Button
+                    class="p-1 has-[>svg]:px-2 h-8"
+                    variant="outline"
+                    onclick={() => (renameOpen = true)}
+                >
+                    <Pencil size="16" />
+                    Edit name
+                </Button>
+            {/if}
             {#if $currentTool === Tool.WAYPOINT && selected}
                 <Button
                     class="p-1 has-[>svg]:px-2 h-8"

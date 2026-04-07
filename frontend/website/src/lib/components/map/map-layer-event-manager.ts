@@ -182,10 +182,12 @@ export class MapLayerEventManager {
 
     private _handleMouseClick(type: string, e: maplibregl.MapMouseEvent) {
         const featuresByLayer = this._getRenderedFeaturesByLayer(e);
+        let anyHandled = false;
         Object.keys(this._listeners).forEach((layerId) => {
             const features = featuresByLayer[layerId] || [];
             const listener = this._listeners[layerId];
             if (features.length > 0) {
+                anyHandled = true;
                 if (type === 'click' && listener.clicks.length > 0) {
                     const event = new maplibregl.MapMouseEvent('click', e.target, e.originalEvent, {
                         features: features,
@@ -214,6 +216,9 @@ export class MapLayerEventManager {
                 }
             }
         });
+        if (anyHandled && type === 'click') {
+            (e.originalEvent as any).__mapLayerHandled = true;
+        }
     }
 
     private _handleTouchStart(e: maplibregl.MapTouchEvent) {

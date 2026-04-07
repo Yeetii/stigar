@@ -346,6 +346,21 @@ function normalizeMovableRefs(state: LibraryState, refIds: LibraryRef[]) {
     });
 }
 
+function normalizeTopLevelRefs(state: LibraryState, refIds: LibraryRef[]) {
+    const uniqueRefIds = uniqueRefs(refIds).filter((refId) => isValidRef(state, refId));
+
+    return uniqueRefIds.filter((refId) => {
+        let parentFolderId = findParentFolderId(state, refId);
+        while (parentFolderId !== undefined && parentFolderId !== null) {
+            if (uniqueRefIds.includes(folderRef(parentFolderId))) {
+                return false;
+            }
+            parentFolderId = findParentFolderId(state, folderRef(parentFolderId));
+        }
+        return true;
+    });
+}
+
 function insertRef(
     state: LibraryState,
     parentFolderId: string | null,
@@ -687,6 +702,51 @@ class LibraryStore {
             delete state.folderChildren[folderId];
             children.forEach((refId) => insertRef(state, parentFolderId ?? null, refId));
             return state;
+        });
+    }
+
+    deleteRefs(refIds: LibraryRef[]) {
+        const state = normalizeLibraryState(get(settings.libraryData));
+        const topLevelRefs = normalizeTopLevelRefs(state, refIds);
+        const fileIds = topLevelRefs
+            .filter((refId): refId is `file:${string}` => isFileRef(refId))
+            .map((refId) => getFileIdFromRef(refId));
+        const folderIds = topLevelRefs
+            .filter((refId): refId is `folder:${string}` => isFolderRef(refId))
+            .map((refId) => getFolderIdFromRef(refId));
+        const pathIds = topLevelRefs
+            .filter((refId): refId is `path:${string}` => isPathRef(refId))
+            .map((refId) => getPathIdFromRef(refId));
+        const locationIds = topLevelRefs
+            .filter((refId): refId is `location:${string}` => isLocationRef(refId))
+            .map((refId) => getLocationIdFromRef(refId));
+
+        if (fileIds.length > 0) {
+            fileActionManager.applyGlobal((draft) => {
+                fileIds.forEach((fileId) => {
+                    draft.delete(fileId);
+                });
+            });
+        }
+
+        if (pathIds.length > 0 || locationIds.length > 0) {
+            this.update((current) => {
+                pathIds.forEach((pathId) => {
+                    removeRefEverywhere(current, pathRef(pathId));
+                    delete current.savedPaths[pathId];
+                });
+
+                locationIds.forEach((locationId) => {
+                    removeRefEverywhere(current, locationRef(locationId));
+                    delete current.locations[locationId];
+                });
+
+                return current;
+            });
+        }
+
+        folderIds.forEach((folderId) => {
+            this.deleteFolder(folderId);
         });
     }
 

@@ -489,7 +489,7 @@ export const fileActions = {
                                     file.wpt.length - 1,
                                     file.wpt.filter((wpt, wptIndex) =>
                                         closest[wptIndex].some(
-                                            ([trackIndex, segmentIndex]) => trackIndex === index
+                                            ([_trackIndex, _segmentIndex]) => _trackIndex === index
                                         )
                                     )
                                 );
@@ -513,7 +513,7 @@ export const fileActions = {
                                     file.wpt.length - 1,
                                     file.wpt.filter((wpt, wptIndex) =>
                                         closest[wptIndex].some(
-                                            ([trackIndex, segmentIndex]) => segmentIndex === index
+                                            ([_trackIndex, segmentIndex]) => segmentIndex === index
                                         )
                                     )
                                 );
@@ -780,6 +780,22 @@ export const fileActions = {
             });
         });
     },
+    setHiddenToItem: (item: ListItem, hidden: boolean) => {
+        fileActionManager.applyToFile(item.getFileId(), (file) => {
+            if (item.level === ListLevel.FILE) {
+                file.setHidden(hidden);
+            } else if (item.level === ListLevel.TRACK) {
+                file.setHidden(hidden, [(item as ListTrackItem).getTrackIndex()]);
+            } else if (item.level === ListLevel.SEGMENT) {
+                const trackItem = item as ListTrackSegmentItem;
+                file.setHidden(hidden, [trackItem.getTrackIndex()], [trackItem.getSegmentIndex()]);
+            } else if (item.level === ListLevel.WAYPOINTS) {
+                file.setHiddenWaypoints(hidden);
+            } else if (item.level === ListLevel.WAYPOINT) {
+                file.setHiddenWaypoints(hidden, [(item as ListWaypointItem).getWaypointIndex()]);
+            }
+        });
+    },
     deleteSelection: () => {
         if (get(selection).size === 0) {
             return;
@@ -893,7 +909,7 @@ export const fileActions = {
             return;
         }
         fileActionManager.applyGlobal((draft) => {
-            selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
+            selection.applyToOrderedSelectedItemsFromFile((fileId, _level, _items) => {
                 draft.delete(fileId);
             });
         });
@@ -1038,7 +1054,7 @@ export function moveItems(
     let callbacks = [
         (
             file: WritableDraft<GPXFile>,
-            context: (GPXFile | Track | TrackSegment | Waypoint[] | Waypoint)[]
+            _context: (GPXFile | Track | TrackSegment | Waypoint[] | Waypoint)[]
         ) => {
             fromItems.forEach((item) => {
                 if (item instanceof ListTrackItem) {

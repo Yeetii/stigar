@@ -2,6 +2,8 @@
     import { map } from '$lib/components/map/map';
     import { trackpointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
     import { TrackPoint } from 'gpx';
+    import { selection } from '$lib/logic/selection';
+    import { librarySelection } from '$lib/components/file-list/library-selection';
 
     map.onLoad((map_) => {
         map_.on('contextmenu', (e) => {
@@ -23,6 +25,15 @@
                     },
                 }),
             });
+        });
+
+        map_.on('click', (e) => {
+            if ((e.originalEvent as any).__mapLayerHandled) {
+                return;
+            }
+            // Click on empty map area — clear selections
+            selection.clear();
+            librarySelection.clear();
         });
     });
 </script>

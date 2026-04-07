@@ -30,9 +30,10 @@
         ListTrackSegmentItem,
     } from '$lib/components/file-list/file-list';
     import { onDestroy, onMount } from 'svelte';
-    import { TrackPoint } from 'gpx';
+    import { Track, TrackPoint, TrackSegment } from 'gpx';
     import { settings } from '$lib/logic/settings';
     import { map } from '$lib/components/map/map';
+    import { fileActionManager } from '$lib/logic/file-action-manager';
     import { fileStateCollection, GPXFileStateCollectionObserver } from '$lib/logic/file-state';
     import { selection } from '$lib/logic/selection';
     import { fileActions, getFileIds, newGPXFile } from '$lib/logic/file-actions';
@@ -71,21 +72,94 @@
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
     );
 
-    function createFileWithPoint(e: any) {
-        if ($selection.size === 0) {
-            let file = newGPXFile();
-            file.replaceTrackPoints(0, 0, 0, 0, [
-                new TrackPoint({
-                    attributes: {
-                        lat: e.lngLat.lat,
-                        lon: e.lngLat.lng,
-                    },
-                }),
-            ]);
-            file._data.id = getFileIds(1)[0];
-            fileActions.add(file);
-            selection.selectFileWhenLoaded(file._data.id);
+    function appendToSelectedRoute(point: TrackPoint) {
+        const selected = selection.getOrderedSelection(false);
+        const target = selected[selected.length - 1];
+        if (
+            !target ||
+            !(
+                target instanceof ListFileItem ||
+                target instanceof ListTrackItem ||
+                target instanceof ListTrackSegmentItem
+            )
+        ) {
+            return false;
         }
+
+        const controls = routingControls.get(target.getFileId());
+        if (controls) {
+            void controls.appendAnchorWithCoordinates(point.getCoordinates());
+            return true;
+        }
+
+        fileActionManager.applyToFile(target.getFileId(), (file) => {
+            const anchorPoint = point.clone();
+            anchorPoint._data.anchor = true;
+            anchorPoint._data.zoom = 0;
+
+            let trackIndex = file.trk.length > 0 ? file.trk.length - 1 : 0;
+            if (target instanceof ListTrackItem || target instanceof ListTrackSegmentItem) {
+                trackIndex = target.getTrackIndex();
+            }
+
+            let segmentIndex =
+                file.trk.length > 0 && file.trk[trackIndex].trkseg.length > 0
+                    ? file.trk[trackIndex].trkseg.length - 1
+                    : 0;
+            if (target instanceof ListTrackSegmentItem) {
+                segmentIndex = target.getSegmentIndex();
+            }
+
+            if (file.trk.length === 0) {
+                const track = new Track();
+                const segment = new TrackSegment();
+                segment.replaceTrackPoints(0, 0, [anchorPoint]);
+                track.replaceTrackSegments(0, 0, [segment]);
+                file.replaceTracks(0, 0, [track]);
+                return;
+            }
+
+            if (file.trk[trackIndex].trkseg.length === 0) {
+                const segment = new TrackSegment();
+                segment.replaceTrackPoints(0, 0, [anchorPoint]);
+                file.replaceTrackSegments(trackIndex, 0, 0, [segment]);
+                return;
+            }
+
+            const segment = file.trk[trackIndex].trkseg[segmentIndex];
+            file.replaceTrackPoints(
+                trackIndex,
+                segmentIndex,
+                segment.trkpt.length,
+                segment.trkpt.length - 1,
+                [anchorPoint]
+            );
+        });
+
+        selection.selectItem(target);
+        return true;
+    }
+
+    function createFileWithPoint(e: any) {
+        // Mark as handled so the empty-click deselection handler doesn't interfere
+        (e.originalEvent as any).__mapLayerHandled = true;
+
+        const point = new TrackPoint({
+            attributes: {
+                lat: e.lngLat.lat,
+                lon: e.lngLat.lng,
+            },
+        });
+
+        if (appendToSelectedRoute(point)) {
+            return;
+        }
+
+        let file = newGPXFile();
+        file.replaceTrackPoints(0, 0, 0, 0, [point]);
+        file._data.id = getFileIds(1)[0];
+        fileActions.add(file);
+        selection.selectFile(file._data.id);
     }
 
     onMount(() => {

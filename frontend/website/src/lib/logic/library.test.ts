@@ -645,7 +645,6 @@ describe('library store – moveRefsToPosition', () => {
     it('does not move a folder into one of its descendants', () => {
         const f1 = library.createFolder(null, 'Parent');
         const f2 = library.createFolder(f1, 'Child');
-        const stateBefore = getState();
 
         library.moveRefsToPosition([`folder:${f1}`], f2);
         const stateAfter = getState();
@@ -670,6 +669,126 @@ describe('library store – moveRefsToPosition', () => {
         expect(getChildren(state, dest)).toContain(`folder:${f1}`);
         // The location is still inside f1 (was not moved independently)
         expect(getChildren(state, f1)).toContain(`location:${locationId}`);
+    });
+});
+
+describe('library store – deleteRefs', () => {
+    it('deletes multiple selected top-level refs together', () => {
+        const folderId = library.createFolder(null, 'Folder');
+        const locationId = library.createLocation({ attributes: { lat: 1, lon: 2 } }, null)!;
+        const pathId = crypto.randomUUID();
+
+        mocks.libraryData.set({
+            ...getState(),
+            savedPaths: {
+                [pathId]: {
+                    id: pathId,
+                    name: 'Trail',
+                    mode: 'favorite',
+                    hidden: false,
+                    geometry: {
+                        type: 'LineString',
+                        coordinates: [
+                            [1, 2],
+                            [3, 4],
+                        ],
+                    },
+                },
+            },
+            rootIds: [`folder:${folderId}`, `location:${locationId}`, `path:${pathId}`],
+        });
+
+        library.deleteRefs([`folder:${folderId}`, `location:${locationId}`, `path:${pathId}`]);
+        const state = getState();
+
+        expect(state.folders[folderId]).toBeUndefined();
+        expect(state.locations[locationId]).toBeUndefined();
+        expect(state.savedPaths[pathId]).toBeUndefined();
+    });
+
+    it('deletes multiple saved paths in one operation', () => {
+        const pathA = crypto.randomUUID();
+        const pathB = crypto.randomUUID();
+
+        mocks.libraryData.set({
+            ...getState(),
+            savedPaths: {
+                [pathA]: {
+                    id: pathA,
+                    name: 'Trail A',
+                    mode: 'favorite',
+                    hidden: false,
+                    geometry: {
+                        type: 'LineString',
+                        coordinates: [
+                            [1, 2],
+                            [3, 4],
+                        ],
+                    },
+                },
+                [pathB]: {
+                    id: pathB,
+                    name: 'Trail B',
+                    mode: 'avoid',
+                    hidden: false,
+                    geometry: {
+                        type: 'LineString',
+                        coordinates: [
+                            [5, 6],
+                            [7, 8],
+                        ],
+                    },
+                },
+            },
+            rootIds: [`path:${pathA}`, `path:${pathB}`],
+        });
+
+        library.deleteRefs([`path:${pathA}`, `path:${pathB}`]);
+        const state = getState();
+
+        expect(state.savedPaths[pathA]).toBeUndefined();
+        expect(state.savedPaths[pathB]).toBeUndefined();
+        expect(state.rootIds).toEqual([]);
+    });
+
+    it('deletes multiple locations in one operation', () => {
+        const locationA = library.createLocation({ attributes: { lat: 1, lon: 2 } }, null)!;
+        const locationB = library.createLocation({ attributes: { lat: 3, lon: 4 } }, null)!;
+
+        library.deleteRefs([`location:${locationA}`, `location:${locationB}`]);
+        const state = getState();
+
+        expect(state.locations[locationA]).toBeUndefined();
+        expect(state.locations[locationB]).toBeUndefined();
+        expect(state.rootIds).toEqual([]);
+    });
+
+    it('deletes selected files via fileActionManager', () => {
+        mocks.fileStateCollection._setFile('file-a', new GPXFile());
+        mocks.fileStateCollection._setFile('file-b', new GPXFile());
+        mocks.fileActionManager.applyGlobal.mockImplementation((callback) => {
+            const draft = new Map<string, GPXFile>([
+                ['file-a', new GPXFile()],
+                ['file-b', new GPXFile()],
+            ]);
+            callback(draft);
+            return draft;
+        });
+
+        library.deleteRefs(['file:file-a', 'file:file-b']);
+
+        expect(mocks.fileActionManager.applyGlobal).toHaveBeenCalledOnce();
+    });
+
+    it('ignores nested refs when their parent folder is also selected', () => {
+        const folderId = library.createFolder(null, 'Folder');
+        const locationId = library.createLocation({ attributes: { lat: 1, lon: 2 } }, folderId)!;
+
+        library.deleteRefs([`folder:${folderId}`, `location:${locationId}`]);
+        const state = getState();
+
+        expect(state.folders[folderId]).toBeUndefined();
+        expect(state.locations[locationId]).toBeDefined();
     });
 });
 

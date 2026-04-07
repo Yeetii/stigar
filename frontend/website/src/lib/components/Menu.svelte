@@ -1,6 +1,5 @@
 <script lang="ts">
     import * as Menubar from '$lib/components/ui/menubar/index.js';
-    import { Button } from '$lib/components/ui/button';
     import Logo from '$lib/components/Logo.svelte';
     import Shortcut from '$lib/components/Shortcut.svelte';
     import {
@@ -10,7 +9,6 @@
         Undo2,
         Redo2,
         Trash2,
-        Heart,
         Map,
         Layers2,
         Box,
@@ -29,7 +27,6 @@
         File,
         View,
         FilePen,
-        HeartHandshake,
         PersonStanding,
         Eye,
         EyeOff,
@@ -71,6 +68,19 @@
     import { boundsManager } from '$lib/logic/bounds';
     import { tick } from 'svelte';
     import { allowedPastes } from '$lib/components/file-list/sortable-file-list';
+    import {
+        librarySelection,
+        getVisibleLibraryRefs,
+    } from '$lib/components/file-list/library-selection';
+    import {
+        library,
+        type LibraryRef,
+        isPathRef,
+        isLocationRef,
+        getPathIdFromRef,
+        getLocationIdFromRef,
+    } from '$lib/logic/library';
+    import { get } from 'svelte/store';
 
     const {
         distanceUnits,
@@ -101,6 +111,11 @@
         } else {
             [$currentOverlays, $previousOverlays] = [$previousOverlays, defaultOverlays];
         }
+    }
+
+    function deleteSelectedLibraryRefs(selectedRefs: LibraryRef[]) {
+        library.deleteRefs(selectedRefs);
+        librarySelection.clear();
     }
 
     let layerSettingsOpen = $state(false);
@@ -565,13 +580,29 @@
                 if (e.shiftKey) {
                     fileActions.deleteAllFiles();
                 } else {
-                    fileActions.deleteSelection();
+                    const libSelected = $librarySelection.selectedRefs;
+                    if (libSelected.length > 0) {
+                        deleteSelectedLibraryRefs([...libSelected]);
+                    } else {
+                        fileActions.deleteSelection();
+                    }
                 }
                 e.preventDefault();
             }
         } else if (e.key === 'a' && (e.metaKey || e.ctrlKey)) {
             if (!targetInput) {
-                selection.selectAll();
+                if ($librarySelection.selectedRefs.length > 0) {
+                    // Select all visible library refs
+                    const allRefs = getVisibleLibraryRefs();
+                    if (allRefs.length > 0) {
+                        librarySelection.selectOnly(allRefs[0]);
+                        if (allRefs.length > 1) {
+                            librarySelection.selectRange(allRefs[allRefs.length - 1], allRefs);
+                        }
+                    }
+                } else {
+                    selection.selectAll();
+                }
                 e.preventDefault();
             }
         } else if (e.key === 'i' && (e.metaKey || e.ctrlKey)) {
@@ -598,7 +629,46 @@
             }
             e.preventDefault();
         } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-            if ($selection.size > 0) {
+            const libSelected = $librarySelection.selectedRefs;
+            if (libSelected.length > 0) {
+                // Center on selected library items
+                const mapInstance = get(map);
+                if (mapInstance) {
+                    import('maplibre-gl').then(({ default: maplibregl }) => {
+                        const bounds = new maplibregl.LngLatBounds();
+                        const lib = get(library);
+                        libSelected.forEach((ref) => {
+                            if (isPathRef(ref)) {
+                                const path = lib.savedPaths[getPathIdFromRef(ref)];
+                                if (path) {
+                                    const coords =
+                                        path.geometry.type === 'LineString'
+                                            ? path.geometry.coordinates
+                                            : path.geometry.type === 'MultiLineString'
+                                              ? path.geometry.coordinates.flat()
+                                              : [];
+                                    coords.forEach((c) => bounds.extend(c as [number, number]));
+                                }
+                            } else if (isLocationRef(ref)) {
+                                const loc = lib.locations[getLocationIdFromRef(ref)];
+                                if (loc) {
+                                    bounds.extend([
+                                        loc.waypoint.attributes.lon,
+                                        loc.waypoint.attributes.lat,
+                                    ]);
+                                }
+                            }
+                        });
+                        if (!bounds.isEmpty()) {
+                            mapInstance.fitBounds(bounds, {
+                                padding: 80,
+                                easing: () => 1,
+                                maxZoom: 15,
+                            });
+                        }
+                    });
+                }
+            } else if ($selection.size > 0) {
                 boundsManager.centerMapOnSelection();
             }
         } else if (e.key === 'F1') {

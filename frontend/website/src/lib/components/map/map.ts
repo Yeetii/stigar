@@ -6,7 +6,6 @@ import MaplibreGeocoder, {
 import '@maplibre/maplibre-gl-geocoder/dist/maplibre-gl-geocoder.css';
 import { get, writable, type Writable } from 'svelte/store';
 import { settings } from '$lib/logic/settings';
-import { tick } from 'svelte';
 import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 
@@ -25,6 +24,9 @@ export class MapLibreGLMap {
     private _styleManager: StyleManager | null = null;
     private _onLoadCallbacks: ((map: maplibregl.Map) => void)[] = [];
     private _unsubscribes: (() => void)[] = [];
+    private _resizeFrame: number | null = null;
+    private _containerResizeObserver: ResizeObserver | null = null;
+    private _lastContainerRect: DOMRect | null = null;
     private callOnLoadBinded: () => void = this.callOnLoad.bind(this);
     public layerEventManager: MapLayerEventManager | null = null;
 
@@ -52,7 +54,7 @@ export class MapLibreGLMap {
                 layers: [],
             },
             zoom: 0,
-            hash: hash,
+            hash,
             boxZoom: false,
             maxPitch: 90,
         });
@@ -63,7 +65,7 @@ export class MapLibreGLMap {
             })
         );
         if (geocoder) {
-            let geocoder = new MaplibreGeocoder(
+            let geocoderControl = new MaplibreGeocoder(
                 {
                     forwardGeocode: async (config) => {
                         const results: MaplibreGeocoderFeatureResults = {
@@ -74,29 +76,27 @@ export class MapLibreGLMap {
                             const request = `https://nominatim.openstreetmap.org/search?format=json&q=${config.query}&limit=5&accept-language=${language}`;
                             const response = await fetch(request);
                             const geojson = await response.json();
-                            results.features = geojson.map((result: any) => {
-                                return {
-                                    type: 'Feature',
-                                    geometry: {
-                                        type: 'Point',
-                                        coordinates: [result.lon, result.lat],
-                                    },
-                                    place_name: result.display_name,
-                                };
-                            });
-                        } catch (e) {}
+                            results.features = geojson.map((result: any) => ({
+                                type: 'Feature',
+                                geometry: {
+                                    type: 'Point',
+                                    coordinates: [result.lon, result.lat],
+                                },
+                                place_name: result.display_name,
+                            }));
+                        } catch (_error) {}
                         return results;
                     },
                 },
                 {
-                    maplibregl: maplibregl,
+                    maplibregl,
                     enableEventLogging: false,
                     collapsed: true,
                     flyTo: fitBoundsOptions,
                     language,
                 }
             );
-            map.addControl(geocoder);
+            map.addControl(geocoderControl);
         }
         if (geolocate) {
             map.addControl(
@@ -115,8 +115,12 @@ export class MapLibreGLMap {
         map.addControl(scaleControl);
         map.on('load', () => {
             this._map = map;
-            this._mapStore.set(map); // only set the store after the map has loaded
-            window._map = map; // entry point for extensions
+            this._mapStore.set(map);
+            window._map = map;
+            this._lastContainerRect = map.getContainer().getBoundingClientRect();
+            this._containerResizeObserver?.disconnect();
+            this._containerResizeObserver = new ResizeObserver(() => this.resize());
+            this._containerResizeObserver.observe(map.getContainer());
             this.resize();
             scaleControl.setUnit(get(distanceUnits));
         });
@@ -134,6 +138,15 @@ export class MapLibreGLMap {
     }
 
     destroy() {
+        if (this._resizeFrame !== null) {
+            cancelAnimationFrame(this._resizeFrame);
+            this._resizeFrame = null;
+        }
+
+        this._containerResizeObserver?.disconnect();
+        this._containerResizeObserver = null;
+        this._lastContainerRect = null;
+
         if (this._map) {
             this._map.remove();
             this._mapStore.set(null);
@@ -143,11 +156,70 @@ export class MapLibreGLMap {
     }
 
     resize() {
-        if (this._map) {
-            tick().then(() => {
-                this._map?.resize();
-            });
+        if (!this._map) {
+            return;
         }
+
+        const container = this._map.getContainer();
+        const previousRect = this._lastContainerRect ?? container.getBoundingClientRect();
+        if (previousRect.width === 0 || previousRect.height === 0) {
+            this._map.resize();
+            this._lastContainerRect = container.getBoundingClientRect();
+            return;
+        }
+
+        const viewportAnchor = {
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2,
+        };
+        const clampToRange = (value: number, max: number) =>
+            Math.min(Math.max(value, 0), max);
+        const getAnchorPoint = (rect: DOMRect) =>
+            [
+                clampToRange(viewportAnchor.x - rect.left, rect.width),
+                clampToRange(viewportAnchor.y - rect.top, rect.height),
+            ] as [number, number];
+
+        const previousAnchorPoint = getAnchorPoint(previousRect);
+        const anchorLngLat = this._map.unproject(previousAnchorPoint);
+        const zoom = this._map.getZoom();
+        const bearing = this._map.getBearing();
+        const pitch = this._map.getPitch();
+
+        if (this._resizeFrame !== null) {
+            cancelAnimationFrame(this._resizeFrame);
+        }
+
+        this._resizeFrame = requestAnimationFrame(() => {
+            this._resizeFrame = null;
+
+            if (!this._map) {
+                return;
+            }
+
+            this._map.resize();
+
+            const nextRect = container.getBoundingClientRect();
+            if (nextRect.width === 0 || nextRect.height === 0) {
+                this._lastContainerRect = nextRect;
+                return;
+            }
+
+            const nextAnchorPoint = getAnchorPoint(nextRect);
+
+            const currentAnchorPixel = this._map.project(anchorLngLat);
+            const centerPixel = {
+                x: nextRect.width / 2,
+                y: nextRect.height / 2,
+            };
+            const adjustedCenterPixel = [
+                centerPixel.x + currentAnchorPixel.x - nextAnchorPoint[0],
+                centerPixel.y + currentAnchorPixel.y - nextAnchorPoint[1],
+            ] as [number, number];
+            const adjustedCenter = this._map.unproject(adjustedCenterPixel);
+            this._map.jumpTo({ center: adjustedCenter, zoom, bearing, pitch });
+            this._lastContainerRect = this._map.getContainer().getBoundingClientRect();
+        });
     }
 
     toggle3D() {

@@ -87,16 +87,23 @@
             return;
         }
 
+        (event.originalEvent as any).__mapLayerHandled = true;
         selection.clear();
         librarySelection.selectOnly(`location:${location.id}`);
-        waypointPopup?.setItem({ item: new Waypoint(location.waypoint) });
+        waypointPopup?.setItem(
+            { item: new Waypoint(location.waypoint), locationId: location.id },
+            { pinned: true }
+        );
     }
 
     function handleMouseMove(event: MapLayerMouseEvent) {
         const locationId = String(event.features?.[0]?.properties?.id ?? '');
         const location = $library.locations[locationId];
         if (location) {
-            waypointPopup?.setItem({ item: new Waypoint(location.waypoint) });
+            waypointPopup?.setItem({
+                item: new Waypoint(location.waypoint),
+                locationId: location.id,
+            });
         }
 
         const mapInstance = $map;
@@ -106,8 +113,6 @@
     }
 
     function handleMouseLeave() {
-        waypointPopup?.setItem(null);
-
         const mapInstance = $map;
         if (mapInstance) {
             mapInstance.getCanvas().style.cursor = '';

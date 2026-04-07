@@ -1,6 +1,7 @@
 <script lang="ts">
     import { Button } from '$lib/components/ui/button';
     import * as ContextMenu from '$lib/components/ui/context-menu';
+    import Shortcut from '$lib/components/Shortcut.svelte';
     import { CollapsibleTreeNode } from '$lib/components/collapsible-tree';
     import FileListNode from '$lib/components/file-list/FileListNode.svelte';
     import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
@@ -22,6 +23,7 @@
         library,
     } from '$lib/logic/library';
     import { fileStateCollection } from '$lib/logic/file-state';
+    import type { GPXFile } from 'gpx';
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { map } from '$lib/components/map/map';
     import { selection } from '$lib/logic/selection';
@@ -37,6 +39,8 @@
         Check,
         Link2,
         MapPin,
+        FileStack,
+        Maximize,
         Pencil,
         Trash2,
     } from '@lucide/svelte';
@@ -80,6 +84,19 @@
     );
     let isSelected = $derived($librarySelection.selectedRefs.includes(currentRef));
 
+    // Reactively subscribe to the inner GPXFileState store so hidden-status updates are reflected
+    let reactiveFile: GPXFile | undefined = $state();
+    $effect(() => {
+        const state = fileId ? $fileStateCollection.get(fileId) : undefined;
+        if (!state) {
+            reactiveFile = undefined;
+            return;
+        }
+        return state.subscribe((v) => {
+            reactiveFile = v?.file;
+        });
+    });
+
     function createLocationAtMapCenter(parentFolderId: string | null = null) {
         const center = $map?.getCenter();
         library.createLocation(
@@ -94,9 +111,59 @@
         );
     }
 
+    function selectAllVisibleLibraryRefs() {
+        const allRefs = getVisibleLibraryRefs();
+        if (allRefs.length === 0) {
+            return;
+        }
+
+        librarySelection.selectOnly(allRefs[0]);
+        if (allRefs.length > 1) {
+            librarySelection.selectRange(allRefs[allRefs.length - 1], allRefs);
+        }
+    }
+
+    function selectForContextMenu() {
+        if ($librarySelection.selectedRefs.includes(currentRef)) {
+            return;
+        }
+
+        librarySelection.selectOnly(currentRef);
+        if (fileId) {
+            selection.selectItem(new ListFileItem(fileId));
+        } else {
+            selection.clear();
+        }
+    }
+
+    function deleteContextSelection() {
+        if ($librarySelection.selectedRefs.includes(currentRef)) {
+            library.deleteRefs($librarySelection.selectedRefs);
+            librarySelection.clear();
+            selection.clear();
+            return;
+        }
+
+        library.deleteRefs([currentRef]);
+        librarySelection.clear();
+        selection.clear();
+    }
+
+    function handleContextMenu(event: MouseEvent) {
+        if (event.ctrlKey || event.metaKey) {
+            return;
+        }
+
+        selectForContextMenu();
+    }
+
     function handleSelect(event: MouseEvent) {
         const target = event.target as HTMLElement | null;
         if (target?.closest('[data-collapsible-disclosure="true"]')) {
+            return;
+        }
+
+        if (target?.closest('[data-visibility-toggle="true"]')) {
             return;
         }
 
@@ -260,8 +327,7 @@
 </script>
 
 {#if fileId}
-    {@const fileState = $fileStateCollection.get(fileId)}
-    {#if fileState?.file}
+    {#if reactiveFile}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
             data-library-ref={currentRef}
@@ -279,7 +345,7 @@
             ondragover={handleDragOver}
             ondrop={handleDrop}
         >
-            <FileListNode node={fileState.file} item={new ListFileItem(fileId)} />
+            <FileListNode node={reactiveFile} item={new ListFileItem(fileId)} />
         </div>
     {/if}
 {:else if folder}
@@ -297,14 +363,14 @@
     />
     <CollapsibleTreeNode id={refId}>
         {#snippet trigger()}
-            <ContextMenu.Root>
+            <ContextMenu.Root onOpenChange={(open) => open && selectForContextMenu()}>
                 <ContextMenu.Trigger class="grow truncate">
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <div
                         data-library-ref={currentRef}
-                        class="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-(--selection) {isSelected
+                        class="group flex items-center gap-2 rounded-md px-2 py-1 hover:bg-(--selection) {isSelected
                             ? 'bg-[var(--selection)]'
                             : ''} {activeDropPosition === 'inside'
                             ? 'bg-primary/10 ring-1 ring-primary'
@@ -314,6 +380,7 @@
                             ? 'shadow-[inset_0_-2px_0_0_var(--color-primary)]'
                             : ''}"
                         onclick={handleSelect}
+                        oncontextmenu={handleContextMenu}
                         draggable="true"
                         ondragstart={handleDragStart}
                         ondragend={handleDragEnd}
@@ -332,9 +399,24 @@
                         >
                             {folder.name}
                         </span>
-                        {#if hiddenFolder}
-                            <EyeOff size="12" class="shrink-0 mr-1" />
-                        {/if}
+                        <!-- svelte-ignore a11y_click_events_have_key_events -->
+                        <!-- svelte-ignore a11y_no_static_element_interactions -->
+                        <span
+                            data-visibility-toggle="true"
+                            class="shrink-0 mr-1 text-muted-foreground hover:text-foreground {hiddenFolder
+                                ? ''
+                                : 'opacity-0 group-hover:opacity-100'}"
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                library.setFolderHidden(folder.id, !hiddenFolder);
+                            }}
+                        >
+                            {#if hiddenFolder}
+                                <EyeOff size="12" class="inline" />
+                            {:else}
+                                <Eye size="12" class="inline" />
+                            {/if}
+                        </span>
                     </div>
                 </ContextMenu.Trigger>
                 <ContextMenu.Content>
@@ -382,9 +464,10 @@
                         </ContextMenu.SubContent>
                     </ContextMenu.Sub>
                     <ContextMenu.Separator />
-                    <ContextMenu.Item onclick={() => library.deleteFolder(folder.id)}>
+                    <ContextMenu.Item onclick={deleteContextSelection}>
                         <Trash2 size="16" />
                         Delete folder
+                        <Shortcut key="⌫" ctrl={true} />
                     </ContextMenu.Item>
                 </ContextMenu.Content>
             </ContextMenu.Root>
@@ -404,12 +487,12 @@
         value={path.name}
         onSave={(name) => library.renameSavedPath(path.id, name)}
     />
-    <ContextMenu.Root>
+    <ContextMenu.Root onOpenChange={(open) => open && selectForContextMenu()}>
         <ContextMenu.Trigger class="grow truncate">
             <Button
                 variant="ghost"
                 data-library-ref={currentRef}
-                class="relative w-full h-fit justify-start px-2 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
+                class="group relative w-full h-fit justify-start px-2 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
                     ? 'bg-[var(--selection)]'
                     : ''} {activeDropPosition === 'before'
                     ? 'shadow-[inset_0_2px_0_0_var(--color-primary)]'
@@ -417,6 +500,7 @@
                     ? 'shadow-[inset_0_-2px_0_0_var(--color-primary)]'
                     : ''}"
                 onclick={handleSelect}
+                oncontextmenu={handleContextMenu}
                 draggable="true"
                 ondragstart={handleDragStart}
                 ondragend={handleDragEnd}
@@ -434,13 +518,64 @@
                         <CircleOff size="16" class="shrink-0 text-rose-600" />
                     {/if}
                     <span class="grow truncate">{path.name}</span>
-                    {#if path.hidden}
-                        <EyeOff size="12" class="shrink-0 mr-1" />
-                    {/if}
+                    <!-- svelte-ignore a11y_click_events_have_key_events -->
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <span
+                        data-visibility-toggle="true"
+                        class="shrink-0 mr-1 text-muted-foreground hover:text-foreground {path.hidden
+                            ? ''
+                            : 'opacity-0 group-hover:opacity-100'}"
+                        onclick={(e) => {
+                            e.stopPropagation();
+                            library.setSavedPathHidden(path.id, !path.hidden);
+                        }}
+                    >
+                        {#if path.hidden}
+                            <EyeOff size="12" class="inline" />
+                        {:else}
+                            <Eye size="12" class="inline" />
+                        {/if}
+                    </span>
                 </span>
             </Button>
         </ContextMenu.Trigger>
         <ContextMenu.Content>
+            <ContextMenu.Item onclick={selectAllVisibleLibraryRefs}>
+                <FileStack size="16" />
+                Select all
+                <Shortcut key="A" ctrl={true} />
+            </ContextMenu.Item>
+            <ContextMenu.Item
+                onclick={() => {
+                    librarySelection.selectOnly(currentRef);
+                    const mapInstance = $map;
+                    if (mapInstance) {
+                        const coordinates =
+                            path.geometry.type === 'LineString'
+                                ? path.geometry.coordinates
+                                : path.geometry.coordinates.flat();
+                        if (coordinates.length > 0) {
+                            import('maplibre-gl').then(({ default: maplibregl }) => {
+                                const bounds = new maplibregl.LngLatBounds();
+                                coordinates.forEach((coordinate) =>
+                                    bounds.extend(coordinate as [number, number])
+                                );
+                                if (!bounds.isEmpty()) {
+                                    mapInstance.fitBounds(bounds, {
+                                        padding: 80,
+                                        easing: () => 1,
+                                        maxZoom: 15,
+                                    });
+                                }
+                            });
+                        }
+                    }
+                }}
+            >
+                <Maximize size="16" />
+                Center
+                <Shortcut key="⏎" ctrl={true} />
+            </ContextMenu.Item>
             <ContextMenu.Item onclick={() => (renamePathOpen = true)}>
                 <Pencil size="16" />
                 Rename path
@@ -453,6 +588,7 @@
                     <EyeOff size="16" />
                     Hide path
                 {/if}
+                <Shortcut key="H" ctrl={true} />
             </ContextMenu.Item>
             <ContextMenu.Sub>
                 <ContextMenu.SubTrigger>
@@ -475,9 +611,10 @@
                 </ContextMenu.SubContent>
             </ContextMenu.Sub>
             <ContextMenu.Separator />
-            <ContextMenu.Item onclick={() => library.deleteSavedPath(path.id)}>
+            <ContextMenu.Item onclick={deleteContextSelection}>
                 <Trash2 size="16" />
                 Delete path
+                <Shortcut key="⌫" ctrl={true} />
             </ContextMenu.Item>
         </ContextMenu.Content>
     </ContextMenu.Root>
@@ -488,12 +625,12 @@
         value={getLocationName(location)}
         onSave={(name) => library.renameLocation(location.id, name)}
     />
-    <ContextMenu.Root>
+    <ContextMenu.Root onOpenChange={(open) => open && selectForContextMenu()}>
         <ContextMenu.Trigger class="grow truncate">
             <Button
                 variant="ghost"
                 data-library-ref={currentRef}
-                class="relative w-full h-fit justify-start px-2 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
+                class="group relative w-full h-fit justify-start px-2 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
                     ? 'bg-[var(--selection)]'
                     : ''} {activeDropPosition === 'before'
                     ? 'shadow-[inset_0_2px_0_0_var(--color-primary)]'
@@ -501,6 +638,7 @@
                     ? 'shadow-[inset_0_-2px_0_0_var(--color-primary)]'
                     : ''}"
                 onclick={handleSelect}
+                oncontextmenu={handleContextMenu}
                 draggable="true"
                 ondragstart={handleDragStart}
                 ondragend={handleDragEnd}
@@ -520,13 +658,62 @@
                             {location.linkedFileIds.length}
                         </span>
                     {/if}
-                    {#if location.hidden}
-                        <EyeOff size="12" class="shrink-0 mr-1" />
-                    {/if}
+                    <!-- svelte-ignore a11y_click_events_have_key_events -->
+                    <!-- svelte-ignore a11y_no_static_element_interactions -->
+                    <span
+                        data-visibility-toggle="true"
+                        class="shrink-0 mr-1 text-muted-foreground hover:text-foreground {location.hidden
+                            ? ''
+                            : 'opacity-0 group-hover:opacity-100'}"
+                        onclick={(e) => {
+                            e.stopPropagation();
+                            library.setLocationHidden(location.id, !location.hidden);
+                        }}
+                    >
+                        {#if location.hidden}
+                            <EyeOff size="12" class="inline" />
+                        {:else}
+                            <Eye size="12" class="inline" />
+                        {/if}
+                    </span>
                 </span>
             </Button>
         </ContextMenu.Trigger>
         <ContextMenu.Content>
+            <ContextMenu.Item onclick={selectAllVisibleLibraryRefs}>
+                <FileStack size="16" />
+                Select all
+                <Shortcut key="A" ctrl={true} />
+            </ContextMenu.Item>
+            <ContextMenu.Item
+                onclick={() => {
+                    librarySelection.selectOnly(currentRef);
+                    const mapInstance = $map;
+                    if (mapInstance) {
+                        mapInstance.fitBounds(
+                            [
+                                [
+                                    location.waypoint.attributes.lon,
+                                    location.waypoint.attributes.lat,
+                                ],
+                                [
+                                    location.waypoint.attributes.lon,
+                                    location.waypoint.attributes.lat,
+                                ],
+                            ],
+                            {
+                                padding: 80,
+                                easing: () => 1,
+                                maxZoom: 15,
+                            }
+                        );
+                    }
+                }}
+            >
+                <Maximize size="16" />
+                Center
+                <Shortcut key="⏎" ctrl={true} />
+            </ContextMenu.Item>
             <ContextMenu.Item onclick={() => (renameLocationOpen = true)}>
                 <Pencil size="16" />
                 Rename point of interest
@@ -541,6 +728,7 @@
                     <EyeOff size="16" />
                     Hide point of interest
                 {/if}
+                <Shortcut key="H" ctrl={true} />
             </ContextMenu.Item>
             <ContextMenu.Sub>
                 <ContextMenu.SubTrigger>
@@ -590,9 +778,10 @@
                 </ContextMenu.SubContent>
             </ContextMenu.Sub>
             <ContextMenu.Separator />
-            <ContextMenu.Item onclick={() => library.deleteLocation(location.id)}>
+            <ContextMenu.Item onclick={deleteContextSelection}>
                 <Trash2 size="16" />
                 Delete point of interest
+                <Shortcut key="⌫" ctrl={true} />
             </ContextMenu.Item>
         </ContextMenu.Content>
     </ContextMenu.Root>

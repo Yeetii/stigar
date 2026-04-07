@@ -10,6 +10,7 @@ export function createPopups(map: maplibregl.Map) {
         closeButton: false,
         focusAfterOpen: false,
         maxWidth: undefined,
+        hideDistance: 110,
         offset: {
             center: [0, 0],
             top: [0, 0],
