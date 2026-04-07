@@ -90,6 +90,7 @@
             "use_routing": "Routing",
             "use_routing_tooltip": "Connect anchor points via road network, or in a straight line if disabled",
             "allow_private": "Allow private roads",
+            "prefer_trails": "Prefer trails",
             "reverse": {
                 "button": "Reverse",
                 "tooltip": "Reverse the direction of the route"

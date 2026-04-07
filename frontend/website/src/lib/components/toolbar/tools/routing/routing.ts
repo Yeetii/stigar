@@ -5,7 +5,7 @@ import { settings } from '$lib/logic/settings';
 import { getElevation } from '$lib/utils';
 import { get } from 'svelte/store';
 
-const { routing, routingProfile, privateRoads } = settings;
+const { routing, routingProfile, privateRoads, preferTrails } = settings;
 
 export type RoutingProfile = {
     engine: 'graphhopper' | 'brouter';
@@ -27,7 +27,12 @@ export function route(points: Coordinates[]): Promise<TrackPoint[]> {
     if (get(routing)) {
         const profile = routingProfiles[get(routingProfile)];
         if (profile.engine === 'graphhopper') {
-            return getGraphHopperRoute(points, profile.profile, get(privateRoads));
+            return getGraphHopperRoute(
+                points,
+                profile.profile,
+                get(privateRoads),
+                get(preferTrails)
+            );
         } else {
             return getBRouterRoute(points, profile.profile);
         }
@@ -55,60 +60,58 @@ const mtbRatingToScale: { [key: string]: string } = {
     '7': '6',
 };
 
-const graphhopperBlockPrivateCustomModels: { [key: string]: any } = {
-    bike: {
-        priority: [
-            {
-                if: 'bike_road_access == PRIVATE',
-                multiply_by: '0.0',
-            },
-        ],
-    },
-    racingbike: {
-        priority: [
-            {
-                if: 'bike_road_access == PRIVATE',
-                multiply_by: '0.0',
-            },
-        ],
-    },
-    gravelbike: {
-        priority: [
-            {
-                if: 'bike_road_access == PRIVATE',
-                multiply_by: '0.0',
-            },
-        ],
-    },
-    mtb: {
-        priority: [
-            {
-                if: 'bike_road_access == PRIVATE',
-                multiply_by: '0.0',
-            },
-        ],
-    },
-    foot: {
-        priority: [
-            {
-                if: 'foot_road_access == PRIVATE',
-                multiply_by: '0.0',
-            },
-        ],
-    },
-    motorcycle: {
-        priority: [
-            {
-                if: 'road_access == PRIVATE',
-                multiply_by: '0.0',
-            },
-        ],
-    },
+const graphhopperPrivateAccessConditions: { [key: string]: string } = {
+    bike: 'bike_road_access == PRIVATE',
+    racingbike: 'bike_road_access == PRIVATE',
+    gravelbike: 'bike_road_access == PRIVATE',
+    mtb: 'bike_road_access == PRIVATE',
+    foot: 'foot_road_access == PRIVATE',
+    motorcycle: 'road_access == PRIVATE',
 };
+
+const preferTrailsPriority: { if: string; multiply_by: string }[] = [
+    {
+        if: 'surface == COMPACTED || surface == GROUND || surface == DIRT',
+        multiply_by: '2.0',
+    },
+    { if: 'surface == GRASS || surface == SAND', multiply_by: '1.7' },
+    {
+        if: 'surface == GRAVEL || surface == FINE_GRAVEL || surface == UNPAVED',
+        multiply_by: '1.5',
+    },
+    { if: 'road_class == PATH', multiply_by: '2.0' },
+    { if: 'road_class == FOOTWAY || road_class == STEPS', multiply_by: '1.7' },
+    { if: 'road_class == BRIDLEWAY', multiply_by: '1.3' },
+    { if: 'road_class == TRACK', multiply_by: '1.2' },
+];
+
+function buildGraphHopperRequestExtras(
+    profile: string,
+    allowPrivate: boolean,
+    preferTrails: boolean
+): Record<string, unknown> {
+    const priority: { if: string; multiply_by: string }[] = [];
+
+    if (!allowPrivate && graphhopperPrivateAccessConditions[profile]) {
+        priority.push({
+            if: graphhopperPrivateAccessConditions[profile],
+            multiply_by: '0.0',
+        });
+    }
+
+    if (preferTrails) {
+        priority.push(...preferTrailsPriority);
+    }
+
+    if (priority.length === 0) return {};
+    return { custom_model: { priority }, 'ch.disable': true };
+}
+
 async function getGraphHopperRoute(
     points: Coordinates[],
     graphHopperProfile: string,
-    privateRoads: boolean
+    privateRoads: boolean,
+    preferTrails: boolean
 ): Promise<TrackPoint[]> {
     let response = await fetch(`${config.apiUrl}route`, {
         method: 'POST',
@@ -121,9 +124,7 @@ async function getGraphHopperRoute(
             elevation: true,
             points_encoded: false,
             details: graphhopperDetails,
-            custom_model: privateRoads
-                ? {}
-                : graphhopperBlockPrivateCustomModels[graphHopperProfile] || {},
+            ...buildGraphHopperRequestExtras(graphHopperProfile, privateRoads, preferTrails),
         }),
     });
 

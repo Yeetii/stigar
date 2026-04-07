@@ -53,7 +53,17 @@
         class?: string;
     } = $props();
 
-    const { privateRoads, routing, routingProfile } = settings;
+    const { privateRoads, routing, routingProfile, preferTrails, elevationFill } = settings;
+
+    $effect(() => {
+        if ($routing && $elevationFill === undefined) {
+            elevationFill.set('surface');
+        }
+    });
+
+    $effect(() => {
+        preferTrails.set($routingProfile === 'foot');
+    });
 
     let fileStateCollectionObserver: GPXFileStateCollectionObserver;
 
@@ -181,6 +191,15 @@
                         </span>
                         <Switch bind:checked={$privateRoads} />
                     </Label>
+                    {#if routingProfiles[$routingProfile]?.engine === 'graphhopper'}
+                        <Label class="justify-between">
+                            <span class="flex flex-row gap-1">
+                                <Footprints size="16" />
+                                {i18n._('toolbar.routing.prefer_trails')}
+                            </span>
+                            <Switch bind:checked={$preferTrails} />
+                        </Label>
+                    {/if}
                 </div>
             {/if}
         </div>
