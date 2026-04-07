@@ -32,6 +32,8 @@ export interface SavedPathEntry {
     hidden: boolean;
     geometry: SavedPathGeometry;
     osmId?: string;
+    highway?: string;
+    surface?: string;
 }
 
 export interface LibraryLocationEntry {
@@ -114,6 +116,15 @@ function normalizeLibraryState(value: unknown): LibraryState {
                     typeof pathRecord.osmId === 'string' && pathRecord.osmId.trim() !== ''
                         ? pathRecord.osmId
                         : undefined;
+                const highway =
+                    typeof pathRecord.highway === 'string' && pathRecord.highway.trim() !== ''
+                        ? pathRecord.highway
+                        : undefined;
+                const surface =
+                    typeof pathRecord.surface === 'string' && pathRecord.surface.trim() !== ''
+                        ? pathRecord.surface
+                        : undefined;
+
                 return [
                     [
                         id,
@@ -127,6 +138,8 @@ function normalizeLibraryState(value: unknown): LibraryState {
                             hidden: pathRecord.hidden === true,
                             geometry,
                             ...(osmId !== undefined ? { osmId } : {}),
+                            ...(highway !== undefined ? { highway } : {}),
+                            ...(surface !== undefined ? { surface } : {}),
                         } satisfies SavedPathEntry,
                     ],
                 ];
@@ -988,6 +1001,8 @@ class LibraryStore {
         osmId: string,
         name: string,
         mode: SavedPathMode,
+        highway: string | undefined,
+        surface: string | undefined,
         geometry: SavedPathGeometry,
         parentFolderId: string | null = null
     ) {
@@ -996,7 +1011,7 @@ class LibraryStore {
             this.update((state) => {
                 const entry = state.savedPaths[existing.id];
                 if (entry) {
-                    Object.assign(entry, { mode, name, geometry });
+                    Object.assign(entry, { mode, name, highway, surface, geometry });
                 }
                 return state;
             });
@@ -1012,6 +1027,8 @@ class LibraryStore {
                 hidden: false,
                 geometry,
                 osmId,
+                highway,
+                surface,
             };
             insertRef(state, parentFolderId, pathRef(pathId));
             return state;

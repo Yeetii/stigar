@@ -10,16 +10,26 @@ export type PopupItem<T = Waypoint | TrackPoint | any> = {
     hide?: () => void;
 };
 
+type MapPopupOptions = maplibregl.PopupOptions & {
+    hideOnMouseMove?: boolean;
+    hideDistance?: number;
+};
+
 export class MapPopup {
     map: maplibregl.Map;
     popup: maplibregl.Popup;
     item: Writable<PopupItem | null> = writable(null);
     component: ReturnType<typeof mount>;
+    hideOnMouseMove: boolean;
+    hideDistance: number;
     maybeHideBinded = this.maybeHide.bind(this);
 
-    constructor(map: maplibregl.Map, options?: maplibregl.PopupOptions) {
+    constructor(map: maplibregl.Map, options?: MapPopupOptions) {
         this.map = map;
-        this.popup = new maplibregl.Popup(options);
+        const { hideOnMouseMove = true, hideDistance = 60, ...popupOptions } = options ?? {};
+        this.hideOnMouseMove = hideOnMouseMove;
+        this.hideDistance = hideDistance;
+        this.popup = new maplibregl.Popup(popupOptions);
         this.component = mount(MapPopupComponent, {
             target: document.body,
             props: {
@@ -48,7 +58,9 @@ export class MapPopup {
             return;
         }
         this.popup.setLngLat(this.getCoordinates()).addTo(this.map);
-        this.map.on('mousemove', this.maybeHideBinded);
+        if (this.hideOnMouseMove) {
+            this.map.on('mousemove', this.maybeHideBinded);
+        }
     }
 
     maybeHide(e: maplibregl.MapMouseEvent) {
@@ -57,7 +69,10 @@ export class MapPopup {
             this.hide();
             return;
         }
-        if (this.map.project(this.getCoordinates()).dist(this.map.project(e.lngLat)) > 60) {
+        if (
+            this.map.project(this.getCoordinates()).dist(this.map.project(e.lngLat)) >
+            this.hideDistance
+        ) {
             this.hide();
         }
     }

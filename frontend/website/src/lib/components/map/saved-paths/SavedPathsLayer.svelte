@@ -1,14 +1,20 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
+    import type * as maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { library } from '$lib/logic/library';
+    import { selection } from '$lib/logic/selection';
+    import { librarySelection } from '$lib/components/file-list/library-selection';
+    import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
 
     const sourceId = 'library-saved-paths';
     const casingLayerId = 'library-saved-paths-casing';
     const favoriteLayerId = 'library-saved-paths-favorite';
     const avoidLayerId = 'library-saved-paths-avoid';
+
+    let listenersInstalled = false;
 
     function getFeatureCollection(): GeoJSON.FeatureCollection {
         return {
@@ -25,6 +31,58 @@
                     },
                 })),
         };
+    }
+
+    function handleSavedPathClick(e: maplibregl.MapLayerMouseEvent) {
+        const pathId = e.features?.[0]?.properties?.id;
+        if (typeof pathId !== 'string' || pathId.length === 0) {
+            return;
+        }
+
+        const path = $library.savedPaths[pathId];
+        if (!path) {
+            return;
+        }
+
+        selection.clear();
+        librarySelection.selectOnly(`path:${pathId}`);
+
+        const coordinates =
+            path.geometry.type === 'LineString'
+                ? path.geometry.coordinates
+                : path.geometry.type === 'MultiLineString'
+                  ? path.geometry.coordinates[0]
+                  : [];
+        const midpoint = coordinates[Math.floor(coordinates.length / 2)] ?? coordinates[0];
+
+        if (midpoint) {
+            trailMarkingPopup?.setItem({
+                item: {
+                    _type: 'trail-marking',
+                    osmId: path.osmId ?? `path:${pathId}`,
+                    name: path.name,
+                    highway: path.highway,
+                    surface: path.surface,
+                    lat: midpoint[1],
+                    lon: midpoint[0],
+                    geometry: path.geometry,
+                },
+            });
+        }
+    }
+
+    function handleSavedPathMouseEnter() {
+        const mapInstance = $map;
+        if (mapInstance) {
+            mapInstance.getCanvas().style.cursor = 'pointer';
+        }
+    }
+
+    function handleSavedPathMouseLeave() {
+        const mapInstance = $map;
+        if (mapInstance) {
+            mapInstance.getCanvas().style.cursor = '';
+        }
     }
 
     function ensureLayers() {
@@ -106,6 +164,18 @@
                 ANCHOR_LAYER_KEY.tracks
             );
         }
+
+        if (!listenersInstalled) {
+            mapInstance.on('click', favoriteLayerId, handleSavedPathClick);
+            mapInstance.on('mouseenter', favoriteLayerId, handleSavedPathMouseEnter);
+            mapInstance.on('mouseleave', favoriteLayerId, handleSavedPathMouseLeave);
+
+            mapInstance.on('click', avoidLayerId, handleSavedPathClick);
+            mapInstance.on('mouseenter', avoidLayerId, handleSavedPathMouseEnter);
+            mapInstance.on('mouseleave', avoidLayerId, handleSavedPathMouseLeave);
+
+            listenersInstalled = true;
+        }
     }
 
     function cleanup() {
@@ -122,6 +192,16 @@
         if (mapInstance.getSource(sourceId)) {
             mapInstance.removeSource(sourceId);
         }
+
+        if (listenersInstalled) {
+            mapInstance.off('click', favoriteLayerId, handleSavedPathClick);
+            mapInstance.off('mouseenter', favoriteLayerId, handleSavedPathMouseEnter);
+            mapInstance.off('mouseleave', favoriteLayerId, handleSavedPathMouseLeave);
+            mapInstance.off('click', avoidLayerId, handleSavedPathClick);
+            mapInstance.off('mouseenter', avoidLayerId, handleSavedPathMouseEnter);
+            mapInstance.off('mouseleave', avoidLayerId, handleSavedPathMouseLeave);
+            listenersInstalled = false;
+        }
     }
 
     const unsubscribe = map.subscribe((mapInstance) => {
@@ -132,6 +212,7 @@
     });
 
     $effect(() => {
+        $library.savedPaths;
         ensureLayers();
     });
 

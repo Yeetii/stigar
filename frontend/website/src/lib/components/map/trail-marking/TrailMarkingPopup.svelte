@@ -4,7 +4,25 @@
     import { Heart, CircleOff, Trash2 } from '@lucide/svelte';
     import { library } from '$lib/logic/library';
     import type { PopupItem } from '$lib/components/map/map-popup';
-    import type { TrailMarkingPopupItem } from './TrailMarkingLayer';
+    import type { TrailMarkingPopupItem } from './trail-marking';
+
+    const HIGHWAY_DISPLAY_NAMES: Record<string, string> = {
+        path: 'Trail',
+        footway: 'Footway',
+        track: 'Track',
+        bridleway: 'Bridleway',
+        cycleway: 'Cycleway',
+        steps: 'Stairs',
+        via_ferrata: 'Via ferrata',
+        pedestrian: 'Pedestrian path',
+        hiking: 'Hiking path',
+        service: 'Service road',
+        residential: 'Residential road',
+        tertiary: 'Tertiary road',
+        secondary: 'Secondary road',
+        primary: 'Primary road',
+        motorway: 'Motorway',
+    };
 
     let {
         item,
@@ -13,15 +31,30 @@
     } = $props();
 
     let osmId = $derived(item.item.osmId);
-    let currentMode = $derived(library.findSavedPathByOsmId(osmId)?.mode);
+    let savedPath = $derived($library ? library.findSavedPathByOsmId(osmId) : undefined);
+    let currentMode = $derived(savedPath?.mode);
 
     function markFavorite() {
-        library.setOsmTrailMarking(item.item.osmId, item.item.name, 'favorite', item.item.geometry);
+        library.setOsmTrailMarking(
+            item.item.osmId,
+            item.item.name,
+            'favorite',
+            item.item.highway,
+            item.item.surface,
+            item.item.geometry
+        );
         item.hide?.();
     }
 
     function markAvoid() {
-        library.setOsmTrailMarking(item.item.osmId, item.item.name, 'avoid', item.item.geometry);
+        library.setOsmTrailMarking(
+            item.item.osmId,
+            item.item.name,
+            'avoid',
+            item.item.highway,
+            item.item.surface,
+            item.item.geometry
+        );
         item.hide?.();
     }
 
@@ -33,10 +66,29 @@
 
 <Card.Root class="border-none shadow-md text-base p-2 max-w-[50dvw] gap-0">
     <Card.Header class="p-0 gap-0">
-        <Card.Title class="text-md flex flex-row items-center gap-2">
-            <span class="truncate">{item.item.name}</span>
+        <Card.Title class="text-md flex flex-col gap-1">
+            <span class="text-base font-semibold text-slate-900 break-words">{item.item.name}</span>
+            {#if item.item.highway || item.item.surface}
+                <span class="text-xs text-slate-500">
+                    {#if item.item.highway}
+                        {HIGHWAY_DISPLAY_NAMES[item.item.highway] ??
+                            item.item.highway.replace(/_/g, ' ')}
+                    {/if}
+                    {#if item.item.surface}
+                        {#if item.item.highway}
+                            ·
+                        {/if}
+                        {item.item.surface}
+                    {/if}
+                </span>
+            {/if}
+        </Card.Title>
+        <div class="flex items-center justify-between gap-2 pt-2">
+            <p class="text-muted-foreground text-xs">
+                {item.item.lat.toFixed(6)}&deg;&nbsp;{item.item.lon.toFixed(6)}&deg;
+            </p>
             <a
-                class="ml-auto shrink-0"
+                class="shrink-0"
                 href="https://www.openstreetmap.org/{item.item.osmId.replace(':', '/')}"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -56,10 +108,7 @@
                     </svg>
                 </Button>
             </a>
-        </Card.Title>
-        <p class="text-muted-foreground text-xs">
-            {item.item.lat.toFixed(6)}&deg;&nbsp;{item.item.lon.toFixed(6)}&deg;
-        </p>
+        </div>
     </Card.Header>
     <Card.Content class="flex flex-row gap-1 p-0 pt-2">
         <Button

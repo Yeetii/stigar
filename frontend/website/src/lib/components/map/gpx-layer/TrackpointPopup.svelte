@@ -4,12 +4,22 @@
     import CopyCoordinates from '$lib/components/map/gpx-layer/CopyCoordinates.svelte';
     import * as Card from '$lib/components/ui/card';
     import WithUnits from '$lib/components/WithUnits.svelte';
-    import { Compass, Earth, Mountain, Timer, Construction, BrickWall, Bike, RouteOff, LoaderCircle } from '@lucide/svelte';
+    import {
+        Compass,
+        Earth,
+        Mountain,
+        Timer,
+        Construction,
+        BrickWall,
+        Bike,
+        RouteOff,
+        LoaderCircle,
+    } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import { map } from '$lib/components/map/map';
-    import { fetchNearestTrail } from '$lib/components/map/trail-marking/TrailMarkingLayer';
-    import { trackpointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
+    import { fetchNearestTrail } from '$lib/components/map/trail-marking/trail-marking';
+    import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
 
     let { trackpoint }: { trackpoint: PopupItem<TrackPoint> } = $props();
     let extensions = $derived(trackpoint.item.getExtensions());
@@ -26,7 +36,8 @@
                 trackpoint.item.getLongitude()
             );
             if (trailItem) {
-                trackpointPopup?.setItem({ item: trailItem });
+                trackpoint.hide?.();
+                trailMarkingPopup?.setItem({ item: trailItem });
             } else {
                 noTrailFound = true;
             }
