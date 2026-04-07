@@ -31,7 +31,7 @@ export type TrailMarkingPopupItem = {
 
 function buildOverpassQuery(lat: number, lon: number) {
     const filter = TRAIL_HIGHWAY_VALUES.map(
-        (v) => `way[highway=${v}](around:30,${lat},${lon});`
+        (v) => `way[highway=${v}](around:50,${lat},${lon});`
     ).join('');
     return `[out:json];(${filter});out geom;`;
 }
@@ -55,7 +55,7 @@ function distanceSq(lat: number, lon: number, way: any): number {
 export class TrailMarkingLayer {
     private map: maplibregl.Map;
     private popup: MapPopup;
-    private onClickBound = this.onClick.bind(this);
+    private onContextMenuBound = this.onContextMenu.bind(this);
     private pending = false;
 
     constructor(map: maplibregl.Map) {
@@ -69,18 +69,15 @@ export class TrailMarkingLayer {
     }
 
     add() {
-        this.map.on('click', this.onClickBound);
+        this.map.on('contextmenu', this.onContextMenuBound);
     }
 
     remove() {
-        this.map.off('click', this.onClickBound);
+        this.map.off('contextmenu', this.onContextMenuBound);
         this.popup.remove();
     }
 
-    private onClick(e: maplibregl.MapMouseEvent) {
-        // Ignore if another interactive layer consumed the event
-        if ((e as any)._defaultPrevented) return;
-
+    private onContextMenu(e: maplibregl.MapMouseEvent) {
         // Only query at reasonable zoom levels
         if (this.map.getZoom() < 10) return;
 
