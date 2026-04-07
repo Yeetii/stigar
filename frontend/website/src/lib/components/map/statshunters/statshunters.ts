@@ -1,0 +1,240 @@
+import { tileToGeoJSON } from '@mapbox/tilebelt';
+import { writable } from 'svelte/store';
+
+type StatsHuntersTile = {
+    x: number;
+    y: number;
+};
+
+type StatsHuntersSquare = {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+};
+
+type StatsHuntersResponse = {
+    tiles?: StatsHuntersTile[];
+    square?: StatsHuntersSquare;
+    cluster?: StatsHuntersTile[];
+};
+
+const STATSHUNTERS_TILE_ZOOM = 14;
+
+function emptyFeatureCollection(): GeoJSON.FeatureCollection {
+    return {
+        type: 'FeatureCollection',
+        features: [],
+    };
+}
+
+function tilesToMultiPolygonCoordinates(
+    tiles: StatsHuntersTile[]
+): GeoJSON.MultiPolygon['coordinates'] {
+    return tiles.map((tile) => {
+        const polygon = tileToGeoJSON([tile.x, tile.y, STATSHUNTERS_TILE_ZOOM]) as GeoJSON.Polygon;
+        return polygon.coordinates;
+    });
+}
+
+function tileKey(tile: StatsHuntersTile): string {
+    return `${tile.x},${tile.y}`;
+}
+
+function getSquareTiles(square: StatsHuntersSquare): StatsHuntersTile[] {
+    const tiles: StatsHuntersTile[] = [];
+
+    for (let x = square.x1; x <= square.x2; x++) {
+        for (let y = square.y1; y <= square.y2; y++) {
+            tiles.push({ x, y });
+        }
+    }
+
+    return tiles;
+}
+
+function excludeTiles(tiles: StatsHuntersTile[], blockedKeys: Set<string>): StatsHuntersTile[] {
+    return tiles.filter((tile) => !blockedKeys.has(tileKey(tile)));
+}
+
+function squareToPolygon(square: StatsHuntersSquare): GeoJSON.Polygon {
+    const northWest = tileToGeoJSON([
+        square.x1,
+        square.y1,
+        STATSHUNTERS_TILE_ZOOM,
+    ]) as GeoJSON.Polygon;
+    const northEast = tileToGeoJSON([
+        square.x2,
+        square.y1,
+        STATSHUNTERS_TILE_ZOOM,
+    ]) as GeoJSON.Polygon;
+    const southWest = tileToGeoJSON([
+        square.x1,
+        square.y2,
+        STATSHUNTERS_TILE_ZOOM,
+    ]) as GeoJSON.Polygon;
+
+    const minLng = northWest.coordinates[0][0][0];
+    const maxLng = northEast.coordinates[0][2][0];
+    const maxLat = northWest.coordinates[0][0][1];
+    const minLat = southWest.coordinates[0][2][1];
+
+    return {
+        type: 'Polygon',
+        coordinates: [
+            [
+                [minLng, maxLat],
+                [maxLng, maxLat],
+                [maxLng, minLat],
+                [minLng, minLat],
+                [minLng, maxLat],
+            ],
+        ],
+    };
+}
+
+function toFeatureCollection(
+    tiles: StatsHuntersTile[],
+    square?: StatsHuntersSquare,
+    cluster: StatsHuntersTile[] = []
+): GeoJSON.FeatureCollection {
+    const features: GeoJSON.Feature[] = [];
+    const squareTiles = square ? getSquareTiles(square) : [];
+    const squareKeys = new Set(squareTiles.map(tileKey));
+    const clusterTiles = excludeTiles(cluster, squareKeys);
+    const clusterKeys = new Set(clusterTiles.map(tileKey));
+    const collectedTiles = excludeTiles(tiles, new Set([...squareKeys, ...clusterKeys]));
+
+    if (collectedTiles.length > 0) {
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiPolygon',
+                coordinates: tilesToMultiPolygonCoordinates(collectedTiles),
+            },
+            properties: {
+                kind: 'all',
+                tileCount: collectedTiles.length,
+            },
+        });
+    }
+
+    if (square && squareTiles.length > 0) {
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiPolygon',
+                coordinates: tilesToMultiPolygonCoordinates(squareTiles),
+            },
+            properties: {
+                kind: 'square',
+                borderKind: 'square-border',
+                tileCount: squareTiles.length,
+                width: square.x2 - square.x1 + 1,
+                height: square.y2 - square.y1 + 1,
+            },
+        });
+
+        features.push({
+            type: 'Feature',
+            geometry: squareToPolygon(square),
+            properties: {
+                kind: 'square-border',
+            },
+        });
+    }
+
+    if (clusterTiles.length > 0) {
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiPolygon',
+                coordinates: tilesToMultiPolygonCoordinates(clusterTiles),
+            },
+            properties: {
+                kind: 'cluster',
+                tileCount: clusterTiles.length,
+            },
+        });
+    }
+
+    return {
+        type: 'FeatureCollection',
+        features,
+    };
+}
+
+let lastLoadedKey = '';
+let currentRequest: AbortController | null = null;
+
+export const statsHuntersData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
+export const statsHuntersLoading = writable(false);
+export const statsHuntersError = writable<string | null>(null);
+export const statsHuntersTileCount = writable(0);
+
+export function resetStatsHuntersTiles() {
+    currentRequest?.abort();
+    currentRequest = null;
+    lastLoadedKey = '';
+    statsHuntersData.set(emptyFeatureCollection());
+    statsHuntersLoading.set(false);
+    statsHuntersError.set(null);
+    statsHuntersTileCount.set(0);
+}
+
+export async function loadStatsHuntersTiles(apiKey: string) {
+    const trimmedApiKey = apiKey.trim();
+    if (trimmedApiKey.length === 0) {
+        resetStatsHuntersTiles();
+        return;
+    }
+
+    if (trimmedApiKey === lastLoadedKey && currentRequest === null) {
+        return;
+    }
+
+    currentRequest?.abort();
+    const controller = new AbortController();
+    currentRequest = controller;
+
+    statsHuntersLoading.set(true);
+    statsHuntersError.set(null);
+
+    try {
+        const response = await fetch(
+            `https://www.statshunters.com/api/${encodeURIComponent(trimmedApiKey)}/tiles`,
+            {
+                signal: controller.signal,
+                cache: 'no-store',
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(`StatsHunters request failed with ${response.status}`);
+        }
+
+        const payload = (await response.json()) as StatsHuntersResponse;
+        const tiles = Array.isArray(payload.tiles) ? payload.tiles : [];
+        const cluster = Array.isArray(payload.cluster) ? payload.cluster : [];
+
+        statsHuntersData.set(toFeatureCollection(tiles, payload.square, cluster));
+        statsHuntersTileCount.set(tiles.length);
+        lastLoadedKey = trimmedApiKey;
+    } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+            return;
+        }
+
+        statsHuntersData.set(emptyFeatureCollection());
+        statsHuntersTileCount.set(0);
+        statsHuntersError.set(
+            error instanceof Error ? error.message : 'Failed to load StatsHunters tiles.'
+        );
+        lastLoadedKey = '';
+    } finally {
+        if (currentRequest === controller) {
+            currentRequest = null;
+            statsHuntersLoading.set(false);
+        }
+    }
+}

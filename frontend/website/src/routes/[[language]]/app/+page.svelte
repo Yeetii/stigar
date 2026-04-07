@@ -12,6 +12,7 @@
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
     import SavedPathsLayer from '$lib/components/map/saved-paths/SavedPathsLayer.svelte';
     import LibraryLocationsLayer from '$lib/components/map/library-locations/LibraryLocationsLayer.svelte';
+    import StatsHuntersLayer from '$lib/components/map/statshunters/StatsHuntersLayer.svelte';
     import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
@@ -129,6 +130,7 @@
             <GPXLayers />
             <SavedPathsLayer />
             <LibraryLocationsLayer />
+            <StatsHuntersLayer />
             <PeaksLayer />
             <PeaksAuth />
             <PeaksPanel />

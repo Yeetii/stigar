@@ -323,6 +323,9 @@ export const settings = {
         'mapillary',
         getValueValidator<StreetViewSource>(['mapillary', 'google'], 'mapillary')
     ),
+    showPeaks: new Setting('showPeaks', true),
+    showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
+    statshuntersApiKey: new Setting('statshuntersApiKey', ''),
     libraryData: new Setting<any>('libraryData', {
         version: 2,
         rootIds: [],

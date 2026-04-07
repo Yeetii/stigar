@@ -4,6 +4,7 @@
     import { OverpassLayer } from './overpass-layer';
     import { Separator } from '$lib/components/ui/separator';
     import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
+    import { Checkbox } from '$lib/components/ui/checkbox';
     import { Layers } from '@lucide/svelte';
     import { settings } from '$lib/logic/settings';
     import { map } from '$lib/components/map/map';
@@ -16,6 +17,8 @@
         previousBasemap,
         currentOverlays,
         currentOverpassQueries,
+        showPeaks,
+        showStatshuntersTiles,
         selectedBasemapTree,
         selectedOverlayTree,
         selectedOverpassTree,
@@ -90,6 +93,17 @@
                                 multiple={true}
                                 bind:checked={$currentOverlays}
                             />
+                            <Separator class="my-2" />
+                            <div class="flex flex-col gap-2 pb-1">
+                                <label class="flex items-center gap-2 text-sm">
+                                    <Checkbox bind:checked={$showStatshuntersTiles} />
+                                    <span>StatsHunters</span>
+                                </label>
+                                <label class="flex items-center gap-2 text-sm">
+                                    <Checkbox bind:checked={$showPeaks} />
+                                    <span>Peaks / Summited peaks</span>
+                                </label>
+                            </div>
                         {/if}
                     </div>
                     <Separator class="w-full" />

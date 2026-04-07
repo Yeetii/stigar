@@ -14,6 +14,7 @@ import {
     selectedPeakGroupIds,
     summitedPeaksData,
 } from './peaks-store';
+import { settings } from '$lib/logic/settings';
 
 const TILE_ZOOM = 11;
 const MIN_FETCH_ZOOM = 6.5;
@@ -65,6 +66,7 @@ export class PeaksLayer {
         this.map.on('style.load', this.updateBinded);
         this.unsubscribes.push(peaksData.subscribe(this.updateBinded));
         this.unsubscribes.push(summitedPeaksData.subscribe(this.updateBinded));
+        this.unsubscribes.push(settings.showPeaks.subscribe(this.updateBinded));
         this.unsubscribes.push(
             selectedPeakGroupIds.subscribe(() => {
                 void this.loadSelectedGroupPeaks();
@@ -98,6 +100,7 @@ export class PeaksLayer {
     update() {
         this.loadIcons();
 
+        const showPeaks = get(settings.showPeaks);
         const peaks = get(peaksData);
         const summited = get(summitedPeaksData);
         const allowedPeakIds = getAllowedPeakIds();
@@ -140,8 +143,28 @@ export class PeaksLayer {
                 SOURCE_IDS.summitedPeaks,
                 'peak-summited-icon'
             );
+            this.setVisibility(
+                [LAYER_IDS.peaks, LAYER_IDS.peaksClusters, LAYER_IDS.peaksClusterCount],
+                showPeaks
+            );
+            this.setVisibility(
+                [
+                    LAYER_IDS.summitedPeaks,
+                    LAYER_IDS.summitedPeaksClusters,
+                    LAYER_IDS.summitedPeaksClusterCount,
+                ],
+                showPeaks
+            );
         } catch {
             // Map not ready
+        }
+    }
+
+    setVisibility(layerIds: string[], visible: boolean) {
+        for (const layerId of layerIds) {
+            if (this.map.getLayer(layerId)) {
+                this.map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
+            }
         }
     }
 

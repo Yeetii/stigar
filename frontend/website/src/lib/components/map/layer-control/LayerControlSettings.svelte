@@ -4,6 +4,8 @@
     import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
     import * as Sheet from '$lib/components/ui/sheet';
     import * as Accordion from '$lib/components/ui/accordion';
+    import { Checkbox } from '$lib/components/ui/checkbox';
+    import { Input } from '$lib/components/ui/input';
     import { Label } from '$lib/components/ui/label';
     import * as Select from '$lib/components/ui/select';
     import { Slider } from '$lib/components/ui/slider';
@@ -22,6 +24,11 @@
     import { settings } from '$lib/logic/settings';
     import { untrack } from 'svelte';
     import { extensionAPI } from '$lib/components/map/layer-control/extension-api';
+    import {
+        statsHuntersError,
+        statsHuntersLoading,
+        statsHuntersTileCount,
+    } from '$lib/components/map/statshunters/statshunters';
 
     const {
         selectedBasemapTree,
@@ -33,6 +40,8 @@
         customLayers,
         opacities,
         terrainSource,
+        showStatshuntersTiles,
+        statshuntersApiKey,
     } = settings;
 
     const { isLayerFromExtension, getLayerName } = extensionAPI;
@@ -216,7 +225,7 @@
                                                         if ($map.getLayer(selectedOverlay)) {
                                                             $map.removeLayer(selectedOverlay);
                                                         }
-                                                    } catch (e) {
+                                                    } catch (_error) {
                                                         // No reliable way to check if the map is ready to remove sources and layers
                                                     }
                                                 }
@@ -252,6 +261,65 @@
                                     {/each}
                                 </Select.Content>
                             </Select.Root>
+                        </Accordion.Content>
+                    </Accordion.Item>
+                    <Accordion.Item value="statshunters">
+                        <Accordion.Trigger>
+                            {i18n._('layers.statshunters.title', 'StatsHunters')}
+                        </Accordion.Trigger>
+                        <Accordion.Content class="flex flex-col gap-4 overflow-visible">
+                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
+                                <Checkbox bind:checked={$showStatshuntersTiles} />
+                                <span class="flex min-w-0 flex-1 flex-col">
+                                    <span class="font-medium">
+                                        {i18n._(
+                                            'layers.statshunters.show',
+                                            'Show collected tiles on the map'
+                                        )}
+                                    </span>
+                                    <span class="text-sm text-muted-foreground">
+                                        {i18n._(
+                                            'layers.statshunters.help',
+                                            'Fetches your collected z14 tiles from StatsHunters using a personal API key stored in this browser.'
+                                        )}
+                                    </span>
+                                </span>
+                            </label>
+                            <div class="flex flex-col gap-2">
+                                <Label for="statshunters-api-key">
+                                    {i18n._('layers.statshunters.api_key', 'StatsHunters API key')}
+                                </Label>
+                                <Input
+                                    id="statshunters-api-key"
+                                    type="password"
+                                    class="h-9"
+                                    bind:value={$statshuntersApiKey}
+                                    placeholder={i18n._(
+                                        'layers.statshunters.placeholder',
+                                        'Enter your StatsHunters API key'
+                                    )}
+                                    autocomplete="off"
+                                    autocapitalize="off"
+                                    spellcheck={false}
+                                />
+                                {#if $statsHuntersLoading}
+                                    <p class="text-sm text-muted-foreground">
+                                        {i18n._(
+                                            'layers.statshunters.loading',
+                                            'Loading collected tiles...'
+                                        )}
+                                    </p>
+                                {:else if $statsHuntersError}
+                                    <p class="text-sm text-destructive">{$statsHuntersError}</p>
+                                {:else if $showStatshuntersTiles && $statsHuntersTileCount > 0}
+                                    <p class="text-sm text-muted-foreground">
+                                        {i18n._(
+                                            'layers.statshunters.loaded',
+                                            `${$statsHuntersTileCount} collected tiles loaded.`
+                                        )}
+                                    </p>
+                                {/if}
+                            </div>
                         </Accordion.Content>
                     </Accordion.Item>
                 </Accordion.Root>
