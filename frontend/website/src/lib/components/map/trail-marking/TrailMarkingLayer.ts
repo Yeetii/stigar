@@ -1,7 +1,5 @@
-import { MapPopup } from '$lib/components/map/map-popup';
 import { library } from '$lib/logic/library';
 import type { SavedPathGeometry } from '$lib/logic/library';
-import type maplibregl from 'maplibre-gl';
 
 /** Highway values that represent hikeable / bikeable trails */
 const TRAIL_HIGHWAY_VALUES = [
@@ -52,83 +50,41 @@ function distanceSq(lat: number, lon: number, way: any): number {
     return dlat * dlat + dlon * dlon;
 }
 
-export class TrailMarkingLayer {
-    private map: maplibregl.Map;
-    private popup: MapPopup;
-    private onContextMenuBound = this.onContextMenu.bind(this);
-    private pending = false;
+/**
+ * Queries Overpass for the nearest hikeable trail within 50 m of the given
+ * coordinates and returns a TrailMarkingPopupItem, or null if nothing was found.
+ */
+export async function fetchNearestTrail(
+    lat: number,
+    lon: number
+): Promise<TrailMarkingPopupItem | null> {
+    const query = buildOverpassQuery(lat, lon);
+    const url = `${OVERPASS_URL}?data=${encodeURIComponent(query)}`;
 
-    constructor(map: maplibregl.Map) {
-        this.map = map;
-        this.popup = new MapPopup(map, {
-            closeButton: false,
-            focusAfterOpen: false,
-            maxWidth: undefined,
-            offset: 15,
-        });
-    }
+    const data = await fetch(url).then((r) => (r.ok ? r.json() : Promise.reject()));
 
-    add() {
-        this.map.on('contextmenu', this.onContextMenuBound);
-    }
+    const ways: any[] = (data.elements ?? []).filter(
+        (el: any) => el.type === 'way' && (el.geometry?.length ?? 0) >= 2
+    );
 
-    remove() {
-        this.map.off('contextmenu', this.onContextMenuBound);
-        this.popup.remove();
-    }
+    if (ways.length === 0) return null;
 
-    private onContextMenu(e: maplibregl.MapMouseEvent) {
-        // Only query at reasonable zoom levels
-        if (this.map.getZoom() < 10) return;
+    ways.sort((a, b) => distanceSq(lat, lon, a) - distanceSq(lat, lon, b));
+    const way = ways[0];
 
-        // Avoid overlapping queries
-        if (this.pending) return;
+    const geometry = wayToLineString(way);
+    if (!geometry) return null;
 
-        const { lat, lng } = e.lngLat;
-        const query = buildOverpassQuery(lat, lng);
-        const url = `${OVERPASS_URL}?data=${encodeURIComponent(query)}`;
+    const osmId = `way:${way.id}`;
+    const existing = library.findSavedPathByOsmId(osmId);
+    const name: string = way.tags?.name ?? way.tags?.['name:en'] ?? `Unnamed Trail (${way.id})`;
 
-        this.pending = true;
-        fetch(url)
-            .then((r) => (r.ok ? r.json() : Promise.reject()))
-            .then((data) => {
-                const ways: any[] = (data.elements ?? []).filter(
-                    (el: any) => el.type === 'way' && (el.geometry?.length ?? 0) >= 2
-                );
-
-                if (ways.length === 0) return;
-
-                // Pick the way whose midpoint is closest to the click
-                ways.sort((a, b) => distanceSq(lat, lng, a) - distanceSq(lat, lng, b));
-                const way = ways[0];
-
-                const geometry = wayToLineString(way);
-                if (!geometry) return;
-
-                const osmId = `way:${way.id}`;
-                const existing = library.findSavedPathByOsmId(osmId);
-                const name: string =
-                    way.tags?.name ?? way.tags?.['name:en'] ?? `Unnamed Trail (${way.id})`;
-
-                const item: TrailMarkingPopupItem = {
-                    _type: 'trail-marking',
-                    osmId,
-                    name,
-                    lat,
-                    lon: lng,
-                    geometry,
-                };
-
-                if (existing) {
-                    // Preserve the name the user may have customised via the library
-                    item.name = existing.name;
-                }
-
-                this.popup.setItem({ item });
-            })
-            .catch(() => {})
-            .finally(() => {
-                this.pending = false;
-            });
-    }
+    return {
+        _type: 'trail-marking',
+        osmId,
+        name: existing?.name ?? name,
+        lat,
+        lon,
+        geometry,
+    };
 }

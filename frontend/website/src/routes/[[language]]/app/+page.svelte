@@ -11,7 +11,6 @@
     import LayerControl from '$lib/components/map/layer-control/LayerControl.svelte';
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
     import SavedPathsLayer from '$lib/components/map/saved-paths/SavedPathsLayer.svelte';
-    import TrailMarkingLayer from '$lib/components/map/trail-marking/TrailMarkingLayer.svelte';
     import LibraryLocationsLayer from '$lib/components/map/library-locations/LibraryLocationsLayer.svelte';
     import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
@@ -129,7 +128,6 @@
             <LayerControl />
             <GPXLayers />
             <SavedPathsLayer />
-            <TrailMarkingLayer />
             <LibraryLocationsLayer />
             <PeaksLayer />
             <PeaksAuth />

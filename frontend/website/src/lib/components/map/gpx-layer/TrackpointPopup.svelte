@@ -4,13 +4,38 @@
     import CopyCoordinates from '$lib/components/map/gpx-layer/CopyCoordinates.svelte';
     import * as Card from '$lib/components/ui/card';
     import WithUnits from '$lib/components/WithUnits.svelte';
-    import { Compass, Earth, Mountain, Timer, Construction, BrickWall, Bike } from '@lucide/svelte';
+    import { Compass, Earth, Mountain, Timer, Construction, BrickWall, Bike, RouteOff, LoaderCircle } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import { map } from '$lib/components/map/map';
+    import { fetchNearestTrail } from '$lib/components/map/trail-marking/TrailMarkingLayer';
+    import { trackpointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
 
     let { trackpoint }: { trackpoint: PopupItem<TrackPoint> } = $props();
     let extensions = $derived(trackpoint.item.getExtensions());
+
+    let markingTrail = $state(false);
+    let noTrailFound = $state(false);
+
+    async function markNearbyTrail() {
+        markingTrail = true;
+        noTrailFound = false;
+        try {
+            const trailItem = await fetchNearestTrail(
+                trackpoint.item.getLatitude(),
+                trackpoint.item.getLongitude()
+            );
+            if (trailItem) {
+                trackpointPopup?.setItem({ item: trailItem });
+            } else {
+                noTrailFound = true;
+            }
+        } catch {
+            noTrailFound = true;
+        } finally {
+            markingTrail = false;
+        }
+    }
 </script>
 
 <Card.Root class="border-none shadow-md text-base p-2">
@@ -60,6 +85,20 @@
             class="mt-0.5"
         />
         {#if trackpoint.fileId === undefined}
+            <Button
+                size="sm"
+                variant="outline"
+                class="justify-start"
+                onclick={markNearbyTrail}
+                disabled={markingTrail}
+            >
+                {#if markingTrail}
+                    <LoaderCircle size="14" class="animate-spin" />
+                {:else}
+                    <RouteOff size="14" />
+                {/if}
+                {noTrailFound ? 'No trail found nearby' : 'Mark Nearby Trail'}
+            </Button>
             <Button
                 size="sm"
                 variant="outline"
