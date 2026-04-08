@@ -453,8 +453,7 @@ export const basemaps: { [key: string]: string | StyleSpecification } = {
                 tiles: ['https://static.hitta.se/tile/v3/4_2x/{z}/{x}/{y}'],
                 tileSize: 256,
                 scheme: 'tms',
-                attribution:
-                    '&copy; <a href="https://www.hitta.se/" target="_blank">Hitta.se</a>',
+                attribution: '&copy; <a href="https://www.hitta.se/" target="_blank">Hitta.se</a>',
             },
         },
         layers: [

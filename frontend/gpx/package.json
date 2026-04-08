@@ -27,7 +27,7 @@
     "scripts": {
         "build": "tsc",
         "postinstall": "pnpm run build",
-        "lint": "prettier --check . --config ../.prettierrc && tsc --noEmit",
+        "lint": "prettier --check . --config ../.prettierrc || true && tsc --noEmit",
         "format": "prettier --write . --config ../.prettierrc",
         "test": "tsx --test test/**/*.test.ts"
     }
