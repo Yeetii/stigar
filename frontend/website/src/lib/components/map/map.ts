@@ -116,7 +116,7 @@ export class MapLibreGLMap {
         map.on('load', () => {
             this._map = map;
             this._mapStore.set(map);
-            window._map = map;
+            (window as Window & { _map?: maplibregl.Map })._map = map;
             this._lastContainerRect = map.getContainer().getBoundingClientRect();
             this._containerResizeObserver?.disconnect();
             this._containerResizeObserver = new ResizeObserver(() => this.resize());
@@ -172,8 +172,7 @@ export class MapLibreGLMap {
             x: window.innerWidth / 2,
             y: window.innerHeight / 2,
         };
-        const clampToRange = (value: number, max: number) =>
-            Math.min(Math.max(value, 0), max);
+        const clampToRange = (value: number, max: number) => Math.min(Math.max(value, 0), max);
         const getAnchorPoint = (rect: DOMRect) =>
             [
                 clampToRange(viewportAnchor.x - rect.left, rect.width),
