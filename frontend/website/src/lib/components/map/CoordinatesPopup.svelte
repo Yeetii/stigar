@@ -1,4 +1,9 @@
 <script lang="ts">
+    import {
+        ListFileItem,
+        ListTrackItem,
+        ListTrackSegmentItem,
+    } from '$lib/components/file-list/file-list';
     import { map } from '$lib/components/map/map';
     import { trackpointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
@@ -33,7 +38,16 @@
                 return;
             }
             if ($currentTool === Tool.ROUTING) {
-                return;
+                const selected = selection.getOrderedSelection(false);
+                const target = selected[selected.length - 1];
+                if (
+                    !target ||
+                    target instanceof ListFileItem ||
+                    target instanceof ListTrackItem ||
+                    target instanceof ListTrackSegmentItem
+                ) {
+                    return;
+                }
             }
             // Click on empty map area — clear selections
             selection.clear();

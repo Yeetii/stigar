@@ -7,6 +7,7 @@
     import Map from '$lib/components/map/Map.svelte';
     import Menu from '$lib/components/Menu.svelte';
     import Toolbar from '$lib/components/toolbar/Toolbar.svelte';
+    import { ChevronLeft, ChevronRight } from '@lucide/svelte';
     import StreetViewControl from '$lib/components/map/street-view-control/StreetViewControl.svelte';
     import LayerControl from '$lib/components/map/layer-control/LayerControl.svelte';
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
@@ -173,6 +174,26 @@
             </div>
         {/if}
     </div>
+    <button
+        type="button"
+        class="absolute top-1/2 z-40 flex h-12 w-6 -translate-y-1/2 items-center justify-center border border-border/80 bg-background/95 text-muted-foreground shadow-sm backdrop-blur transition-[right,color,background-color,transform] hover:bg-accent hover:text-foreground {$treeFileView
+            ? 'translate-x-0 rounded-l-md border-r-0'
+            : 'translate-x-0 rounded-l-md border-r-0'}"
+        style:right={$treeFileView ? `${$rightPanelSize}px` : '0px'}
+        aria-label={$treeFileView
+            ? `${i18n._('menu.hide')} ${i18n._('menu.tree_file_view')}`
+            : i18n._('menu.tree_file_view')}
+        title={$treeFileView
+            ? `${i18n._('menu.hide')} ${i18n._('menu.tree_file_view')}`
+            : i18n._('menu.tree_file_view')}
+        onclick={() => treeFileView.set(!$treeFileView)}
+    >
+        {#if $treeFileView}
+            <ChevronRight size="14" />
+        {:else}
+            <ChevronLeft size="14" />
+        {/if}
+    </button>
     {#if $treeFileView}
         <Resizer orientation="col" bind:after={$rightPanelSize} minAfter={100} maxAfter={400} />
         <LibraryTree style="width: {$rightPanelSize}px" />
