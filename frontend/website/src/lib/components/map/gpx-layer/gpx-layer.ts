@@ -556,23 +556,25 @@ export class GPXLayer {
         }
     }
 
-    waypointLayerOnMouseEnter(e: MapLayerMouseEvent) {
+    waypointLayerOnMouseEnter(_e: MapLayerMouseEvent) {
         if (this.draggedWaypointIndex !== null) {
             return;
         }
-        let file = get(this.file)?.file;
-        if (!file) {
-            return;
-        }
 
-        let waypointIndex = e.features![0].properties!.waypointIndex;
-        let waypoint = file.wpt[waypointIndex];
-        waypointPopup?.setItem({ item: waypoint, fileId: this.fileId });
+        const _map = get(map);
+        if (_map) {
+            _map.getCanvas().style.cursor = 'pointer';
+        }
 
         mapCursor.notify(MapCursorState.WAYPOINT_HOVER, true);
     }
 
     waypointLayerOnMouseLeave() {
+        const _map = get(map);
+        if (_map) {
+            _map.getCanvas().style.cursor = '';
+        }
+
         mapCursor.notify(MapCursorState.WAYPOINT_HOVER, false);
     }
 
@@ -613,8 +615,9 @@ export class GPXLayer {
                 if (!this.selected) {
                     selection.selectItem(new ListFileItem(this.fileId));
                 }
-                waypointPopup?.setItem({ item: waypoint, fileId: this.fileId });
             }
+
+            waypointPopup?.setItem({ item: waypoint, fileId: this.fileId }, { pinned: true });
         }
     }
 

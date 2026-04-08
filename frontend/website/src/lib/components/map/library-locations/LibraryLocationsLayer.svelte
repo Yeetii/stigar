@@ -122,16 +122,7 @@
         );
     }
 
-    function handleMouseMove(event: MapLayerMouseEvent) {
-        const locationId = String(event.features?.[0]?.properties?.id ?? '');
-        const location = $library.locations[locationId];
-        if (location) {
-            waypointPopup?.setItem({
-                item: new Waypoint(location.waypoint),
-                locationId: location.id,
-            });
-        }
-
+    function handleMouseEnter() {
         const mapInstance = $map;
         if (mapInstance) {
             mapInstance.getCanvas().style.cursor = 'pointer';
@@ -157,11 +148,11 @@
             }
 
             mapInstance.off('click', layerId, handleClick);
-            mapInstance.off('mousemove', layerId, handleMouseMove);
+            mapInstance.off('mouseenter', layerId, handleMouseEnter);
             mapInstance.off('mouseleave', layerId, handleMouseLeave);
 
             mapInstance.on('click', layerId, handleClick);
-            mapInstance.on('mousemove', layerId, handleMouseMove);
+            mapInstance.on('mouseenter', layerId, handleMouseEnter);
             mapInstance.on('mouseleave', layerId, handleMouseLeave);
         });
     }
@@ -230,7 +221,7 @@
 
         layerIds.forEach((layerId) => {
             mapInstance.off('click', layerId, handleClick);
-            mapInstance.off('mousemove', layerId, handleMouseMove);
+            mapInstance.off('mouseenter', layerId, handleMouseEnter);
             mapInstance.off('mouseleave', layerId, handleMouseLeave);
 
             if (mapInstance.getLayer(layerId)) {

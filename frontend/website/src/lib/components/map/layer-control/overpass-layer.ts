@@ -147,15 +147,12 @@ export class OverpassLayer {
     }
 
     onMouseEnter(e: any) {
-        this.popup.setItem({
-            item: {
-                ...e.features[0].properties,
-                sym: overpassQueryData[e.features[0].properties.query].symbol ?? '',
-            },
-        });
+        this.map.getCanvas().style.cursor = e.features?.length ? 'pointer' : '';
     }
 
-    onMouseLeave() {}
+    onMouseLeave() {
+        this.map.getCanvas().style.cursor = '';
+    }
 
     onClick(e: any) {
         this.popup.setItem(
