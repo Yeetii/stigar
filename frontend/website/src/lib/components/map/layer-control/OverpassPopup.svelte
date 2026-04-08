@@ -8,6 +8,13 @@
     import type { PopupItem } from '$lib/components/map/map-popup';
     import { fileActions } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
+    import {
+        fetchWikidataPoiDetails,
+        getOverpassPoiImage,
+        getOverpassPoiLinks,
+        getWikidataId,
+        type OverpassPoiWikidataDetails,
+    } from './overpass-poi-details';
 
     let {
         poi,
@@ -15,7 +22,22 @@
         poi: PopupItem<any>;
     } = $props();
 
-    let tags: Record<string, string> = $derived(poi ? JSON.parse(poi.item.tags) : {});
+    let wikidataDetails = $state<OverpassPoiWikidataDetails | null>(null);
+    let wikidataState = $state<'idle' | 'loading' | 'error'>('idle');
+
+    function parseTags(rawTags: unknown) {
+        if (typeof rawTags !== 'string') {
+            return {} as Record<string, string>;
+        }
+
+        try {
+            return JSON.parse(rawTags) as Record<string, string>;
+        } catch {
+            return {} as Record<string, string>;
+        }
+    }
+
+    let tags: Record<string, string> = $derived(parseTags(poi?.item.tags));
     let name = $derived.by(() => {
         if (poi) {
             if (tags.name !== undefined && tags.name !== '') {
@@ -25,6 +47,49 @@
             }
         }
         return '';
+    });
+    let poiLinks = $derived(getOverpassPoiLinks(tags, i18n.lang || 'en'));
+    let directImage = $derived(getOverpassPoiImage(tags));
+    let imageUrl = $derived(directImage?.imageUrl ?? wikidataDetails?.imageUrl);
+    let imagePageUrl = $derived(directImage?.pageUrl ?? wikidataDetails?.imagePageUrl);
+    let summary = $derived(wikidataDetails?.description);
+    let wikidataAttributes = $derived(wikidataDetails?.attributes ?? []);
+
+    $effect(() => {
+        const currentTags = tags;
+        const currentWikidataId = getWikidataId(currentTags);
+        const language = i18n.lang || 'en';
+
+        wikidataDetails = null;
+        wikidataState = 'idle';
+
+        if (!currentWikidataId) {
+            return;
+        }
+
+        wikidataState = 'loading';
+        const requestKey = `${poi?.item.id ?? ''}:${currentWikidataId}:${language}`;
+
+        fetchWikidataPoiDetails(currentTags, language)
+            .then((details) => {
+                if (
+                    `${poi?.item.id ?? ''}:${getWikidataId(tags) ?? ''}:${i18n.lang || 'en'}` !==
+                    requestKey
+                ) {
+                    return;
+                }
+                wikidataDetails = details;
+                wikidataState = 'idle';
+            })
+            .catch(() => {
+                if (
+                    `${poi?.item.id ?? ''}:${getWikidataId(tags) ?? ''}:${i18n.lang || 'en'}` !==
+                    requestKey
+                ) {
+                    return;
+                }
+                wikidataState = 'error';
+            });
     });
 
     function addToFile() {
@@ -69,6 +134,7 @@
                 href="https://www.openstreetmap.org/edit?editor=id&{poi.item.type ?? 'node'}={poi
                     .item.id}"
                 target="_blank"
+                rel="noopener noreferrer"
             >
                 <PencilLine size="16" />
             </Button>
@@ -76,18 +142,79 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-1 p-0 text-sm whitespace-normal break-all">
         <ScrollArea class="flex flex-col max-h-[30dvh]">
-            {#if tags.image || tags['image:0']}
+            {#if imageUrl}
                 <div class="w-full rounded-md overflow-clip my-2 max-w-96 mx-auto">
-                    <!-- svelte-ignore a11y_missing_attribute -->
-                    <img src={tags.image ?? tags['image:0']} />
+                    {#if imagePageUrl}
+                        <a href={imagePageUrl} target="_blank" rel="noopener noreferrer">
+                            <img src={imageUrl} alt={name} loading="lazy" />
+                        </a>
+                    {:else}
+                        <img src={imageUrl} alt={name} loading="lazy" />
+                    {/if}
+                </div>
+            {/if}
+            {#if summary}
+                <p class="text-sm text-muted-foreground mb-2">{summary}</p>
+            {:else if wikidataState === 'loading'}
+                <p class="text-xs text-muted-foreground mb-2">
+                    {i18n._('layers.poi.wikidata_loading', 'Loading Wikidata details...')}
+                </p>
+            {/if}
+            {#if poiLinks.wikipediaUrl || poiLinks.wikidataUrl || poiLinks.commonsUrl}
+                <div class="flex flex-wrap gap-x-3 gap-y-1 mb-2 text-xs">
+                    {#if poiLinks.wikipediaUrl}
+                        <a
+                            href={poiLinks.wikipediaUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-link underline"
+                        >
+                            {i18n._('layers.poi.wikipedia', 'Wikipedia')}
+                        </a>
+                    {/if}
+                    {#if poiLinks.wikidataUrl}
+                        <a
+                            href={poiLinks.wikidataUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-link underline"
+                        >
+                            {i18n._('layers.poi.wikidata', 'Wikidata')}
+                        </a>
+                    {/if}
+                    {#if poiLinks.commonsUrl}
+                        <a
+                            href={poiLinks.commonsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-link underline"
+                        >
+                            {i18n._('layers.poi.wikimedia_commons', 'Wikimedia Commons')}
+                        </a>
+                    {/if}
+                </div>
+            {/if}
+            {#if wikidataAttributes.length > 0}
+                <div class="grid grid-cols-[auto_auto] gap-x-3 mb-2">
+                    {#each wikidataAttributes as attribute (attribute.propertyId)}
+                        <span class="font-mono">{attribute.label}</span>
+                        <span>{attribute.value}</span>
+                    {/each}
                 </div>
             {/if}
             <div class="grid grid-cols-[auto_auto] gap-x-3">
                 {#each Object.entries(tags) as [key, value]}
-                    {#if key !== 'name' && !key.includes('image')}
+                    {#if key !== 'name' && !key.includes('image') && key !== 'wikidata' && key !== 'wikipedia' && key !== 'wikimedia_commons'}
                         <span class="font-mono">{key}</span>
                         {#if key === 'website' || key.startsWith('website:') || key.endsWith(':website') || key === 'contact:facebook' || key === 'contact:instagram' || key === 'contact:twitter'}
-                            <a href={value} target="_blank" class="text-link underline">{value}</a>
+                            <a
+                                href={value}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-link underline"
+                            >
+                                {value}
+                            </a>
                         {:else if key === 'phone' || key === 'contact:phone'}
                             <a href={'tel:' + value} class="text-link underline">{value}</a>
                         {:else if key === 'email' || key === 'contact:email'}

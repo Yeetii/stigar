@@ -1,10 +1,10 @@
 import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import { i18n } from '$lib/i18n.svelte';
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import peakIconUrl from '$lib/assets/peak.png';
 import summitedPeakIconUrl from '$lib/assets/peak-summited.png';
+import { MapPopup } from '$lib/components/map/map-popup';
 import {
     ensurePeaksForIds,
     ensurePeaksNear,
@@ -15,6 +15,7 @@ import {
     summitedPeaksData,
 } from './peaks-store';
 import { settings } from '$lib/logic/settings';
+import type { PeakPopupItem } from './peak-poi-details';
 
 const TILE_ZOOM = 11;
 const MIN_FETCH_ZOOM = 6.5;
@@ -46,7 +47,7 @@ type PeakProperties = {
 export class PeaksLayer {
     map: maplibregl.Map;
     layerEventManager: MapLayerEventManager;
-    popup: maplibregl.Popup | null = null;
+    popup: MapPopup;
 
     unsubscribes: (() => void)[] = [];
     queryIfNeededBinded = this.queryIfNeeded.bind(this);
@@ -59,6 +60,13 @@ export class PeaksLayer {
     constructor(map: maplibregl.Map, layerEventManager: MapLayerEventManager) {
         this.map = map;
         this.layerEventManager = layerEventManager;
+        this.popup = new MapPopup(map, {
+            closeButton: false,
+            focusAfterOpen: false,
+            maxWidth: undefined,
+            offset: 18,
+            hideOnMouseMove: false,
+        });
     }
 
     add() {
@@ -284,15 +292,20 @@ export class PeaksLayer {
 
         const [lng, lat] = geometry.coordinates;
         const properties = (feature.properties ?? {}) as PeakProperties;
-        const rows = [
-            properties.elevation ? ['Height', `${properties.elevation} m`] : null,
-            properties.country ? ['Country', properties.country] : null,
-            properties.summitsCount ? ['Summits', String(properties.summitsCount)] : null,
-            properties.firstAscent
-                ? ['First ascent', formatAscentDate(properties.firstAscent)]
-                : null,
-            properties.lastAscent ? ['Last ascent', formatAscentDate(properties.lastAscent)] : null,
-        ].filter(Boolean) as [string, string][];
+        const peakItem: PeakPopupItem = {
+            _type: 'peak',
+            id: String(feature.id ?? `${lng},${lat}`),
+            osmId: String(feature.id ?? `${lng},${lat}`),
+            lat,
+            lon: lng,
+            name: properties.name,
+            country: properties.country,
+            elevation: properties.elevation,
+            summitsCount: properties.summitsCount,
+            firstAscent: properties.firstAscent,
+            lastAscent: properties.lastAscent,
+            summited: feature.layer.id === LAYER_IDS.summitedPeaks,
+        };
 
         this.map.easeTo({
             center: [lng, lat],
@@ -300,11 +313,7 @@ export class PeaksLayer {
             duration: 700,
         });
 
-        this.popup?.remove();
-        this.popup = new maplibregl.Popup({ closeButton: false, offset: 18 })
-            .setLngLat([lng, lat])
-            .setHTML(buildPeakPopupHtml(properties.name ?? 'Unknown peak', rows))
-            .addTo(this.map);
+        this.popup.setItem({ item: peakItem }, { pinned: true });
     }
 
     handleClusterClick(event: maplibregl.MapLayerMouseEvent) {
@@ -362,7 +371,7 @@ export class PeaksLayer {
             this.layerEventManager.off('mouseleave', layerId, this.handleMouseLeaveBinded);
         }
 
-        this.popup?.remove();
+        this.popup.remove();
         this.map.getCanvas().style.cursor = '';
 
         try {
@@ -391,26 +400,6 @@ export class PeaksLayer {
     }
 }
 
-function escapeHtml(value: string) {
-    return value
-        .replaceAll('&', '&amp;')
-        .replaceAll('<', '&lt;')
-        .replaceAll('>', '&gt;')
-        .replaceAll('"', '&quot;')
-        .replaceAll("'", '&#39;');
-}
-
-function buildPeakPopupHtml(name: string, rows: [string, string][]) {
-    const details = rows
-        .map(
-            ([label, value]) =>
-                `<div class="flex items-start justify-between gap-3"><span class="text-slate-500">${escapeHtml(label)}</span><span class="text-right">${escapeHtml(value)}</span></div>`
-        )
-        .join('');
-
-    return `<div class="flex min-w-55 flex-col gap-2 rounded-md border border-slate-200 bg-white/98 p-3 text-sm text-slate-950 shadow-xl"><strong class="text-base font-semibold">${escapeHtml(name)}</strong>${details}</div>`;
-}
-
 function filterFeatureCollectionByIds(
     featureCollection: GeoJSON.FeatureCollection,
     allowedPeakIds: Set<string> | null
@@ -434,20 +423,4 @@ function getAllowedPeakIds() {
     }
 
     return new Set(getSelectedPeakIds());
-}
-
-function formatAscentDate(value: string) {
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) {
-        return value;
-    }
-
-    return new Intl.DateTimeFormat(i18n.lang || 'en', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-    }).format(date);
 }
