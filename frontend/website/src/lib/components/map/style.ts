@@ -42,6 +42,7 @@ export class StyleManager {
     private _map: Writable<maplibregl.Map | null>;
     private _maptilerKey: string;
     private _pastOverlays: Set<string> = new Set();
+    private _basemapRequestId = 0;
 
     constructor(map: Writable<maplibregl.Map | null>, maptilerKey: string) {
         this._map = map;
@@ -60,10 +61,14 @@ export class StyleManager {
         customLayers.subscribe(() => this.updateBasemap());
     }
 
-    updateBasemap() {
+    async updateBasemap() {
+        const requestId = ++this._basemapRequestId;
+        const style = await this.buildStyle();
+        if (requestId !== this._basemapRequestId) return;
+
         const map_ = get(this._map);
         if (!map_) return;
-        this.buildStyle().then((style) => map_.setStyle(style));
+        map_.setStyle(style);
     }
 
     async buildStyle(): Promise<maplibregl.StyleSpecification> {
@@ -190,7 +195,7 @@ export class StyleManager {
             if (styleUrl.includes(maptilerKeyPlaceHolder)) {
                 styleUrl = styleUrl.replace(maptilerKeyPlaceHolder, this._maptilerKey);
             }
-            const response = await fetch(styleUrl, { cache: 'force-cache' });
+            const response = await fetch(styleUrl);
             const style = await response.json();
             return style;
         } else {

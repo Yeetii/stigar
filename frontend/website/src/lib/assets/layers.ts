@@ -374,10 +374,10 @@ export const basemaps: { [key: string]: string | StyleSpecification } = {
             lantmaterietFjallkarta: {
                 type: 'raster',
                 tiles: [
-                    'https://johanberonius.github.io/Lantmateriets-Fjallkarta/tiles/{z}/{x}/{y}.jpg',
+                    'https://raw.githubusercontent.com/johanberonius/Lantmateriets-Fjallkarta/refs/heads/master/tiles/{z}/{x}/{y}.jpg',
                 ],
                 tileSize: 256,
-                minzoom: 5,
+                minzoom: 9,
                 maxzoom: 12,
                 attribution:
                     '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
@@ -422,15 +422,8 @@ export const basemaps: { [key: string]: string | StyleSpecification } = {
             lantmaterietTopografisk: {
                 type: 'raster',
                 tiles: [
-                    'https://minkarta.lantmateriet.se/map/topowebb/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    'https://nvdb2012.trafikverket.se/MapProxy.ashx?mapsvc=TopoWebb&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
                     'https://rproxy.msb.se/lantmateriet/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    'https://maps.sgu.se/lmv/topowebb/v1?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    'https://karta.raa.se/lmtopowebbwms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
                     'https://www.geodata.se/geodataportalen/topo-wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    'https://geodata.skelleftea.se/proxy/topokartan?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    'https://karta.skurup.se/geoserver/webbkarta_prod/ows?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    'https://karta.kungsbacka.se/geoserver/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
                 ],
                 tileSize: 256,
                 attribution:
@@ -1183,6 +1176,7 @@ export const defaultBasemapTree: LayerTreeType = {
             openHikingMap: true,
             cyclOSM: true,
             utagawaVTT: true,
+            thunderforestOutdoors: false,
         },
         countries: {
             belgium: {
@@ -1204,12 +1198,21 @@ export const defaultBasemapTree: LayerTreeType = {
                 linz: false,
                 linzTopo: false,
             },
+            nordic: {
+                skridskoNetNorden: false,
+            },
             norway: {
                 norwayTopo: false,
             },
             spain: {
                 ignEs: false,
                 ignEsSatellite: false,
+            },
+            sweden: {
+                lantmaterietFjallkarta: false,
+                lantmaterietFlygbild: false,
+                lantmaterietTopografisk: false,
+                hittaFrilufts: false,
             },
             switzerland: {
                 swisstopoRaster: false,
