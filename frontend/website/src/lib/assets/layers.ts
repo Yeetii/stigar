@@ -344,6 +344,147 @@ export const basemaps: { [key: string]: string | StyleSpecification } = {
             },
         ],
     },
+    thunderforestOutdoors: {
+        version: 8,
+        sources: {
+            thunderforestOutdoors: {
+                type: 'raster',
+                tiles: [
+                    'https://a.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
+                    'https://b.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
+                    'https://c.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
+                ],
+                tileSize: 256,
+                maxzoom: 22,
+                attribution:
+                    '&copy; <a href="https://www.thunderforest.com/" target="_blank">Thunderforest</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'thunderforestOutdoors',
+                type: 'raster',
+                source: 'thunderforestOutdoors',
+            },
+        ],
+    },
+    lantmaterietFjallkarta: {
+        version: 8,
+        sources: {
+            lantmaterietFjallkarta: {
+                type: 'raster',
+                tiles: [
+                    'https://johanberonius.github.io/Lantmateriets-Fjallkarta/tiles/{z}/{x}/{y}.jpg',
+                ],
+                tileSize: 256,
+                minzoom: 5,
+                maxzoom: 12,
+                attribution:
+                    '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'lantmaterietFjallkarta',
+                type: 'raster',
+                source: 'lantmaterietFjallkarta',
+            },
+        ],
+    },
+    lantmaterietFlygbild: {
+        version: 8,
+        sources: {
+            lantmaterietFlygbild: {
+                type: 'raster',
+                tiles: [
+                    'https://minkarta.lantmateriet.se/map/ortofoto/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://nvdb2012.trafikverket.se/MapProxy.ashx?mapsvc=GDX&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://rproxy.msb.se/lantmateriet_ortofoto_v13/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://maps.sgu.se/lmv/ortofoto/v1.3?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://karta.raa.se/lmortofoto?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                ],
+                tileSize: 256,
+                attribution:
+                    '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'lantmaterietFlygbild',
+                type: 'raster',
+                source: 'lantmaterietFlygbild',
+            },
+        ],
+    },
+    lantmaterietTopografisk: {
+        version: 8,
+        sources: {
+            lantmaterietTopografisk: {
+                type: 'raster',
+                tiles: [
+                    'https://minkarta.lantmateriet.se/map/topowebb/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://nvdb2012.trafikverket.se/MapProxy.ashx?mapsvc=TopoWebb&SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://rproxy.msb.se/lantmateriet/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://maps.sgu.se/lmv/topowebb/v1?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://karta.raa.se/lmtopowebbwms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://www.geodata.se/geodataportalen/topo-wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://geodata.skelleftea.se/proxy/topokartan?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://karta.skurup.se/geoserver/webbkarta_prod/ows?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://karta.kungsbacka.se/geoserver/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                ],
+                tileSize: 256,
+                attribution:
+                    '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'lantmaterietTopografisk',
+                type: 'raster',
+                source: 'lantmaterietTopografisk',
+            },
+        ],
+    },
+    hittaFrilufts: {
+        version: 8,
+        sources: {
+            hittaFrilufts: {
+                type: 'raster',
+                tiles: ['https://static.hitta.se/tile/v3/4_2x/{z}/{x}/{y}'],
+                tileSize: 256,
+                scheme: 'tms',
+                attribution:
+                    '&copy; <a href="https://www.hitta.se/" target="_blank">Hitta.se</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'hittaFrilufts',
+                type: 'raster',
+                source: 'hittaFrilufts',
+            },
+        ],
+    },
+    skridskoNetNorden: {
+        version: 8,
+        sources: {
+            skridskoNetNorden: {
+                type: 'raster',
+                tiles: ['https://tile.skridsko.net/norden2017/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                scheme: 'tms',
+                attribution:
+                    '&copy; <a href="https://www.skridsko.net/" target="_blank">Skridsko.net</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'skridskoNetNorden',
+                type: 'raster',
+                source: 'skridskoNetNorden',
+            },
+        ],
+    },
 };
 
 export const overlays: { [key: string]: string | StyleSpecification } = {
@@ -763,6 +904,26 @@ export const overlays: { [key: string]: string | StyleSpecification } = {
             },
         ],
     },
+    trailforksHeatmap: {
+        version: 8,
+        sources: {
+            trailforksHeatmap: {
+                type: 'raster',
+                tiles: ['https://gis.pinkbike.org/tiles/heatlines/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                maxzoom: 18,
+                attribution:
+                    '&copy; <a href="https://www.trailforks.com/" target="_blank">Trailforks</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'trailforksHeatmap',
+                type: 'raster',
+                source: 'trailforksHeatmap',
+            },
+        ],
+    },
 };
 
 export const defaultOpacities: { [key: string]: number } = {
@@ -786,6 +947,7 @@ export const basemapTree: LayerTreeType = {
             openHikingMap: true,
             cyclOSM: true,
             utagawaVTT: true,
+            thunderforestOutdoors: true,
         },
         countries: {
             belgium: {
@@ -807,12 +969,21 @@ export const basemapTree: LayerTreeType = {
                 linz: true,
                 linzTopo: true,
             },
+            nordic: {
+                skridskoNetNorden: true,
+            },
             norway: {
                 norwayTopo: true,
             },
             spain: {
                 ignEs: true,
                 ignEsSatellite: true,
+            },
+            sweden: {
+                lantmaterietFjallkarta: true,
+                lantmaterietFlygbild: true,
+                lantmaterietTopografisk: true,
+                hittaFrilufts: true,
             },
             switzerland: {
                 swisstopoRaster: true,
@@ -845,6 +1016,7 @@ export const overlayTree: LayerTreeType = {
             cyclOSMlite: true,
             mapterhornHillshade: true,
             openRailwayMap: true,
+            trailforksHeatmap: true,
         },
         countries: {
             france: {
@@ -931,6 +1103,7 @@ export const defaultOverlays: LayerTreeType = {
             cyclOSMlite: false,
             mapterhornHillshade: false,
             openRailwayMap: false,
+            trailforksHeatmap: false,
         },
         countries: {
             france: {
@@ -1070,6 +1243,7 @@ export const defaultOverlayTree: LayerTreeType = {
             cyclOSMlite: false,
             mapterhornHillshade: false,
             openRailwayMap: false,
+            trailforksHeatmap: false,
         },
         countries: {
             france: {
