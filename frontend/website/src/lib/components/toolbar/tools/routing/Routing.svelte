@@ -141,8 +141,9 @@
     }
 
     function createFileWithPoint(e: any) {
-        // Mark as handled so the empty-click deselection handler doesn't interfere
-        (e.originalEvent as any).__mapLayerHandled = true;
+        if ((e.originalEvent as any).__mapLayerHandled) {
+            return;
+        }
 
         const point = new TrackPoint({
             attributes: {
@@ -151,15 +152,36 @@
             },
         });
 
-        if (appendToSelectedRoute(point)) {
+        const selected = selection.getOrderedSelection(false);
+        const target = selected[selected.length - 1];
+        if (
+            target &&
+            (target instanceof ListFileItem ||
+                target instanceof ListTrackItem ||
+                target instanceof ListTrackSegmentItem)
+        ) {
+            if (!routingControls.get(target.getFileId())) {
+                (e.originalEvent as any).__mapLayerHandled = true;
+                appendToSelectedRoute(point);
+            }
             return;
         }
+
+        if ($selection.size !== 0) {
+            return;
+        }
+
+        // Mark as handled so the empty-click deselection handler doesn't interfere
+        (e.originalEvent as any).__mapLayerHandled = true;
+
+        point._data.anchor = true;
+        point._data.zoom = 0;
 
         let file = newGPXFile();
         file.replaceTrackPoints(0, 0, 0, 0, [point]);
         file._data.id = getFileIds(1)[0];
         fileActions.add(file);
-        selection.selectFile(file._data.id);
+        selection.selectFileWhenLoaded(file._data.id);
     }
 
     onMount(() => {

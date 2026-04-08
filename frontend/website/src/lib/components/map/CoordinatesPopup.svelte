@@ -1,6 +1,7 @@
 <script lang="ts">
     import { map } from '$lib/components/map/map';
     import { trackpointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
+    import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import { TrackPoint } from 'gpx';
     import { selection } from '$lib/logic/selection';
     import { librarySelection } from '$lib/components/file-list/library-selection';
@@ -29,6 +30,9 @@
 
         map_.on('click', (e) => {
             if ((e.originalEvent as any).__mapLayerHandled) {
+                return;
+            }
+            if ($currentTool === Tool.ROUTING) {
                 return;
             }
             // Click on empty map area — clear selections

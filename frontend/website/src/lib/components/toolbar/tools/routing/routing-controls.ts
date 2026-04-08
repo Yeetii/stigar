@@ -521,6 +521,9 @@ export class RoutingControls {
         if (get(streetViewEnabled) && get(streetViewSource) === 'google') {
             return;
         }
+        if ((e.originalEvent as any).__mapLayerHandled) {
+            return;
+        }
         if (
             e.target.queryRenderedFeatures(e.point, {
                 layers: [...this.layers.values()].map((layer) => layer.id),
