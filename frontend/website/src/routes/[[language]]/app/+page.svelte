@@ -15,6 +15,8 @@
     import LibraryLocationsLayer from '$lib/components/map/library-locations/LibraryLocationsLayer.svelte';
     import StatsHuntersLayer from '$lib/components/map/statshunters/StatsHuntersLayer.svelte';
     import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
+    import ProtectedAreasLayer from '$lib/components/map/protected-areas/ProtectedAreasLayer.svelte';
+    import ProtectedAreasPanel from '$lib/components/map/protected-areas/ProtectedAreasPanel.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
@@ -132,8 +134,10 @@
             <SavedPathsLayer />
             <LibraryLocationsLayer />
             <StatsHuntersLayer />
+            <ProtectedAreasLayer />
             <PeaksLayer />
             <PeaksAuth />
+            <ProtectedAreasPanel />
             <PeaksPanel />
             <CoordinatesPopup />
             <Toaster richColors />

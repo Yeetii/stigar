@@ -28,9 +28,10 @@
                 </div>
                 <div class="flex flex-col gap-3">
                     <div>
-                        <p class="text-sm font-semibold">Connect Strava for Peaks</p>
+                        <p class="text-sm font-semibold">Connect Strava for personal map stats</p>
                         <p class="text-sm text-muted-foreground">
-                            Sign in to load your summited peaks from the existing peaks backend.
+                            Sign in to load your summited peaks, visited protected areas, and
+                            matched paths.
                         </p>
                     </div>
                     <div class="flex flex-wrap gap-2">
@@ -58,11 +59,12 @@
                         <h2 class="text-lg font-semibold">Use your existing Strava session</h2>
                         <p class="text-sm text-muted-foreground">
                             This keeps the old backend in place. After authorization, the app loads
-                            the peaks that backend already calculated from your Strava activities.
+                            the summit, protected-area, and visited-path data that backend already
+                            calculated from your Strava activities.
                         </p>
                         <p class="text-sm text-muted-foreground">
                             Nothing in this repo writes to the backend yet. This step only
-                            establishes the session used to fetch your summit data.
+                            establishes the session used to fetch your personal map data.
                         </p>
                     </div>
                 </div>

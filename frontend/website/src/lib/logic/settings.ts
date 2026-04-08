@@ -324,6 +324,7 @@ export const settings = {
         getValueValidator<StreetViewSource>(['mapillary', 'google'], 'mapillary')
     ),
     showPeaks: new Setting('showPeaks', true),
+    showProtectedAreas: new Setting('showProtectedAreas', false),
     showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
     statshuntersApiKey: new Setting('statshuntersApiKey', ''),
     libraryData: new Setting<any>('libraryData', {

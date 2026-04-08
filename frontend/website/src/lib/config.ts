@@ -15,7 +15,7 @@ export let config = initialConfig;
 
 export async function initializeConfig() {
     if (browser && dev) {
-        const apiUrl = await getApiUrl(dev, initialConfig.apiUrl);
+        const apiUrl = await getApiUrl(dev, initialConfig.apiUrl, PUBLIC_API_URL);
         config.apiUrl = apiUrl;
     }
 }

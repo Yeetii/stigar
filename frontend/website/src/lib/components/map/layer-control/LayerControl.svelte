@@ -18,6 +18,7 @@
         currentOverlays,
         currentOverpassQueries,
         showPeaks,
+        showProtectedAreas,
         showStatshuntersTiles,
         selectedBasemapTree,
         selectedOverlayTree,
@@ -98,6 +99,10 @@
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showStatshuntersTiles} />
                                     <span>StatsHunters</span>
+                                </label>
+                                <label class="flex items-center gap-2 text-sm">
+                                    <Checkbox bind:checked={$showProtectedAreas} />
+                                    <span>Protected areas</span>
                                 </label>
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showPeaks} />

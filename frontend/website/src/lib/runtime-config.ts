@@ -27,6 +27,14 @@ function toUrlWithTrailingSlash(value: string) {
     return `${trimTrailingSlash(value)}/`;
 }
 
+function resolveConfiguredApiUrl(publicApiUrl?: string) {
+    if (!publicApiUrl) {
+        return undefined;
+    }
+
+    return toUrlWithTrailingSlash(publicApiUrl);
+}
+
 export function resolveSiteUrl({ browser, dev, origin, publicSiteUrl }: RuntimeConfigInput) {
     if (dev) {
         return 'http://localhost:5173';
@@ -45,9 +53,10 @@ export function resolveSiteUrl({ browser, dev, origin, publicSiteUrl }: RuntimeC
 
 export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
     const siteUrl = resolveSiteUrl(input);
+    const configuredApiUrl = resolveConfiguredApiUrl(input.publicApiUrl);
     const apiUrl = input.dev
-        ? localApiUrl
-        : toUrlWithTrailingSlash(input.publicApiUrl || defaultProductionApiUrl);
+        ? configuredApiUrl || localApiUrl
+        : configuredApiUrl || defaultProductionApiUrl;
 
     return {
         apiUrl,
@@ -74,8 +83,20 @@ export async function isLocalApiAvailable(): Promise<boolean> {
     return localApiAvailable;
 }
 
-export async function getApiUrl(dev: boolean, initialApiUrl: string): Promise<string> {
+export async function getApiUrl(
+    dev: boolean,
+    initialApiUrl: string,
+    publicApiUrl?: string
+): Promise<string> {
     if (!dev) {
+        return initialApiUrl;
+    }
+
+    if (publicApiUrl) {
+        return toUrlWithTrailingSlash(publicApiUrl);
+    }
+
+    if (initialApiUrl !== localApiUrl) {
         return initialApiUrl;
     }
 

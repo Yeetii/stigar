@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { resolveRuntimeConfig, resolveSiteUrl } from './runtime-config';
+import { describe, expect, it, vi } from 'vitest';
+import { getApiUrl, resolveRuntimeConfig, resolveSiteUrl } from './runtime-config';
 
 describe('resolveSiteUrl', () => {
     it('uses the current browser origin for preview environments', () => {
@@ -40,5 +40,42 @@ describe('resolveRuntimeConfig', () => {
             callBackUriAuth: 'https://gentle-hill-42.azurestaticapps.net/authenticate',
             stravaClientId: '99999',
         });
+    });
+
+    it('uses an explicit public API URL during local dev', () => {
+        expect(
+            resolveRuntimeConfig({
+                browser: true,
+                dev: true,
+                publicApiUrl: 'http://localhost:8787/api',
+            })
+        ).toMatchObject({
+            apiUrl: 'http://localhost:8787/api/',
+        });
+    });
+});
+
+describe('getApiUrl', () => {
+    it('keeps an explicit dev API URL without probing localhost fallback', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+        await expect(
+            getApiUrl(true, 'http://localhost:7071/api/', 'http://localhost:7071/api')
+        ).resolves.toBe('http://localhost:7071/api/');
+
+        expect(fetchSpy).not.toHaveBeenCalled();
+
+        fetchSpy.mockRestore();
+    });
+
+    it('keeps a non-default dev API URL without probing localhost fallback', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+        await expect(getApiUrl(true, 'http://localhost:8787/api/')).resolves.toBe(
+            'http://localhost:8787/api/'
+        );
+        expect(fetchSpy).not.toHaveBeenCalled();
+
+        fetchSpy.mockRestore();
     });
 });

@@ -40,6 +40,7 @@
         customLayers,
         opacities,
         terrainSource,
+        showProtectedAreas,
         showStatshuntersTiles,
         statshuntersApiKey,
     } = settings;
@@ -261,6 +262,30 @@
                                     {/each}
                                 </Select.Content>
                             </Select.Root>
+                        </Accordion.Content>
+                    </Accordion.Item>
+                    <Accordion.Item value="protected-areas">
+                        <Accordion.Trigger>
+                            {i18n._('layers.protected_areas.title', 'Protected areas')}
+                        </Accordion.Trigger>
+                        <Accordion.Content class="flex flex-col gap-4 overflow-visible">
+                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
+                                <Checkbox bind:checked={$showProtectedAreas} />
+                                <span class="flex min-w-0 flex-1 flex-col">
+                                    <span class="font-medium">
+                                        {i18n._(
+                                            'layers.protected_areas.show',
+                                            'Show national parks and nature reserves'
+                                        )}
+                                    </span>
+                                    <span class="text-sm text-muted-foreground">
+                                        {i18n._(
+                                            'layers.protected_areas.help',
+                                            'Fetches protected-area polygons for the current map view and draws them as overlays.'
+                                        )}
+                                    </span>
+                                </span>
+                            </label>
                         </Accordion.Content>
                     </Accordion.Item>
                     <Accordion.Item value="statshunters">
