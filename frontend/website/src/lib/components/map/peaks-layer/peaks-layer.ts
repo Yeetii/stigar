@@ -114,45 +114,27 @@ export class PeaksLayer {
         };
 
         try {
-            this.setSource(SOURCE_IDS.peaks, unsummitedPeaks, {
-                cluster: true,
-                clusterMaxZoom: 10,
-                clusterRadius: 80,
-            });
-            this.setClusterLayers(
-                SOURCE_IDS.peaks,
-                LAYER_IDS.peaksClusters,
-                LAYER_IDS.peaksClusterCount,
-                '#64748b'
-            );
-            this.setPeakLayer(LAYER_IDS.peaks, SOURCE_IDS.peaks, 'peak-icon');
+            this.setSource(SOURCE_IDS.peaks, unsummitedPeaks);
+            this.setPeakLayer(LAYER_IDS.peaks, SOURCE_IDS.peaks, 'peak-icon', 11);
 
             this.setSource(SOURCE_IDS.summitedPeaks, filteredSummited, {
                 cluster: true,
                 clusterMaxZoom: 8,
                 clusterRadius: 40,
             });
-            this.setClusterLayers(
+            this.setSummitedClusterLayer(
                 SOURCE_IDS.summitedPeaks,
                 LAYER_IDS.summitedPeaksClusters,
-                LAYER_IDS.summitedPeaksClusterCount,
-                '#f59e0b'
+                'peak-summited-icon'
             );
             this.setPeakLayer(
                 LAYER_IDS.summitedPeaks,
                 SOURCE_IDS.summitedPeaks,
                 'peak-summited-icon'
             );
+            this.setVisibility([LAYER_IDS.peaks], showPeaks);
             this.setVisibility(
-                [LAYER_IDS.peaks, LAYER_IDS.peaksClusters, LAYER_IDS.peaksClusterCount],
-                showPeaks
-            );
-            this.setVisibility(
-                [
-                    LAYER_IDS.summitedPeaks,
-                    LAYER_IDS.summitedPeaksClusters,
-                    LAYER_IDS.summitedPeaksClusterCount,
-                ],
+                [LAYER_IDS.summitedPeaks, LAYER_IDS.summitedPeaksClusters],
                 showPeaks
             );
         } catch {
@@ -177,14 +159,14 @@ export class PeaksLayer {
         }
     }
 
-    setPeakLayer(id: string, source: string, icon: string) {
+    setPeakLayer(id: string, source: string, icon: string, minzoom = 5) {
         if (!this.map.getLayer(id)) {
             this.map.addLayer(
                 {
                     id,
                     type: 'symbol',
                     source,
-                    minzoom: 5,
+                    minzoom,
                     filter: ['!', ['has', 'point_count']],
                     layout: {
                         'icon-image': icon,
@@ -210,7 +192,38 @@ export class PeaksLayer {
                     paint: {
                         'text-color': LABEL_TEXT_COLOR,
                         'text-halo-color': LABEL_HALO_COLOR,
-                        'text-halo-width': 2.25,
+                        'text-halo-width': 1.25,
+                        'text-halo-blur': 0.35,
+                    },
+                },
+                ANCHOR_LAYER_KEY.peaks
+            );
+        }
+    }
+
+    setSummitedClusterLayer(source: string, clusterLayerId: string, icon: string) {
+        if (!this.map.getLayer(clusterLayerId)) {
+            this.map.addLayer(
+                {
+                    id: clusterLayerId,
+                    type: 'symbol',
+                    source,
+                    filter: ['has', 'point_count'],
+                    layout: {
+                        'icon-image': icon,
+                        'icon-size': 0.75,
+                        'icon-allow-overlap': true,
+                        'icon-ignore-placement': true,
+                        'text-field': ['to-string', ['get', 'point_count']],
+                        'text-size': 16,
+                        'text-font': ['Noto Sans Bold'],
+                        'text-offset': [0, 0.2],
+                        'text-anchor': 'center',
+                    },
+                    paint: {
+                        'text-color': '#ffffff',
+                        'text-halo-color': '#000000',
+                        'text-halo-width': 1.5,
                         'text-halo-blur': 0.35,
                     },
                 },
@@ -253,8 +266,8 @@ export class PeaksLayer {
                     },
                     paint: {
                         'text-color': '#ffffff',
-                        'text-halo-color': 'rgba(15, 23, 42, 0.5)',
-                        'text-halo-width': 1,
+                        'text-halo-color': '#000000',
+                        'text-halo-width': 1.5,
                     },
                 },
                 ANCHOR_LAYER_KEY.peaks
