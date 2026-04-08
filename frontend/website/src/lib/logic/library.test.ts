@@ -118,6 +118,8 @@ import {
     getLocationName,
     getLinkedLocationsForFile,
     getFolderMoveTargets,
+    getInheritedFolderColor,
+    getLocationFolderColor,
     isFolderHidden,
     buildFileForExport,
     library,
@@ -433,6 +435,51 @@ describe('isFolderHidden', () => {
     });
 });
 
+describe('getInheritedFolderColor', () => {
+    it('returns a folder color directly when present', () => {
+        const state = makeState({
+            rootIds: ['folder:root'],
+            folderChildren: { root: [] },
+            folders: {
+                root: { id: 'root', name: 'Root', hidden: false, color: '#ff0000' },
+            },
+        });
+
+        expect(getInheritedFolderColor(state, 'root')).toBe('#ff0000');
+    });
+
+    it('inherits color from the nearest ancestor folder', () => {
+        const state = makeState({
+            rootIds: ['folder:root'],
+            folderChildren: { root: ['folder:child'], child: [] },
+            folders: {
+                root: { id: 'root', name: 'Root', hidden: false, color: '#ff0000' },
+                child: { id: 'child', name: 'Child', hidden: false },
+            },
+        });
+
+        expect(getInheritedFolderColor(state, 'child')).toBe('#ff0000');
+    });
+});
+
+describe('getLocationFolderColor', () => {
+    it('returns the inherited color for a location inside nested folders', () => {
+        const state = makeState({
+            rootIds: ['folder:root'],
+            folderChildren: { root: ['folder:child'], child: ['location:loc1'] },
+            folders: {
+                root: { id: 'root', name: 'Root', hidden: false, color: '#22c55e' },
+                child: { id: 'child', name: 'Child', hidden: false },
+            },
+            locations: {
+                loc1: makeLocation('loc1', 1, 2),
+            },
+        });
+
+        expect(getLocationFolderColor(state, 'loc1')).toBe('#22c55e');
+    });
+});
+
 // ===========================================================================
 // 9. buildFileForExport  (export materialization)
 // ===========================================================================
@@ -572,6 +619,27 @@ describe('library store – linkLocationsToFile', () => {
         const state = getState();
         const linked = state.locations[locationId].linkedFileIds;
         expect(linked.filter((id) => id === 'file-b')).toHaveLength(1);
+    });
+});
+
+describe('library store – setFolderColor', () => {
+    it('stores a valid hex color on the folder', () => {
+        const folderId = library.createFolder(null, 'Colored');
+
+        library.setFolderColor(folderId, '#22C55E');
+        const state = getState();
+
+        expect(state.folders[folderId].color).toBe('#22c55e');
+    });
+
+    it('clears the color when undefined is provided', () => {
+        const folderId = library.createFolder(null, 'Colored');
+
+        library.setFolderColor(folderId, '#22c55e');
+        library.setFolderColor(folderId, undefined);
+        const state = getState();
+
+        expect(state.folders[folderId].color).toBeUndefined();
     });
 });
 

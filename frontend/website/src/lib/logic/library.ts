@@ -23,6 +23,7 @@ export interface LibraryFolder {
     id: string;
     name: string;
     hidden: boolean;
+    color?: string;
 }
 
 export interface SavedPathEntry {
@@ -61,6 +62,15 @@ const defaultLibraryState: LibraryState = {
     locations: {},
 };
 
+function normalizeHexColor(value: unknown): string | undefined {
+    if (typeof value !== 'string') {
+        return undefined;
+    }
+
+    const trimmed = value.trim();
+    return /^#[0-9a-fA-F]{6}$/u.test(trimmed) ? trimmed.toLowerCase() : undefined;
+}
+
 function cloneState<T>(value: T): T {
     return structuredClone(value);
 }
@@ -97,6 +107,7 @@ function normalizeLibraryState(value: unknown): LibraryState {
                             ? folderRecord.name
                             : 'New folder',
                     hidden: folderRecord?.hidden === true,
+                    color: normalizeHexColor(folderRecord?.color),
                 } satisfies LibraryFolder,
             ];
         })
@@ -393,6 +404,30 @@ export function getParentFolderId(
     return findParentFolderId(state, refId);
 }
 
+export function getInheritedFolderColor(
+    state: LibraryState,
+    folderId: string | null | undefined
+): string | undefined {
+    let currentFolderId = folderId;
+
+    while (currentFolderId !== null && currentFolderId !== undefined) {
+        const color = state.folders[currentFolderId]?.color;
+        if (color) {
+            return color;
+        }
+        currentFolderId = findParentFolderId(state, folderRef(currentFolderId));
+    }
+
+    return undefined;
+}
+
+export function getLocationFolderColor(
+    state: LibraryState,
+    locationId: string
+): string | undefined {
+    return getInheritedFolderColor(state, findParentFolderId(state, locationRef(locationId)));
+}
+
 function getDescendantFolderIds(state: LibraryState, folderId: string): string[] {
     const descendants: string[] = [];
     for (const refId of getChildren(state, folderId)) {
@@ -651,7 +686,7 @@ class LibraryStore {
     createFolder(parentFolderId: string | null = null, name = 'New folder') {
         const folderId = crypto.randomUUID();
         this.update((state) => {
-            state.folders[folderId] = { id: folderId, name, hidden: false };
+            state.folders[folderId] = { id: folderId, name, hidden: false, color: undefined };
             state.folderChildren[folderId] = [];
             insertRef(state, parentFolderId, folderRef(folderId));
             return state;
@@ -688,6 +723,16 @@ class LibraryStore {
         this.update((state) => {
             if (state.folders[folderId]) {
                 state.folders[folderId].name = name.trim() || state.folders[folderId].name;
+            }
+            return state;
+        });
+    }
+
+    setFolderColor(folderId: string, color: string | undefined) {
+        this.update((state) => {
+            const folder = state.folders[folderId];
+            if (folder) {
+                folder.color = normalizeHexColor(color);
             }
             return state;
         });

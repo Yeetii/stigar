@@ -9,6 +9,7 @@
         getChildren,
         getFileIdFromRef,
         getFolderIdFromRef,
+        getLocationFolderColor,
         getFolderMoveTargets,
         getLocationIdFromRef,
         getLocationName,
@@ -41,6 +42,7 @@
         MapPin,
         FileStack,
         Maximize,
+        PaintBucket,
         Pencil,
         Trash2,
     } from '@lucide/svelte';
@@ -65,6 +67,9 @@
     let folder = $derived(folderId ? $library.folders[folderId] : undefined);
     let path = $derived(pathId ? $library.savedPaths[pathId] : undefined);
     let location = $derived(locationId ? $library.locations[locationId] : undefined);
+    let locationColor = $derived(
+        locationId ? getLocationFolderColor($library, locationId) : undefined
+    );
     let folderTargets = $derived(getFolderMoveTargets($library, folderId));
     let hiddenFolder = $derived(folderId ? isFolderHidden($library, folderId) : false);
     let currentRef = $derived(refId as LibraryRef);
@@ -72,6 +77,7 @@
     let createChildFolderOpen = $state(false);
     let renamePathOpen = $state(false);
     let renameLocationOpen = $state(false);
+    let folderColorInput: HTMLInputElement | null = $state(null);
     let availableFiles = $derived(
         Array.from($fileStateCollection.entries())
             .flatMap(([id, state]) =>
@@ -238,6 +244,15 @@
         clearLibraryDndState();
     }
 
+    function openFolderColorPicker() {
+        if (!folder || !folderColorInput) {
+            return;
+        }
+
+        folderColorInput.value = folder.color ?? '#0ea5e9';
+        folderColorInput.click();
+    }
+
     function setDropPosition(position: LibraryDropPosition) {
         const parentFolderId =
             position === 'inside' && folder
@@ -349,6 +364,16 @@
         </div>
     {/if}
 {:else if folder}
+    <input
+        bind:this={folderColorInput}
+        type="color"
+        class="pointer-events-none absolute h-0 w-0 opacity-0"
+        tabindex="-1"
+        aria-hidden="true"
+        value={folder.color ?? '#0ea5e9'}
+        onchange={(event) =>
+            library.setFolderColor(folder.id, (event.currentTarget as HTMLInputElement).value)}
+    />
     <LibraryNameDialog
         bind:open={renameFolderOpen}
         title="Rename folder"
@@ -388,9 +413,13 @@
                         ondrop={handleDrop}
                     >
                         {#if hiddenFolder}
-                            <FolderOpen size="16" class="shrink-0 text-muted-foreground" />
+                            <span class="shrink-0" style:color={folder.color}>
+                                <FolderOpen size="16" class="text-muted-foreground" />
+                            </span>
                         {:else}
-                            <Folder size="16" class="shrink-0" />
+                            <span class="shrink-0" style:color={folder.color}>
+                                <Folder size="16" />
+                            </span>
                         {/if}
                         <span
                             class="grow truncate text-left {hiddenFolder
@@ -431,6 +460,17 @@
                     <ContextMenu.Item onclick={() => (renameFolderOpen = true)}>
                         <Pencil size="16" />
                         Rename folder
+                    </ContextMenu.Item>
+                    <ContextMenu.Item onclick={openFolderColorPicker}>
+                        <PaintBucket size="16" />
+                        {folder.color ? 'Change folder color' : 'Set folder color'}
+                    </ContextMenu.Item>
+                    <ContextMenu.Item
+                        onclick={() => library.setFolderColor(folder.id, undefined)}
+                        disabled={!folder.color}
+                    >
+                        <PaintBucket size="16" />
+                        Clear folder color
                     </ContextMenu.Item>
                     <ContextMenu.Item
                         onclick={() => library.setFolderHidden(folder.id, !hiddenFolder)}
@@ -650,7 +690,13 @@
                         ? 'text-muted-foreground'
                         : ''}"
                 >
-                    <MapPin size="16" class="shrink-0 text-sky-600" />
+                    {#if locationColor}
+                        <span class="shrink-0" style:color={locationColor}>
+                            <MapPin size="16" />
+                        </span>
+                    {:else}
+                        <MapPin size="16" class="shrink-0 text-sky-600" />
+                    {/if}
                     <span class="grow truncate">{getLocationName(location)}</span>
                     {#if location.linkedFileIds.length > 0}
                         <span class="inline-flex items-center gap-1 text-xs text-muted-foreground">

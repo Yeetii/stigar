@@ -10,6 +10,7 @@
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import { loadSVGIcon } from '$lib/utils';
     import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
+    import { getLocationFolderColor } from '$lib/logic/library';
 
     const sourceId = 'library-locations';
     const layerId = 'library-locations';
@@ -48,9 +49,21 @@
         </svg>`;
     }
 
+    function sanitizeColorForId(color: string) {
+        return color.replace('#', '');
+    }
+
+    function getLocationFillColor(location: (typeof $library.locations)[string]) {
+        return (
+            getLocationFolderColor($library, location.id) ??
+            (location.linkedFileIds.length > 0 ? '#0ea5e9' : '#94a3b8')
+        );
+    }
+
     function getIconId(location: (typeof $library.locations)[string]) {
         const symbolId = resolveWaypointSymbol(location.waypoint.sym)?.id;
-        return `library-location-${symbolId ?? 'default'}-${location.linkedFileIds.length > 0 ? 'linked' : 'unlinked'}`;
+        const fillColor = getLocationFillColor(location);
+        return `library-location-${symbolId ?? 'default'}-${sanitizeColorForId(fillColor)}-${location.linkedFileIds.length > 0 ? 'linked' : 'unlinked'}`;
     }
 
     function getFeatureCollection(): GeoJSON.FeatureCollection {
@@ -84,6 +97,8 @@
                     location.hidden ? 'hidden' : 'visible',
                     location.linkedFileIds.join(','),
                     location.waypoint.sym ?? '',
+                    getLocationFolderColor($library, location.id) ?? '',
+                    getLocationFillColor(location),
                     location.waypoint.attributes.lat,
                     location.waypoint.attributes.lon,
                 ].join('|')
@@ -178,10 +193,7 @@
             if (!iconDefinitions.has(iconId)) {
                 iconDefinitions.set(
                     iconId,
-                    getLibraryPoiSvg(
-                        location.waypoint.sym,
-                        location.linkedFileIds.length > 0 ? '#0ea5e9' : '#94a3b8'
-                    )
+                    getLibraryPoiSvg(location.waypoint.sym, getLocationFillColor(location))
                 );
             }
         });
