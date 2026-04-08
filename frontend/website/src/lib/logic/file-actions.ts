@@ -114,6 +114,10 @@ export async function loadFile(file: File): Promise<GPXFile | null> {
                 if (gpx.metadata.name === undefined || gpx.metadata.name.trim() === '') {
                     gpx.metadata.name = file.name.split('.').slice(0, -1).join('.');
                 }
+                const routeActivity = getRouteActivityFromFile(gpx);
+                if (routeActivity) {
+                    gpx._data.routeActivity = routeActivity;
+                }
                 resolve(gpx);
             } else {
                 resolve(null);
@@ -122,6 +126,103 @@ export async function loadFile(file: File): Promise<GPXFile | null> {
         reader.readAsText(file);
     });
     return result;
+}
+
+function normalizeRouteActivity(value: string | undefined): string | undefined {
+    if (!value) return undefined;
+
+    const normalized = value.trim().toLowerCase();
+    if (normalized === '') return undefined;
+
+    if (
+        normalized.includes('water') ||
+        normalized.includes('canoe') ||
+        normalized.includes('kayak')
+    ) {
+        return 'water';
+    }
+
+    if (
+        normalized.includes('motor') ||
+        normalized.includes('moto') ||
+        normalized.includes('motorcycle')
+    ) {
+        return 'motorcycle';
+    }
+
+    if (
+        normalized.includes('mountain') ||
+        normalized.includes('mtb') ||
+        normalized.includes('mountain bike')
+    ) {
+        return 'mountain_bike';
+    }
+
+    if (normalized.includes('gravel')) {
+        return 'gravel_bike';
+    }
+
+    if (
+        normalized.includes('racing') ||
+        normalized.includes('road') ||
+        normalized.includes('road bike')
+    ) {
+        return 'racing_bike';
+    }
+
+    if (
+        normalized.includes('bike') ||
+        normalized.includes('cycling') ||
+        normalized.includes('bicycle')
+    ) {
+        return 'bike';
+    }
+
+    if (
+        normalized.includes('foot') ||
+        normalized.includes('hike') ||
+        normalized.includes('walk') ||
+        normalized.includes('hiking') ||
+        normalized.includes('running') ||
+        normalized.includes('run') ||
+        normalized.includes('trail')
+    ) {
+        return 'foot';
+    }
+
+    if (
+        normalized.includes('rail') ||
+        normalized.includes('train') ||
+        normalized.includes('tram')
+    ) {
+        return 'railway';
+    }
+
+    return undefined;
+}
+
+function getRouteActivityFromFile(file: GPXFile): string | undefined {
+    if (file._data?.routeActivity) {
+        return file._data.routeActivity;
+    }
+
+    const routes = file.rte ?? [];
+    for (const route of routes) {
+        const parsed = normalizeRouteActivity(route.type);
+        if (parsed) {
+            return parsed;
+        }
+    }
+
+    const tracks = file.trk ?? [];
+    for (const track of tracks) {
+        const parsed = normalizeRouteActivity(track.type);
+        if (parsed) {
+            return parsed;
+        }
+    }
+
+    return undefined;
 }
 
 // Helper functions for file operations

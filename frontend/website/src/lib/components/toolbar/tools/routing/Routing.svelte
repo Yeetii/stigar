@@ -66,6 +66,31 @@
         preferTrails.set($routingProfile === 'foot');
     });
 
+    $effect(() => {
+        if (!$routing) {
+            return;
+        }
+
+        const selected = selection.getOrderedSelection(false);
+        const fileIds = new Set(selected.map((item) => item.getFileId()));
+        fileIds.forEach((fileId) => {
+            const file = fileStateCollection.getFile(fileId);
+            if (!file) {
+                return;
+            }
+
+            const currentActivity = file._data?.routeActivity;
+            if (currentActivity === $routingProfile) {
+                return;
+            }
+
+            fileActionManager.applyToFile(fileId, (draftFile) => {
+                draftFile._data = draftFile._data || {};
+                draftFile._data.routeActivity = $routingProfile;
+            });
+        });
+    });
+
     let fileStateCollectionObserver: GPXFileStateCollectionObserver;
 
     let validSelection = $derived(
@@ -178,6 +203,7 @@
         point._data.zoom = 0;
 
         let file = newGPXFile();
+        file._data.routeActivity = $routingProfile;
         file.replaceTrackPoints(0, 0, 0, 0, [point]);
         file._data.id = getFileIds(1)[0];
         fileActions.add(file);

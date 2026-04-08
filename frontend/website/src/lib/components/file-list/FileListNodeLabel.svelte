@@ -22,6 +22,10 @@
         CircleOff,
         Check,
         Link2,
+        Bike,
+        Footprints,
+        Waves,
+        TrainFront,
     } from '@lucide/svelte';
     import {
         ListFileItem,
@@ -126,6 +130,26 @@
             ? getLinkedLocationsForFile($library, item.getFileId()).length
             : 0
     );
+
+    function getRouteActivityIcon(activity: string | undefined) {
+        if (!activity) {
+            return null;
+        }
+
+        if (activity === 'foot') {
+            return Footprints;
+        }
+
+        if (activity === 'water') {
+            return Waves;
+        }
+
+        if (activity === 'railway') {
+            return TrainFront;
+        }
+
+        return Bike;
+    }
 
     function handleSelectClick(event: MouseEvent) {
         if (embedding || event.button !== 0) {
@@ -291,7 +315,16 @@
                 }}
             >
                 {#if item instanceof ListFileItem && node instanceof GPXFile}
-                    {#if node.trk.length > 0}
+                    {#if node._data?.routeActivity}
+                        {@const RouteIcon = getRouteActivityIcon(node._data.routeActivity)}
+                        {#if RouteIcon}
+                            <RouteIcon size="16" class="mx-1 shrink-0" />
+                        {:else if node.trk.length > 0}
+                            <Waypoints size="16" class="mx-1 shrink-0" />
+                        {:else if node.wpt.length > 0}
+                            <MapPin size="16" class="mx-1 shrink-0" />
+                        {/if}
+                    {:else if node.trk.length > 0}
                         <Waypoints size="16" class="mx-1 shrink-0" />
                     {:else if node.wpt.length > 0}
                         <MapPin size="16" class="mx-1 shrink-0" />
