@@ -18,7 +18,7 @@ import {
 import { getClosestLinePoint, getElevation, loadSVGIcon } from '$lib/utils';
 import { selectedWaypoint } from '$lib/components/toolbar/tools/waypoint/waypoint';
 import { MapPin, Square } from 'lucide-static';
-import { getSymbolKey, symbols } from '$lib/assets/symbols';
+import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
 import type { GPXFileWithStatistics } from '$lib/logic/statistics-tree';
 import { selection } from '$lib/logic/selection';
 import { settings } from '$lib/logic/settings';
@@ -82,8 +82,37 @@ function removeColor(fileId: string, color: string) {
     });
 }
 
-export function getSvgForSymbol(symbol?: string | undefined, layerColor?: string | undefined) {
-    let symbolSvg = symbol ? symbols[symbol]?.iconSvg : undefined;
+function escapeSvgText(value: string): string {
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+}
+
+function getMarkerInnerContent(symbolValue?: string | undefined) {
+    const resolved = resolveWaypointSymbol(symbolValue);
+    const symbolSvg = resolved?.key ? symbols[resolved.key]?.iconSvg : undefined;
+
+    if (resolved?.emoji) {
+        return `<text x="12" y="10.6" text-anchor="middle" dominant-baseline="middle" font-size="9.5" font-family="Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji, sans-serif">${escapeSvgText(
+            resolved.emoji
+        )}</text>`;
+    }
+
+    return (
+        symbolSvg
+            ?.replace('width="24"', 'width="10"')
+            .replace('height="24"', 'height="10"')
+            .replace('stroke="currentColor"', 'stroke="white"')
+            .replace('stroke-width="2"', 'stroke-width="2.5" x="7" y="5"') ?? ''
+    );
+}
+
+export function getSvgForSymbol(symbolValue?: string | undefined, layerColor?: string | undefined) {
+    const hasCustomCenter =
+        resolveWaypointSymbol(symbolValue)?.emoji || resolveWaypointSymbol(symbolValue)?.key;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
     ${
         layerColor
@@ -100,15 +129,9 @@ export function getSvgForSymbol(symbol?: string | undefined, layerColor?: string
         .replace('path', `path fill="#3fb1ce" stroke="SteelBlue" stroke-width="1"`)
         .replace(
             'circle',
-            `circle fill="${symbolSvg ? 'none' : 'white'}" stroke="${symbolSvg ? 'none' : 'white'}" stroke-width="2"`
+            `circle fill="white" stroke="${hasCustomCenter ? 'none' : 'white'}" stroke-width="2"`
         )} 
-    ${
-        symbolSvg
-            ?.replace('width="24"', 'width="10"')
-            .replace('height="24"', 'height="10"')
-            .replace('stroke="currentColor"', 'stroke="white"')
-            .replace('stroke-width="2"', 'stroke-width="2.5" x="7" y="5"') ?? ''
-    }
+    ${getMarkerInnerContent(symbolValue)}
     </svg>`;
 }
 
@@ -767,6 +790,7 @@ export class GPXLayer {
         }
 
         file.wpt.forEach((waypoint, index) => {
+            const resolved = resolveWaypointSymbol(waypoint.sym);
             data.features.push({
                 type: 'Feature',
                 geometry: {
@@ -776,7 +800,7 @@ export class GPXLayer {
                 properties: {
                     fileId: this.fileId,
                     waypointIndex: index,
-                    icon: `waypoint-${getSymbolKey(waypoint.sym) ?? 'default'}-${this.layerColor}`,
+                    icon: `waypoint-${resolved?.id ?? 'default'}-${this.layerColor}`,
                 },
             });
         });
@@ -791,14 +815,17 @@ export class GPXLayer {
             return;
         }
 
-        let symbols = new Set<string | undefined>();
+        let symbolIds = new Set<string | undefined>();
         file.wpt.forEach((waypoint) => {
-            symbols.add(getSymbolKey(waypoint.sym));
+            symbolIds.add(resolveWaypointSymbol(waypoint.sym)?.id);
         });
 
-        symbols.forEach((symbol) => {
-            const iconId = `waypoint-${symbol ?? 'default'}-${this.layerColor}`;
-            loadSVGIcon(_map, iconId, getSvgForSymbol(symbol, this.layerColor));
+        symbolIds.forEach((symbolId) => {
+            const iconId = `waypoint-${symbolId ?? 'default'}-${this.layerColor}`;
+            const waypoint = file.wpt.find(
+                (item) => resolveWaypointSymbol(item.sym)?.id === symbolId
+            );
+            loadSVGIcon(_map, iconId, getSvgForSymbol(waypoint?.sym, this.layerColor));
         });
     }
 }

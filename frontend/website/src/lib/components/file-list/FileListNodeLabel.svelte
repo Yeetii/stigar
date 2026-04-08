@@ -42,7 +42,7 @@
     import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
     import StyleDialog from '$lib/components/file-list/style/StyleDialog.svelte';
     import { editStyle } from '$lib/components/file-list/style/utils.svelte';
-    import { getSymbolKey, symbols } from '$lib/assets/symbols';
+    import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
     import { selection, copied, cut } from '$lib/logic/selection';
     import { fileActions, pasteSelection } from '$lib/logic/file-actions';
     import { allHidden } from '$lib/logic/hidden';
@@ -101,7 +101,9 @@
         return colors;
     });
 
-    let symbolKey = $derived(node instanceof Waypoint ? getSymbolKey(node.sym) : undefined);
+    let resolvedSymbol = $derived(
+        node instanceof Waypoint ? resolveWaypointSymbol(node.sym) : undefined
+    );
 
     let openEditMetadata: boolean = $derived(
         editMetadata.current && singleSelection && $selection.has(item)
@@ -332,8 +334,12 @@
                 {:else if item.level === ListLevel.SEGMENT}
                     <Waypoints size="16" class="mx-1 shrink-0" />
                 {:else if item.level === ListLevel.WAYPOINT}
-                    {#if symbolKey && symbols[symbolKey].icon}
-                        {@const SymbolIcon = symbols[symbolKey].icon}
+                    {#if resolvedSymbol?.emoji}
+                        <span class="mx-1 shrink-0 text-sm leading-none"
+                            >{resolvedSymbol.emoji}</span
+                        >
+                    {:else if resolvedSymbol?.key && symbols[resolvedSymbol.key].icon}
+                        {@const SymbolIcon = symbols[resolvedSymbol.key].icon}
                         <SymbolIcon size="16" class="mx-1 shrink-0" />
                     {:else}
                         <MapPin size="16" class="mx-1 shrink-0" />

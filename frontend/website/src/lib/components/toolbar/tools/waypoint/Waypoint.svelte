@@ -8,7 +8,7 @@
     import { ListWaypointItem } from '$lib/components/file-list/file-list';
     import { onDestroy, onMount, untrack } from 'svelte';
     import { MapPin, CircleX, Save } from '@lucide/svelte';
-    import { getSymbolKey, symbols } from '$lib/assets/symbols';
+    import { getSymbolKey, resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
     import { selection } from '$lib/logic/selection';
     import { selectedWaypoint } from './waypoint';
     import { fileActions } from '$lib/logic/file-actions';
@@ -28,6 +28,7 @@
     let longitude = $state(0);
     let latitude = $state(0);
     let symbolKey = $derived(getSymbolKey(sym));
+    let resolvedSymbol = $derived(resolveWaypointSymbol(sym));
 
     let canCreate = $derived($selection.size > 0);
 
@@ -189,6 +190,8 @@
                             <Component size="14" />
                         {/if}
                         {i18n._(`gpx.symbol.${symbolKey}`)}
+                    {:else if resolvedSymbol?.emoji}
+                        <span class="text-base leading-none">{resolvedSymbol.emoji}</span>
                     {:else}
                         {sym}
                     {/if}

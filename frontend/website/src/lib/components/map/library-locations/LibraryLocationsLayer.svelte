@@ -9,14 +9,33 @@
     import { waypointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import { loadSVGIcon } from '$lib/utils';
-    import { getSymbolKey, symbols } from '$lib/assets/symbols';
+    import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
 
     const sourceId = 'library-locations';
     const layerId = 'library-locations';
     const layerIds = [layerId];
 
-    function getLibraryPoiSvg(symbolKey: string | undefined, fillColor: string) {
-        const symbolSvg = symbolKey ? symbols[symbolKey]?.iconSvg : undefined;
+    function escapeSvgText(value: string): string {
+        return value
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&apos;');
+    }
+
+    function getLibraryPoiSvg(symbolValue: string | undefined, fillColor: string) {
+        const resolved = resolveWaypointSymbol(symbolValue);
+        const symbolSvg = resolved?.key ? symbols[resolved.key]?.iconSvg : undefined;
+        const innerContent = resolved?.emoji
+            ? `<text x="24" y="20.4" text-anchor="middle" dominant-baseline="middle" font-size="19" font-family="Apple Color Emoji, Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji, sans-serif">${escapeSvgText(
+                  resolved.emoji
+              )}</text>`
+            : symbolSvg
+                  ?.replace('width="24"', 'width="18"')
+                  .replace('height="24"', 'height="18"')
+                  .replace('stroke="currentColor"', 'stroke="#0f172a"')
+                  .replace('stroke-width="2"', 'stroke-width="2.8" x="15" y="11.5"');
 
         return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
             ${MapPin.replace('width="24"', 'width="48"')
@@ -24,22 +43,14 @@
                 .replace('stroke="currentColor"', 'stroke="#0f172a"')
                 .replace('stroke-width="2"', 'stroke-width="1.6"')
                 .replace('fill="none"', `fill="${fillColor}"`)}
-            <circle cx="24" cy="20.5" r="10.5" fill="#ffffff" stroke="#ffffff" stroke-width="2" />
-            ${
-                symbolSvg
-                    ? symbolSvg
-                          .replace('width="24"', 'width="18"')
-                          .replace('height="24"', 'height="18"')
-                          .replace('stroke="currentColor"', 'stroke="#0f172a"')
-                          .replace('stroke-width="2"', 'stroke-width="2.8" x="15" y="11.5"')
-                    : null
-            }
+            <circle cx="24" cy="20.5" r="10.5" fill="#ffffff" stroke="${innerContent ? 'none' : '#ffffff'}" stroke-width="2" />
+            ${innerContent ?? ''}
         </svg>`;
     }
 
     function getIconId(location: (typeof $library.locations)[string]) {
-        const symbolKey = getSymbolKey(location.waypoint.sym);
-        return `library-location-${symbolKey ?? 'default'}-${location.linkedFileIds.length > 0 ? 'linked' : 'unlinked'}`;
+        const symbolId = resolveWaypointSymbol(location.waypoint.sym)?.id;
+        return `library-location-${symbolId ?? 'default'}-${location.linkedFileIds.length > 0 ? 'linked' : 'unlinked'}`;
     }
 
     function getFeatureCollection(): GeoJSON.FeatureCollection {
@@ -163,13 +174,12 @@
         const iconDefinitions = new Map<string, string>();
 
         visibleLocations.forEach((location) => {
-            const symbolKey = getSymbolKey(location.waypoint.sym);
             const iconId = getIconId(location);
             if (!iconDefinitions.has(iconId)) {
                 iconDefinitions.set(
                     iconId,
                     getLibraryPoiSvg(
-                        symbolKey,
+                        location.waypoint.sym,
                         location.linkedFileIds.length > 0 ? '#0ea5e9' : '#94a3b8'
                     )
                 );

@@ -7,7 +7,7 @@
     import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
     import { Dot, ExternalLink, Pencil, Trash2 } from '@lucide/svelte';
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
-    import { getSymbolKey, symbols } from '$lib/assets/symbols';
+    import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
     import { i18n } from '$lib/i18n.svelte';
     import sanitizeHtml from 'sanitize-html';
     import type { Waypoint } from 'gpx';
@@ -27,7 +27,7 @@
     let selected = $derived(
         waypoint.fileId ? $selection.hasAnyChildren(new ListFileItem(waypoint.fileId)) : false
     );
-    let symbolKey = $derived(waypoint ? getSymbolKey(waypoint.item.sym) : undefined);
+    let resolvedSymbol = $derived(waypoint ? resolveWaypointSymbol(waypoint.item.sym) : undefined);
     let renameOpen = $state(false);
 
     function sanitize(text: string | undefined): string {
@@ -75,15 +75,21 @@
     </Card.Header>
     <Card.Content class="flex flex-col text-sm p-0">
         <div class="flex flex-row items-center text-muted-foreground text-xs whitespace-nowrap">
-            {#if symbolKey}
+            {#if resolvedSymbol}
                 <span>
-                    {#if symbols[symbolKey].icon}
-                        {@const Icon = symbols[symbolKey].icon}
+                    {#if resolvedSymbol?.emoji}
+                        <span class="inline-block min-w-3 text-center">{resolvedSymbol.emoji}</span>
+                    {:else if resolvedSymbol?.key && symbols[resolvedSymbol.key].icon}
+                        {@const Icon = symbols[resolvedSymbol.key].icon}
                         <Icon size="12" class="inline-block mb-1" />
                     {:else}
                         <span class="w-4 inline-block"></span>
                     {/if}
-                    {i18n._(`gpx.symbol.${symbolKey}`)}
+                    {#if resolvedSymbol?.key}
+                        {i18n._(`gpx.symbol.${resolvedSymbol.key}`)}
+                    {:else}
+                        {resolvedSymbol?.emoji ?? waypoint.item.sym}
+                    {/if}
                 </span>
                 <Dot size="16" />
             {/if}

@@ -71,6 +71,13 @@ export type Symbol = {
     iconSvg?: string;
 };
 
+export type ResolvedWaypointSymbol = {
+    raw: string;
+    key?: string;
+    emoji?: string;
+    id?: string;
+};
+
 export const symbols: { [key: string]: Symbol } = {
     alert: { value: 'Alert', icon: TriangleAlert, iconSvg: TriangleAlertSvg },
     anchor: { value: 'Anchor', icon: Anchor, iconSvg: AnchorSvg },
@@ -130,10 +137,133 @@ export const symbols: { [key: string]: Symbol } = {
     water_source: { value: 'Water Source', icon: Droplet, iconSvg: DropletSvg },
 };
 
-export function getSymbolKey(value: string | undefined): string | undefined {
-    if (value === undefined) {
-        return undefined;
-    } else {
-        return Object.keys(symbols).find((key) => symbols[key].value === value);
+const exactSymbolAliases: Record<string, string> = {
+    'building 24': 'building',
+    'restaurant 24': 'restaurant',
+    'campsite 24': 'campground',
+    'camp site 24': 'campground',
+    'red pin down': 'information',
+    'orange pin': 'information',
+    cave: 'scenic_area',
+    cliff: 'scenic_area',
+    hotspring: 'water_source',
+    'hot spring': 'water_source',
+};
+
+function normalizeSymbolValue(value: string): string {
+    return value
+        .trim()
+        .toLowerCase()
+        .replace(/\.(png|svg|jpg|jpeg|webp)$/u, '')
+        .replace(/[_-]+/gu, ' ')
+        .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+        .replace(/\s+/gu, ' ')
+        .trim();
+}
+
+function findExactSymbolKey(value: string): string | undefined {
+    if (symbols[value]) {
+        return value;
     }
+
+    const normalized = normalizeSymbolValue(value).replace(/\s+/gu, '_');
+    if (symbols[normalized]) {
+        return normalized;
+    }
+
+    return Object.keys(symbols).find(
+        (key) => symbols[key].value.toLowerCase() === value.trim().toLowerCase()
+    );
+}
+
+function getMappedSymbolKey(value: string): string | undefined {
+    const normalized = normalizeSymbolValue(value);
+
+    if (exactSymbolAliases[normalized]) {
+        return exactSymbolAliases[normalized];
+    }
+
+    if (normalized.includes('restaurant')) {
+        return 'restaurant';
+    }
+    if (normalized.includes('camp')) {
+        return 'campground';
+    }
+    if (normalized.includes('shelter')) {
+        return 'shelter';
+    }
+    if (normalized.includes('building')) {
+        return 'building';
+    }
+    if (normalized.includes('house')) {
+        return 'house';
+    }
+    if (normalized.includes('binocular')) {
+        return 'binoculars';
+    }
+    if (
+        normalized.includes('scenic') ||
+        normalized.includes('viewpoint') ||
+        normalized.includes('cliff') ||
+        normalized.includes('cave')
+    ) {
+        return 'scenic_area';
+    }
+    if (normalized.includes('water') || normalized.includes('spring')) {
+        return 'water_source';
+    }
+    if (normalized.includes('parking')) {
+        return 'parking_area';
+    }
+    if (normalized.includes('road')) {
+        return 'road';
+    }
+    if (normalized.includes('hotel')) {
+        return 'hotel';
+    }
+    if (normalized.includes('lodge') || normalized.includes('hut')) {
+        return 'lodge';
+    }
+    if (normalized.includes('info') || normalized.includes('pin')) {
+        return 'information';
+    }
+
+    return undefined;
+}
+
+function getEmojiValue(value: string): string | undefined {
+    const emojiPrefixMatch = value.trim().match(/^emoji[-:_\s]*(.+)$/u);
+    const candidate = emojiPrefixMatch?.[1]?.trim() ?? value.trim();
+    return /\p{Extended_Pictographic}/u.test(candidate) ? candidate : undefined;
+}
+
+function getEmojiId(value: string): string {
+    return Array.from(value)
+        .map((char) => char.codePointAt(0)?.toString(16) ?? '')
+        .join('-');
+}
+
+export function resolveWaypointSymbol(
+    value: string | undefined
+): ResolvedWaypointSymbol | undefined {
+    if (value === undefined || value.trim() === '') {
+        return undefined;
+    }
+
+    const raw = value.trim();
+    const key = findExactSymbolKey(raw) ?? getMappedSymbolKey(raw);
+    if (key) {
+        return { raw, key, id: key };
+    }
+
+    const emoji = getEmojiValue(raw);
+    if (emoji) {
+        return { raw, emoji, id: `emoji-${getEmojiId(emoji)}` };
+    }
+
+    return { raw };
+}
+
+export function getSymbolKey(value: string | undefined): string | undefined {
+    return resolveWaypointSymbol(value)?.key;
 }
