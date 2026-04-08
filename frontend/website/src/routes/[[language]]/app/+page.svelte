@@ -125,7 +125,7 @@
             >
                 <Toolbar />
             </div>
-            <Map class="h-full {$treeFileView ? '' : 'horizontal'}" />
+            <Map class="h-full {$treeFileView ? 'tree-view' : 'horizontal'}" />
             <StreetViewControl />
             <LayerControl />
             <GPXLayers />
@@ -137,11 +137,9 @@
             <PeaksPanel />
             <CoordinatesPopup />
             <Toaster richColors />
-            {#if !$treeFileView}
-                <div class="h-10 -translate-y-10 w-full pointer-events-none absolute z-30">
-                    <RootFileTabs />
-                </div>
-            {/if}
+            <div class="pointer-events-none absolute bottom-[3px] left-0 z-30 w-full">
+                <RootFileTabs />
+            </div>
         </div>
         {#if showBottomPanel}
             <Resizer

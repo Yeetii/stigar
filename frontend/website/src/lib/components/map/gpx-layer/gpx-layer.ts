@@ -29,6 +29,7 @@ import { splitAs } from '$lib/components/toolbar/tools/scissors/scissors';
 import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import { gpxColors } from '$lib/components/map/gpx-layer/gpx-layers';
+import { routeTypeFilter, shouldShowFileForRouteTypeFilter } from '$lib/logic/route-type-filter';
 
 const colors = [
     '#ff0000',
@@ -170,15 +171,19 @@ export class GPXLayer {
             })
         );
         this.unsubscribe.push(directionMarkers.subscribe(this.updateBinded));
+        this.unsubscribe.push(routeTypeFilter.subscribe(this.updateBinded));
     }
 
     update() {
         const _map = get(map);
         const layerEventManager = map.layerEventManager;
         let file = get(this.file)?.file;
+        const activeRouteTypes = get(routeTypeFilter);
         if (!_map || !layerEventManager || !file) {
             return;
         }
+
+        const showFile = shouldShowFileForRouteTypeFilter(file, activeRouteTypes);
 
         if (
             file._data.style &&
@@ -230,7 +235,7 @@ export class GPXLayer {
 
             let visibleTrackSegmentIds: string[] = [];
             file.forEachSegment((segment, trackIndex, segmentIndex) => {
-                if (!segment._data.hidden) {
+                if (showFile && !segment._data.hidden) {
                     visibleTrackSegmentIds.push(`${trackIndex}-${segmentIndex}`);
                 }
             });
@@ -336,7 +341,7 @@ export class GPXLayer {
 
             let visibleWaypoints: number[] = [];
             file.wpt.forEach((waypoint, waypointIndex) => {
-                if (!waypoint._data.hidden) {
+                if (showFile && !waypoint._data.hidden) {
                     visibleWaypoints.push(waypointIndex);
                 }
             });
