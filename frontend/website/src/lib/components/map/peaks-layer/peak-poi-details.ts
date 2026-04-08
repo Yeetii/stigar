@@ -1,9 +1,8 @@
-import { fetchOverpassJson } from '$lib/components/map/overpass';
-
 export type PeakPopupItem = {
     _type: 'peak';
     id: string;
     osmId: string;
+    osmPath: string;
     lat: number;
     lon: number;
     name?: string;
@@ -13,88 +12,81 @@ export type PeakPopupItem = {
     firstAscent?: string;
     lastAscent?: string;
     summited?: boolean;
-};
-
-export type PeakOsmDetails = {
-    osmId: string;
-    osmPath: string;
     tags: Record<string, string>;
 };
 
-type OsmElementType = 'node' | 'way' | 'relation';
+export type PeakFeatureProperties = Record<string, unknown> & {
+    name?: string;
+    country?: string;
+    elevation?: number | string;
+    ele?: number | string;
+    summitsCount?: number | string;
+    firstAscent?: string;
+    lastAscent?: string;
+    wikidata?: string;
+    wikimedia_commons?: string;
+    osmId?: string;
+    osmPath?: string;
+};
 
-const peakOsmDetailsCache = new Map<string, Promise<PeakOsmDetails | null>>();
+export function getPeakTags(properties: PeakFeatureProperties | undefined) {
+    if (!properties) {
+        return {};
+    }
 
-function parsePeakOsmReference(osmId: string) {
+    return Object.fromEntries(
+        Object.entries(properties)
+            .filter(([, value]) => value !== undefined && value !== null)
+            .map(([key, value]) => [key, String(value)])
+    );
+}
+
+export function getPeakOsmId(feature: GeoJSON.Feature) {
+    const properties = (feature.properties ?? {}) as PeakFeatureProperties;
+    return String(properties.osmId ?? feature.id ?? '');
+}
+
+export function getPeakOsmPath(osmId: string, properties?: PeakFeatureProperties) {
+    const explicitPath = properties?.osmPath;
+    if (typeof explicitPath === 'string' && explicitPath.length > 0) {
+        return explicitPath;
+    }
+
     const normalized = osmId.trim();
     const prefixed = normalized.match(/^(node|way|relation|rel):(\d+)$/i);
     if (prefixed) {
         const rawType = prefixed[1].toLowerCase();
-        const type = (rawType === 'rel' ? 'relation' : rawType) as OsmElementType;
-        return {
-            id: prefixed[2],
-            query: `${type}(${prefixed[2]})[natural=peak];`,
-            fallbackPath: `${type}/${prefixed[2]}`,
-        };
+        const type = rawType === 'rel' ? 'relation' : rawType;
+        return `${type}/${prefixed[2]}`;
     }
 
-    const numeric = normalized.match(/^(\d+)$/);
-    if (numeric) {
-        return {
-            id: numeric[1],
-            query: `nwr(id:${numeric[1]})[natural=peak];`,
-            fallbackPath: `node/${numeric[1]}`,
-        };
-    }
-
-    return null;
+    return normalized ? `node/${normalized}` : '';
 }
 
-export function getPeakOsmPath(osmId: string) {
-    return parsePeakOsmReference(osmId)?.fallbackPath;
+export function getPeakElevation(properties: PeakFeatureProperties | undefined) {
+    if (!properties) {
+        return undefined;
+    }
+
+    return properties.elevation ?? properties.ele;
 }
 
-export function buildPeakOsmDetailsQuery(osmId: string) {
-    const parsed = parsePeakOsmReference(osmId);
-    if (!parsed) {
-        return null;
+export function normalizePeakFeature(feature: GeoJSON.Feature): GeoJSON.Feature {
+    const properties = (feature.properties ?? {}) as PeakFeatureProperties;
+    const osmId = getPeakOsmId(feature);
+    const normalizedProperties: PeakFeatureProperties = {
+        ...properties,
+        osmId,
+        osmPath: getPeakOsmPath(osmId, properties),
+    };
+
+    const elevation = getPeakElevation(normalizedProperties);
+    if (elevation !== undefined) {
+        normalizedProperties.elevation = elevation;
     }
 
-    return `[out:json];(${parsed.query});out center tags qt;`;
-}
-
-export async function fetchPeakOsmDetails(osmId: string): Promise<PeakOsmDetails | null> {
-    const normalized = osmId.trim();
-    const cached = peakOsmDetailsCache.get(normalized);
-    if (cached) {
-        return cached;
-    }
-
-    const query = buildPeakOsmDetailsQuery(normalized);
-    const fallbackPath = getPeakOsmPath(normalized);
-    if (!query || !fallbackPath) {
-        return null;
-    }
-
-    const request = fetchOverpassJson(query)
-        .then((data) => {
-            const element = data?.elements?.[0];
-            if (!element?.tags) {
-                return null;
-            }
-
-            const type = (element.type ?? 'node') as OsmElementType;
-            return {
-                osmId: normalized,
-                osmPath: `${type}/${element.id ?? fallbackPath.split('/')[1]}`,
-                tags: element.tags as Record<string, string>,
-            } satisfies PeakOsmDetails;
-        })
-        .catch((error) => {
-            peakOsmDetailsCache.delete(normalized);
-            throw error;
-        });
-
-    peakOsmDetailsCache.set(normalized, request);
-    return request;
+    return {
+        ...feature,
+        properties: normalizedProperties,
+    };
 }

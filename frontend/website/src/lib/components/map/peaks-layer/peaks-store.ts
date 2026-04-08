@@ -2,6 +2,7 @@ import { config } from '$lib/config';
 import { db } from '$lib/db';
 import { activeSession } from '$lib/stores/session-store';
 import { get, writable } from 'svelte/store';
+import { normalizePeakFeature } from './peak-poi-details';
 
 const PEAKS_TILE_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days in ms
 
@@ -33,7 +34,14 @@ const emptyFeatureCollection = (): GeoJSON.FeatureCollection => ({
 });
 
 const queriedTiles = new Set<string>();
-const currentFetches = new Set<string>();
+const activeTileRequests = new Map<
+    string,
+    {
+        mode: 'viewport' | 'preload';
+        controller: AbortController | null;
+        promise: Promise<void>;
+    }
+>();
 
 export const peaksData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 export const summitedPeaksData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
@@ -54,72 +62,107 @@ activeSession.subscribe((active) => {
 });
 
 export function addSummitedPeak(peak: GeoJSON.Feature) {
+    const normalizedPeak = normalizePeakFeature(peak);
     summitedPeaksData.update((featureCollection) => {
-        if (featureCollection.features.some((feature) => feature.id === peak.id)) {
+        if (featureCollection.features.some((feature) => feature.id === normalizedPeak.id)) {
             return featureCollection;
         }
 
         return {
             ...featureCollection,
-            features: [...featureCollection.features, peak],
+            features: [...featureCollection.features, normalizedPeak],
         };
     });
 }
 
-export async function fetchTile(x: number, y: number) {
+export async function fetchTile(x: number, y: number, mode: 'viewport' | 'preload' = 'viewport') {
     const key = `${x},${y}`;
-    if (queriedTiles.has(key) || currentFetches.has(key)) {
+    if (queriedTiles.has(key)) {
         return;
     }
 
-    queriedTiles.add(key);
-    currentFetches.add(key);
-
-    try {
-        const now = Date.now();
-        const cachedTile = await db.peakstiles.get([x, y]);
-
-        if (cachedTile && now - cachedTile.time < PEAKS_TILE_TTL) {
-            const cachedFeatures = await db.peaksdata.where('[x+y]').equals([x, y]).toArray();
-            peaksData.update((fc) =>
-                mergeFeatureCollections(fc, {
-                    type: 'FeatureCollection',
-                    features: cachedFeatures.map((entry) => entry.feature),
-                })
-            );
-            return;
+    const existingRequest = activeTileRequests.get(key);
+    if (existingRequest) {
+        if (mode === 'preload' && existingRequest.mode === 'viewport') {
+            existingRequest.mode = 'preload';
         }
-
-        const response = await fetch(`${config.apiUrl}peaks/${x}/${y}`);
-        if (!response.ok) {
-            throw new Error('Failed to fetch peaks');
-        }
-
-        const newPeaks: GeoJSON.FeatureCollection = await response.json();
-        peaksData.update((featureCollection) =>
-            mergeFeatureCollections(featureCollection, newPeaks)
-        );
-
-        db.transaction('rw', db.peakstiles, db.peaksdata, async () => {
-            await db.peakstiles.put({ x, y, time: now });
-            const peakEntries = newPeaks.features
-                .filter((f) => f.id != null)
-                .map((f) => ({ id: String(f.id), x, y, feature: f }));
-            await db.peaksdata.bulkPut(peakEntries);
-        }).catch((err) => console.error('Failed to cache peaks tile', x, y, err));
-    } catch {
-        queriedTiles.delete(key);
-    } finally {
-        currentFetches.delete(key);
+        return existingRequest.promise;
     }
+
+    queriedTiles.add(key);
+
+    const controller = mode === 'viewport' ? new AbortController() : null;
+
+    const request = (async () => {
+        try {
+            const now = Date.now();
+            const cachedTile = await db.peakstiles.get([x, y]);
+
+            if (cachedTile && now - cachedTile.time < PEAKS_TILE_TTL) {
+                const cachedFeatures = await db.peaksdata.where('[x+y]').equals([x, y]).toArray();
+                peaksData.update((fc) =>
+                    mergeFeatureCollections(fc, {
+                        type: 'FeatureCollection',
+                        features: cachedFeatures.map((entry) =>
+                            normalizePeakFeature(entry.feature)
+                        ),
+                    })
+                );
+                return;
+            }
+
+            const response = await fetch(`${config.apiUrl}peaks/${x}/${y}`, {
+                signal: controller?.signal,
+            });
+            if (!response.ok) {
+                throw new Error('Failed to fetch peaks');
+            }
+
+            const responseJson: GeoJSON.FeatureCollection = await response.json();
+            const newPeaks: GeoJSON.FeatureCollection = {
+                ...responseJson,
+                features: responseJson.features.map((feature) => normalizePeakFeature(feature)),
+            };
+            peaksData.update((featureCollection) =>
+                mergeFeatureCollections(featureCollection, newPeaks)
+            );
+
+            db.transaction('rw', db.peakstiles, db.peaksdata, async () => {
+                await db.peakstiles.put({ x, y, time: now });
+                const peakEntries = newPeaks.features
+                    .filter((f) => f.id != null)
+                    .map((f) => ({ id: String(f.id), x, y, feature: f }));
+                await db.peaksdata.bulkPut(peakEntries);
+            }).catch((err) => console.error('Failed to cache peaks tile', x, y, err));
+        } catch (error) {
+            queriedTiles.delete(key);
+            if (!(error instanceof DOMException && error.name === 'AbortError')) {
+                throw error;
+            }
+        } finally {
+            activeTileRequests.delete(key);
+        }
+    })();
+
+    activeTileRequests.set(key, { mode, controller, promise: request });
+    return request;
 }
 
 export function ensurePeaksNear(center: { lng: number; lat: number }, tileZoom: number) {
     const tile = lngLatToTileIndices(center.lng, center.lat, tileZoom);
+    const nextViewportTileKeys = new Set<string>();
 
     for (let x = tile.x - 1; x <= tile.x + 1; x++) {
         for (let y = tile.y - 1; y <= tile.y + 1; y++) {
-            void fetchTile(x, y);
+            const key = `${x},${y}`;
+            nextViewportTileKeys.add(key);
+            void fetchTile(x, y, 'viewport');
+        }
+    }
+
+    for (const [key, request] of activeTileRequests) {
+        if (request.mode === 'viewport' && !nextViewportTileKeys.has(key)) {
+            request.controller?.abort();
         }
     }
 }
@@ -141,7 +184,7 @@ export async function ensurePeaksForIds(peakIds: string[]) {
     const gridIndices: string[] = await response.json();
     for (const tileKey of gridIndices) {
         const [x, y] = tileKey.split(',').map(Number);
-        void fetchTile(x, y);
+        void fetchTile(x, y, 'preload');
     }
 }
 
@@ -163,7 +206,11 @@ export async function loadSummitedPeaks() {
             throw new Error('Failed to fetch summited peaks');
         }
 
-        summitedPeaksData.set(await response.json());
+        const responseJson: GeoJSON.FeatureCollection = await response.json();
+        summitedPeaksData.set({
+            ...responseJson,
+            features: responseJson.features.map((feature) => normalizePeakFeature(feature)),
+        });
     } catch {
         // Session may not be ready yet
     }

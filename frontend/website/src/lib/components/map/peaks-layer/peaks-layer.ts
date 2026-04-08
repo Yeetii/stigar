@@ -15,7 +15,14 @@ import {
     summitedPeaksData,
 } from './peaks-store';
 import { settings } from '$lib/logic/settings';
-import type { PeakPopupItem } from './peak-poi-details';
+import {
+    getPeakElevation,
+    getPeakOsmId,
+    getPeakOsmPath,
+    getPeakTags,
+    type PeakFeatureProperties,
+    type PeakPopupItem,
+} from './peak-poi-details';
 
 const TILE_ZOOM = 11;
 const MIN_FETCH_ZOOM = 6.5;
@@ -34,15 +41,7 @@ const LAYER_IDS = {
     summitedPeaksClusterCount: 'summited-peaks-cluster-count',
 } as const;
 
-type PeakProperties = {
-    name?: string;
-    country?: string;
-    elevation?: number | string;
-    summitsCount?: number | string;
-    firstAscent?: string;
-    lastAscent?: string;
-    point_count?: number;
-};
+const UNSUMMITED_PEAK_LAYER_IDS = [LAYER_IDS.peaks] as const;
 
 export class PeaksLayer {
     map: maplibregl.Map;
@@ -83,7 +82,7 @@ export class PeaksLayer {
         );
         this.unsubscribes.push(peakGroups.subscribe(this.updateBinded));
 
-        for (const layerId of [LAYER_IDS.peaks, LAYER_IDS.summitedPeaks]) {
+        for (const layerId of [...UNSUMMITED_PEAK_LAYER_IDS, LAYER_IDS.summitedPeaks]) {
             this.layerEventManager.on('click', layerId, this.handlePeakClickBinded);
             this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded);
             this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded);
@@ -123,7 +122,9 @@ export class PeaksLayer {
 
         try {
             this.setSource(SOURCE_IDS.peaks, unsummitedPeaks);
-            this.setPeakLayer(LAYER_IDS.peaks, SOURCE_IDS.peaks, 'peak-icon', 11);
+            this.setPeakLayer(LAYER_IDS.peaks, SOURCE_IDS.peaks, 'peak-icon', 8, undefined, {
+                prioritizeElevation: true,
+            });
 
             this.setSource(SOURCE_IDS.summitedPeaks, filteredSummited, {
                 cluster: true,
@@ -140,7 +141,7 @@ export class PeaksLayer {
                 SOURCE_IDS.summitedPeaks,
                 'peak-summited-icon'
             );
-            this.setVisibility([LAYER_IDS.peaks], showPeaks);
+            this.setVisibility([...UNSUMMITED_PEAK_LAYER_IDS], showPeaks);
             this.setVisibility(
                 [LAYER_IDS.summitedPeaks, LAYER_IDS.summitedPeaksClusters],
                 showPeaks
@@ -167,7 +168,14 @@ export class PeaksLayer {
         }
     }
 
-    setPeakLayer(id: string, source: string, icon: string, minzoom = 5) {
+    setPeakLayer(
+        id: string,
+        source: string,
+        icon: string,
+        minzoom = 5,
+        filter?: any,
+        options?: { prioritizeElevation?: boolean }
+    ) {
         if (!this.map.getLayer(id)) {
             this.map.addLayer(
                 {
@@ -175,26 +183,37 @@ export class PeaksLayer {
                     type: 'symbol',
                     source,
                     minzoom,
-                    filter: ['!', ['has', 'point_count']],
+                    filter: filter
+                        ? (['all', ['!', ['has', 'point_count']], filter] as any)
+                        : ['!', ['has', 'point_count']],
                     layout: {
                         'icon-image': icon,
                         'icon-size': 0.75,
-                        'icon-allow-overlap': true,
-                        'icon-ignore-placement': true,
+                        'icon-allow-overlap': options?.prioritizeElevation ? false : true,
+                        'icon-ignore-placement': options?.prioritizeElevation ? false : true,
+                        'symbol-sort-key': options?.prioritizeElevation
+                            ? ['*', -1, ['to-number', ['get', 'elevation'], 0]]
+                            : 0,
                         'text-field': [
-                            'concat',
+                            'format',
                             ['coalesce', ['get', 'name'], 'Unknown peak'],
+                            {},
+                            ['case', ['has', 'elevation'], '\n', ''],
+                            {},
                             [
                                 'case',
                                 ['has', 'elevation'],
-                                ['concat', '\n', ['to-string', ['get', 'elevation']], ' m'],
+                                ['concat', ['to-string', ['get', 'elevation']], ' m'],
                                 '',
                             ],
+                            { 'font-scale': 0.82 },
                         ],
                         'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 10, 12, 14, 13],
                         'text-offset': [0, 1.35],
                         'text-anchor': 'top',
-                        'text-optional': true,
+                        'text-allow-overlap': options?.prioritizeElevation ? false : true,
+                        'text-ignore-placement': options?.prioritizeElevation ? false : true,
+                        'text-optional': options?.prioritizeElevation ? false : true,
                         'text-font': ['Noto Sans Regular'],
                     },
                     paint: {
@@ -291,20 +310,23 @@ export class PeaksLayer {
         if (geometry.type !== 'Point') return;
 
         const [lng, lat] = geometry.coordinates;
-        const properties = (feature.properties ?? {}) as PeakProperties;
+        const properties = (feature.properties ?? {}) as PeakFeatureProperties;
+        const osmId = getPeakOsmId(feature);
         const peakItem: PeakPopupItem = {
             _type: 'peak',
             id: String(feature.id ?? `${lng},${lat}`),
-            osmId: String(feature.id ?? `${lng},${lat}`),
+            osmId,
+            osmPath: getPeakOsmPath(osmId, properties),
             lat,
             lon: lng,
             name: properties.name,
             country: properties.country,
-            elevation: properties.elevation,
+            elevation: getPeakElevation(properties),
             summitsCount: properties.summitsCount,
             firstAscent: properties.firstAscent,
             lastAscent: properties.lastAscent,
             summited: feature.layer.id === LAYER_IDS.summitedPeaks,
+            tags: getPeakTags(properties),
         };
 
         this.map.easeTo({
@@ -359,7 +381,7 @@ export class PeaksLayer {
         this.map.off('style.load', this.updateBinded);
         this.unsubscribes.forEach((u) => u());
 
-        for (const layerId of [LAYER_IDS.peaks, LAYER_IDS.summitedPeaks]) {
+        for (const layerId of [...UNSUMMITED_PEAK_LAYER_IDS, LAYER_IDS.summitedPeaks]) {
             this.layerEventManager.off('click', layerId, this.handlePeakClickBinded);
             this.layerEventManager.off('mouseenter', layerId, this.handleMouseEnterBinded);
             this.layerEventManager.off('mouseleave', layerId, this.handleMouseLeaveBinded);

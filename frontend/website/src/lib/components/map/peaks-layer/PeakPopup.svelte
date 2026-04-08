@@ -4,7 +4,6 @@
     import { i18n } from '$lib/i18n.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import type { PeakPopupItem } from './peak-poi-details';
-    import { fetchPeakOsmDetails } from './peak-poi-details';
     import {
         fetchWikidataPoiDetails,
         getOverpassPoiImage,
@@ -18,9 +17,6 @@
         peak: PopupItem<PeakPopupItem>;
     } = $props();
 
-    let osmTags = $state<Record<string, string> | null>(null);
-    let osmPath = $state<string | null>(null);
-    let osmState = $state<'idle' | 'loading' | 'error'>('idle');
     let wikidataDetails = $state<OverpassPoiWikidataDetails | null>(null);
     let wikidataState = $state<'idle' | 'loading' | 'error'>('idle');
 
@@ -38,58 +34,42 @@
                     : null,
             ].filter(Boolean) as [string, string][]
     );
-    const directImage = $derived(osmTags ? getOverpassPoiImage(osmTags) : undefined);
-    const links = $derived(osmTags ? getOverpassPoiLinks(osmTags, i18n.lang || 'en') : {});
+    const peakTags = $derived(peak.item.tags ?? {});
+    const directImage = $derived(getOverpassPoiImage(peakTags));
+    const links = $derived(getOverpassPoiLinks(peakTags, i18n.lang || 'en'));
     const imageUrl = $derived(directImage?.imageUrl ?? wikidataDetails?.imageUrl);
     const imagePageUrl = $derived(directImage?.pageUrl ?? wikidataDetails?.imagePageUrl);
     const description = $derived(wikidataDetails?.description);
-    const osmLink = $derived(osmPath ? `https://www.openstreetmap.org/${osmPath}` : undefined);
-    const wikidataAttributes = $derived(wikidataDetails?.attributes ?? []);
+    const osmLink = $derived(
+        peak.item.osmPath ? `https://www.openstreetmap.org/${peak.item.osmPath}` : undefined
+    );
+    const wikidataAttributes = $derived(
+        (wikidataDetails?.attributes ?? []).filter((attribute) => attribute.propertyId !== 'P2044')
+    );
 
     $effect(() => {
-        const requestKey = `${peak.item.osmId}:${peak.item.id}`;
+        const requestKey = `${peak.item.osmId}:${peak.item.id}:${i18n.lang || 'en'}`;
 
-        osmTags = null;
-        osmPath = null;
-        osmState = 'loading';
         wikidataDetails = null;
-        wikidataState = 'idle';
+        if (!peakTags.wikidata) {
+            wikidataState = 'idle';
+            return;
+        }
 
-        fetchPeakOsmDetails(peak.item.osmId)
-            .then((details) => {
-                if (`${peak.item.osmId}:${peak.item.id}` !== requestKey) {
+        wikidataState = 'loading';
+        fetchWikidataPoiDetails(peakTags, i18n.lang || 'en')
+            .then((resolved) => {
+                if (`${peak.item.osmId}:${peak.item.id}:${i18n.lang || 'en'}` !== requestKey) {
                     return;
                 }
-
-                osmTags = details?.tags ?? null;
-                osmPath = details?.osmPath ?? null;
-                osmState = details ? 'idle' : 'error';
-
-                if (!details?.tags) {
-                    return;
-                }
-
-                wikidataState = 'loading';
-                return fetchWikidataPoiDetails(details.tags, i18n.lang || 'en')
-                    .then((resolved) => {
-                        if (`${peak.item.osmId}:${peak.item.id}` !== requestKey) {
-                            return;
-                        }
-                        wikidataDetails = resolved;
-                        wikidataState = 'idle';
-                    })
-                    .catch(() => {
-                        if (`${peak.item.osmId}:${peak.item.id}` !== requestKey) {
-                            return;
-                        }
-                        wikidataState = 'error';
-                    });
+                wikidataDetails = resolved;
+                wikidataState = 'idle';
             })
             .catch(() => {
-                if (`${peak.item.osmId}:${peak.item.id}` !== requestKey) {
+                if (`${peak.item.osmId}:${peak.item.id}:${i18n.lang || 'en'}` !== requestKey) {
                     return;
                 }
-                osmState = 'error';
+                wikidataState = 'error';
             });
     });
 
@@ -160,7 +140,7 @@
 
         {#if description}
             <p class="text-sm text-muted-foreground mb-2">{description}</p>
-        {:else if osmState === 'loading' || wikidataState === 'loading'}
+        {:else if wikidataState === 'loading'}
             <p class="text-xs text-muted-foreground mb-2">
                 {i18n._('layers.poi.wikidata_loading', 'Loading Wikidata details...')}
             </p>
