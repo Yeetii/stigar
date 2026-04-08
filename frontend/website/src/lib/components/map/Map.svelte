@@ -71,6 +71,111 @@
 <style lang="postcss">
     @reference "../../../app.css";
 
+    div {
+        position: relative;
+        overflow: hidden;
+        background-color: #000;
+    }
+
+    div::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background-repeat: no-repeat;
+        background-image:
+            radial-gradient(
+                circle at 12% 18%,
+                rgba(255, 255, 255, 1) 0.6px,
+                rgba(255, 255, 255, 0) 4px
+            ),
+            radial-gradient(
+                circle at 30% 8%,
+                rgba(255, 255, 255, 0.9) 0.5px,
+                rgba(255, 255, 255, 0) 3px
+            ),
+            radial-gradient(
+                circle at 68% 15%,
+                rgba(255, 255, 255, 0.95) 0.7px,
+                rgba(255, 255, 255, 0) 4.2px
+            ),
+            radial-gradient(
+                circle at 55% 72%,
+                rgba(255, 255, 255, 0.85) 0.6px,
+                rgba(255, 255, 255, 0) 3.5px
+            ),
+            radial-gradient(
+                circle at 20% 65%,
+                rgba(255, 255, 255, 0.8) 0.5px,
+                rgba(255, 255, 255, 0) 3px
+            ),
+            radial-gradient(
+                circle at 80% 30%,
+                rgba(255, 255, 255, 0.75) 0.4px,
+                rgba(255, 255, 255, 0) 2.5px
+            ),
+            radial-gradient(
+                circle at 75% 85%,
+                rgba(255, 255, 255, 0.85) 0.55px,
+                rgba(255, 255, 255, 0) 3px
+            ),
+            radial-gradient(
+                circle at 42% 45%,
+                rgba(255, 255, 255, 0.98) 1px,
+                rgba(255, 255, 255, 0) 10px
+            ),
+            radial-gradient(
+                circle at 62% 25%,
+                rgba(255, 255, 255, 0.9) 0.9px,
+                rgba(255, 255, 255, 0) 8px
+            ),
+            radial-gradient(
+                circle at 85% 60%,
+                rgba(255, 255, 255, 0.85) 0.8px,
+                rgba(255, 255, 255, 0) 9px
+            );
+        opacity: 0.95;
+    }
+
+    div::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background-repeat: no-repeat;
+        background-image:
+            radial-gradient(circle at 5% 8%, rgba(255, 255, 255, 0.8) 0.7px, transparent 2.5px),
+            radial-gradient(circle at 18% 28%, rgba(255, 255, 255, 0.7) 0.5px, transparent 2px),
+            radial-gradient(circle at 35% 60%, rgba(255, 255, 255, 0.6) 0.6px, transparent 2.2px),
+            radial-gradient(circle at 52% 18%, rgba(255, 255, 255, 0.7) 0.5px, transparent 2px),
+            radial-gradient(circle at 64% 40%, rgba(255, 255, 255, 0.5) 0.4px, transparent 1.8px),
+            radial-gradient(circle at 78% 72%, rgba(255, 255, 255, 0.55) 0.5px, transparent 1.9px),
+            radial-gradient(circle at 88% 22%, rgba(255, 255, 255, 0.7) 0.65px, transparent 2.4px),
+            radial-gradient(circle at 23% 82%, rgba(255, 255, 255, 0.4) 0.35px, transparent 1.2px),
+            radial-gradient(circle at 44% 35%, rgba(255, 255, 255, 0.55) 0.45px, transparent 1.6px),
+            radial-gradient(circle at 67% 55%, rgba(255, 255, 255, 0.6) 0.5px, transparent 1.8px),
+            radial-gradient(
+                circle at 14% 55%,
+                rgba(255, 255, 255, 0.8) 1px,
+                rgba(255, 255, 255, 0) 6px
+            ),
+            radial-gradient(
+                circle at 56% 82%,
+                rgba(255, 255, 255, 0.7) 0.9px,
+                rgba(255, 255, 255, 0) 7px
+            );
+        opacity: 0.35;
+    }
+
+    div :global(#map) {
+        @apply h-full;
+        background-color: transparent;
+        position: relative;
+        z-index: 1;
+    }
+
     div :global(.maplibregl-map) {
         @apply font-sans;
     }

@@ -92,6 +92,15 @@ export class StyleManager {
             style.terrain = terrain.exaggeration > 0 ? terrain : undefined;
         }
 
+        style.layers.unshift({
+            id: 'trailscope-space-background',
+            type: 'background',
+            paint: {
+                'background-color': '#000',
+                'background-opacity': 1,
+            },
+        });
+
         style.layers.push(...anchorLayers);
 
         return style;
