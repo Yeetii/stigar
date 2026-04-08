@@ -22,7 +22,7 @@ export class BoundsManager {
                     this.fitBoundsOnLoad(Array.from(newFiles.keys()));
                 }
             },
-            (fileId) => {},
+            (_fileId) => {},
             () => {}
         );
     }
@@ -43,7 +43,7 @@ export class BoundsManager {
                     }
                 });
             },
-            (fileId) => {},
+            (_fileId) => {},
             () => {}
         );
     }

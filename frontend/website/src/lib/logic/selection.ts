@@ -75,7 +75,7 @@ export class Selection {
         this._selection.update(($selection) => {
             $selection.clear();
             if (item instanceof ListRootItem || item instanceof ListFileItem) {
-                fileStateCollection.forEach((fileId, file) => {
+                fileStateCollection.forEach((fileId, _file) => {
                     $selection.set(new ListFileItem(fileId), true);
                 });
             } else if (item instanceof ListTrackItem) {

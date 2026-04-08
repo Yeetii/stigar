@@ -104,7 +104,7 @@ export class ExtensionAPI {
             show = true;
             try {
                 get(map)?.removeLayer(overlay.id);
-            } catch (e) {
+            } catch (_e) {
                 // No reliable way to check if the map is ready to remove sources and layers
             }
         }

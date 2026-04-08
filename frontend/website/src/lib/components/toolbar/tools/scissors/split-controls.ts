@@ -56,7 +56,7 @@ export class SplitControls {
             type: 'FeatureCollection',
             features: [],
         };
-        selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
+        selection.applyToOrderedSelectedItemsFromFile((fileId, _level, _items) => {
             let file = fileStateCollection.getFile(fileId);
 
             if (file) {
@@ -129,7 +129,7 @@ export class SplitControls {
                 );
                 this.layerEventManager.on('click', 'split-controls', this.layerOnClickBinded);
             }
-        } catch (e) {
+        } catch (_e) {
             // No reliable way to check if the map is ready to add sources and layers
         }
     }
@@ -147,12 +147,12 @@ export class SplitControls {
             if (this.map.getSource('split-controls')) {
                 this.map.removeSource('split-controls');
             }
-        } catch (e) {
+        } catch (_e) {
             // No reliable way to check if the map is ready to remove sources and layers
         }
     }
 
-    layerOnMouseEnter(e: any) {
+    layerOnMouseEnter(_e: any) {
         mapCursor.notify(MapCursorState.SPLIT_CONTROL, true);
     }
 

@@ -346,7 +346,7 @@ export class GPXLayer {
                 ['in', ['get', 'waypointIndex'], ['literal', visibleWaypoints]],
                 { validate: false }
             );
-        } catch (e) {
+        } catch (_e) {
             // No reliable way to check if the map is ready to add sources and layers
             return;
         }

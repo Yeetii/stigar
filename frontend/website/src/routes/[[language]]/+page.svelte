@@ -4,7 +4,6 @@
     import GPXStatistics from '$lib/components/GPXStatistics.svelte';
     import Routing from '$lib/components/toolbar/tools/routing/Routing.svelte';
     import {
-        Heart,
         HeartHandshake,
         ChartArea,
         Map,
@@ -12,8 +11,6 @@
         Route,
         Scale,
         HatGlasses,
-        Languages,
-        ExternalLink,
     } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import { getURLForLanguage } from '$lib/utils';

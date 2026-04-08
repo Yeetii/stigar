@@ -151,7 +151,7 @@ export class StyleManager {
                     this._pastOverlays.add(overlay);
                 }
             }
-        } catch (e) {}
+        } catch (_e) {}
     }
 
     updateTerrain() {

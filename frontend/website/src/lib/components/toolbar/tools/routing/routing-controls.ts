@@ -221,7 +221,7 @@ export class RoutingControls {
                     layerEventManager.on('mousedown', layer.id, this.onMouseDownBinded);
                     layerEventManager.on('touchstart', layer.id, this.onTouchStartBinded);
                 }
-            } catch (e) {
+            } catch (_e) {
                 // No reliable way to check if the map is ready to add sources and layers
                 return;
             }
@@ -255,7 +255,7 @@ export class RoutingControls {
                 if (map_?.getSource(layer.id)) {
                     map_?.removeSource(layer.id);
                 }
-            } catch (e) {
+            } catch (_e) {
                 // No reliable way to check if the map is ready to remove sources and layers
             }
         });

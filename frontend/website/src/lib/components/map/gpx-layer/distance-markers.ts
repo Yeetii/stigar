@@ -90,7 +90,7 @@ export class DistanceMarkers {
                     map_.removeLayer('distance-markers');
                 }
             }
-        } catch (e) {
+        } catch (_e) {
             // No reliable way to check if the map is ready to add sources and layers
             return;
         }

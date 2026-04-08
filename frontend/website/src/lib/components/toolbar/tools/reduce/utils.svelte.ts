@@ -105,7 +105,7 @@ export class ReducedGPXLayerCollection {
             features: [],
         };
 
-        this._simplified.forEach(([item, maxPts, points], itemFullId) => {
+        this._simplified.forEach(([item, maxPts, points], _itemFullId) => {
             if (!get(selection).hasAnyParent(item)) {
                 return;
             }
@@ -162,7 +162,7 @@ export class ReducedGPXLayerCollection {
 
     reduce() {
         let itemsAndPoints = new Map<ListItem, TrackPoint[]>();
-        this._simplified.forEach(([item, maxPts, points], itemFullId) => {
+        this._simplified.forEach(([item, _maxPts, points], _itemFullId) => {
             itemsAndPoints.set(
                 item,
                 points
