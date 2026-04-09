@@ -6,6 +6,7 @@
     import { settings } from '$lib/logic/settings';
     import {
         canLoadProtectedAreas,
+        buildProtectedAreaLabelSourceData,
         loadProtectedAreasForBounds,
         protectedAreasData,
         resetProtectedAreas,
@@ -23,6 +24,7 @@
     const nationalParkFillLayerId = 'protected-areas-national-park-fill';
     const nationalParkLineLayerId = 'protected-areas-national-park-line';
     const labelLayerId = 'protected-areas-label';
+    const labelSourceId = 'protected-areas-labels';
 
     const clickableFillLayerIds = [
         protectedAreaFillLayerId,
@@ -92,6 +94,14 @@
             : { type: 'FeatureCollection', features: [] };
     }
 
+    function getVisibleLabelData(
+        mapInstance: maplibregl.Map
+    ): GeoJSON.FeatureCollection<GeoJSON.Point> {
+        return $showProtectedAreas
+            ? buildProtectedAreaLabelSourceData($protectedAreasData, mapInstance.getZoom())
+            : { type: 'FeatureCollection', features: [] };
+    }
+
     function loadForCurrentViewport() {
         const mapInstance = $map;
         if (!mapInstance || !$showProtectedAreas || !canLoadProtectedAreas(mapInstance.getZoom())) {
@@ -118,33 +128,51 @@
             });
         }
 
-        // Label layer inserted before overlays-end so it has the lowest symbol priority,
-        // appearing beneath peaks and other custom symbols.
+        const labelSource = mapInstance.getSource(labelSourceId) as GeoJSONSource | undefined;
+        if (labelSource) {
+            labelSource.setData(getVisibleLabelData(mapInstance));
+        } else {
+            mapInstance.addSource(labelSourceId, {
+                type: 'geojson',
+                data: getVisibleLabelData(mapInstance),
+            });
+        }
+
+        // Keep the label layer at the very bottom of the custom stack so it behaves
+        // like part of the basemap and stays beneath peaks and other interactive layers.
         if (!mapInstance.getLayer(labelLayerId)) {
             mapInstance.addLayer(
                 {
                     id: labelLayerId,
                     type: 'symbol',
-                    source: sourceId,
-                    minzoom: 5,
+                    source: labelSourceId,
+                    minzoom: 6,
                     layout: {
                         'text-field': ['coalesce', ['get', 'name'], ''],
-                        'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 9, 13, 13, 15],
-                        'text-font': ['Noto Sans Regular'],
+                        'text-size': ['coalesce', ['get', 'labelSize'], 12],
+                        'text-font': ['Noto Sans Bold'],
                         'text-anchor': 'center',
                         'text-allow-overlap': false,
                         'text-optional': true,
                         'symbol-placement': 'point',
+                        'text-max-width': 20,
+                        'text-line-height': 1,
+                        'text-rotate': ['coalesce', ['get', 'labelAngle'], 0],
+                        'text-rotation-alignment': 'map',
                     },
                     paint: {
                         'text-color': LABEL_TEXT_COLOR,
                         'text-halo-color': LABEL_HALO_COLOR,
-                        'text-halo-width': 1.5,
-                        'text-halo-blur': 0.3,
+                        'text-halo-width': 2,
+                        'text-halo-blur': 0.5,
                     },
                 },
                 ANCHOR_LAYER_KEY.overlays
             );
+        }
+
+        if (mapInstance.getLayer(labelLayerId)) {
+            mapInstance.moveLayer(labelLayerId, ANCHOR_LAYER_KEY.overlays);
         }
 
         if (!mapInstance.getLayer(protectedAreaFillLayerId)) {
@@ -270,6 +298,10 @@
         if (mapInstance.getSource(sourceId)) {
             mapInstance.removeSource(sourceId);
         }
+
+        if (mapInstance.getSource(labelSourceId)) {
+            mapInstance.removeSource(labelSourceId);
+        }
     }
 
     const unsubscribe = map.subscribe((mapInstance) => {
@@ -292,6 +324,7 @@
 
             mapInstance.on('style.load', ensureLayers);
             mapInstance.on('moveend', loadForCurrentViewport);
+            mapInstance.on('zoomend', ensureLayers);
             ensureLayers();
             loadForCurrentViewport();
         }
@@ -316,6 +349,7 @@
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', loadForCurrentViewport);
+            mapInstance.off('zoomend', ensureLayers);
         }
 
         for (const layerId of clickableFillLayerIds) {

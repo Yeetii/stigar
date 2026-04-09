@@ -1,4 +1,4 @@
-# Backend: `GET /api/traversedHighways`
+# Backend: `GET /api/visitedPaths`
 
 ## Purpose
 
@@ -9,7 +9,7 @@ Returns all OSM highway segments (ways) that the authenticated user has traverse
 ## Endpoint
 
 ```
-GET /api/traversedHighways
+GET /api/visitedPaths
 ```
 
 ### Authentication
@@ -22,41 +22,41 @@ Return a GeoJSON `FeatureCollection` of `LineString` features, one per traversed
 
 ```json
 {
-  "type": "FeatureCollection",
-  "features": [
-    {
-      "type": "Feature",
-      "id": "way:123456",
-      "geometry": {
-        "type": "LineString",
-        "coordinates": [
-          [11.5, 48.1],
-          [11.5008, 48.1008],
-          [11.5016, 48.1016]
-        ]
-      },
-      "properties": {
-        "osmId": "way:123456",
-        "highway": "path",
-        "name": "Forest trail",
-        "distanceMeters": 350
-      }
-    }
-  ]
+    "type": "FeatureCollection",
+    "features": [
+        {
+            "type": "Feature",
+            "id": "way:123456",
+            "geometry": {
+                "type": "LineString",
+                "coordinates": [
+                    [11.5, 48.1],
+                    [11.5008, 48.1008],
+                    [11.5016, 48.1016]
+                ]
+            },
+            "properties": {
+                "osmId": "way:123456",
+                "highway": "path",
+                "name": "Forest trail",
+                "distanceMeters": 350
+            }
+        }
+    ]
 }
 ```
 
 #### Feature fields
 
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `id` | string | yes | Same value as `properties.osmId`. Allows the frontend to deduplicate features by ID. |
-| `geometry.type` | `"LineString"` | yes | Must be `LineString`. Features with other geometry types are silently dropped by the frontend. |
-| `geometry.coordinates` | `[lon, lat][]` | yes | Ordered array of `[longitude, latitude]` pairs. Do **not** include elevation (z) — the frontend does not use it here. |
-| `properties.osmId` | string | yes | OSM way reference in the format `"way:{wayId}"`, e.g. `"way:123456"`. Used by routing weight integration later. |
-| `properties.highway` | string | yes | OSM `highway` tag value, e.g. `"path"`, `"track"`, `"footway"`. |
-| `properties.name` | string | no | OSM `name` tag when present. Omit or set to `null` for unnamed ways. |
-| `properties.distanceMeters` | number | yes | Length of this way segment in metres, rounded to the nearest metre. Used for future area-coverage percentage calculations. |
+| Field                       | Type           | Required | Description                                                                                                                |
+| --------------------------- | -------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `id`                        | string         | yes      | Same value as `properties.osmId`. Allows the frontend to deduplicate features by ID.                                       |
+| `geometry.type`             | `"LineString"` | yes      | Must be `LineString`. Features with other geometry types are silently dropped by the frontend.                             |
+| `geometry.coordinates`      | `[lon, lat][]` | yes      | Ordered array of `[longitude, latitude]` pairs. Do **not** include elevation (z) — the frontend does not use it here.      |
+| `properties.osmId`          | string         | yes      | OSM way reference in the format `"way:{wayId}"`, e.g. `"way:123456"`. Used by routing weight integration later.            |
+| `properties.highway`        | string         | yes      | OSM `highway` tag value, e.g. `"path"`, `"track"`, `"footway"`.                                                            |
+| `properties.name`           | string         | no       | OSM `name` tag when present. Omit or set to `null` for unnamed ways.                                                       |
+| `properties.distanceMeters` | number         | yes      | Length of this way segment in metres, rounded to the nearest metre. Used for future area-coverage percentage calculations. |
 
 ### Response: 401 Unauthorized
 
@@ -127,9 +127,9 @@ Computing traversed highways is expensive. Cache the result per user:
 ## Example: Azure Function skeleton (C# / .NET isolated)
 
 ```csharp
-[Function("TraversedHighways")]
+[Function("VisitedPaths")]
 public async Task<HttpResponseData> Run(
-    [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "traversedHighways")]
+    [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "visitedPaths")]
     HttpRequestData req,
     FunctionContext ctx)
 {
@@ -141,7 +141,7 @@ public async Task<HttpResponseData> Run(
         return unauthorized;
     }
 
-    var traversedWays = await _traversedHighwayService.GetTraversedWaysAsync(userId);
+    var traversedWays = await _visitedPathsService.GetTraversedWaysAsync(userId);
 
     var featureCollection = new
     {

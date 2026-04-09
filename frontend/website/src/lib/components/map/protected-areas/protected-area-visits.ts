@@ -13,29 +13,18 @@ export type VisitedProtectedArea = {
     wikimediaCommons?: string | null;
 };
 
-type VisitedPathProperties = {
-    id?: string;
-    name?: string;
-    ref?: string;
-    highway?: string;
-    surface?: string;
-    timesVisited?: number;
-    activityIds?: string[];
-    visitedDates?: string[];
-    firstVisited?: string;
-    lastVisited?: string;
+export type VisitedPath = {
+    pathId: string;
+    name: string | null;
+    type: string | null;
+    timesVisited: number;
+    activityIds: string[];
+    dates: string[];
 };
-
-export type VisitedPathFeature = GeoJSON.Feature<GeoJSON.Geometry, VisitedPathProperties>;
-
-const emptyFeatureCollection = (): GeoJSON.FeatureCollection => ({
-    type: 'FeatureCollection',
-    features: [],
-});
 
 export const visitedProtectedAreas = writable<VisitedProtectedArea[]>([]);
 export const visitedProtectedAreasLoading = writable(false);
-export const visitedPaths = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
+export const visitedPaths = writable<VisitedPath[]>([]);
 export const visitedPathsLoading = writable(false);
 
 activeSession.subscribe((active) => {
@@ -44,7 +33,7 @@ activeSession.subscribe((active) => {
     }
 
     visitedProtectedAreas.set([]);
-    visitedPaths.set(emptyFeatureCollection());
+    visitedPaths.set([]);
 });
 
 export async function loadVisitedProtectedAreas(force = false) {
@@ -87,7 +76,7 @@ export async function loadVisitedPaths(force = false) {
         return;
     }
 
-    if (!force && get(visitedPaths).features.length > 0) {
+    if (!force && get(visitedPaths).length > 0) {
         return;
     }
 
@@ -99,7 +88,7 @@ export async function loadVisitedPaths(force = false) {
 
         if (response.status === 401) {
             activeSession.set(false);
-            visitedPaths.set(emptyFeatureCollection());
+            visitedPaths.set([]);
             return;
         }
 
@@ -107,38 +96,21 @@ export async function loadVisitedPaths(force = false) {
             throw new Error('Failed to fetch visited paths');
         }
 
-        const featureCollection = (await response.json()) as GeoJSON.FeatureCollection;
-        visitedPaths.set({
-            ...featureCollection,
-            features: [...featureCollection.features].sort((left, right) => {
-                const leftTimes = Number(
-                    (left.properties as VisitedPathProperties | undefined)?.timesVisited ?? 0
-                );
-                const rightTimes = Number(
-                    (right.properties as VisitedPathProperties | undefined)?.timesVisited ?? 0
-                );
-                return (
-                    rightTimes - leftTimes ||
-                    getVisitedPathName(left).localeCompare(getVisitedPathName(right))
-                );
-            }),
-        });
+        const paths = ((await response.json()) as VisitedPath[]).sort(
+            (left, right) =>
+                right.timesVisited - left.timesVisited ||
+                (left.name ?? left.pathId).localeCompare(right.name ?? right.pathId)
+        );
+        visitedPaths.set(paths);
     } finally {
         visitedPathsLoading.set(false);
     }
 }
 
-export function getVisitedPathName(feature: GeoJSON.Feature) {
-    const properties = (feature.properties ?? {}) as VisitedPathProperties;
-    return (
-        properties.name || properties.ref || properties.id || String(feature.id || 'Unnamed path')
-    );
+export function getVisitedPathName(path: VisitedPath): string {
+    return path.name ?? path.pathId;
 }
 
-export function getVisitedPathSummary(feature: GeoJSON.Feature) {
-    const properties = (feature.properties ?? {}) as VisitedPathProperties;
-    const parts = [properties.highway, properties.surface].filter(
-        (value): value is string => typeof value === 'string' && value.length > 0
-    );
-    return parts.join(' · ');
+export function getVisitedPathSummary(path: VisitedPath): string {
+    return path.type ?? '';
 }

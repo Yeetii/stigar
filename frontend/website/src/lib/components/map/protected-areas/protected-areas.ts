@@ -1,18 +1,33 @@
 import { config } from '$lib/config';
 import { writable } from 'svelte/store';
+import { buildProtectedAreaLabelData } from './protected-area-labels';
+
+/**
+ * Protected Areas tile API contract
+ * ===================================
+ * GET /api/protectedAreas/{x}/{y}?zoom={zoom}
+ *
+ * Returns a GeoJSON FeatureCollection of Polygon / MultiPolygon features for the
+ * given tile. Each feature must have the following properties:
+ *
+ *   name            string   — display name of the area
+ *   areaType        string   — one of: "protected_area" | "nature_reserve" | "national_park"
+ *   wikidata        string?  — optional Wikidata QID (e.g. "Q12345")
+ *   wikimedia_commons string? — optional Wikimedia Commons category name
+ *   labelAngle      number?  — optional clockwise rotation in degrees for the name label,
+ *                              aligned to the polygon's major axis. When omitted the label
+ *                              is rendered horizontally (0°).
+ */
 
 const PROTECTED_AREAS_TILE_ZOOM = 8;
 const MIN_FETCH_ZOOM = 5;
+const MAX_CONCURRENT_TILE_REQUESTS = 3;
 
-const queriedTiles = new Set<string>();
-const activeTileRequests = new Map<
-    string,
-    {
-        requestId: number;
-        controller: AbortController;
-        promise: Promise<void>;
-    }
->();
+const loadedTiles = new Set<string>();
+const scheduledTiles = new Set<string>();
+const activeTileRequests = new Map<string, { requestId: number; controller: AbortController }>();
+const pendingTiles: Array<{ x: number; y: number }> = [];
+let activeRequestCount = 0;
 let nextRequestId = 1;
 
 function emptyFeatureCollection(): GeoJSON.FeatureCollection {
@@ -24,14 +39,19 @@ function emptyFeatureCollection(): GeoJSON.FeatureCollection {
 
 export const protectedAreasData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 
+export function buildProtectedAreaLabelSourceData(data: GeoJSON.FeatureCollection, zoom: number) {
+    return buildProtectedAreaLabelData(data, zoom);
+}
+
 export function resetProtectedAreas() {
-    for (const [key, request] of activeTileRequests) {
-        queriedTiles.delete(key);
+    for (const [, request] of activeTileRequests) {
         request.controller.abort();
     }
-
     activeTileRequests.clear();
-    queriedTiles.clear();
+    pendingTiles.length = 0;
+    activeRequestCount = 0;
+    loadedTiles.clear();
+    scheduledTiles.clear();
     protectedAreasData.set(emptyFeatureCollection());
 }
 
@@ -44,74 +64,90 @@ export function loadProtectedAreasForBounds(bounds: [[number, number], [number, 
     const minimum = lngLatToTileIndices(west, south, PROTECTED_AREAS_TILE_ZOOM);
     const maximum = lngLatToTileIndices(east, north, PROTECTED_AREAS_TILE_ZOOM);
 
+    // Cancel all in-flight and queued requests so the new viewport takes priority.
     for (const [key, request] of activeTileRequests) {
-        queriedTiles.delete(key);
-        activeTileRequests.delete(key);
+        scheduledTiles.delete(key);
         request.controller.abort();
     }
+    activeTileRequests.clear();
 
-    for (let x = Math.min(minimum.x, maximum.x) - 1; x <= Math.max(minimum.x, maximum.x) + 1; x++) {
-        for (
-            let y = Math.min(minimum.y, maximum.y) - 1;
-            y <= Math.max(minimum.y, maximum.y) + 1;
-            y++
-        ) {
-            void fetchProtectedAreaTile(x, y);
+    for (const { x, y } of pendingTiles) {
+        scheduledTiles.delete(`${x},${y}`);
+    }
+    pendingTiles.length = 0;
+    activeRequestCount = 0;
+
+    const xMin = Math.min(minimum.x, maximum.x);
+    const xMax = Math.max(minimum.x, maximum.x);
+    const yMin = Math.min(minimum.y, maximum.y);
+    const yMax = Math.max(minimum.y, maximum.y);
+
+    for (let x = xMin; x <= xMax; x++) {
+        for (let y = yMin; y <= yMax; y++) {
+            scheduleTile(x, y);
         }
     }
 }
 
-async function fetchProtectedAreaTile(x: number, y: number) {
+function scheduleTile(x: number, y: number) {
     const key = `${x},${y}`;
-    if (queriedTiles.has(key)) {
-        return;
-    }
+    if (loadedTiles.has(key) || scheduledTiles.has(key)) return;
+    scheduledTiles.add(key);
 
-    const existingRequest = activeTileRequests.get(key);
-    if (existingRequest) {
-        return existingRequest.promise;
+    if (activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS) {
+        void startTileFetch(x, y);
+    } else {
+        pendingTiles.push({ x, y });
     }
+}
 
-    queriedTiles.add(key);
+async function startTileFetch(x: number, y: number) {
+    const key = `${x},${y}`;
     const controller = new AbortController();
     const requestId = nextRequestId++;
-    const request = fetch(
-        `${config.apiUrl}protectedAreas/${x}/${y}?zoom=${PROTECTED_AREAS_TILE_ZOOM}`,
-        {
-            signal: controller.signal,
+    activeRequestCount++;
+    activeTileRequests.set(key, { requestId, controller });
+
+    try {
+        const response = await fetch(
+            `${config.apiUrl}protectedAreas/${x}/${y}?zoom=${PROTECTED_AREAS_TILE_ZOOM}`,
+            { signal: controller.signal }
+        );
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch protected areas tile ${x},${y}`);
         }
-    )
-        .then(async (response) => {
-            if (!response.ok) {
-                throw new Error(`Failed to fetch protected areas tile ${x},${y}`);
-            }
 
-            const payload = (await response.json()) as GeoJSON.FeatureCollection;
-            protectedAreasData.update((featureCollection) =>
-                mergeFeatureCollections(featureCollection, payload)
-            );
-        })
-        .catch((error) => {
-            const activeRequest = activeTileRequests.get(key);
-            if (!activeRequest || activeRequest.requestId === requestId) {
-                queriedTiles.delete(key);
-            }
+        if (activeTileRequests.get(key)?.requestId === requestId) {
+            loadedTiles.add(key);
+        }
 
-            if (error instanceof DOMException && error.name === 'AbortError') {
-                return;
-            }
+        const payload = (await response.json()) as GeoJSON.FeatureCollection;
 
-            throw error;
-        })
-        .finally(() => {
-            const activeRequest = activeTileRequests.get(key);
-            if (activeRequest?.requestId === requestId) {
-                activeTileRequests.delete(key);
-            }
-        });
+        if (activeTileRequests.get(key)?.requestId === requestId) {
+            protectedAreasData.update((fc) => mergeFeatureCollections(fc, payload));
+        }
+    } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') {
+            return;
+        }
+        loadedTiles.delete(key);
+    } finally {
+        scheduledTiles.delete(key);
 
-    activeTileRequests.set(key, { requestId, controller, promise: request });
-    return request;
+        if (activeTileRequests.get(key)?.requestId === requestId) {
+            activeTileRequests.delete(key);
+            activeRequestCount--;
+            drainPending();
+        }
+    }
+}
+
+function drainPending() {
+    while (activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS && pendingTiles.length > 0) {
+        const next = pendingTiles.shift()!;
+        void startTileFetch(next.x, next.y);
+    }
 }
 
 function mergeFeatureCollections(
