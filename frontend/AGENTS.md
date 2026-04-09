@@ -30,7 +30,8 @@ Read the shared docs before making non-trivial changes:
 
 ## Quick Rules
 
-- Use the root pnpm workspace. Do not add `package-lock.json` files or package-local lockfiles.
+- Use the root pnpm workspace. Agents should use `pnpm`, never `npm`, for install, test, lint, build, or script commands.
+- Do not add `package-lock.json` files or package-local lockfiles.
 - Prefer scoped commands like `pnpm --dir gpx test` and `pnpm --dir website lint`.
 - Do not treat `website` as a server-rendered app. It uses the SvelteKit static adapter.
 - Do not add `svelte-check` to automated flows unless explicitly asked. The repo has known baseline failures outside normal task scope.

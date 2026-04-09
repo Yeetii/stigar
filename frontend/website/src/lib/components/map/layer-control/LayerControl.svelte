@@ -5,9 +5,10 @@
     import { Separator } from '$lib/components/ui/separator';
     import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
     import { Checkbox } from '$lib/components/ui/checkbox';
-    import { Layers } from '@lucide/svelte';
+    import { Layers, SlidersHorizontal } from '@lucide/svelte';
     import { settings } from '$lib/logic/settings';
     import { map } from '$lib/components/map/map';
+    import { peakFiltersOpen } from '$lib/components/map/peaks-layer/peaks-store';
 
     let container: HTMLDivElement;
     let overpassLayer: OverpassLayer;
@@ -108,6 +109,16 @@
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showPeaks} />
                                     <span>Peaks / Summited peaks</span>
+                                    {#if $showPeaks}
+                                        <button
+                                            type="button"
+                                            class="ml-auto flex items-center rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                            title="Peak filters"
+                                            onclick={() => peakFiltersOpen.set(true)}
+                                        >
+                                            <SlidersHorizontal size="14" />
+                                        </button>
+                                    {/if}
                                 </label>
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showExploredTrails} />

@@ -50,6 +50,7 @@ export const selectedPeakGroupIds = writable<string[]>([]);
 export const summitStats = writable<SummitsStats | null>(null);
 export const peakGroupsLoading = writable(false);
 export const summitStatsLoading = writable(false);
+export const peakFiltersOpen = writable(false);
 
 activeSession.subscribe((active) => {
     if (active) {
