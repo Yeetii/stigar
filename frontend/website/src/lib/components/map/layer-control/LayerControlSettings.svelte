@@ -29,6 +29,10 @@
         statsHuntersLoading,
         statsHuntersTileCount,
     } from '$lib/components/map/statshunters/statshunters';
+    import {
+        exploredTrailsError,
+        exploredTrailsLoading,
+    } from '$lib/components/map/explored-trails/explored-trails';
 
     const {
         selectedBasemapTree,
@@ -43,6 +47,7 @@
         showProtectedAreas,
         showStatshuntersTiles,
         statshuntersApiKey,
+        showExploredTrails,
     } = settings;
 
     const { isLayerFromExtension, getLayerName } = extensionAPI;
@@ -345,6 +350,40 @@
                                     </p>
                                 {/if}
                             </div>
+                        </Accordion.Content>
+                    </Accordion.Item>
+                    <Accordion.Item value="explored-trails">
+                        <Accordion.Trigger>
+                            {i18n._('layers.explored_trails.title', 'Explored Trails')}
+                        </Accordion.Trigger>
+                        <Accordion.Content class="flex flex-col gap-4 overflow-visible">
+                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
+                                <Checkbox bind:checked={$showExploredTrails} />
+                                <span class="flex min-w-0 flex-1 flex-col">
+                                    <span class="font-medium">
+                                        {i18n._(
+                                            'layers.explored_trails.show',
+                                            'Show explored trails on the map'
+                                        )}
+                                    </span>
+                                    <span class="text-sm text-muted-foreground">
+                                        {i18n._(
+                                            'layers.explored_trails.help',
+                                            'Highlights the OSM highway segments you have traversed based on your recorded activities. Requires an account.'
+                                        )}
+                                    </span>
+                                </span>
+                            </label>
+                            {#if $exploredTrailsLoading}
+                                <p class="text-sm text-muted-foreground">
+                                    {i18n._(
+                                        'layers.explored_trails.loading',
+                                        'Loading explored trails...'
+                                    )}
+                                </p>
+                            {:else if $exploredTrailsError}
+                                <p class="text-sm text-destructive">{$exploredTrailsError}</p>
+                            {/if}
                         </Accordion.Content>
                     </Accordion.Item>
                 </Accordion.Root>
