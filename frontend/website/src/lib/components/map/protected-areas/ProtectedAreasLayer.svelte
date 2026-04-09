@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import type { GeoJSONSource } from 'maplibre-gl';
+    import type { MapLayerMouseEvent, GeoJSONSource } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
@@ -10,6 +10,10 @@
         protectedAreasData,
         resetProtectedAreas,
     } from './protected-areas';
+    import { MapPopup } from '$lib/components/map/map-popup';
+    import type { ProtectedAreaPopupItem } from './protected-area-poi-details';
+    import { visitedProtectedAreas } from './protected-area-visits';
+    import { get } from 'svelte/store';
 
     const sourceId = 'protected-areas';
     const protectedAreaFillLayerId = 'protected-areas-fill';
@@ -18,10 +22,69 @@
     const natureReserveLineLayerId = 'protected-areas-nature-reserve-line';
     const nationalParkFillLayerId = 'protected-areas-national-park-fill';
     const nationalParkLineLayerId = 'protected-areas-national-park-line';
+    const labelLayerId = 'protected-areas-label';
+
+    const clickableFillLayerIds = [
+        protectedAreaFillLayerId,
+        natureReserveFillLayerId,
+        nationalParkFillLayerId,
+    ] as const;
+
+    const LABEL_TEXT_COLOR = '#1a3d1a';
+    const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.9)';
 
     const showProtectedAreas = settings[
         'showProtectedAreas' as keyof typeof settings
     ] as typeof settings.showPeaks;
+
+    let popup: MapPopup | null = null;
+
+    function handleAreaClick(event: MapLayerMouseEvent) {
+        const feature = event.features?.[0];
+        if (!feature) return;
+
+        const lngLat = event.lngLat;
+        const properties = (feature.properties ?? {}) as Record<string, unknown>;
+        const featureId = String(feature.id ?? '');
+
+        const visitData = get(visitedProtectedAreas).find((area) => area.areaId === featureId);
+
+        const popupItem: ProtectedAreaPopupItem = {
+            _type: 'protected-area',
+            id: featureId,
+            name: typeof properties.name === 'string' ? properties.name : undefined,
+            areaType:
+                typeof properties.areaType === 'string' ? properties.areaType : 'protected_area',
+            lat: lngLat.lat,
+            lon: lngLat.lng,
+            visitsCount: visitData?.timesVisited,
+            firstVisit: visitData?.dates?.[0],
+            lastVisit:
+                visitData && visitData.dates.length > 1
+                    ? visitData.dates[visitData.dates.length - 1]
+                    : undefined,
+            wikidata:
+                visitData?.wikidata ??
+                (typeof properties.wikidata === 'string' ? properties.wikidata : undefined),
+            wikimediaCommons:
+                visitData?.wikimediaCommons ??
+                (typeof properties.wikimedia_commons === 'string'
+                    ? properties.wikimedia_commons
+                    : undefined),
+        };
+
+        popup?.setItem({ item: popupItem }, { pinned: true });
+    }
+
+    function handleMouseEnter() {
+        const mapInstance = $map;
+        if (mapInstance) mapInstance.getCanvas().style.cursor = 'pointer';
+    }
+
+    function handleMouseLeave() {
+        const mapInstance = $map;
+        if (mapInstance) mapInstance.getCanvas().style.cursor = '';
+    }
 
     function getVisibleData(): GeoJSON.FeatureCollection {
         return $showProtectedAreas
@@ -53,6 +116,35 @@
                 type: 'geojson',
                 data: getVisibleData(),
             });
+        }
+
+        // Label layer inserted before overlays-end so it has the lowest symbol priority,
+        // appearing beneath peaks and other custom symbols.
+        if (!mapInstance.getLayer(labelLayerId)) {
+            mapInstance.addLayer(
+                {
+                    id: labelLayerId,
+                    type: 'symbol',
+                    source: sourceId,
+                    minzoom: 5,
+                    layout: {
+                        'text-field': ['coalesce', ['get', 'name'], ''],
+                        'text-size': ['interpolate', ['linear'], ['zoom'], 5, 11, 9, 13, 13, 15],
+                        'text-font': ['Noto Sans Regular'],
+                        'text-anchor': 'center',
+                        'text-allow-overlap': false,
+                        'text-optional': true,
+                        'symbol-placement': 'point',
+                    },
+                    paint: {
+                        'text-color': LABEL_TEXT_COLOR,
+                        'text-halo-color': LABEL_HALO_COLOR,
+                        'text-halo-width': 1.5,
+                        'text-halo-blur': 0.3,
+                    },
+                },
+                ANCHOR_LAYER_KEY.overlays
+            );
         }
 
         if (!mapInstance.getLayer(protectedAreaFillLayerId)) {
@@ -162,6 +254,7 @@
         }
 
         [
+            labelLayerId,
             nationalParkLineLayerId,
             nationalParkFillLayerId,
             natureReserveLineLayerId,
@@ -181,6 +274,22 @@
 
     const unsubscribe = map.subscribe((mapInstance) => {
         if (mapInstance) {
+            if (!popup) {
+                popup = new MapPopup(mapInstance, {
+                    closeButton: false,
+                    focusAfterOpen: false,
+                    maxWidth: undefined,
+                    offset: 18,
+                    hideOnMouseMove: false,
+                });
+            }
+
+            for (const layerId of clickableFillLayerIds) {
+                map.layerEventManager?.on('click', layerId, handleAreaClick);
+                map.layerEventManager?.on('mouseenter', layerId, handleMouseEnter);
+                map.layerEventManager?.on('mouseleave', layerId, handleMouseLeave);
+            }
+
             mapInstance.on('style.load', ensureLayers);
             mapInstance.on('moveend', loadForCurrentViewport);
             ensureLayers();
@@ -209,6 +318,13 @@
             mapInstance.off('moveend', loadForCurrentViewport);
         }
 
+        for (const layerId of clickableFillLayerIds) {
+            map.layerEventManager?.off('click', layerId, handleAreaClick);
+            map.layerEventManager?.off('mouseenter', layerId, handleMouseEnter);
+            map.layerEventManager?.off('mouseleave', layerId, handleMouseLeave);
+        }
+
+        popup?.remove();
         unsubscribe();
         cleanup();
     });

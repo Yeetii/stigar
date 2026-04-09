@@ -5,6 +5,7 @@
     import OverpassPopup from '$lib/components/map/layer-control/OverpassPopup.svelte';
     import PeakPopup from '$lib/components/map/peaks-layer/PeakPopup.svelte';
     import TrailMarkingPopup from '$lib/components/map/trail-marking/TrailMarkingPopup.svelte';
+    import ProtectedAreaPopup from '$lib/components/map/protected-areas/ProtectedAreaPopup.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import type { Writable } from 'svelte/store';
 
@@ -33,6 +34,8 @@
             <TrailMarkingPopup item={$item} />
         {:else if $item.item?._type === 'peak'}
             <PeakPopup peak={$item} />
+        {:else if $item.item?._type === 'protected-area'}
+            <ProtectedAreaPopup area={$item} />
         {:else}
             <OverpassPopup poi={$item} />
         {/if}
