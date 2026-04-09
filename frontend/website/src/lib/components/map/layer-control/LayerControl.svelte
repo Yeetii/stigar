@@ -20,6 +20,7 @@
         showPeaks,
         showProtectedAreas,
         showStatshuntersTiles,
+        showExploredTrails,
         selectedBasemapTree,
         selectedOverlayTree,
         selectedOverpassTree,
@@ -107,6 +108,10 @@
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showPeaks} />
                                     <span>Peaks / Summited peaks</span>
+                                </label>
+                                <label class="flex items-center gap-2 text-sm">
+                                    <Checkbox bind:checked={$showExploredTrails} />
+                                    <span>Explored trails</span>
                                 </label>
                             </div>
                         {/if}
