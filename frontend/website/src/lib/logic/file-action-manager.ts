@@ -12,6 +12,11 @@ import {
     type Writable,
 } from 'svelte/store';
 import { selection } from '$lib/logic/selection';
+import {
+    getFileSyncKey,
+    isSyncMetadataSuppressed,
+    markFilesUpdatedBySyncKey,
+} from '$lib/logic/sync-metadata';
 
 const MAX_PATCHES = 100;
 
@@ -148,20 +153,34 @@ export class FileActionManager {
             .map((id) => newFiles.get(id))
             .filter((file) => file !== undefined) as GPXFile[];
         updatedFileIds = updatedFiles.map((file) => file._data.id);
+        const updatedSyncKeys = updatedFiles.map((file) => getFileSyncKey(file));
+        const deletedSyncKeys = deletedFileIds.map((fileId) => {
+            const deletedFile = this._files.get(fileId);
+            return deletedFile ? getFileSyncKey(deletedFile) : fileId;
+        });
 
         selection.updateFiles(updatedFiles, deletedFileIds);
 
         // @ts-ignore
-        return this._db.transaction('rw', this._db.fileids, this._db.files, async () => {
-            if (updatedFileIds.length > 0) {
-                await this._db.fileids.bulkPut(updatedFileIds, updatedFileIds);
-                await this._db.files.bulkPut(updatedFiles, updatedFileIds);
+        return this._db.transaction(
+            'rw',
+            this._db.fileids,
+            this._db.files,
+            this._db.settings,
+            async () => {
+                if (updatedFileIds.length > 0) {
+                    await this._db.fileids.bulkPut(updatedFileIds, updatedFileIds);
+                    await this._db.files.bulkPut(updatedFiles, updatedFileIds);
+                }
+                if (deletedFileIds.length > 0) {
+                    await this._db.fileids.bulkDelete(deletedFileIds);
+                    await this._db.files.bulkDelete(deletedFileIds);
+                }
+                if (!isSyncMetadataSuppressed()) {
+                    await markFilesUpdatedBySyncKey(this._db, updatedSyncKeys, deletedSyncKeys);
+                }
             }
-            if (deletedFileIds.length > 0) {
-                await this._db.fileids.bulkDelete(deletedFileIds);
-                await this._db.files.bulkDelete(deletedFileIds);
-            }
-        });
+        );
     }
 
     applyGlobal(callback: (files: Map<string, GPXFile>) => void) {

@@ -5,7 +5,7 @@
     import { page } from '$app/state';
     import Nav from '$lib/components/Nav.svelte';
     import Footer from '$lib/components/Footer.svelte';
-    import { onMount, type Snippet } from 'svelte';
+    import { onDestroy, onMount, type Snippet } from 'svelte';
     import { convertOldEmbeddingOptions } from '$lib/components/embedding/embedding';
     import { base } from '$app/paths';
     import { languages } from '$lib/languages';
@@ -14,6 +14,8 @@
     import { getURLForLanguage } from '$lib/utils';
     import { config, initializeConfig } from '$lib/config';
     import { activeSession, refreshActiveSession } from '$lib/stores/session-store';
+    import { db } from '$lib/db';
+    import { cosmosSyncManager } from '$lib/logic/cosmos-sync';
 
     let { children }: { children: Snippet } = $props();
 
@@ -21,6 +23,7 @@
 
     onMount(async () => {
         await initializeConfig();
+        cosmosSyncManager.start(db);
         const code = page.url.searchParams.get('code');
         if (code) {
             try {
@@ -55,6 +58,10 @@
                 folders.indexOf('l') >= 0 ? (folders[folders.indexOf('l') + 1] ?? 'en') : 'en';
             window.location.href = `${getURLForLanguage(locale, '/embed')}?options=${encodeURIComponent(JSON.stringify(convertOldEmbeddingOptions(page.url.searchParams)))}`;
         }
+    });
+
+    onDestroy(() => {
+        cosmosSyncManager.stop();
     });
 
     $effect(() => {

@@ -3,7 +3,8 @@ import { languages } from '$lib/languages';
 import { getURLForLanguage } from '$lib/utils';
 
 export async function handle({ event, resolve }) {
-    const language = event.params.language ?? 'en';
+    const requestedLanguage = event.params.language ?? 'en';
+    const language = Object.hasOwn(languages, requestedLanguage) ? requestedLanguage : 'en';
     const strings = await import(`./locales/${language}.json`);
 
     const path = event.url.pathname;

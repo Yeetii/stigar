@@ -16,6 +16,11 @@ import {
 } from '$lib/assets/layers';
 import { browser } from '$app/environment';
 import { get, writable, type Writable } from 'svelte/store';
+import {
+    isSyncMetadataSuppressed,
+    isUserSyncSettingKey,
+    markSettingsUpdated,
+} from '$lib/logic/sync-metadata';
 
 export class Setting<V> {
     private _db: Database | null = null;
@@ -63,7 +68,13 @@ export class Setting<V> {
     set(value: V) {
         if (typeof value === 'object' || value !== get(this._value)) {
             if (this._db) {
-                this._db.settings.put(value, this._key);
+                const db = this._db;
+                void db.transaction('rw', db.settings, async () => {
+                    await db.settings.put(value, this._key);
+                    if (!isSyncMetadataSuppressed() && isUserSyncSettingKey(this._key)) {
+                        await markSettingsUpdated(db, [this._key]);
+                    }
+                });
             } else {
                 this._value.set(value);
             }
@@ -129,7 +140,13 @@ export class SettingInitOnFirstRead<V> {
     set(value: V) {
         if (typeof value === 'object' || value !== get(this._value)) {
             if (this._db) {
-                this._db.settings.put(value, this._key);
+                const db = this._db;
+                void db.transaction('rw', db.settings, async () => {
+                    await db.settings.put(value, this._key);
+                    if (!isSyncMetadataSuppressed() && isUserSyncSettingKey(this._key)) {
+                        await markSettingsUpdated(db, [this._key]);
+                    }
+                });
             } else {
                 this._value.set(value);
             }
