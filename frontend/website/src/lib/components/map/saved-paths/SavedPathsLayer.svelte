@@ -8,6 +8,7 @@
     import { selection } from '$lib/logic/selection';
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
+    import { zoomToGeometry } from '$lib/components/map/map-focus';
 
     const sourceId = 'library-saved-paths';
     const casingLayerId = 'library-saved-paths-casing';
@@ -52,6 +53,11 @@
         (e.originalEvent as any).__mapLayerHandled = true;
         selection.clear();
         librarySelection.selectOnly(`path:${pathId}`);
+
+        const mapInstance = $map;
+        if (mapInstance) {
+            zoomToGeometry(mapInstance, path.geometry);
+        }
 
         const coordinates =
             path.geometry.type === 'LineString'

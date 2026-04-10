@@ -15,6 +15,7 @@
     import type { ProtectedAreaPopupItem } from './protected-area-poi-details';
     import { visitedProtectedAreas } from './protected-area-visits';
     import { get } from 'svelte/store';
+    import { zoomToGeometry } from '$lib/components/map/map-focus';
 
     const sourceId = 'protected-areas';
     const protectedAreaFillLayerId = 'protected-areas-fill';
@@ -74,6 +75,11 @@
                     ? properties.wikimedia_commons
                     : undefined),
         };
+
+        const mapInstance = $map;
+        if (mapInstance) {
+            zoomToGeometry(mapInstance, feature.geometry);
+        }
 
         popup?.setItem({ item: popupItem }, { pinned: true });
     }

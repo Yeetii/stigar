@@ -23,6 +23,7 @@ import {
     type PeakFeatureProperties,
     type PeakPopupItem,
 } from './peak-poi-details';
+import { focusPeakFeature } from '$lib/components/map/map-focus';
 
 const TILE_ZOOM = 11;
 const MIN_FETCH_ZOOM = 6.5;
@@ -329,11 +330,7 @@ export class PeaksLayer {
             tags: getPeakTags(properties),
         };
 
-        this.map.easeTo({
-            center: [lng, lat],
-            zoom: Math.max(this.map.getZoom(), 12),
-            duration: 700,
-        });
+        focusPeakFeature(this.map, feature);
 
         this.popup.setItem({ item: peakItem }, { pinned: true });
     }

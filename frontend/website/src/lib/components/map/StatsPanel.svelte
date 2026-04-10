@@ -1,20 +1,30 @@
 <script lang="ts">
     import * as Dialog from '$lib/components/ui/dialog';
     import { Button } from '$lib/components/ui/button';
+    import { db } from '$lib/db';
+    import { map } from '$lib/components/map/map';
+    import { focusPeakFeature, zoomToGeometry } from '$lib/components/map/map-focus';
     import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
     import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
     import { BarChart2 } from '@lucide/svelte';
+    import { settings } from '$lib/logic/settings';
     import { activeSession } from '$lib/stores/session-store';
+    import { get } from 'svelte/store';
+    import { exploredTrailsData, loadExploredTrails } from './explored-trails/explored-trails';
     import {
         loadSummitStats,
+        peaksData,
         selectedPeakGroupIds,
         summitStats,
         summitStatsLoading,
+        summitedPeaksData,
     } from './peaks-layer/peaks-store';
+    import { protectedAreasData } from './protected-areas/protected-areas';
     import {
         getVisitedPathName,
         getVisitedPathSummary,
         loadVisitedPaths,
+        type VisitedPath,
         loadVisitedProtectedAreas,
         visitedPaths,
         visitedPathsLoading,
@@ -23,6 +33,7 @@
     } from './protected-areas/protected-area-visits';
 
     let open = $state(false);
+    let showAllProtectedAreas = $state(false);
 
     const summitBuckets = $derived.by(() =>
         ($summitStats?.totalPeaksClimbedCategorized ?? []).map((count, index) => ({
@@ -49,11 +60,19 @@
         return stats;
     });
 
+    const visibleProtectedAreas = $derived.by(() => {
+        return showAllProtectedAreas ? $visitedProtectedAreas : $visitedProtectedAreas.slice(0, 10);
+    });
+
     const topVisitedPaths = $derived.by(() => {
-        return $visitedPaths.features.slice(0, 12);
+        return $visitedPaths.slice(0, 12);
     });
 
     $effect(() => {
+        if (!open) {
+            showAllProtectedAreas = false;
+        }
+
         if (!open || !$activeSession) {
             return;
         }
@@ -79,13 +98,164 @@
         return Number.isNaN(date.valueOf()) ? dateString : date.toLocaleDateString();
     }
 
-    function getPathVisitCount(feature: GeoJSON.Feature) {
-        return Number(feature.properties?.timesVisited ?? 0);
+    function getPathVisitCount(path: VisitedPath) {
+        return path.timesVisited;
     }
 
-    function getPathLastVisited(feature: GeoJSON.Feature) {
-        const lastVisited = feature.properties?.lastVisited;
-        return typeof lastVisited === 'string' ? formatDate(lastVisited) : null;
+    function getPathLastVisited(path: VisitedPath) {
+        const lastVisited = path.dates.at(-1);
+        return lastVisited ? formatDate(lastVisited) : null;
+    }
+
+    function normalizeComparableId(value: unknown) {
+        if (value === null || value === undefined) {
+            return '';
+        }
+
+        return String(value).trim().toLowerCase();
+    }
+
+    function getIdSuffix(value: unknown) {
+        const normalized = normalizeComparableId(value);
+        const separatorIndex = normalized.indexOf(':');
+        return separatorIndex === -1 ? normalized : normalized.slice(separatorIndex + 1);
+    }
+
+    function getIdVariants(value: unknown) {
+        const normalized = normalizeComparableId(value);
+        if (!normalized) {
+            return new Set<string>();
+        }
+
+        const variants = new Set<string>([normalized, getIdSuffix(normalized)]);
+        const hyphenParts = normalized.split('-').filter(Boolean);
+        if (hyphenParts.length > 1) {
+            variants.add(hyphenParts[hyphenParts.length - 1]);
+        }
+
+        return variants;
+    }
+
+    function idsMatch(left: unknown, right: unknown) {
+        const leftVariants = getIdVariants(left);
+        const rightVariants = getIdVariants(right);
+
+        if (leftVariants.size === 0 || rightVariants.size === 0) {
+            return false;
+        }
+
+        return [...leftVariants].some((variant) => rightVariants.has(variant));
+    }
+
+    const { showPeaks, showProtectedAreas } = settings;
+    const { showExploredTrails } = settings;
+
+    function findPeakFeature(peakId: string) {
+        return [...get(summitedPeaksData).features, ...get(peaksData).features].find(
+            (candidate) =>
+                idsMatch(candidate.id, peakId) ||
+                idsMatch(candidate.properties?.id, peakId) ||
+                idsMatch(candidate.properties?.osmId, peakId)
+        );
+    }
+
+    async function findPeakFeatureFromDb(peakId: string) {
+        const direct = await db.peaksdata.get(peakId);
+        if (direct?.feature) {
+            return direct.feature;
+        }
+
+        const entries = await db.peaksdata.toArray();
+        const match = entries.find(
+            (entry) =>
+                idsMatch(entry.id, peakId) ||
+                idsMatch(entry.feature.properties?.id, peakId) ||
+                idsMatch(entry.feature.properties?.osmId, peakId)
+        );
+        return match?.feature;
+    }
+
+    function findExploredTrailFeature(pathId: string) {
+        return get(exploredTrailsData).features.find(
+            (candidate) =>
+                idsMatch(candidate.id, pathId) ||
+                idsMatch(candidate.properties?.id, pathId) ||
+                idsMatch(candidate.properties?.osmId, pathId)
+        );
+    }
+
+    function findProtectedAreaFeature(areaId: string) {
+        return get(protectedAreasData).features.find(
+            (candidate) =>
+                idsMatch(candidate.id, areaId) ||
+                idsMatch(candidate.properties?.id, areaId) ||
+                idsMatch(candidate.properties?.osmId, areaId)
+        );
+    }
+
+    async function focusPeak(peakId: string) {
+        showPeaks.set(true);
+
+        let feature = findPeakFeature(peakId);
+        if (!feature) {
+            feature = await findPeakFeatureFromDb(peakId);
+        }
+
+        const mapInstance = get(map);
+        if (!mapInstance) {
+            return;
+        }
+
+        if (!feature) {
+            return;
+        }
+
+        if (focusPeakFeature(mapInstance, feature)) {
+            open = false;
+        }
+    }
+
+    async function focusPath(pathId: string) {
+        showExploredTrails.set(true);
+
+        let feature = findExploredTrailFeature(pathId);
+        if (!feature) {
+            await loadExploredTrails();
+            feature = findExploredTrailFeature(pathId);
+        }
+
+        const mapInstance = get(map);
+        if (!mapInstance) {
+            return;
+        }
+
+        if (!feature) {
+            return;
+        }
+
+        const didZoom = zoomToGeometry(mapInstance, feature.geometry);
+        if (didZoom) {
+            open = false;
+        }
+    }
+
+    function focusProtectedArea(areaId: string) {
+        showProtectedAreas.set(true);
+
+        const feature = findProtectedAreaFeature(areaId);
+        if (!feature) {
+            return;
+        }
+
+        const mapInstance = get(map);
+        if (!mapInstance) {
+            return;
+        }
+
+        const didZoom = zoomToGeometry(mapInstance, feature.geometry);
+        if (didZoom) {
+            open = false;
+        }
     }
 </script>
 
@@ -164,13 +334,19 @@
                                     {:else}
                                         <ol class="mt-2 flex flex-col gap-2">
                                             {#each $summitStats.mostVisitedPeaks as peak, index (peak.id)}
-                                                <li
-                                                    class="flex items-baseline justify-between gap-3 rounded-md bg-secondary/60 px-3 py-2"
-                                                >
-                                                    <span>{index + 1}. {peak.name}</span>
-                                                    <span class="shrink-0 text-muted-foreground">
-                                                        {peak.elevation} m · {peak.count}x
-                                                    </span>
+                                                <li>
+                                                    <button
+                                                        type="button"
+                                                        class="flex w-full items-baseline justify-between gap-3 rounded-md bg-secondary/60 px-3 py-2 text-left transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                        onclick={() => void focusPeak(peak.id)}
+                                                    >
+                                                        <span>{index + 1}. {peak.name}</span>
+                                                        <span
+                                                            class="shrink-0 text-muted-foreground"
+                                                        >
+                                                            {peak.elevation} m · {peak.count}x
+                                                        </span>
+                                                    </button>
                                                 </li>
                                             {/each}
                                         </ol>
@@ -244,32 +420,52 @@
                                 </p>
                             {:else}
                                 <ol class="flex flex-col gap-2 text-sm">
-                                    {#each $visitedProtectedAreas as area (area.areaId)}
-                                        <li class="rounded-md border px-3 py-2">
-                                            <div class="flex items-start justify-between gap-3">
-                                                <div class="min-w-0">
-                                                    <p class="truncate font-medium">{area.name}</p>
-                                                    <p class="text-muted-foreground">
-                                                        {getAreaTypeLabel(area.areaType)}
-                                                    </p>
+                                    {#each visibleProtectedAreas as area (area.areaId)}
+                                        <li>
+                                            <button
+                                                type="button"
+                                                class="w-full rounded-md border px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                onclick={() => focusProtectedArea(area.areaId)}
+                                            >
+                                                <div class="flex items-start justify-between gap-3">
+                                                    <div class="min-w-0">
+                                                        <p class="truncate font-medium">
+                                                            {area.name}
+                                                        </p>
+                                                        <p class="text-muted-foreground">
+                                                            {getAreaTypeLabel(area.areaType)}
+                                                        </p>
+                                                    </div>
+                                                    <span class="shrink-0 text-muted-foreground">
+                                                        {area.timesVisited}x
+                                                    </span>
                                                 </div>
-                                                <span class="shrink-0 text-muted-foreground">
-                                                    {area.timesVisited}x
-                                                </span>
-                                            </div>
-                                            {#if area.dates.length > 0}
-                                                <p class="mt-1 text-xs text-muted-foreground">
-                                                    First: {formatDate(area.dates[0])}
-                                                    {#if area.dates.length > 1}
-                                                        {' · '}Last: {formatDate(
-                                                            area.dates[area.dates.length - 1]
-                                                        )}
-                                                    {/if}
-                                                </p>
-                                            {/if}
+                                                {#if area.dates.length > 0}
+                                                    <p class="mt-1 text-xs text-muted-foreground">
+                                                        First: {formatDate(area.dates[0])}
+                                                        {#if area.dates.length > 1}
+                                                            {' · '}Last: {formatDate(
+                                                                area.dates[area.dates.length - 1]
+                                                            )}
+                                                        {/if}
+                                                    </p>
+                                                {/if}
+                                            </button>
                                         </li>
                                     {/each}
                                 </ol>
+
+                                {#if $visitedProtectedAreas.length > 10 && !showAllProtectedAreas}
+                                    <Button
+                                        variant="outline"
+                                        class="self-start"
+                                        onclick={() => {
+                                            showAllProtectedAreas = true;
+                                        }}
+                                    >
+                                        Show more
+                                    </Button>
+                                {/if}
                             {/if}
                         {/if}
                     </section>
@@ -282,7 +478,7 @@
                             </p>
                         </div>
 
-                        {#if $visitedPathsLoading && $visitedPaths.features.length === 0}
+                        {#if $visitedPathsLoading && $visitedPaths.length === 0}
                             <p class="text-sm text-muted-foreground">Loading visited paths...</p>
                         {:else}
                             <div class="grid gap-3 sm:grid-cols-2">
@@ -293,7 +489,7 @@
                                         Total paths
                                     </p>
                                     <p class="mt-1 text-2xl font-semibold">
-                                        {$visitedPaths.features.length}
+                                        {$visitedPaths.length}
                                     </p>
                                 </div>
                                 <div class="rounded-md bg-secondary p-3">
@@ -316,28 +512,34 @@
                                 </p>
                             {:else}
                                 <ol class="flex flex-col gap-2 text-sm">
-                                    {#each topVisitedPaths as path, index (path.id ?? index)}
-                                        <li class="rounded-md border px-3 py-2">
-                                            <div class="flex items-start justify-between gap-3">
-                                                <div class="min-w-0">
-                                                    <p class="truncate font-medium">
-                                                        {getVisitedPathName(path)}
-                                                    </p>
-                                                    {#if getVisitedPathSummary(path)}
-                                                        <p class="text-muted-foreground">
-                                                            {getVisitedPathSummary(path)}
+                                    {#each topVisitedPaths as path, index (path.pathId ?? index)}
+                                        <li>
+                                            <button
+                                                type="button"
+                                                class="w-full rounded-md border px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                onclick={() => focusPath(path.pathId)}
+                                            >
+                                                <div class="flex items-start justify-between gap-3">
+                                                    <div class="min-w-0">
+                                                        <p class="truncate font-medium">
+                                                            {getVisitedPathName(path)}
                                                         </p>
-                                                    {/if}
+                                                        {#if getVisitedPathSummary(path)}
+                                                            <p class="text-muted-foreground">
+                                                                {getVisitedPathSummary(path)}
+                                                            </p>
+                                                        {/if}
+                                                    </div>
+                                                    <span class="shrink-0 text-muted-foreground">
+                                                        {getPathVisitCount(path)}x
+                                                    </span>
                                                 </div>
-                                                <span class="shrink-0 text-muted-foreground">
-                                                    {getPathVisitCount(path)}x
-                                                </span>
-                                            </div>
-                                            {#if getPathLastVisited(path)}
-                                                <p class="mt-1 text-xs text-muted-foreground">
-                                                    Last visited: {getPathLastVisited(path)}
-                                                </p>
-                                            {/if}
+                                                {#if getPathLastVisited(path)}
+                                                    <p class="mt-1 text-xs text-muted-foreground">
+                                                        Last visited: {getPathLastVisited(path)}
+                                                    </p>
+                                                {/if}
+                                            </button>
                                         </li>
                                     {/each}
                                 </ol>

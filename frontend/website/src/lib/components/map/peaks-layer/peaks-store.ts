@@ -183,10 +183,12 @@ export async function ensurePeaksForIds(peakIds: string[]) {
     }
 
     const gridIndices: string[] = await response.json();
-    for (const tileKey of gridIndices) {
-        const [x, y] = tileKey.split(',').map(Number);
-        void fetchTile(x, y, 'preload');
-    }
+    await Promise.all(
+        gridIndices.map((tileKey) => {
+            const [x, y] = tileKey.split(',').map(Number);
+            return fetchTile(x, y, 'preload');
+        })
+    );
 }
 
 export async function loadSummitedPeaks() {
