@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import type { MapLayerMouseEvent, GeoJSONSource } from 'maplibre-gl';
+    import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
@@ -12,8 +12,15 @@
         resetProtectedAreas,
     } from './protected-areas';
     import { MapPopup } from '$lib/components/map/map-popup';
-    import type { ProtectedAreaPopupItem } from './protected-area-poi-details';
-    import { visitedProtectedAreas } from './protected-area-visits';
+    import {
+        buildProtectedAreaVisitCandidate,
+        findMatchingProtectedAreaVisit,
+        getProtectedAreaOsmPath,
+        protectedAreaVisitMatches,
+        type ProtectedAreaPopupItem,
+    } from './protected-area-poi-details';
+    import { activeSession } from '$lib/stores/session-store';
+    import { loadVisitedProtectedAreas, visitedProtectedAreas } from './protected-area-visits';
     import { get } from 'svelte/store';
     import { zoomToGeometry } from '$lib/components/map/map-focus';
 
@@ -35,6 +42,45 @@
 
     const LABEL_TEXT_COLOR = '#1a3d1a';
     const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.9)';
+    const VISITED_FILL_OPACITY = 0.26;
+    const VISITED_LINE_OPACITY = 0.95;
+    const NON_VISITED_FILL_OPACITY = 0.08;
+    const NON_VISITED_LINE_OPACITY = 0.45;
+
+    const visitedFillOpacityExpression: ExpressionSpecification = [
+        'case',
+        ['boolean', ['get', 'visited'], false],
+        VISITED_FILL_OPACITY,
+        NON_VISITED_FILL_OPACITY,
+    ];
+
+    const visitedLineOpacityExpression: ExpressionSpecification = [
+        'case',
+        ['boolean', ['get', 'visited'], false],
+        VISITED_LINE_OPACITY,
+        NON_VISITED_LINE_OPACITY,
+    ];
+
+    const visitedLineWidthExpression: ExpressionSpecification = [
+        'case',
+        ['boolean', ['get', 'visited'], false],
+        2.4,
+        1,
+    ];
+
+    const visitedNatureReserveLineWidthExpression: ExpressionSpecification = [
+        'case',
+        ['boolean', ['get', 'visited'], false],
+        2.6,
+        1.2,
+    ];
+
+    const visitedNationalParkLineWidthExpression: ExpressionSpecification = [
+        'case',
+        ['boolean', ['get', 'visited'], false],
+        2.8,
+        1.4,
+    ];
 
     const showProtectedAreas = settings[
         'showProtectedAreas' as keyof typeof settings
@@ -42,22 +88,36 @@
 
     let popup: MapPopup | null = null;
 
+    function getFeatureVisitCandidate(feature: GeoJSON.Feature) {
+        const properties = (feature.properties ?? {}) as Record<string, unknown>;
+
+        return buildProtectedAreaVisitCandidate({
+            areaId: properties.id ?? properties.osmId ?? feature.id,
+            name: properties.name,
+            areaType: properties.areaType,
+            wikidata: properties.wikidata,
+        });
+    }
+
     function handleAreaClick(event: MapLayerMouseEvent) {
-        const feature = event.features?.[0];
-        if (!feature) return;
+        const renderedFeature = event.features?.[0];
+        if (!renderedFeature) return;
 
         const lngLat = event.lngLat;
-        const properties = (feature.properties ?? {}) as Record<string, unknown>;
-        const featureId = String(feature.id ?? '');
-
-        const visitData = get(visitedProtectedAreas).find((area) => area.areaId === featureId);
+        const renderedProperties = (renderedFeature.properties ?? {}) as Record<string, unknown>;
+        const candidate = getFeatureVisitCandidate(renderedFeature);
+        const visitData = findMatchingProtectedAreaVisit(get(visitedProtectedAreas), candidate);
+        const popupAreaId = visitData?.areaId ?? candidate.areaId ?? '';
 
         const popupItem: ProtectedAreaPopupItem = {
             _type: 'protected-area',
-            id: featureId,
-            name: typeof properties.name === 'string' ? properties.name : undefined,
+            id: popupAreaId,
+            osmPath: getProtectedAreaOsmPath(popupAreaId),
+            name: typeof renderedProperties.name === 'string' ? renderedProperties.name : undefined,
             areaType:
-                typeof properties.areaType === 'string' ? properties.areaType : 'protected_area',
+                typeof renderedProperties.areaType === 'string'
+                    ? renderedProperties.areaType
+                    : 'protected_area',
             lat: lngLat.lat,
             lon: lngLat.lng,
             visitsCount: visitData?.timesVisited,
@@ -68,17 +128,19 @@
                     : undefined,
             wikidata:
                 visitData?.wikidata ??
-                (typeof properties.wikidata === 'string' ? properties.wikidata : undefined),
+                (typeof renderedProperties.wikidata === 'string'
+                    ? renderedProperties.wikidata
+                    : undefined),
             wikimediaCommons:
                 visitData?.wikimediaCommons ??
-                (typeof properties.wikimedia_commons === 'string'
-                    ? properties.wikimedia_commons
+                (typeof renderedProperties.wikimedia_commons === 'string'
+                    ? renderedProperties.wikimedia_commons
                     : undefined),
         };
 
         const mapInstance = $map;
         if (mapInstance) {
-            zoomToGeometry(mapInstance, feature.geometry);
+            zoomToGeometry(mapInstance, renderedFeature.geometry);
         }
 
         popup?.setItem({ item: popupItem }, { pinned: true });
@@ -95,9 +157,22 @@
     }
 
     function getVisibleData(): GeoJSON.FeatureCollection {
-        return $showProtectedAreas
-            ? $protectedAreasData
-            : { type: 'FeatureCollection', features: [] };
+        if (!$showProtectedAreas) {
+            return { type: 'FeatureCollection', features: [] };
+        }
+
+        return {
+            ...$protectedAreasData,
+            features: $protectedAreasData.features.map((feature) => ({
+                ...feature,
+                properties: {
+                    ...(feature.properties ?? {}),
+                    visited: $visitedProtectedAreas.some((area) =>
+                        protectedAreaVisitMatches(area, getFeatureVisitCandidate(feature))
+                    ),
+                },
+            })),
+        };
     }
 
     function getVisibleLabelData(
@@ -190,7 +265,7 @@
                     filter: ['==', ['get', 'areaType'], 'protected_area'],
                     paint: {
                         'fill-color': '#84cc16',
-                        'fill-opacity': 0.1,
+                        'fill-opacity': visitedFillOpacityExpression,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -206,8 +281,8 @@
                     filter: ['==', ['get', 'areaType'], 'protected_area'],
                     paint: {
                         'line-color': '#65a30d',
-                        'line-width': 1,
-                        'line-opacity': 0.5,
+                        'line-width': visitedLineWidthExpression,
+                        'line-opacity': visitedLineOpacityExpression,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -223,7 +298,7 @@
                     filter: ['==', ['get', 'areaType'], 'nature_reserve'],
                     paint: {
                         'fill-color': '#0f766e',
-                        'fill-opacity': 0.12,
+                        'fill-opacity': visitedFillOpacityExpression,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -239,8 +314,8 @@
                     filter: ['==', ['get', 'areaType'], 'nature_reserve'],
                     paint: {
                         'line-color': '#0f766e',
-                        'line-width': 1.2,
-                        'line-opacity': 0.65,
+                        'line-width': visitedNatureReserveLineWidthExpression,
+                        'line-opacity': visitedLineOpacityExpression,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -256,7 +331,7 @@
                     filter: ['==', ['get', 'areaType'], 'national_park'],
                     paint: {
                         'fill-color': '#15803d',
-                        'fill-opacity': 0.15,
+                        'fill-opacity': visitedFillOpacityExpression,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -272,8 +347,8 @@
                     filter: ['==', ['get', 'areaType'], 'national_park'],
                     paint: {
                         'line-color': '#166534',
-                        'line-width': 1.4,
-                        'line-opacity': 0.7,
+                        'line-width': visitedNationalParkLineWidthExpression,
+                        'line-opacity': visitedLineOpacityExpression,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -339,6 +414,9 @@
     $effect(() => {
         if ($showProtectedAreas) {
             loadForCurrentViewport();
+            if ($activeSession) {
+                void loadVisitedProtectedAreas();
+            }
         } else {
             resetProtectedAreas();
         }
@@ -347,6 +425,7 @@
     $effect(() => {
         $showProtectedAreas;
         $protectedAreasData;
+        $visitedProtectedAreas;
         ensureLayers();
     });
 

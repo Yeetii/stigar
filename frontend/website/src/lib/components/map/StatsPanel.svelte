@@ -10,6 +10,7 @@
     import { settings } from '$lib/logic/settings';
     import { activeSession } from '$lib/stores/session-store';
     import { get } from 'svelte/store';
+    import { idsMatch } from '$lib/components/map/id-matching';
     import { exploredTrailsData, loadExploredTrails } from './explored-trails/explored-trails';
     import {
         loadSummitStats,
@@ -105,46 +106,6 @@
     function getPathLastVisited(path: VisitedPath) {
         const lastVisited = path.dates.at(-1);
         return lastVisited ? formatDate(lastVisited) : null;
-    }
-
-    function normalizeComparableId(value: unknown) {
-        if (value === null || value === undefined) {
-            return '';
-        }
-
-        return String(value).trim().toLowerCase();
-    }
-
-    function getIdSuffix(value: unknown) {
-        const normalized = normalizeComparableId(value);
-        const separatorIndex = normalized.indexOf(':');
-        return separatorIndex === -1 ? normalized : normalized.slice(separatorIndex + 1);
-    }
-
-    function getIdVariants(value: unknown) {
-        const normalized = normalizeComparableId(value);
-        if (!normalized) {
-            return new Set<string>();
-        }
-
-        const variants = new Set<string>([normalized, getIdSuffix(normalized)]);
-        const hyphenParts = normalized.split('-').filter(Boolean);
-        if (hyphenParts.length > 1) {
-            variants.add(hyphenParts[hyphenParts.length - 1]);
-        }
-
-        return variants;
-    }
-
-    function idsMatch(left: unknown, right: unknown) {
-        const leftVariants = getIdVariants(left);
-        const rightVariants = getIdVariants(right);
-
-        if (leftVariants.size === 0 || rightVariants.size === 0) {
-            return false;
-        }
-
-        return [...leftVariants].some((variant) => rightVariants.has(variant));
     }
 
     const { showPeaks, showProtectedAreas } = settings;

@@ -4,7 +4,19 @@
     import { i18n } from '$lib/i18n.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import type { ProtectedAreaPopupItem } from './protected-area-poi-details';
-    import { getAreaTypeLabel } from './protected-area-poi-details';
+    import {
+        buildProtectedAreaVisitCandidate,
+        debugMatchingProtectedAreaVisit,
+        findMatchingProtectedAreaVisit,
+        getAreaTypeLabel,
+        getProtectedAreaOsmPath,
+    } from './protected-area-poi-details';
+    import {
+        loadVisitedProtectedAreas,
+        visitedProtectedAreas,
+        visitedProtectedAreasLoading,
+    } from './protected-area-visits';
+    import { activeSession } from '$lib/stores/session-store';
     import {
         fetchWikidataPoiDetails,
         getOverpassPoiImage,
@@ -28,14 +40,35 @@
         return t;
     });
 
+    const visitCandidate = $derived(
+        buildProtectedAreaVisitCandidate({
+            areaId: area.item.id,
+        })
+    );
+
+    const visitData = $derived.by(() =>
+        findMatchingProtectedAreaVisit($visitedProtectedAreas, visitCandidate)
+    );
+
+    $effect(() => {
+        if (!$activeSession || $visitedProtectedAreasLoading) {
+            return;
+        }
+
+        debugMatchingProtectedAreaVisit($visitedProtectedAreas, visitCandidate);
+    });
+
+    const visitsCount = $derived(visitData?.timesVisited ?? area.item.visitsCount);
+    const firstVisit = $derived(visitData?.dates?.[0] ?? area.item.firstVisit);
+    const lastVisit = $derived(visitData?.dates?.at(-1) ?? area.item.lastVisit);
+    const visitDates = $derived(visitData?.dates ?? []);
+
     const rows = $derived.by(
         () =>
             [
-                area.item.visitsCount ? ['Visits', String(area.item.visitsCount)] : null,
-                area.item.firstVisit ? ['First visit', formatDate(area.item.firstVisit)] : null,
-                area.item.lastVisit && area.item.lastVisit !== area.item.firstVisit
-                    ? ['Last visit', formatDate(area.item.lastVisit)]
-                    : null,
+                visitsCount ? ['Visits', String(visitsCount)] : null,
+                firstVisit ? ['First visit', formatVisitDate(firstVisit)] : null,
+                lastVisit ? ['Last visit', formatVisitDate(lastVisit)] : null,
             ].filter(Boolean) as [string, string][]
     );
 
@@ -45,8 +78,18 @@
     const imagePageUrl = $derived(directImage?.pageUrl ?? wikidataDetails?.imagePageUrl);
     const description = $derived(wikidataDetails?.description);
     const osmLink = $derived(
-        area.item.id ? `https://www.openstreetmap.org/relation/${area.item.id}` : undefined
+        (area.item.osmPath ?? getProtectedAreaOsmPath(area.item.id))
+            ? `https://www.openstreetmap.org/${area.item.osmPath ?? getProtectedAreaOsmPath(area.item.id)}`
+            : undefined
     );
+
+    $effect(() => {
+        if (!$activeSession) {
+            return;
+        }
+
+        void loadVisitedProtectedAreas();
+    });
 
     $effect(() => {
         const requestKey = `${area.item.id}:${i18n.lang || 'en'}`;
@@ -74,7 +117,7 @@
             });
     });
 
-    function formatDate(dateString: string) {
+    function formatVisitDate(dateString: string) {
         const date = new Date(dateString);
         if (Number.isNaN(date.getTime())) {
             return dateString;
@@ -84,6 +127,9 @@
             year: 'numeric',
             month: 'short',
             day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
         }).format(date);
     }
 </script>
@@ -189,6 +235,23 @@
                     <span class="font-mono">{label}</span>
                     <span>{value}</span>
                 {/each}
+            </div>
+        {:else if $visitedProtectedAreasLoading}
+            <p class="text-xs text-muted-foreground">Loading visit history...</p>
+        {/if}
+
+        {#if visitDates.length > 0}
+            <div class="mt-2 flex flex-col gap-1">
+                <p class="text-xs font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                    Visit history
+                </p>
+                <ol class="max-h-40 space-y-1 overflow-y-auto pr-1 text-xs text-muted-foreground">
+                    {#each [...visitDates].reverse() as visitDate, index (`${visitDate}-${index}`)}
+                        <li class="rounded-sm bg-secondary/50 px-2 py-1">
+                            {formatVisitDate(visitDate)}
+                        </li>
+                    {/each}
+                </ol>
             </div>
         {/if}
     </Card.Content>
