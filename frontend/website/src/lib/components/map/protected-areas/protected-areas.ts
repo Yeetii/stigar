@@ -27,8 +27,16 @@ const loadedTiles = new Set<string>();
 const scheduledTiles = new Set<string>();
 const activeTileRequests = new Map<string, { requestId: number; controller: AbortController }>();
 const pendingTiles: Array<{ x: number; y: number }> = [];
+const desiredTiles = new Set<string>();
 let activeRequestCount = 0;
 let nextRequestId = 1;
+let labelCache:
+    | {
+          inputData: GeoJSON.FeatureCollection;
+          zoom: number;
+          outputData: GeoJSON.FeatureCollection<GeoJSON.Point>;
+      }
+    | undefined;
 
 function emptyFeatureCollection(): GeoJSON.FeatureCollection {
     return {
@@ -40,7 +48,13 @@ function emptyFeatureCollection(): GeoJSON.FeatureCollection {
 export const protectedAreasData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 
 export function buildProtectedAreaLabelSourceData(data: GeoJSON.FeatureCollection, zoom: number) {
-    return buildProtectedAreaLabelData(data, zoom);
+    if (labelCache && labelCache.inputData === data && labelCache.zoom === zoom) {
+        return labelCache.outputData;
+    }
+
+    const outputData = buildProtectedAreaLabelData(data, zoom);
+    labelCache = { inputData: data, zoom, outputData };
+    return outputData;
 }
 
 export function resetProtectedAreas() {
@@ -52,6 +66,8 @@ export function resetProtectedAreas() {
     activeRequestCount = 0;
     loadedTiles.clear();
     scheduledTiles.clear();
+    desiredTiles.clear();
+    labelCache = undefined;
     protectedAreasData.set(emptyFeatureCollection());
 }
 
@@ -64,18 +80,7 @@ export function loadProtectedAreasForBounds(bounds: [[number, number], [number, 
     const minimum = lngLatToTileIndices(west, south, PROTECTED_AREAS_TILE_ZOOM);
     const maximum = lngLatToTileIndices(east, north, PROTECTED_AREAS_TILE_ZOOM);
 
-    // Cancel all in-flight and queued requests so the new viewport takes priority.
-    for (const [key, request] of activeTileRequests) {
-        scheduledTiles.delete(key);
-        request.controller.abort();
-    }
-    activeTileRequests.clear();
-
-    for (const { x, y } of pendingTiles) {
-        scheduledTiles.delete(`${x},${y}`);
-    }
-    pendingTiles.length = 0;
-    activeRequestCount = 0;
+    desiredTiles.clear();
 
     const xMin = Math.min(minimum.x, maximum.x);
     const xMax = Math.max(minimum.x, maximum.x);
@@ -84,8 +89,27 @@ export function loadProtectedAreasForBounds(bounds: [[number, number], [number, 
 
     for (let x = xMin; x <= xMax; x++) {
         for (let y = yMin; y <= yMax; y++) {
+            desiredTiles.add(`${x},${y}`);
             scheduleTile(x, y);
         }
+    }
+
+    for (const [key, request] of activeTileRequests) {
+        if (desiredTiles.has(key)) {
+            continue;
+        }
+        scheduledTiles.delete(key);
+        request.controller.abort();
+    }
+
+    for (let index = pendingTiles.length - 1; index >= 0; index--) {
+        const key = `${pendingTiles[index].x},${pendingTiles[index].y}`;
+        if (desiredTiles.has(key)) {
+            continue;
+        }
+
+        scheduledTiles.delete(key);
+        pendingTiles.splice(index, 1);
     }
 }
 

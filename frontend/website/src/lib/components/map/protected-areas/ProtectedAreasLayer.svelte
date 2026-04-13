@@ -87,6 +87,7 @@
     ] as typeof settings.showPeaks;
 
     let popup: MapPopup | null = null;
+    let pendingLabelUpdateFrame: number | null = null;
 
     function getFeatureVisitCandidate(feature: GeoJSON.Feature) {
         const properties = (feature.properties ?? {}) as Record<string, unknown>;
@@ -193,6 +194,27 @@
         loadProtectedAreasForBounds([bounds[0], bounds[1]]);
     }
 
+    function updateLabelSourceData(mapInstance: maplibregl.Map) {
+        const labelSource = mapInstance.getSource(labelSourceId) as GeoJSONSource | undefined;
+        if (!labelSource) {
+            return;
+        }
+
+        labelSource.setData(getVisibleLabelData(mapInstance));
+    }
+
+    function scheduleLabelSourceUpdate() {
+        const mapInstance = $map;
+        if (!mapInstance || pendingLabelUpdateFrame !== null) {
+            return;
+        }
+
+        pendingLabelUpdateFrame = requestAnimationFrame(() => {
+            pendingLabelUpdateFrame = null;
+            updateLabelSourceData(mapInstance);
+        });
+    }
+
     function ensureLayers() {
         const mapInstance = $map;
         if (!mapInstance || !mapInstance.getSource('empty-source')) {
@@ -211,7 +233,7 @@
 
         const labelSource = mapInstance.getSource(labelSourceId) as GeoJSONSource | undefined;
         if (labelSource) {
-            labelSource.setData(getVisibleLabelData(mapInstance));
+            updateLabelSourceData(mapInstance);
         } else {
             mapInstance.addSource(labelSourceId, {
                 type: 'geojson',
@@ -233,7 +255,8 @@
                         'text-size': ['coalesce', ['get', 'labelSize'], 12],
                         'text-font': ['Noto Sans Bold'],
                         'text-anchor': 'center',
-                        'text-allow-overlap': false,
+                        'text-allow-overlap': true,
+                        'text-ignore-placement': true,
                         'text-optional': true,
                         'symbol-placement': 'point',
                         'text-max-width': 20,
@@ -405,6 +428,7 @@
 
             mapInstance.on('style.load', ensureLayers);
             mapInstance.on('moveend', loadForCurrentViewport);
+            mapInstance.on('zoom', scheduleLabelSourceUpdate);
             mapInstance.on('zoomend', ensureLayers);
             ensureLayers();
             loadForCurrentViewport();
@@ -434,7 +458,13 @@
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', loadForCurrentViewport);
+            mapInstance.off('zoom', scheduleLabelSourceUpdate);
             mapInstance.off('zoomend', ensureLayers);
+        }
+
+        if (pendingLabelUpdateFrame !== null) {
+            cancelAnimationFrame(pendingLabelUpdateFrame);
+            pendingLabelUpdateFrame = null;
         }
 
         for (const layerId of clickableFillLayerIds) {

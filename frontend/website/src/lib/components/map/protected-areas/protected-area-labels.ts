@@ -8,15 +8,24 @@ type LabelGeometry = {
     angle: number;
     size: number;
 };
+type LabelPlacement = {
+    position: Position;
+    angle: number;
+    dimensions: { width: number; height: number };
+};
 
 const METERS_PER_DEGREE_LAT = 111_320;
 const MIN_LABEL_SIZE = 10;
 const MAX_LABEL_SIZE = 64;
 const LABEL_PADDING = 0.9;
-const WIDTH_SAFETY_FACTOR = 1;
-const HEIGHT_SAFETY_FACTOR = 0.8;
-const GRID_STEPS = 10;
+const WIDTH_FILL_FACTOR = 3;
+const HEIGHT_SAFETY_FACTOR = 0.92;
+const ANGLE_QUANTIZATION_DEGREES = 5;
+const RECTANGLE_INITIAL_SCALE = 0.85;
+const RECTANGLE_SHRINK_FACTOR = 0.88;
+const MAX_RECTANGLE_SHRINK_ATTEMPTS = 4;
 const DISTANCE_EPSILON = 1e-6;
+const labelPlacementCache = new WeakMap<GeoJSON.Feature, LabelPlacement | null>();
 
 export function buildProtectedAreaLabelData(
     data: GeoJSON.FeatureCollection,
@@ -61,6 +70,32 @@ function buildLabelGeometry(
     name: string,
     zoom: number
 ): LabelGeometry | null {
+    const cachedPlacement = labelPlacementCache.get(feature);
+    const placement =
+        cachedPlacement === undefined ? createLabelPlacement(feature) : cachedPlacement;
+
+    if (cachedPlacement === undefined) {
+        labelPlacementCache.set(feature, placement);
+    }
+
+    if (!placement) {
+        return null;
+    }
+
+    const latitude = placement.position[1];
+    const labelSize = getLabelSizePx(name, placement.dimensions, zoom, latitude);
+    if (labelSize < MIN_LABEL_SIZE) {
+        return null;
+    }
+
+    return {
+        position: placement.position,
+        angle: placement.angle,
+        size: Math.round(labelSize * 10) / 10,
+    };
+}
+
+function createLabelPlacement(feature: GeoJSON.Feature): LabelPlacement | null {
     const polygon = getLargestPolygon(feature.geometry);
     if (!polygon) {
         return null;
@@ -80,35 +115,20 @@ function buildLabelGeometry(
         }))
     );
 
-    const anchor = findLabelAnchor(localPolygon);
-    if (!anchor) {
-        return null;
-    }
+    const centroid = getPolygonCentroid(localPolygon[0]);
 
-    let angle = normalizeTextAngle(getPrincipalAxisAngle(localPolygon[0]));
-    let dimensions = getInteriorDimensions(localPolygon, anchor, angle);
-    const rotatedDimensions = getInteriorDimensions(localPolygon, anchor, angle + 90);
-
-    if (
-        rotatedDimensions.width > dimensions.width &&
-        rotatedDimensions.height >= dimensions.height
-    ) {
-        angle = normalizeTextAngle(angle + 90);
-        dimensions = rotatedDimensions;
-    }
-
-    const labelSize = getLabelSizePx(name, dimensions, zoom, reference[1]);
-    if (labelSize < MIN_LABEL_SIZE) {
+    const best = findBestCenteredRectangle(localPolygon, centroid);
+    if (!best) {
         return null;
     }
 
     return {
         position: [
-            reference[0] + anchor.x / metersPerDegreeLon,
-            reference[1] + anchor.y / METERS_PER_DEGREE_LAT,
+            reference[0] + centroid.x / metersPerDegreeLon,
+            reference[1] + centroid.y / METERS_PER_DEGREE_LAT,
         ],
-        angle,
-        size: Math.round(labelSize * 10) / 10,
+        angle: best.angle,
+        dimensions: best.dimensions,
     };
 }
 
@@ -163,39 +183,63 @@ function getRingArea(ring: Position[]) {
     return area / 2;
 }
 
-function findLabelAnchor(polygon: LocalPolygon) {
-    const outerRing = polygon[0];
-    const centroid = getPolygonCentroid(outerRing);
-    const bbox = getRingBounds(outerRing);
-    const candidates: LocalPoint[] = [
-        centroid,
-        { x: (bbox.minX + bbox.maxX) / 2, y: (bbox.minY + bbox.maxY) / 2 },
-    ];
+function findBestCenteredRectangle(polygon: LocalPolygon, anchor: LocalPoint) {
+    let best: { angle: number; dimensions: { width: number; height: number }; area: number } | null = null;
+    const candidateAngles = getCandidateAngles(polygon[0]);
 
-    for (let xStep = 0; xStep <= GRID_STEPS; xStep++) {
-        const x = bbox.minX + ((bbox.maxX - bbox.minX) * xStep) / GRID_STEPS;
-        for (let yStep = 0; yStep <= GRID_STEPS; yStep++) {
-            const y = bbox.minY + ((bbox.maxY - bbox.minY) * yStep) / GRID_STEPS;
-            candidates.push({ x, y });
-        }
-    }
+    for (const candidateAngle of candidateAngles) {
+        const normalizedAngle = normalizeTextAngle(candidateAngle);
+        const dimensions = maximizeCenteredRectangleForAngle(polygon, anchor, normalizedAngle);
+        const area = dimensions.width * dimensions.height;
 
-    let bestCandidate: LocalPoint | null = null;
-    let bestScore = -Infinity;
-
-    for (const candidate of candidates) {
-        if (!isPointInsidePolygon(candidate, polygon)) {
+        if (area <= DISTANCE_EPSILON) {
             continue;
         }
 
-        const distance = getDistanceToBoundary(candidate, polygon);
-        if (distance > bestScore) {
-            bestScore = distance;
-            bestCandidate = candidate;
+        if (
+            !best ||
+            area > best.area + DISTANCE_EPSILON ||
+            (Math.abs(area - best.area) <= DISTANCE_EPSILON &&
+                dimensions.width > best.dimensions.width + DISTANCE_EPSILON)
+        ) {
+            best = {
+                angle: normalizedAngle,
+                dimensions,
+                area,
+            };
         }
     }
 
-    return bestCandidate;
+    return best;
+}
+
+function getCandidateAngles(ring: LocalRing) {
+    const quantizedAngles = new Set<number>([0, 45, -45, 90]);
+
+    for (let index = 0; index < ring.length - 1; index++) {
+        const start = ring[index];
+        const end = ring[index + 1];
+        const dx = end.x - start.x;
+        const dy = end.y - start.y;
+        const length = Math.hypot(dx, dy);
+
+        if (length <= DISTANCE_EPSILON) {
+            continue;
+        }
+
+        const edgeAngle = normalizeTextAngle((Math.atan2(dy, dx) * 180) / Math.PI);
+        quantizedAngles.add(quantizeAngle(edgeAngle));
+        quantizedAngles.add(quantizeAngle(edgeAngle + 90));
+    }
+
+    return [...quantizedAngles];
+}
+
+function quantizeAngle(angle: number) {
+    const normalizedAngle = normalizeTextAngle(angle);
+    return normalizeTextAngle(
+        Math.round(normalizedAngle / ANGLE_QUANTIZATION_DEGREES) * ANGLE_QUANTIZATION_DEGREES
+    );
 }
 
 function getPolygonCentroid(ring: LocalRing) {
@@ -220,22 +264,6 @@ function getPolygonCentroid(ring: LocalRing) {
         x: x / (3 * area),
         y: y / (3 * area),
     };
-}
-
-function getRingBounds(ring: LocalRing) {
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-
-    for (const point of ring) {
-        minX = Math.min(minX, point.x);
-        minY = Math.min(minY, point.y);
-        maxX = Math.max(maxX, point.x);
-        maxY = Math.max(maxY, point.y);
-    }
-
-    return { minX, minY, maxX, maxY };
 }
 
 function isPointInsidePolygon(point: LocalPoint, polygon: LocalPolygon) {
@@ -277,63 +305,6 @@ function isPointInsideRing(point: LocalPoint, ring: LocalRing) {
     return inside;
 }
 
-function getDistanceToBoundary(point: LocalPoint, polygon: LocalPolygon) {
-    let bestDistance = Infinity;
-
-    for (const ring of polygon) {
-        for (let index = 0; index < ring.length - 1; index++) {
-            bestDistance = Math.min(
-                bestDistance,
-                getDistanceToSegment(point, ring[index], ring[index + 1])
-            );
-        }
-    }
-
-    return bestDistance;
-}
-
-function getDistanceToSegment(point: LocalPoint, start: LocalPoint, end: LocalPoint) {
-    const deltaX = end.x - start.x;
-    const deltaY = end.y - start.y;
-    const lengthSquared = deltaX * deltaX + deltaY * deltaY;
-
-    if (lengthSquared < DISTANCE_EPSILON) {
-        return Math.hypot(point.x - start.x, point.y - start.y);
-    }
-
-    const t = Math.max(
-        0,
-        Math.min(1, ((point.x - start.x) * deltaX + (point.y - start.y) * deltaY) / lengthSquared)
-    );
-
-    const projectionX = start.x + deltaX * t;
-    const projectionY = start.y + deltaY * t;
-    return Math.hypot(point.x - projectionX, point.y - projectionY);
-}
-
-function getPrincipalAxisAngle(ring: LocalRing) {
-    const centroid = getPolygonCentroid(ring);
-    let xx = 0;
-    let yy = 0;
-    let xy = 0;
-    let count = 0;
-
-    for (const point of ring) {
-        const deltaX = point.x - centroid.x;
-        const deltaY = point.y - centroid.y;
-        xx += deltaX * deltaX;
-        yy += deltaY * deltaY;
-        xy += deltaX * deltaY;
-        count++;
-    }
-
-    if (count === 0) {
-        return 0;
-    }
-
-    return (Math.atan2(2 * xy, xx - yy) * 90) / Math.PI;
-}
-
 function normalizeTextAngle(angle: number) {
     let normalized = ((angle % 180) + 180) % 180;
     if (normalized > 90) {
@@ -345,15 +316,73 @@ function normalizeTextAngle(angle: number) {
     return normalized;
 }
 
-function getInteriorDimensions(polygon: LocalPolygon, anchor: LocalPoint, angle: number) {
+function maximizeCenteredRectangleForAngle(polygon: LocalPolygon, anchor: LocalPoint, angle: number) {
     const radians = (angle * Math.PI) / 180;
-    const width = getLineSpan(polygon, anchor, { x: Math.cos(radians), y: Math.sin(radians) });
-    const height = getLineSpan(polygon, anchor, { x: -Math.sin(radians), y: Math.cos(radians) });
+    const widthDirection = { x: Math.cos(radians), y: Math.sin(radians) };
+    const heightDirection = { x: -Math.sin(radians), y: Math.cos(radians) };
+    const widthBounds = getLineBounds(polygon, anchor, widthDirection);
+    const heightBounds = getLineBounds(polygon, anchor, heightDirection);
 
-    return { width, height };
+    if (!widthBounds || !heightBounds) {
+        return { width: 0, height: 0 };
+    }
+
+    const halfWidthMax = Math.min(widthBounds.positive, -widthBounds.negative);
+    const halfHeightMax = Math.min(heightBounds.positive, -heightBounds.negative);
+
+    if (halfWidthMax <= DISTANCE_EPSILON || halfHeightMax <= DISTANCE_EPSILON) {
+        return { width: 0, height: 0 };
+    }
+
+    let halfWidth = halfWidthMax * RECTANGLE_INITIAL_SCALE;
+    let halfHeight = halfHeightMax * RECTANGLE_INITIAL_SCALE;
+
+    for (let attempt = 0; attempt <= MAX_RECTANGLE_SHRINK_ATTEMPTS; attempt++) {
+        if (rectangleFits(polygon, anchor, widthDirection, heightDirection, halfWidth, halfHeight)) {
+            break;
+        }
+
+        halfWidth *= RECTANGLE_SHRINK_FACTOR;
+        halfHeight *= RECTANGLE_SHRINK_FACTOR;
+    }
+
+    return {
+        width: halfWidth * 2,
+        height: halfHeight * 2,
+    };
 }
 
-function getLineSpan(polygon: LocalPolygon, anchor: LocalPoint, direction: LocalPoint) {
+function rectangleFits(
+    polygon: LocalPolygon,
+    anchor: LocalPoint,
+    widthDirection: LocalPoint,
+    heightDirection: LocalPoint,
+    halfWidth: number,
+    halfHeight: number
+) {
+    const corners: LocalPoint[] = [
+        {
+            x: anchor.x + widthDirection.x * halfWidth + heightDirection.x * halfHeight,
+            y: anchor.y + widthDirection.y * halfWidth + heightDirection.y * halfHeight,
+        },
+        {
+            x: anchor.x + widthDirection.x * halfWidth - heightDirection.x * halfHeight,
+            y: anchor.y + widthDirection.y * halfWidth - heightDirection.y * halfHeight,
+        },
+        {
+            x: anchor.x - widthDirection.x * halfWidth + heightDirection.x * halfHeight,
+            y: anchor.y - widthDirection.y * halfWidth + heightDirection.y * halfHeight,
+        },
+        {
+            x: anchor.x - widthDirection.x * halfWidth - heightDirection.x * halfHeight,
+            y: anchor.y - widthDirection.y * halfWidth - heightDirection.y * halfHeight,
+        },
+    ];
+
+    return corners.every((corner) => isPointInsidePolygon(corner, polygon));
+}
+
+function getLineBounds(polygon: LocalPolygon, anchor: LocalPoint, direction: LocalPoint) {
     const intersections: number[] = [];
 
     for (const ring of polygon) {
@@ -378,7 +407,7 @@ function getLineSpan(polygon: LocalPolygon, anchor: LocalPoint, direction: Local
     }
 
     if (intersections.length < 2) {
-        return 0;
+        return null;
     }
 
     intersections.sort((left, right) => left - right);
@@ -396,10 +425,10 @@ function getLineSpan(polygon: LocalPolygon, anchor: LocalPoint, direction: Local
     }
 
     if (!Number.isFinite(negative) || !Number.isFinite(positive)) {
-        return 0;
+        return null;
     }
 
-    return Math.max(0, positive - negative);
+    return { negative, positive };
 }
 
 function cross(left: LocalPoint, right: LocalPoint) {
@@ -424,12 +453,13 @@ function getLabelSizePx(
         return 0;
     }
 
-    const estimatedTextWidth = estimateTextWidth(name);
-    if (estimatedTextWidth <= DISTANCE_EPSILON || widthPx < 24 || heightPx < 12) {
+    const estimatedTextLength = estimateTextLength(name);
+    if (estimatedTextLength <= DISTANCE_EPSILON || widthPx < 24 || heightPx < 12) {
         return 0;
     }
 
-    const sizeByWidth = (widthPx * WIDTH_SAFETY_FACTOR) / estimatedTextWidth;
+    // Rough edge-to-edge sizing: width / text length ~= font size.
+    const sizeByWidth = (widthPx * WIDTH_FILL_FACTOR) / estimatedTextLength;
     const sizeByHeight = heightPx * HEIGHT_SAFETY_FACTOR;
     return Math.min(MAX_LABEL_SIZE, Math.max(0, Math.min(sizeByWidth, sizeByHeight)));
 }
@@ -438,42 +468,42 @@ function getMetersPerPixel(latitude: number, zoom: number) {
     return (156543.03392 * Math.cos((latitude * Math.PI) / 180)) / 2 ** zoom;
 }
 
-function estimateTextWidth(text: string) {
-    let width = 0;
+function estimateTextLength(text: string) {
+    let length = 0;
 
     for (const character of text) {
         if (character === ' ') {
-            width += 0.34;
+            length += 0.42;
             continue;
         }
 
         if (character === '-' || character === '/' || character === '_') {
-            width += 0.4;
+            length += 0.5;
             continue;
         }
 
-        if (/[MW]/.test(character)) {
-            width += 0.95;
+        if (/[MW@#]/.test(character)) {
+            length += 1.05;
             continue;
         }
 
         if (/[mw]/.test(character)) {
-            width += 0.82;
+            length += 0.9;
             continue;
         }
 
         if (/[A-Z]/.test(character)) {
-            width += 0.72;
+            length += 0.78;
             continue;
         }
 
         if (/[0-9]/.test(character)) {
-            width += 0.62;
+            length += 0.68;
             continue;
         }
 
-        width += 0.58;
+        length += 0.64;
     }
 
-    return width;
+    return length;
 }
