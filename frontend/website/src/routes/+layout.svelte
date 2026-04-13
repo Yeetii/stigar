@@ -94,7 +94,7 @@
 
 <ModeWatcher />
 
-<div class="flex flex-col min-h-screen">
+<div class="flex flex-col min-h-dvh">
     {#if !i18n.isLoadingInitial}
         {#if showNavAndFooter}
             <Nav />
