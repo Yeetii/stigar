@@ -11,6 +11,7 @@
         protectedAreasData,
         resetProtectedAreas,
     } from './protected-areas';
+    import { LABEL_BUCKET_SIZES_Z6 } from './protected-area-labels';
     import { MapPopup } from '$lib/components/map/map-popup';
     import {
         buildProtectedAreaVisitCandidate,
@@ -31,8 +32,8 @@
     const natureReserveLineLayerId = 'protected-areas-nature-reserve-line';
     const nationalParkFillLayerId = 'protected-areas-national-park-fill';
     const nationalParkLineLayerId = 'protected-areas-national-park-line';
-    const labelLayerId = 'protected-areas-label';
     const labelSourceId = 'protected-areas-labels';
+    const bucketLayerIds = LABEL_BUCKET_SIZES_Z6.map((_, i) => `protected-areas-label-bucket-${i}`);
 
     const clickableFillLayerIds = [
         protectedAreaFillLayerId,
@@ -87,7 +88,6 @@
     ] as typeof settings.showPeaks;
 
     let popup: MapPopup | null = null;
-    let pendingLabelUpdateFrame: number | null = null;
 
     function getFeatureVisitCandidate(feature: GeoJSON.Feature) {
         const properties = (feature.properties ?? {}) as Record<string, unknown>;
@@ -176,11 +176,9 @@
         };
     }
 
-    function getVisibleLabelData(
-        mapInstance: maplibregl.Map
-    ): GeoJSON.FeatureCollection<GeoJSON.Point> {
+    function getVisibleLabelData(): GeoJSON.FeatureCollection<GeoJSON.Point> {
         return $showProtectedAreas
-            ? buildProtectedAreaLabelSourceData($protectedAreasData, mapInstance.getZoom())
+            ? buildProtectedAreaLabelSourceData($protectedAreasData)
             : { type: 'FeatureCollection', features: [] };
     }
 
@@ -200,19 +198,7 @@
             return;
         }
 
-        labelSource.setData(getVisibleLabelData(mapInstance));
-    }
-
-    function scheduleLabelSourceUpdate() {
-        const mapInstance = $map;
-        if (!mapInstance || pendingLabelUpdateFrame !== null) {
-            return;
-        }
-
-        pendingLabelUpdateFrame = requestAnimationFrame(() => {
-            pendingLabelUpdateFrame = null;
-            updateLabelSourceData(mapInstance);
-        });
+        labelSource.setData(getVisibleLabelData());
     }
 
     function ensureLayers() {
@@ -237,47 +223,58 @@
         } else {
             mapInstance.addSource(labelSourceId, {
                 type: 'geojson',
-                data: getVisibleLabelData(mapInstance),
+                data: getVisibleLabelData(),
             });
         }
 
-        // Keep the label layer at the very bottom of the custom stack so it behaves
-        // like part of the basemap and stays beneath peaks and other interactive layers.
-        if (!mapInstance.getLayer(labelLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: labelLayerId,
-                    type: 'symbol',
-                    source: labelSourceId,
-                    minzoom: 6,
-                    layout: {
-                        'text-field': ['coalesce', ['get', 'name'], ''],
-                        'text-size': ['coalesce', ['get', 'labelSize'], 12],
-                        'text-font': ['Noto Sans Bold'],
-                        'text-anchor': 'center',
-                        'text-allow-overlap': true,
-                        'text-ignore-placement': true,
-                        'text-optional': true,
-                        'symbol-placement': 'point',
-                        'text-max-width': 20,
-                        'text-line-height': 1,
-                        'text-rotate': ['coalesce', ['get', 'labelAngle'], 0],
-                        'text-rotation-alignment': 'map',
+        // One symbol layer per size bucket: each uses a pure-camera text-size expression
+        // (no feature-data in the size), so MapLibre interpolates smoothly every frame.
+        // Features are routed to a bucket via their `labelBucket` property.
+        LABEL_BUCKET_SIZES_Z6.forEach((bucketSizeZ6, bucketIndex) => {
+            const bucketLayerId = bucketLayerIds[bucketIndex];
+            if (!mapInstance.getLayer(bucketLayerId)) {
+                mapInstance.addLayer(
+                    {
+                        id: bucketLayerId,
+                        type: 'symbol',
+                        source: labelSourceId,
+                        minzoom: 6,
+                        filter: ['==', ['get', 'labelBucket'], bucketIndex],
+                        layout: {
+                            'text-field': ['coalesce', ['get', 'name'], ''],
+                            'text-size': [
+                                'interpolate',
+                                ['exponential', 2],
+                                ['zoom'],
+                                6,
+                                bucketSizeZ6,
+                                14,
+                                bucketSizeZ6 * Math.pow(2, 8),
+                            ],
+                            'text-font': ['Noto Sans Bold'],
+                            'text-anchor': 'center',
+                            'text-allow-overlap': true,
+                            'text-ignore-placement': true,
+                            'text-optional': true,
+                            'symbol-placement': 'point',
+                            'text-max-width': 8,
+                            'text-line-height': 1,
+                            'text-rotate': ['coalesce', ['get', 'labelAngle'], 0],
+                            'text-rotation-alignment': 'map',
+                        },
+                        paint: {
+                            'text-color': LABEL_TEXT_COLOR,
+                            'text-halo-color': LABEL_HALO_COLOR,
+                            'text-halo-width': 2,
+                            'text-halo-blur': 0.5,
+                        },
                     },
-                    paint: {
-                        'text-color': LABEL_TEXT_COLOR,
-                        'text-halo-color': LABEL_HALO_COLOR,
-                        'text-halo-width': 2,
-                        'text-halo-blur': 0.5,
-                    },
-                },
-                ANCHOR_LAYER_KEY.overlays
-            );
-        }
+                    ANCHOR_LAYER_KEY.overlays
+                );
+            }
 
-        if (mapInstance.getLayer(labelLayerId)) {
-            mapInstance.moveLayer(labelLayerId, ANCHOR_LAYER_KEY.overlays);
-        }
+            mapInstance.moveLayer(bucketLayerId, ANCHOR_LAYER_KEY.overlays);
+        });
 
         if (!mapInstance.getLayer(protectedAreaFillLayerId)) {
             mapInstance.addLayer(
@@ -377,6 +374,7 @@
                 ANCHOR_LAYER_KEY.tracks
             );
         }
+
     }
 
     function cleanup() {
@@ -386,7 +384,7 @@
         }
 
         [
-            labelLayerId,
+            ...bucketLayerIds,
             nationalParkLineLayerId,
             nationalParkFillLayerId,
             natureReserveLineLayerId,
@@ -428,8 +426,6 @@
 
             mapInstance.on('style.load', ensureLayers);
             mapInstance.on('moveend', loadForCurrentViewport);
-            mapInstance.on('zoom', scheduleLabelSourceUpdate);
-            mapInstance.on('zoomend', ensureLayers);
             ensureLayers();
             loadForCurrentViewport();
         }
@@ -458,13 +454,6 @@
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', loadForCurrentViewport);
-            mapInstance.off('zoom', scheduleLabelSourceUpdate);
-            mapInstance.off('zoomend', ensureLayers);
-        }
-
-        if (pendingLabelUpdateFrame !== null) {
-            cancelAnimationFrame(pendingLabelUpdateFrame);
-            pendingLabelUpdateFrame = null;
         }
 
         for (const layerId of clickableFillLayerIds) {

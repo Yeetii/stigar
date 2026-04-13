@@ -13,8 +13,7 @@ describe('protected-area-labels', () => {
                     [-122.08, 37.03],
                     [-122.08, 37.0],
                 ]),
-            ]),
-            10
+            ])
         );
 
         expect(labels.features).toHaveLength(1);
@@ -28,7 +27,6 @@ describe('protected-area-labels', () => {
         expect(lat).toBeGreaterThan(37.005);
         expect(lat).toBeLessThan(37.025);
         expect(Math.abs(properties.labelAngle)).toBeLessThan(10);
-        expect(properties.labelSize).toBeGreaterThan(10);
     });
 
     it('rotates labels to follow a diagonal polygon major axis', () => {
@@ -41,8 +39,7 @@ describe('protected-area-labels', () => {
                     [0.04, 0.16],
                     [0, 0],
                 ]),
-            ]),
-            10
+            ])
         );
 
         expect(labels.features).toHaveLength(1);
@@ -62,8 +59,7 @@ describe('protected-area-labels', () => {
                     [10, 10.001],
                     [10, 10],
                 ]),
-            ]),
-            9
+            ])
         );
 
         expect(labels.features).toHaveLength(0);

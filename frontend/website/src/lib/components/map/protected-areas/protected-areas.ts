@@ -33,7 +33,6 @@ let nextRequestId = 1;
 let labelCache:
     | {
           inputData: GeoJSON.FeatureCollection;
-          zoom: number;
           outputData: GeoJSON.FeatureCollection<GeoJSON.Point>;
       }
     | undefined;
@@ -47,13 +46,13 @@ function emptyFeatureCollection(): GeoJSON.FeatureCollection {
 
 export const protectedAreasData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 
-export function buildProtectedAreaLabelSourceData(data: GeoJSON.FeatureCollection, zoom: number) {
-    if (labelCache && labelCache.inputData === data && labelCache.zoom === zoom) {
+export function buildProtectedAreaLabelSourceData(data: GeoJSON.FeatureCollection) {
+    if (labelCache && labelCache.inputData === data) {
         return labelCache.outputData;
     }
 
-    const outputData = buildProtectedAreaLabelData(data, zoom);
-    labelCache = { inputData: data, zoom, outputData };
+    const outputData = buildProtectedAreaLabelData(data);
+    labelCache = { inputData: data, outputData };
     return outputData;
 }
 
