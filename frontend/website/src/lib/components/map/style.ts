@@ -1,14 +1,21 @@
 import { settings } from '$lib/logic/settings';
-import { get, type Writable } from 'svelte/store';
+import { get, writable, type Writable } from 'svelte/store';
 import {
     basemaps,
     defaultBasemap,
+    isCompositeBasemapDefinition,
     maptilerKeyPlaceHolder,
     overlays,
     terrainSources,
 } from '$lib/assets/layers';
 import { getLayers } from '$lib/components/map/layer-control/utils';
 import { i18n } from '$lib/i18n.svelte';
+import {
+    countryBoundariesData,
+    findContainingFeature,
+    loadAdminBoundariesForPoint,
+    loadAdminBoundariesForBounds,
+} from '$lib/components/map/admin-boundaries/admin-boundaries';
 
 const { currentBasemap, currentOverlays, customLayers, opacities, terrainSource } = settings;
 
@@ -38,27 +45,51 @@ const anchorLayers: maplibregl.LayerSpecification[] = Object.values(ANCHOR_LAYER
     source: 'empty-source',
 }));
 
+const COMPOSITE_BASEMAP_MIN_ZOOM = 4;
+type ResolvedBasemapStyleInfo = string | maplibregl.StyleSpecification;
+
+export const basemapDebugInfo = writable<{
+    selectedBasemap: string;
+    activeBasemap: string;
+    resolvedCountryCode: string | null;
+}>({
+    selectedBasemap: get(currentBasemap),
+    activeBasemap: get(currentBasemap),
+    resolvedCountryCode: null,
+});
+
 export class StyleManager {
     private _map: Writable<maplibregl.Map | null>;
     private _maptilerKey: string;
     private _pastOverlays: Set<string> = new Set();
     private _basemapRequestId = 0;
+    private _resolvedCompositeBasemap: string | null = null;
 
     constructor(map: Writable<maplibregl.Map | null>, maptilerKey: string) {
         this._map = map;
         this._maptilerKey = maptilerKey;
         this._map.subscribe((map_) => {
             if (map_) {
-                this.updateBasemap();
+                void this.updateBasemap();
                 map_.on('style.load', () => this.updateOverlays());
                 map_.on('pitch', () => this.updateTerrain());
+                map_.on('moveend', () => void this.handleMapMoveEnd());
+                this.loadCompositeBasemapBoundaries(map_);
             }
         });
-        currentBasemap.subscribe(() => this.updateBasemap());
+        currentBasemap.subscribe(() => {
+            this._resolvedCompositeBasemap = null;
+            this.updateBasemapDebugInfo();
+            void this.updateBasemap();
+            this.loadCompositeBasemapBoundaries();
+        });
         currentOverlays.subscribe(() => this.updateOverlays());
         opacities.subscribe(() => this.updateOverlays());
         terrainSource.subscribe(() => this.updateTerrain());
-        customLayers.subscribe(() => this.updateBasemap());
+        customLayers.subscribe(() => void this.updateBasemap());
+        countryBoundariesData.subscribe(() => {
+            void this.refreshCompositeBasemapIfNeeded();
+        });
     }
 
     async updateBasemap() {
@@ -85,9 +116,8 @@ export class StyleManager {
             layers: [],
         };
 
-        let basemap = get(currentBasemap);
-        const basemapInfo = basemaps[basemap] ?? custom[basemap]?.value ?? basemaps[defaultBasemap];
-        const basemapStyle = await this.get(basemapInfo);
+        const basemapInfo = this.getCurrentBasemapInfo(custom);
+        const basemapStyle = await this.get(this.resolveBasemapStyleInfo(basemapInfo, custom));
 
         this.merge(style, basemapStyle);
 
@@ -245,5 +275,119 @@ export class StyleManager {
             source: terrain,
             exaggeration: !map_ || map_.getPitch() === 0 ? 0 : 1,
         };
+    }
+
+    private async handleMapMoveEnd() {
+        this.loadCompositeBasemapBoundaries();
+        await this.refreshCompositeBasemapIfNeeded();
+    }
+
+    private loadCompositeBasemapBoundaries(map_ = get(this._map)) {
+        if (!map_) return;
+
+        const basemapInfo = this.getCurrentBasemapInfo();
+        if (!isCompositeBasemapDefinition(basemapInfo)) return;
+
+        const bounds = map_.getBounds().toArray();
+        const center = map_.getCenter();
+        loadAdminBoundariesForPoint(2, center.lng, center.lat);
+        loadAdminBoundariesForBounds(2, [bounds[0], bounds[1]]);
+    }
+
+    private async refreshCompositeBasemapIfNeeded() {
+        const basemapInfo = this.getCurrentBasemapInfo();
+        if (!isCompositeBasemapDefinition(basemapInfo)) {
+            this._resolvedCompositeBasemap = null;
+            this.updateBasemapDebugInfo();
+            return;
+        }
+
+        const resolvedBasemap = this.resolveCompositeBasemapKey(basemapInfo);
+        if (resolvedBasemap === this._resolvedCompositeBasemap) return;
+
+        this._resolvedCompositeBasemap = resolvedBasemap;
+        this.updateBasemapDebugInfo();
+        await this.updateBasemap();
+    }
+
+    private getCurrentBasemapInfo(custom = get(customLayers)) {
+        const basemap = get(currentBasemap);
+        return basemaps[basemap] ?? custom[basemap]?.value ?? basemaps[defaultBasemap];
+    }
+
+    private resolveBasemapStyleInfo(
+        basemapInfo: (typeof basemaps)[string],
+        custom = get(customLayers)
+    ): ResolvedBasemapStyleInfo {
+        if (!isCompositeBasemapDefinition(basemapInfo)) {
+            this._resolvedCompositeBasemap = null;
+            this.updateBasemapDebugInfo();
+            return basemapInfo;
+        }
+
+        const resolvedBasemapKey = this.resolveCompositeBasemapKey(basemapInfo);
+        this._resolvedCompositeBasemap = resolvedBasemapKey;
+        this.updateBasemapDebugInfo();
+        const resolvedBasemapInfo =
+            basemaps[resolvedBasemapKey] ??
+            custom[resolvedBasemapKey]?.value ??
+            basemaps[basemapInfo.defaultBasemap];
+
+        if (isCompositeBasemapDefinition(resolvedBasemapInfo)) {
+            const fallbackBasemap = basemaps[basemapInfo.defaultBasemap];
+            if (isCompositeBasemapDefinition(fallbackBasemap)) {
+                throw new Error(
+                    `Composite basemap ${resolvedBasemapKey} resolved to another composite`
+                );
+            }
+            return fallbackBasemap;
+        }
+
+        return resolvedBasemapInfo;
+    }
+
+    private resolveCompositeBasemapKey(
+        basemapInfo: Extract<(typeof basemaps)[string], { type: 'country-switcher' }>
+    ) {
+        const map_ = get(this._map);
+        const zoom = map_?.getZoom() ?? 0;
+        const countryCode = this.getCountryCodeAtCenter();
+        if (zoom < COMPOSITE_BASEMAP_MIN_ZOOM) {
+            return basemapInfo.defaultBasemap;
+        }
+
+        if (countryCode) {
+            return basemapInfo.countryBasemaps[countryCode] ?? basemapInfo.defaultBasemap;
+        }
+
+        if (
+            this._resolvedCompositeBasemap &&
+            Object.values(basemapInfo.countryBasemaps).includes(this._resolvedCompositeBasemap)
+        ) {
+            return this._resolvedCompositeBasemap;
+        }
+
+        return basemapInfo.defaultBasemap;
+    }
+
+    private getCountryCodeAtCenter() {
+        const map_ = get(this._map);
+        if (!map_) return null;
+
+        const center = map_.getCenter();
+        const feature = findContainingFeature(get(countryBoundariesData), center.lng, center.lat);
+
+        const properties = feature?.properties as Record<string, unknown> | undefined;
+        const alpha2 = properties?.['isO3166-1:alpha2'];
+        return typeof alpha2 === 'string' && alpha2.length > 0 ? alpha2 : null;
+    }
+
+    private updateBasemapDebugInfo() {
+        const selectedBasemap = get(currentBasemap);
+        basemapDebugInfo.set({
+            selectedBasemap,
+            activeBasemap: this._resolvedCompositeBasemap ?? selectedBasemap,
+            resolvedCountryCode: this.getCountryCodeAtCenter(),
+        });
     }
 }

@@ -19,6 +19,7 @@
     import ProtectedAreasLayer from '$lib/components/map/protected-areas/ProtectedAreasLayer.svelte';
     import AdminBoundariesLayer from '$lib/components/map/admin-boundaries/AdminBoundariesLayer.svelte';
     import CurrentAreaStats from '$lib/components/map/admin-boundaries/CurrentAreaStats.svelte';
+    import DebugOverlay from '$lib/components/map/DebugOverlay.svelte';
     import StatsPanel from '$lib/components/map/StatsPanel.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
@@ -141,6 +142,7 @@
             <ProtectedAreasLayer />
             <AdminBoundariesLayer />
             <CurrentAreaStats />
+            <DebugOverlay />
             <PeaksLayer />
             <PeaksAuth />
             <StatsPanel />

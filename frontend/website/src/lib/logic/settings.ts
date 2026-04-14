@@ -200,14 +200,35 @@ function filterLayerTree(t: LayerTreeType, allowed: LayerTreeType | undefined): 
             }
         });
     } else {
-        Object.entries(t).forEach(([key, value]) => {
-            if (typeof value === 'object') {
+        if (allowed) {
+            Object.keys(allowed).forEach((key) => {
+                if (typeof t[key] !== 'object') {
+                    if (typeof allowed[key] === 'object') {
+                        filtered[key] = filterLayerTree({}, allowed[key]);
+                    }
+                    return;
+                }
+
                 filtered[key] = filterLayerTree(
-                    value,
-                    typeof allowed === 'object' && typeof allowed[key] === 'object'
-                        ? allowed[key]
-                        : undefined
+                    t[key],
+                    typeof allowed[key] === 'object' ? allowed[key] : undefined
                 );
+            });
+        } else {
+            Object.entries(t).forEach(([key, value]) => {
+                if (typeof value === 'object') {
+                    filtered[key] = filterLayerTree(value, undefined);
+                }
+            });
+        }
+
+        Object.entries(t).forEach(([key, value]) => {
+            if (
+                typeof value === 'object' &&
+                !Object.hasOwn(filtered, key) &&
+                (key.startsWith('custom-') || key.startsWith('extension-'))
+            ) {
+                filtered[key] = value;
             }
         });
     }

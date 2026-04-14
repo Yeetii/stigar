@@ -20,6 +20,10 @@ export class Database extends Dexie {
     >;
     peakstiles!: Dexie.Table<{ x: number; y: number; time: number }, [number, number]>;
     peaksdata!: Dexie.Table<{ id: string; x: number; y: number; feature: GeoJSON.Feature }, string>;
+    adminboundariestiles!: Dexie.Table<
+        { level: number; x: number; y: number; time: number; data: GeoJSON.FeatureCollection },
+        [number, number, number]
+    >;
 
     constructor() {
         super('Database', {
@@ -36,6 +40,17 @@ export class Database extends Dexie {
         this.version(2).stores({
             peakstiles: '[x+y]',
             peaksdata: 'id,[x+y]',
+        });
+        this.version(3).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            peakstiles: '[x+y]',
+            peaksdata: 'id,[x+y]',
+            adminboundariestiles: '[level+x+y]',
         });
     }
 }

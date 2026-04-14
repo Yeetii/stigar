@@ -1,4 +1,6 @@
+import { browser } from '$app/environment';
 import { config } from '$lib/config';
+import { db } from '$lib/db';
 import { writable } from 'svelte/store';
 
 /**
@@ -14,6 +16,7 @@ export type AdminLevel = 2 | 4;
 
 const ADMIN_BOUNDARIES_TILE_ZOOM = 6;
 const MAX_CONCURRENT_TILE_REQUESTS = 3;
+const ADMIN_BOUNDARIES_TILE_TTL = 30 * 24 * 60 * 60 * 1000;
 
 type LevelState = {
     loadedTiles: Set<string>;
@@ -50,6 +53,21 @@ let nextRequestId = 1;
 
 export const countryBoundariesData = states[2].data;
 export const regionBoundariesData = states[4].data;
+
+if (browser) {
+    void hydrateAdminBoundariesFromCache(2);
+}
+
+export function findContainingFeature(
+    data: GeoJSON.FeatureCollection,
+    lng: number,
+    lat: number
+): GeoJSON.Feature | null {
+    for (const feature of data.features) {
+        if (pointInFeature(lng, lat, feature)) return feature;
+    }
+    return null;
+}
 
 export function resetAdminBoundaries(level?: AdminLevel) {
     const levels: AdminLevel[] = level ? [level] : [2, 4];
@@ -103,6 +121,31 @@ export function loadAdminBoundariesForBounds(
     }
 }
 
+export function loadAdminBoundariesForPoint(level: AdminLevel, lng: number, lat: number) {
+    const tile = lngLatToTileIndices(lng, lat, ADMIN_BOUNDARIES_TILE_ZOOM);
+    scheduleTile(level, tile.x, tile.y);
+}
+
+async function hydrateAdminBoundariesFromCache(level: AdminLevel) {
+    const s = states[level];
+    const now = Date.now();
+    const cachedTiles = (await db.adminboundariestiles.toArray()).filter(
+        (tile) => tile.level === level && now - tile.time < ADMIN_BOUNDARIES_TILE_TTL
+    );
+
+    if (cachedTiles.length === 0) {
+        return;
+    }
+
+    let hydratedData = emptyFeatureCollection();
+    for (const tile of cachedTiles) {
+        s.loadedTiles.add(`${tile.x},${tile.y}`);
+        hydratedData = mergeFeatureCollections(hydratedData, tile.data);
+    }
+
+    s.data.update((fc) => mergeFeatureCollections(fc, hydratedData));
+}
+
 function scheduleTile(level: AdminLevel, x: number, y: number) {
     const s = states[level];
     const key = `${x},${y}`;
@@ -125,10 +168,20 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
     s.activeTileRequests.set(key, { requestId, controller });
 
     try {
-        const response = await fetch(
-            `${config.apiUrl}boundaries/${x}/${y}?adminLevel=${level}`,
-            { signal: controller.signal }
-        );
+        const now = Date.now();
+        const cachedTile = await db.adminboundariestiles.get([level, x, y]);
+
+        if (cachedTile && now - cachedTile.time < ADMIN_BOUNDARIES_TILE_TTL) {
+            if (s.activeTileRequests.get(key)?.requestId === requestId) {
+                s.loadedTiles.add(key);
+                s.data.update((fc) => mergeFeatureCollections(fc, cachedTile.data));
+            }
+            return;
+        }
+
+        const response = await fetch(`${config.apiUrl}boundaries/${x}/${y}?adminLevel=${level}`, {
+            signal: controller.signal,
+        });
 
         if (!response.ok) {
             throw new Error(`Failed to fetch admin boundaries tile ${x},${y} level ${level}`);
@@ -143,6 +196,12 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         if (s.activeTileRequests.get(key)?.requestId === requestId) {
             s.data.update((fc) => mergeFeatureCollections(fc, payload));
         }
+
+        void db.adminboundariestiles
+            .put({ level, x, y, time: now, data: payload })
+            .catch((error) =>
+                console.error('Failed to cache admin boundaries tile', level, x, y, error)
+            );
     } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
         s.loadedTiles.delete(key);
@@ -197,4 +256,39 @@ function lngLatToTileIndices(lng: number, lat: number, zoom: number) {
                 scale
         ),
     };
+}
+
+export function pointInFeature(lng: number, lat: number, feature: GeoJSON.Feature) {
+    const geom = feature.geometry;
+    if (!geom) return false;
+    if (geom.type === 'Polygon') {
+        return pointInPolygon(lng, lat, geom.coordinates);
+    }
+    if (geom.type === 'MultiPolygon') {
+        for (const polygon of geom.coordinates) {
+            if (pointInPolygon(lng, lat, polygon)) return true;
+        }
+    }
+    return false;
+}
+
+function pointInPolygon(lng: number, lat: number, rings: number[][][]): boolean {
+    if (rings.length === 0) return false;
+    if (!pointInRing(lng, lat, rings[0])) return false;
+    for (let index = 1; index < rings.length; index++) {
+        if (pointInRing(lng, lat, rings[index])) return false;
+    }
+    return true;
+}
+
+function pointInRing(lng: number, lat: number, ring: number[][]): boolean {
+    let inside = false;
+    for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index++) {
+        const [x1, y1] = ring[index];
+        const [x2, y2] = ring[previous];
+        const intersects =
+            y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1 + 1e-12) + x1;
+        if (intersects) inside = !inside;
+    }
+    return inside;
 }

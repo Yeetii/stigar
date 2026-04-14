@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
     import { map } from '$lib/components/map/map';
+    import { basemapDebugInfo } from '$lib/components/map/style';
     import type maplibregl from 'maplibre-gl';
 
     let visible = $state(false);
@@ -133,10 +134,7 @@
         <div class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5">
             <span class="text-white/60">zoom</span><span>{zoom.toFixed(3)}</span>
             <span class="text-white/60">center</span>
-            <button
-                class="text-left hover:underline"
-                onclick={copyCenter}
-                title="Copy to clipboard"
+            <button class="text-left hover:underline" onclick={copyCenter} title="Copy to clipboard"
                 >{center.lat.toFixed(5)}, {center.lng.toFixed(5)}</button
             >
             <span class="text-white/60">bearing</span><span>{bearing.toFixed(1)}&deg;</span>
@@ -146,6 +144,12 @@
             <span class="text-white/60">layers</span><span>{styleLayerCount}</span>
             <span class="text-white/60">sources</span><span>{sourceCount}</span>
             <span class="text-white/60">features</span><span>{renderedFeatureCount}</span>
+            <span class="text-white/60">map</span><span>{$basemapDebugInfo.selectedBasemap}</span>
+            <span class="text-white/60">active map</span><span
+                >{$basemapDebugInfo.activeBasemap}</span
+            >
+            <span class="text-white/60">country</span>
+            <span>{$basemapDebugInfo.resolvedCountryCode ?? '—'}</span>
             <span class="text-white/60">cursor</span>
             <span>
                 {#if cursor}
