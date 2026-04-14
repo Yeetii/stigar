@@ -1,6 +1,11 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import type { ExpressionSpecification, GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
+    import type {
+        ExpressionSpecification,
+        GeoJSONSource,
+        MapLayerMouseEvent,
+        PointLike,
+    } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
@@ -101,8 +106,30 @@
     }
 
     function handleAreaClick(event: MapLayerMouseEvent) {
+        if ((event.originalEvent as any).__mapLayerConsumed) return;
         const renderedFeature = event.features?.[0];
         if (!renderedFeature) return;
+
+        const mapForQuery = $map;
+        if (mapForQuery) {
+            const peakLayerIds = ['peaks', 'summited-peaks'].filter((id) =>
+                mapForQuery.getLayer(id)
+            );
+            if (peakLayerIds.length > 0) {
+                const delta = 8;
+                const bbox: [PointLike, PointLike] = [
+                    [event.point.x - delta, event.point.y - delta],
+                    [event.point.x + delta, event.point.y + delta],
+                ];
+                const peakFeatures = mapForQuery.queryRenderedFeatures(bbox, {
+                    layers: peakLayerIds,
+                });
+                if (peakFeatures.length > 0) {
+                    (event.originalEvent as any).__mapLayerConsumed = true;
+                    return;
+                }
+            }
+        }
 
         const lngLat = event.lngLat;
         const renderedProperties = (renderedFeature.properties ?? {}) as Record<string, unknown>;

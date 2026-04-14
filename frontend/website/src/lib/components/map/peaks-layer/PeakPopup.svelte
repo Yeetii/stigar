@@ -90,7 +90,7 @@
     }
 </script>
 
-<Card.Root class="border-none shadow-md text-base p-2 max-w-[50dvw] gap-0">
+<Card.Root class="border-none shadow-md text-base p-2 min-w-64 max-w-[50dvw] gap-0">
     <Card.Header class="p-0 gap-0">
         <Card.Title class="text-md flex flex-row gap-3">
             <div class="flex min-w-0 flex-col">

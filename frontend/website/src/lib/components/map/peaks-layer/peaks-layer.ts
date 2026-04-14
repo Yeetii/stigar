@@ -306,6 +306,7 @@ export class PeaksLayer {
     handlePeakClick(event: maplibregl.MapLayerMouseEvent) {
         const feature = event.features?.[0];
         if (!feature) return;
+        (event.originalEvent as any).__mapLayerConsumed = true;
 
         const geometry = feature.geometry;
         if (geometry.type !== 'Point') return;
