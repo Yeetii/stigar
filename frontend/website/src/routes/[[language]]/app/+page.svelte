@@ -17,6 +17,8 @@
     import ExploredTrailsLayer from '$lib/components/map/explored-trails/ExploredTrailsLayer.svelte';
     import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
     import ProtectedAreasLayer from '$lib/components/map/protected-areas/ProtectedAreasLayer.svelte';
+    import AdminBoundariesLayer from '$lib/components/map/admin-boundaries/AdminBoundariesLayer.svelte';
+    import CurrentAreaStats from '$lib/components/map/admin-boundaries/CurrentAreaStats.svelte';
     import StatsPanel from '$lib/components/map/StatsPanel.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
@@ -137,6 +139,8 @@
             <StatsHuntersLayer />
             <ExploredTrailsLayer />
             <ProtectedAreasLayer />
+            <AdminBoundariesLayer />
+            <CurrentAreaStats />
             <PeaksLayer />
             <PeaksAuth />
             <StatsPanel />
