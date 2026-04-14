@@ -5,6 +5,7 @@
     import { page } from '$app/state';
     import { map } from '$lib/components/map/map';
     import { PUBLIC_MAPTILER_KEY } from '$env/static/public';
+    import DebugOverlay from '$lib/components/map/DebugOverlay.svelte';
 
     let {
         maptilerKey = PUBLIC_MAPTILER_KEY,
@@ -53,6 +54,7 @@
 
 <div class={className}>
     <div id="map" class="h-full {webgl2Supported && !embeddedApp ? '' : 'hidden'}"></div>
+    <DebugOverlay />
     <div
         class="flex flex-col items-center justify-center gap-3 h-full {webgl2Supported &&
         !embeddedApp

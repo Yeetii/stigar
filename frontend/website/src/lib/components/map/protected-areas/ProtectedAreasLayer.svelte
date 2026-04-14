@@ -53,18 +53,32 @@
     const NON_VISITED_FILL_OPACITY = 0.08;
     const NON_VISITED_LINE_OPACITY = 0.45;
 
+    const UNVISITED_MIN_ZOOM = 7;
+
     const visitedFillOpacityExpression: ExpressionSpecification = [
-        'case',
-        ['boolean', ['get', 'visited'], false],
-        VISITED_FILL_OPACITY,
-        NON_VISITED_FILL_OPACITY,
+        'step',
+        ['zoom'],
+        ['case', ['boolean', ['get', 'visited'], false], VISITED_FILL_OPACITY, 0],
+        UNVISITED_MIN_ZOOM,
+        [
+            'case',
+            ['boolean', ['get', 'visited'], false],
+            VISITED_FILL_OPACITY,
+            NON_VISITED_FILL_OPACITY,
+        ],
     ];
 
     const visitedLineOpacityExpression: ExpressionSpecification = [
-        'case',
-        ['boolean', ['get', 'visited'], false],
-        VISITED_LINE_OPACITY,
-        NON_VISITED_LINE_OPACITY,
+        'step',
+        ['zoom'],
+        ['case', ['boolean', ['get', 'visited'], false], VISITED_LINE_OPACITY, 0],
+        UNVISITED_MIN_ZOOM,
+        [
+            'case',
+            ['boolean', ['get', 'visited'], false],
+            VISITED_LINE_OPACITY,
+            NON_VISITED_LINE_OPACITY,
+        ],
     ];
 
     const visitedLineWidthExpression: ExpressionSpecification = [

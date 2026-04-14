@@ -20,7 +20,7 @@ import { buildProtectedAreaLabelData } from './protected-area-labels';
  */
 
 const PROTECTED_AREAS_TILE_ZOOM = 8;
-const MIN_FETCH_ZOOM = 5;
+const MIN_FETCH_ZOOM = 7;
 const MAX_CONCURRENT_TILE_REQUESTS = 3;
 
 const loadedTiles = new Set<string>();
