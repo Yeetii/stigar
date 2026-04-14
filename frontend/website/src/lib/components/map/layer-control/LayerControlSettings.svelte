@@ -22,6 +22,7 @@
     import { map } from '$lib/components/map/map';
     import CustomLayers from './CustomLayers.svelte';
     import { settings } from '$lib/logic/settings';
+    import type { BasemapQuickSwitchKey } from '$lib/logic/settings';
     import { untrack } from 'svelte';
     import { extensionAPI } from '$lib/components/map/layer-control/extension-api';
     import {
@@ -39,6 +40,7 @@
         selectedOverlayTree,
         selectedOverpassTree,
         currentBasemap,
+        basemapQuickSwitches,
         currentOverlays,
         currentOverpassQueries,
         customLayers,
@@ -58,6 +60,7 @@
     let accordionValue: string | undefined = $state(undefined);
     let selectedOverlay = $state(undefined);
     let overlayOpacity = $state(1);
+    let listeningBasemapKeybindId = $state<string | null>(null);
 
     function setOpacityFromSelection() {
         if (selectedOverlay) {
@@ -69,6 +72,79 @@
         } else {
             overlayOpacity = 1;
         }
+    }
+
+    function getBoundQuickSwitch(id: string): BasemapQuickSwitchKey | 'none' {
+        for (const key of [
+            '1',
+            '2',
+            '3',
+            '4',
+            '5',
+            '6',
+            '7',
+            '8',
+            '9',
+        ] as BasemapQuickSwitchKey[]) {
+            if ($basemapQuickSwitches[key] === id) {
+                return key;
+            }
+        }
+
+        return 'none';
+    }
+
+    function setBoundQuickSwitch(id: string, value: BasemapQuickSwitchKey | 'none') {
+        basemapQuickSwitches.update((bindings) => {
+            const next = { ...bindings };
+
+            for (const [key, boundId] of Object.entries(next)) {
+                if (boundId === id || key === value) {
+                    delete next[key as BasemapQuickSwitchKey];
+                }
+            }
+
+            if (value !== 'none') {
+                next[value] = id;
+            }
+
+            return next;
+        });
+    }
+
+    function startListeningForQuickSwitch(id: string) {
+        listeningBasemapKeybindId = id;
+    }
+
+    function cancelListeningForQuickSwitch() {
+        listeningBasemapKeybindId = null;
+    }
+
+    function clearQuickSwitch(id: string) {
+        setBoundQuickSwitch(id, 'none');
+        listeningBasemapKeybindId = null;
+    }
+
+    function handleQuickSwitchKeydown(event: KeyboardEvent) {
+        if (!open || !listeningBasemapKeybindId) return;
+
+        if (event.key === 'Escape') {
+            cancelListeningForQuickSwitch();
+            event.preventDefault();
+            return;
+        }
+
+        if (event.key === 'Backspace' || event.key === 'Delete') {
+            clearQuickSwitch(listeningBasemapKeybindId);
+            event.preventDefault();
+            return;
+        }
+
+        if (!/^[1-9]$/.test(event.key)) return;
+
+        setBoundQuickSwitch(listeningBasemapKeybindId, event.key as BasemapQuickSwitchKey);
+        listeningBasemapKeybindId = null;
+        event.preventDefault();
     }
 
     $effect(() => {
@@ -143,6 +219,7 @@
                                     layerTree={basemapTree}
                                     name="basemapSettings"
                                     multiple={true}
+                                    rowAction={basemapQuickSwitchAction}
                                     bind:checked={$selectedBasemapTree}
                                 />
                             </div>
@@ -409,3 +486,31 @@
         </Sheet.Header>
     </Sheet.Content>
 </Sheet.Root>
+
+{#snippet basemapQuickSwitchAction(id: string)}
+    <button
+        type="button"
+        class="inline-flex h-6 min-w-10 items-center justify-center rounded border border-border/80 bg-background px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
+        aria-label={i18n._('layers.quick_switch.button_aria', 'Bind quick-switch key')}
+        title={listeningBasemapKeybindId === id
+            ? i18n._('layers.quick_switch.listening', 'Press a number key')
+            : getBoundQuickSwitch(id) === 'none'
+              ? i18n._('layers.quick_switch.unbound', 'Set keybind')
+              : i18n._('layers.quick_switch.bound', 'Change keybind')}
+        onclick={(event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            startListeningForQuickSwitch(id);
+        }}
+    >
+        {#if listeningBasemapKeybindId === id}
+            ...
+        {:else if getBoundQuickSwitch(id) !== 'none'}
+            {getBoundQuickSwitch(id)}
+        {:else}
+            key
+        {/if}
+    </button>
+{/snippet}
+
+<svelte:window on:keydown={handleQuickSwitchKeydown} />

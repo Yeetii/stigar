@@ -177,6 +177,26 @@ function getLayerValidator(allowed: Record<string, any>, fallback: string) {
             : fallback;
 }
 
+function getBasemapQuickSwitchValidator(allowed: Record<string, any>) {
+    const allowedDigits = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    return (value: Record<string, string>) => {
+        const filtered: Record<string, string> = {};
+
+        for (const [key, layer] of Object.entries(value ?? {})) {
+            if (!allowedDigits.has(key)) continue;
+            if (
+                allowed.hasOwnProperty(layer) ||
+                layer.startsWith('custom-') ||
+                layer.startsWith('extension-')
+            ) {
+                filtered[key] = layer;
+            }
+        }
+
+        return filtered;
+    };
+}
+
 function filterLayerTree(t: LayerTreeType, allowed: LayerTreeType | undefined): LayerTreeType {
     const filtered: LayerTreeType = {};
     const values = Object.values(t);
@@ -255,6 +275,8 @@ type RoutingProfile =
     | 'railway';
 type TerrainSource = 'maptiler-dem' | 'mapterhorn';
 type StreetViewSource = 'mapillary' | 'google';
+export type BasemapQuickSwitchKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
+export type BasemapQuickSwitchBindings = Partial<Record<BasemapQuickSwitchKey, string>>;
 
 export const settings = {
     distanceUnits: new Setting<DistanceUnits>(
@@ -319,6 +341,11 @@ export const settings = {
         'selectedBasemapTree',
         defaultBasemapTree,
         getLayerTreeValidator(defaultBasemapTree)
+    ),
+    basemapQuickSwitches: new Setting<BasemapQuickSwitchBindings>(
+        'basemapQuickSwitches',
+        {},
+        getBasemapQuickSwitchValidator(basemaps)
     ),
     currentOverlays: new SettingInitOnFirstRead(
         'currentOverlays',

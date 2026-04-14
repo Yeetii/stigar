@@ -2,6 +2,7 @@
     import LayerTreeNode from './LayerTreeNode.svelte';
     import { type LayerTreeType } from '$lib/assets/layers';
     import CollapsibleTree from '$lib/components/collapsible-tree/CollapsibleTree.svelte';
+    import type { Snippet } from 'svelte';
 
     let {
         layerTree,
@@ -10,6 +11,7 @@
         onselect = () => {},
         multiple = false,
         checked = $bindable({}),
+        rowAction,
     }: {
         layerTree: LayerTreeType;
         name: string;
@@ -17,13 +19,22 @@
         onselect?: (value: string) => void;
         multiple?: boolean;
         checked?: LayerTreeType;
+        rowAction?: Snippet<[string]>;
     } = $props();
 </script>
 
 <form>
     <fieldset class="min-w-64 mb-1">
         <CollapsibleTree nohover={true}>
-            <LayerTreeNode {name} node={layerTree} {selected} {onselect} {multiple} bind:checked />
+            <LayerTreeNode
+                {name}
+                node={layerTree}
+                {selected}
+                {onselect}
+                {multiple}
+                {rowAction}
+                bind:checked
+            />
         </CollapsibleTree>
     </fieldset>
 </form>

@@ -8,6 +8,7 @@
     import { i18n } from '$lib/i18n.svelte';
     import { settings } from '$lib/logic/settings';
     import { extensionAPI } from '$lib/components/map/layer-control/extension-api';
+    import type { Snippet } from 'svelte';
 
     let {
         name,
@@ -16,13 +17,15 @@
         onselect = () => {},
         multiple = false,
         checked = $bindable({}),
+        rowAction,
     }: {
         name: string;
         node: LayerTreeType;
         selected?: string;
         onselect?: (value: string) => void;
         multiple: boolean;
-        checked: LayerTreeType;
+        checked: Record<string, any>;
+        rowAction?: Snippet<[string]>;
     } = $props();
 
     const { customLayers } = settings;
@@ -41,13 +44,17 @@
             });
         }
     });
+
+    function getChildNode(id: string) {
+        return node[id] as LayerTreeType;
+    }
 </script>
 
 <div class="flex flex-col gap-[3px]">
     {#each Object.keys(node) as id}
         {#if typeof node[id] == 'boolean'}
             {#if node[id]}
-                <div class="flex flex-row items-center gap-2 first:mt-0.5 h-4">
+                <div class="flex flex-row items-center gap-2 first:mt-0.5 min-h-6">
                     {#if multiple}
                         <Checkbox
                             id="{name}-{id}"
@@ -80,9 +87,14 @@
                             {i18n._(`layers.label.${id}`)}
                         {/if}
                     </Label>
+                    {#if rowAction}
+                        <div class="ml-auto shrink-0">
+                            {@render rowAction(id)}
+                        </div>
+                    {/if}
                 </div>
             {/if}
-        {:else if anySelectedLayer(node[id])}
+        {:else if anySelectedLayer(getChildNode(id))}
             <CollapsibleTreeNode {id}>
                 {#snippet trigger()}
                     <span>{i18n._(`layers.label.${id}`, id)}</span>
@@ -90,11 +102,12 @@
                 {#snippet content()}
                     <div class="ml-2">
                         <Self
-                            node={node[id]}
+                            node={getChildNode(id)}
                             {name}
                             {selected}
                             {onselect}
                             {multiple}
+                            {rowAction}
                             bind:checked={checked[id]}
                         />
                     </div>

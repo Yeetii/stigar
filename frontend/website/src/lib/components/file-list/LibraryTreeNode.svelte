@@ -57,6 +57,10 @@
         getVisibleLibraryRefs,
         librarySelection,
     } from '$lib/components/file-list/library-selection';
+    import {
+        routeTypeFilter,
+        shouldShowLibraryRefForRouteTypeFilter,
+    } from '$lib/logic/route-type-filter';
 
     let { refId }: { refId: string } = $props();
 
@@ -89,6 +93,18 @@
         $libraryDropTarget?.refId === currentRef ? $libraryDropTarget.position : null
     );
     let isSelected = $derived($librarySelection.selectedRefs.includes(currentRef));
+    let visibleChildren = $derived.by(() =>
+        folder
+            ? getChildren($library, folder.id).filter((childRef) =>
+                  shouldShowLibraryRefForRouteTypeFilter(
+                      childRef,
+                      $library,
+                      $fileStateCollection,
+                      $routeTypeFilter
+                  )
+              )
+            : []
+    );
 
     // Reactively subscribe to the inner GPXFileState store so hidden-status updates are reflected
     let reactiveFile: GPXFile | undefined = $state();
@@ -342,7 +358,7 @@
 </script>
 
 {#if fileId}
-    {#if reactiveFile}
+    {#if reactiveFile && shouldShowLibraryRefForRouteTypeFilter(currentRef, $library, $fileStateCollection, $routeTypeFilter)}
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <div
             data-library-ref={currentRef}
@@ -514,7 +530,7 @@
         {/snippet}
         {#snippet content()}
             <div class="ml-4">
-                {#each getChildren($library, folder.id) as childRef (childRef)}
+                {#each visibleChildren as childRef (childRef)}
                     <LibraryTreeNode refId={childRef} />
                 {/each}
             </div>

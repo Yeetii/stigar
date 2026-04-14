@@ -12,10 +12,13 @@ import { getLayers } from '$lib/components/map/layer-control/utils';
 import { i18n } from '$lib/i18n.svelte';
 import {
     countryBoundariesData,
-    findContainingFeature,
     loadAdminBoundariesForPoint,
     loadAdminBoundariesForBounds,
 } from '$lib/components/map/admin-boundaries/admin-boundaries';
+import {
+    getCountryCodeAtLocation,
+    resolveBasemapKeyForView,
+} from '$lib/components/map/basemap-quick-switch';
 
 const { currentBasemap, currentOverlays, customLayers, opacities, terrainSource } = settings;
 
@@ -45,7 +48,6 @@ const anchorLayers: maplibregl.LayerSpecification[] = Object.values(ANCHOR_LAYER
     source: 'empty-source',
 }));
 
-const COMPOSITE_BASEMAP_MIN_ZOOM = 4;
 type ResolvedBasemapStyleInfo = string | maplibregl.StyleSpecification;
 
 export const basemapDebugInfo = writable<{
@@ -351,23 +353,16 @@ export class StyleManager {
     ) {
         const map_ = get(this._map);
         const zoom = map_?.getZoom() ?? 0;
-        const countryCode = this.getCountryCodeAtCenter();
-        if (zoom < COMPOSITE_BASEMAP_MIN_ZOOM) {
-            return basemapInfo.defaultBasemap;
-        }
+        const center = map_?.getCenter();
+        if (!center) return basemapInfo.defaultBasemap;
 
-        if (countryCode) {
-            return basemapInfo.countryBasemaps[countryCode] ?? basemapInfo.defaultBasemap;
-        }
-
-        if (
-            this._resolvedCompositeBasemap &&
-            Object.values(basemapInfo.countryBasemaps).includes(this._resolvedCompositeBasemap)
-        ) {
-            return this._resolvedCompositeBasemap;
-        }
-
-        return basemapInfo.defaultBasemap;
+        return resolveBasemapKeyForView(
+            get(currentBasemap),
+            zoom,
+            center.lng,
+            center.lat,
+            this._resolvedCompositeBasemap
+        );
     }
 
     private getCountryCodeAtCenter() {
@@ -375,11 +370,7 @@ export class StyleManager {
         if (!map_) return null;
 
         const center = map_.getCenter();
-        const feature = findContainingFeature(get(countryBoundariesData), center.lng, center.lat);
-
-        const properties = feature?.properties as Record<string, unknown> | undefined;
-        const alpha2 = properties?.['isO3166-1:alpha2'];
-        return typeof alpha2 === 'string' && alpha2.length > 0 ? alpha2 : null;
+        return getCountryCodeAtLocation(center.lng, center.lat);
     }
 
     private updateBasemapDebugInfo() {

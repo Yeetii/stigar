@@ -4,6 +4,7 @@
     import Shortcut from '$lib/components/Shortcut.svelte';
     import LibraryTreeNode from '$lib/components/file-list/LibraryTreeNode.svelte';
     import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
+    import RouteTypeFilterButton from '$lib/components/file-list/RouteTypeFilterButton.svelte';
     import { CollapsibleTree } from '$lib/components/collapsible-tree';
     import { createFile } from '$lib/logic/file-actions';
     import { library, getChildren } from '$lib/logic/library';
@@ -15,6 +16,14 @@
         libraryDragRefs,
         libraryDropTarget,
     } from '$lib/components/file-list/library-dnd';
+    import { i18n } from '$lib/i18n.svelte';
+    import { fileStateCollection } from '$lib/logic/file-state';
+    import { selection } from '$lib/logic/selection';
+    import {
+        routeTypeFilter,
+        shouldShowFileForRouteTypeFilter,
+        shouldShowLibraryRefForRouteTypeFilter,
+    } from '$lib/logic/route-type-filter';
 
     let {
         class: className = '',
@@ -28,6 +37,16 @@
     setContext('recursive', true);
 
     let createFolderOpen = $state(false);
+    const rootChildren = $derived.by(() =>
+        getChildren($library, null).filter((refId) =>
+            shouldShowLibraryRefForRouteTypeFilter(
+                refId,
+                $library,
+                $fileStateCollection,
+                $routeTypeFilter
+            )
+        )
+    );
 
     function createLocationAtMapCenter(parentFolderId: string | null = null) {
         const center = $map?.getCenter();
@@ -60,10 +79,41 @@
         if ($libraryDragRefs.length === 0) {
             return;
         }
-        const rootChildren = getChildren($library, null);
-        library.moveRefsToPosition($libraryDragRefs, null, rootChildren.length);
+        const allRootChildren = getChildren($library, null);
+        library.moveRefsToPosition($libraryDragRefs, null, allRootChildren.length);
         clearLibraryDndState();
     }
+
+    $effect(() => {
+        if ($routeTypeFilter.length === 0) {
+            return;
+        }
+
+        const filteredFileIds = new Set<string>();
+
+        $selection.forEach((item) => {
+            const fileId = item.getFileId();
+            if (!fileId || filteredFileIds.has(fileId)) {
+                return;
+            }
+
+            const file = $fileStateCollection.get(fileId)?.file;
+            if (file && !shouldShowFileForRouteTypeFilter(file, $routeTypeFilter)) {
+                filteredFileIds.add(fileId);
+            }
+        });
+
+        if (filteredFileIds.size === 0) {
+            return;
+        }
+
+        selection.update(($selection) => {
+            filteredFileIds.forEach((fileId) => {
+                $selection.deleteChild(fileId);
+            });
+            return $selection;
+        });
+    });
 </script>
 
 <ScrollArea class="shrink-0 p-0 pr-3 {className}" orientation="vertical" {style}>
@@ -73,11 +123,14 @@
         saveLabel="Create"
         onSave={(name) => library.createFolder(null, name)}
     />
+    <div class="px-1 pt-1">
+        <RouteTypeFilterButton />
+    </div>
     <CollapsibleTree side="left" defaultState="closed" slotInsideTrigger={false}>
         <ContextMenu.Root>
             <ContextMenu.Trigger class="block">
                 <div class="flex flex-col py-1 pl-1">
-                    {#each getChildren($library, null) as refId (refId)}
+                    {#each rootChildren as refId (refId)}
                         <LibraryTreeNode {refId} />
                     {/each}
                     <button

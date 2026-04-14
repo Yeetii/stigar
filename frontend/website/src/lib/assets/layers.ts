@@ -310,6 +310,7 @@ export const basemaps: { [key: string]: string | StyleSpecification | CompositeB
                 ES: 'ignEs',
                 SE: 'lantmaterietTopografisk',
                 CH: 'swisstopoVector',
+                US: 'usgs',
             },
         },
         nationalAerial: {
@@ -989,49 +990,31 @@ export const basemapTree: LayerTreeType = {
             nationalTopo: true,
         },
         countries: {
-            belgium: {
-                ignBe: true,
-            },
+            belgium: {},
             bulgaria: {
                 bgMountains: true,
             },
-            finland: {
-                finlandTopo: true,
-            },
+            finland: {},
             france: {
                 ignFrPlan: true,
-                ignFrTopo: true,
                 ignFrScan25: true,
-                ignFrSatellite: true,
             },
             new_zealand: {
                 linz: true,
-                linzTopo: true,
             },
             nordic: {
                 skridskoNetNorden: true,
             },
-            norway: {
-                norwayTopo: true,
-            },
-            spain: {
-                ignEs: true,
-                ignEsSatellite: true,
-            },
+            norway: {},
+            spain: {},
             sweden: {
                 lantmaterietFjallkarta: true,
-                lantmaterietFlygbild: true,
-                lantmaterietTopografisk: true,
                 hittaFrilufts: true,
             },
             switzerland: {
                 swisstopoRaster: true,
-                swisstopoVector: true,
-                swisstopoSatellite: true,
             },
-            united_kingdom: {
-                ordnanceSurvey: true,
-            },
+            united_kingdom: {},
             united_states: {
                 usgs: true,
             },
@@ -1230,49 +1213,31 @@ export const defaultBasemapTree: LayerTreeType = {
             nationalTopo: true,
         },
         countries: {
-            belgium: {
-                ignBe: false,
-            },
+            belgium: {},
             bulgaria: {
                 bgMountains: false,
             },
-            finland: {
-                finlandTopo: false,
-            },
+            finland: {},
             france: {
                 ignFrPlan: false,
-                ignFrTopo: false,
                 ignFrScan25: false,
-                ignFrSatellite: false,
             },
             new_zealand: {
                 linz: false,
-                linzTopo: false,
             },
             nordic: {
                 skridskoNetNorden: false,
             },
-            norway: {
-                norwayTopo: false,
-            },
-            spain: {
-                ignEs: false,
-                ignEsSatellite: false,
-            },
+            norway: {},
+            spain: {},
             sweden: {
                 lantmaterietFjallkarta: false,
-                lantmaterietFlygbild: false,
-                lantmaterietTopografisk: false,
                 hittaFrilufts: false,
             },
             switzerland: {
                 swisstopoRaster: false,
-                swisstopoVector: false,
-                swisstopoSatellite: false,
             },
-            united_kingdom: {
-                ordnanceSurvey: false,
-            },
+            united_kingdom: {},
             united_states: {
                 usgs: false,
             },
