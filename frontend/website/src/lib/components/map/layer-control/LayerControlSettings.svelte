@@ -48,6 +48,7 @@
         showStatshuntersTiles,
         statshuntersApiKey,
         showExploredTrails,
+        showPathsOverlay,
     } = settings;
 
     const { isLayerFromExtension, getLayerName } = extensionAPI;
@@ -354,9 +355,26 @@
                     </Accordion.Item>
                     <Accordion.Item value="explored-trails">
                         <Accordion.Trigger>
-                            {i18n._('layers.explored_trails.title', 'Explored Trails')}
+                            {i18n._('layers.explored_trails.title', 'Trails')}
                         </Accordion.Trigger>
                         <Accordion.Content class="flex flex-col gap-4 overflow-visible">
+                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
+                                <Checkbox bind:checked={$showPathsOverlay} />
+                                <span class="flex min-w-0 flex-1 flex-col">
+                                    <span class="font-medium">
+                                        {i18n._(
+                                            'layers.paths_overlay.show',
+                                            'Show trail network on the map'
+                                        )}
+                                    </span>
+                                    <span class="text-sm text-muted-foreground">
+                                        {i18n._(
+                                            'layers.paths_overlay.help',
+                                            'Displays OSM hiking and cycling paths. Only visible when zoomed in (zoom ≥ 9).'
+                                        )}
+                                    </span>
+                                </span>
+                            </label>
                             <label class="flex items-start gap-3 rounded-md border px-3 py-2">
                                 <Checkbox bind:checked={$showExploredTrails} />
                                 <span class="flex min-w-0 flex-1 flex-col">

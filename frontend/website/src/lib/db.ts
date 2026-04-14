@@ -24,6 +24,10 @@ export class Database extends Dexie {
         { level: number; x: number; y: number; time: number; data: GeoJSON.FeatureCollection },
         [number, number, number]
     >;
+    pathstiles!: Dexie.Table<
+        { x: number; y: number; time: number; data: GeoJSON.FeatureCollection },
+        [number, number]
+    >;
 
     constructor() {
         super('Database', {
@@ -51,6 +55,9 @@ export class Database extends Dexie {
             peakstiles: '[x+y]',
             peaksdata: 'id,[x+y]',
             adminboundariestiles: '[level+x+y]',
+        });
+        this.version(4).stores({
+            pathstiles: '[x+y]',
         });
     }
 }

@@ -363,6 +363,7 @@ export const settings = {
     ),
     showPeaks: new Setting('showPeaks', true),
     showExploredTrails: new Setting('showExploredTrails', false),
+    showPathsOverlay: new Setting('showPathsOverlay', false),
     showProtectedAreas: new Setting('showProtectedAreas', false),
     showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
     statshuntersApiKey: new Setting('statshuntersApiKey', ''),
