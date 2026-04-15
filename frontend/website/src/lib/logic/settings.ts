@@ -392,6 +392,7 @@ export const settings = {
     showExploredTrails: new Setting('showExploredTrails', false),
     showPathsOverlay: new Setting('showPathsOverlay', false),
     showProtectedAreas: new Setting('showProtectedAreas', false),
+    showRaces: new Setting('showRaces', false),
     showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
     statshuntersApiKey: new Setting('statshuntersApiKey', ''),
     libraryData: new Setting<any>('libraryData', {

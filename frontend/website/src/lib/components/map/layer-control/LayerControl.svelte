@@ -20,6 +20,7 @@
         currentOverpassQueries,
         showPeaks,
         showProtectedAreas,
+        showRaces,
         showStatshuntersTiles,
         showExploredTrails,
         selectedBasemapTree,
@@ -119,6 +120,10 @@
                                             <SlidersHorizontal size="14" />
                                         </button>
                                     {/if}
+                                </label>
+                                <label class="flex items-center gap-2 text-sm">
+                                    <Checkbox bind:checked={$showRaces} />
+                                    <span>Races</span>
                                 </label>
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showExploredTrails} />
