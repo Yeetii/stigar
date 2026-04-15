@@ -66,6 +66,8 @@ export class StyleManager {
     private _pastOverlays: Set<string> = new Set();
     private _basemapRequestId = 0;
     private _resolvedCompositeBasemap: string | null = null;
+    private _styleCache = new Map<string, maplibregl.StyleSpecification>();
+    private _appliedStyleKey: string | null = null;
 
     constructor(map: Writable<maplibregl.Map | null>, maptilerKey: string) {
         this._map = map;
@@ -81,6 +83,7 @@ export class StyleManager {
         });
         currentBasemap.subscribe(() => {
             this._resolvedCompositeBasemap = null;
+            this._appliedStyleKey = null;
             this.updateBasemapDebugInfo();
             void this.updateBasemap();
             this.loadCompositeBasemapBoundaries();
@@ -88,7 +91,10 @@ export class StyleManager {
         currentOverlays.subscribe(() => this.updateOverlays());
         opacities.subscribe(() => this.updateOverlays());
         terrainSource.subscribe(() => this.updateTerrain());
-        customLayers.subscribe(() => void this.updateBasemap());
+        customLayers.subscribe(() => {
+            this._appliedStyleKey = null;
+            void this.updateBasemap();
+        });
         countryBoundariesData.subscribe(() => {
             void this.refreshCompositeBasemapIfNeeded();
         });
@@ -96,15 +102,18 @@ export class StyleManager {
 
     async updateBasemap() {
         const requestId = ++this._basemapRequestId;
-        const style = await this.buildStyle();
+        const { style, styleKey } = await this.buildStyle();
         if (requestId !== this._basemapRequestId) return;
+
+        if (styleKey === this._appliedStyleKey) return;
+        this._appliedStyleKey = styleKey;
 
         const map_ = get(this._map);
         if (!map_) return;
         map_.setStyle(style);
     }
 
-    async buildStyle(): Promise<maplibregl.StyleSpecification> {
+    async buildStyle(): Promise<{ style: maplibregl.StyleSpecification; styleKey: string }> {
         const custom = get(customLayers);
 
         const style: maplibregl.StyleSpecification = {
@@ -119,12 +128,16 @@ export class StyleManager {
         };
 
         const basemapInfo = this.getCurrentBasemapInfo(custom);
-        const basemapStyle = await this.get(this.resolveBasemapStyleInfo(basemapInfo, custom));
+        const resolvedStyleInfo = this.resolveBasemapStyleInfo(basemapInfo, custom);
+        const basemapStyle = await this.get(resolvedStyleInfo);
+
+        const basemapKey = typeof resolvedStyleInfo === 'string' ? resolvedStyleInfo : 'inline';
+        const terrain = this._maptilerKey !== '' ? this.getCurrentTerrain() : null;
+        const styleKey = `${basemapKey}|terrain:${terrain?.source ?? 'none'},${terrain?.exaggeration ?? 0}`;
 
         this.merge(style, basemapStyle);
 
-        if (this._maptilerKey !== '') {
-            const terrain = this.getCurrentTerrain();
+        if (terrain) {
             style.sources[terrain.source] = terrainSources[terrain.source];
             style.terrain = terrain.exaggeration > 0 ? terrain : undefined;
         }
@@ -140,7 +153,7 @@ export class StyleManager {
 
         style.layers.push(...anchorLayers);
 
-        return style;
+        return { style, styleKey };
     }
 
     async updateOverlays() {
@@ -227,9 +240,15 @@ export class StyleManager {
             if (styleUrl.includes(maptilerKeyPlaceHolder)) {
                 styleUrl = styleUrl.replace(maptilerKeyPlaceHolder, this._maptilerKey);
             }
+            const cached = this._styleCache.get(styleUrl);
+            if (cached) return structuredClone(cached);
             const response = await fetch(styleUrl);
+            if (!response.ok) {
+                throw new Error(`Style fetch failed: ${response.status} ${styleUrl}`);
+            }
             const style = await response.json();
-            return style;
+            this._styleCache.set(styleUrl, style);
+            return structuredClone(style);
         } else {
             return styleInfo;
         }
