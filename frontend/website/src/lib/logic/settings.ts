@@ -263,7 +263,7 @@ type DistanceUnits = 'metric' | 'imperial' | 'nautical';
 type VelocityUnits = 'speed' | 'pace';
 type TemperatureUnits = 'celsius' | 'fahrenheit';
 type AdditionalDataset = 'speed' | 'hr' | 'cad' | 'atemp' | 'power';
-type ElevationFill = 'slope' | 'surface' | 'highway' | undefined;
+type ElevationFill = 'slope' | 'surface' | 'highway' | 'unexplored' | undefined;
 type RoutingProfile =
     | 'bike'
     | 'racing_bike'
@@ -303,7 +303,7 @@ export const settings = {
     elevationFill: new Setting<ElevationFill>(
         'elevationFill',
         undefined,
-        getValueValidator(['slope', 'surface', 'highway', undefined], undefined)
+        getValueValidator(['slope', 'surface', 'highway', 'unexplored', undefined], undefined)
     ),
     treeFileView: new Setting<boolean>('fileView', true),
     minimizeRoutingMenu: new Setting('minimizeRoutingMenu', false),

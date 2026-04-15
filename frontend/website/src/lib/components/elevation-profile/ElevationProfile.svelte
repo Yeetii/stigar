@@ -16,6 +16,7 @@
         Check,
         ChartNoAxesColumn,
         Construction,
+        Compass,
     } from '@lucide/svelte';
     import type { Readable, Writable } from 'svelte/store';
     import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
@@ -37,7 +38,7 @@
         slicedGPXStatistics: Writable<[GPXGlobalStatistics, number, number] | undefined>;
         hoveredPoint: Writable<Coordinates | null>;
         additionalDatasets: Writable<string[]>;
-        elevationFill: Writable<'slope' | 'surface' | 'highway' | undefined>;
+        elevationFill: Writable<'slope' | 'surface' | 'highway' | 'unexplored' | undefined>;
         showControls?: boolean;
     } = $props();
 
@@ -128,6 +129,19 @@
                             </div>
                             <Construction size="15" />
                             {i18n._('quantities.highway')}
+                        </ToggleGroup.Item>
+                        <ToggleGroup.Item
+                            class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                            value="unexplored"
+                            variant="outline"
+                        >
+                            <div class="w-6 flex justify-center items-center">
+                                {#if $elevationFill === 'unexplored'}
+                                    <Circle class="size-1.5 fill-current text-current" />
+                                {/if}
+                            </div>
+                            <Compass size="15" />
+                            Unexplored
                         </ToggleGroup.Item>
                     </ToggleGroup.Root>
                     <Separator />

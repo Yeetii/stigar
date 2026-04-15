@@ -3,12 +3,13 @@
     import Tooltip from '$lib/components/Tooltip.svelte';
     import WithUnits from '$lib/components/WithUnits.svelte';
 
-    import { MoveDownRight, MoveUpRight, Ruler, Timer, Zap } from '@lucide/svelte';
+    import { MoveDownRight, MoveUpRight, Ruler, Timer, Zap, Compass } from '@lucide/svelte';
 
     import { i18n } from '$lib/i18n.svelte';
     import type { GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
     import type { Readable } from 'svelte/store';
     import { settings } from '$lib/logic/settings';
+    import { unexploredPercent } from '$lib/logic/unexplored';
 
     const { velocityUnits } = settings;
 
@@ -84,6 +85,14 @@
                         <WithUnits value={statistics.time.moving} type="time" />
                         <span class="mx-1">/</span>
                         <WithUnits value={statistics.time.total} type="time" />
+                    </span>
+                </Tooltip>
+            {/if}
+            {#if $unexploredPercent !== null}
+                <Tooltip label="Unexplored">
+                    <span class="flex flex-row items-center">
+                        <Compass size="16" class="mr-1" />
+                        {$unexploredPercent} %
                     </span>
                 </Tooltip>
             {/if}

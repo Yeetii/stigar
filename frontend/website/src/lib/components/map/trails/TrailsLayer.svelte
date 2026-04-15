@@ -4,13 +4,8 @@
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
-    import { config } from '$lib/config';
-    import { activeSession } from '$lib/stores/session-store';
-    import {
-        pathsData,
-        loadPathsForBounds,
-        resetPaths,
-    } from '$lib/components/map/paths-overlay/paths-overlay';
+    import { visitedPathIds } from '$lib/stores/visited-paths';
+    import { pathsData, loadPathsForBounds } from '$lib/components/map/paths-overlay/paths-overlay';
 
     const sourceId = 'trails';
     const lineLayerId = 'trails-line';
@@ -20,53 +15,6 @@
 
     const { showPathsOverlay, showExploredTrails } = settings;
 
-    // Visited path IDs fetched from /visitedPaths
-    let visitedIds = new Set<string>();
-    let visitedLoaded = false;
-    let visitedLoading = false;
-
-    async function loadVisitedIds() {
-        if (visitedLoaded || visitedLoading || !$activeSession) return;
-        visitedLoading = true;
-        try {
-            const response = await fetch(`${config.apiUrl}visitedPaths`, {
-                credentials: 'include',
-            });
-            if (response.status === 401) {
-                activeSession.set(false);
-                visitedIds = new Set();
-                return;
-            }
-            if (!response.ok) return;
-            const data: Array<{ pathId: string }> = await response.json();
-            visitedIds = new Set(data.map((d) => d.pathId));
-            visitedLoaded = true;
-            updateSource();
-        } catch {
-            // ignore — trails still render as unvisited
-        } finally {
-            visitedLoading = false;
-        }
-    }
-
-    function resetVisited() {
-        visitedIds = new Set();
-        visitedLoaded = false;
-        visitedLoading = false;
-    }
-
-    /** Stamp the `visited` property in-place on all features and push to the map source. */
-    function updateSource() {
-        const mapInstance = $map;
-        if (!mapInstance) return;
-
-        const source = mapInstance.getSource(sourceId) as GeoJSONSource | undefined;
-        if (!source) return;
-
-        const fc = getVisibleData();
-        source.setData(fc);
-    }
-
     function getVisibleData(): GeoJSON.FeatureCollection {
         const mapInstance = $map;
         if (!$showPathsOverlay || !mapInstance || mapInstance.getZoom() < MIN_FETCH_ZOOM) {
@@ -74,13 +22,14 @@
         }
 
         const fc = $pathsData;
-        const showVisited = $showExploredTrails && visitedIds.size > 0;
+        const visited = $visitedPathIds;
+        const showVisited = $showExploredTrails && visited.size > 0;
 
         for (const feature of fc.features) {
             if (!feature.properties) continue;
             if (showVisited) {
                 const id = String(feature.id ?? feature.properties.osmId ?? '');
-                feature.properties.visited = id !== '' && visitedIds.has(id);
+                feature.properties.visited = id !== '' && visited.has(id);
             } else {
                 feature.properties.visited = false;
             }
@@ -178,7 +127,7 @@
 
     function loadForCurrentViewport() {
         const mapInstance = $map;
-        if (!mapInstance || !$showPathsOverlay) return;
+        if (!mapInstance) return;
 
         const zoom = mapInstance.getZoom();
         if (zoom < MIN_FETCH_ZOOM) {
@@ -201,28 +150,10 @@
     });
 
     $effect(() => {
-        const enabled = $showPathsOverlay;
-        if (!enabled) {
-            resetPaths();
-            ensureLayers();
-            return;
-        }
-
-        loadForCurrentViewport();
-    });
-
-    $effect(() => {
-        if ($showExploredTrails) {
-            void loadVisitedIds();
-        } else {
-            resetVisited();
-            updateSource();
-        }
-    });
-
-    $effect(() => {
         $showPathsOverlay;
+        $showExploredTrails;
         $pathsData;
+        $visitedPathIds;
         ensureLayers();
     });
 

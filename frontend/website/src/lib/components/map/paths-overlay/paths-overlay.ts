@@ -46,17 +46,6 @@ let nextRequestId = 1;
 
 export const pathsData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 
-export function resetPaths() {
-    for (const [, request] of state.activeTileRequests) request.controller.abort();
-    state.activeTileRequests.clear();
-    state.pendingTiles.length = 0;
-    state.activeRequestCount = 0;
-    state.loadedTiles.clear();
-    state.scheduledTiles.clear();
-    state.desiredTiles.clear();
-    pathsData.set(emptyFeatureCollection());
-}
-
 export function loadPathsForBounds(bounds: [[number, number], [number, number]]) {
     const [[west, south], [east, north]] = bounds;
     const minimum = lngLatToTileIndices(west, south, PATHS_TILE_ZOOM);

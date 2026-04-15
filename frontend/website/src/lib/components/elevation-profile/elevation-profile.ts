@@ -24,6 +24,9 @@ import { get, type Readable, type Writable } from 'svelte/store';
 import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
 import { mode } from 'mode-watcher';
 import { getHighwayColor, getSlopeColor, getSurfaceColor } from '$lib/assets/colors';
+import { pathsData } from '$lib/components/map/paths-overlay/paths-overlay';
+import { visitedPathIds } from '$lib/stores/visited-paths';
+import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
 
 const { distanceUnits, velocityUnits, temperatureUnits } = settings;
 
@@ -55,14 +58,14 @@ export class ElevationProfile {
     private _slicedGPXStatistics: Writable<[GPXGlobalStatistics, number, number] | undefined>;
     private _hoveredPoint: Writable<Coordinates | null>;
     private _additionalDatasets: Readable<string[]>;
-    private _elevationFill: Readable<'slope' | 'surface' | 'highway' | undefined>;
+    private _elevationFill: Readable<'slope' | 'surface' | 'highway' | 'unexplored' | undefined>;
 
     constructor(
         gpxStatistics: Readable<GPXStatisticsGroup>,
         slicedGPXStatistics: Writable<[GPXGlobalStatistics, number, number] | undefined>,
         hoveredPoint: Writable<Coordinates | null>,
         additionalDatasets: Readable<string[]>,
-        elevationFill: Readable<'slope' | 'surface' | 'highway' | undefined>,
+        elevationFill: Readable<'slope' | 'surface' | 'highway' | 'unexplored' | undefined>,
         canvas: HTMLCanvasElement,
         overlay: HTMLCanvasElement
     ) {
@@ -98,6 +101,12 @@ export class ElevationProfile {
             });
             this._elevationFill.subscribe(() => {
                 this.updateFill();
+            });
+            pathsData.subscribe(() => {
+                if (get(this._elevationFill) === 'unexplored') this.updateData();
+            });
+            visitedPathIds.subscribe(() => {
+                if (get(this._elevationFill) === 'unexplored') this.updateData();
             });
         });
     }
@@ -405,7 +414,7 @@ export class ElevationProfile {
                 y: trkpt.ele ? getConvertedElevation(trkpt.ele, units.distance) : 0,
                 time: trkpt.time,
                 slope: slope,
-                extensions: trkpt.getExtensions(),
+                extensions: { ...trkpt.getExtensions() },
                 coordinates: trkpt.getCoordinates(),
                 index: index,
             });
@@ -480,6 +489,21 @@ export class ElevationProfile {
             yAxisID: 'ypower',
         };
 
+        // Stamp unexplored flag per point
+        const paths = get(pathsData);
+        const visited = get(visitedPathIds);
+        if (paths.features.length > 0 && visited.size > 0) {
+            const grid = buildPathGrid(paths.features);
+            for (const pt of datasets[0]) {
+                const id = nearestPathId(pt.coordinates.lon, pt.coordinates.lat, grid);
+                pt.extensions.unexplored = !id || !visited.has(id);
+            }
+        } else {
+            for (const pt of datasets[0]) {
+                pt.extensions.unexplored = undefined;
+            }
+        }
+
         this._chart.options.scales!.x!['min'] = 0;
         this._chart.options.scales!.x!['max'] = getConvertedDistance(
             data.global.distance.total,
@@ -546,6 +570,10 @@ export class ElevationProfile {
         } else if (elevationFill === 'highway') {
             segment = {
                 backgroundColor: this.highwayFillCallback,
+            };
+        } else if (elevationFill === 'unexplored') {
+            segment = {
+                backgroundColor: this.unexploredFillCallback,
             };
         } else {
             segment = {};
@@ -617,6 +645,12 @@ export class ElevationProfile {
             point.extensions.sac_scale,
             point.extensions.mtb_scale
         );
+    }
+
+    unexploredFillCallback(context: ScriptableLineSegmentContext & { p0: { raw: any } }) {
+        const point = context.p0.raw as ElevationProfilePoint;
+        if (point.extensions.unexplored === undefined) return 'rgba(128,128,128,0.3)';
+        return point.extensions.unexplored ? '#c2410c' : '#0d9488';
     }
 
     destroy() {
