@@ -65,6 +65,34 @@ let nextRequestId = 1;
 export const countryBoundariesData = states[2].data;
 export const regionBoundariesData = states[4].data;
 
+// Debug: per-tile info for the country level (adminLevel=2)
+export type DebugTileInfo = { x: number; y: number; names: string[]; status: 'loaded' | 'pending' };
+export const debugCountryTiles = writable<DebugTileInfo[]>([]);
+
+function refreshDebugTiles() {
+    const s = states[2];
+    const tiles: DebugTileInfo[] = [];
+    for (const key of s.loadedTiles) {
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, names: tileCountryNames.get(key) ?? [], status: 'loaded' });
+    }
+    for (const key of s.scheduledTiles) {
+        if (s.loadedTiles.has(key)) continue;
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, names: [], status: 'pending' });
+    }
+    debugCountryTiles.set(tiles);
+}
+
+const tileCountryNames = new Map<string, string[]>();
+
+function recordTileNames(key: string, fc: GeoJSON.FeatureCollection) {
+    const names = fc.features
+        .map((f) => (f.properties as Record<string, unknown> | null)?.name)
+        .filter((n): n is string => typeof n === 'string');
+    tileCountryNames.set(key, [...new Set(names)]);
+}
+
 if (browser) {
     void hydrateAdminBoundariesFromCache(2);
 }
@@ -152,11 +180,14 @@ async function hydrateAdminBoundariesFromCache(level: AdminLevel) {
             void db.adminboundariestiles.delete([level, tile.x, tile.y]).catch(() => {});
             continue;
         }
-        s.loadedTiles.add(`${tile.x},${tile.y}`);
+        const key = `${tile.x},${tile.y}`;
+        s.loadedTiles.add(key);
+        if (level === 2) recordTileNames(key, tile.data);
         hydratedData = mergeFeatureCollections(hydratedData, tile.data);
     }
 
     s.data.update((fc) => mergeFeatureCollections(fc, hydratedData));
+    if (level === 2) refreshDebugTiles();
 }
 
 function scheduleMerge(level: AdminLevel, incoming: GeoJSON.FeatureCollection) {
@@ -187,6 +218,7 @@ function scheduleTile(level: AdminLevel, x: number, y: number) {
     const key = `${x},${y}`;
     if (s.loadedTiles.has(key) || s.scheduledTiles.has(key)) return;
     s.scheduledTiles.add(key);
+    if (level === 2) refreshDebugTiles();
 
     if (s.activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS) {
         void startTileFetch(level, x, y);
@@ -213,8 +245,10 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
             } else {
                 if (s.activeTileRequests.get(key)?.requestId === requestId) {
                     s.loadedTiles.add(key);
+                    if (level === 2) recordTileNames(key, cachedTile.data);
                     scheduleMerge(level, cachedTile.data);
                 }
+                if (level === 2) refreshDebugTiles();
                 return;
             }
         }
@@ -234,8 +268,10 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         const payload = (await response.json()) as GeoJSON.FeatureCollection;
 
         if (s.activeTileRequests.get(key)?.requestId === requestId) {
+            if (level === 2) recordTileNames(key, payload);
             scheduleMerge(level, payload);
         }
+        if (level === 2) refreshDebugTiles();
 
         void db.adminboundariestiles
             .put({ level, x, y, time: now, data: payload })
