@@ -1,6 +1,7 @@
 import { config } from '$lib/config';
 import { writable } from 'svelte/store';
 import { buildProtectedAreaLabelData } from './protected-area-labels';
+import { lngLatToTileIndices } from '$lib/components/map/geo';
 
 /**
  * Protected Areas tile API contract
@@ -178,39 +179,23 @@ function mergeFeatureCollections(
     incoming: GeoJSON.FeatureCollection
 ) {
     const mergedFeatures = [...existing.features];
-    const existingIds = new Set(existing.features.map((feature) => String(feature.id)));
+    const existingIds = new Set(
+        existing.features.filter((f) => f.id != null).map((f) => String(f.id))
+    );
 
     for (const feature of incoming.features) {
-        const featureId = String(feature.id);
-        if (existingIds.has(featureId)) {
-            continue;
+        if (feature.id != null) {
+            const featureId = String(feature.id);
+            if (existingIds.has(featureId)) {
+                continue;
+            }
+            existingIds.add(featureId);
         }
-
-        existingIds.add(featureId);
         mergedFeatures.push(feature);
     }
 
     return {
         ...existing,
         features: mergedFeatures,
-    };
-}
-
-function lngLatToTileIndices(lng: number, lat: number, zoom: number) {
-    const normalizedLat = Math.max(Math.min(lat, 85.05112878), -85.05112878);
-    const scale = 2 ** zoom;
-
-    return {
-        x: Math.floor(((lng + 180) / 360) * scale),
-        y: Math.floor(
-            ((1 -
-                Math.log(
-                    Math.tan((normalizedLat * Math.PI) / 180) +
-                        1 / Math.cos((normalizedLat * Math.PI) / 180)
-                ) /
-                    Math.PI) /
-                2) *
-                scale
-        ),
     };
 }

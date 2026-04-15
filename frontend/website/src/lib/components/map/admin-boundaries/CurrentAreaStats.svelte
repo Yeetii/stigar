@@ -2,6 +2,7 @@
     import { onDestroy } from 'svelte';
     import { map } from '$lib/components/map/map';
     import { countryBoundariesData, regionBoundariesData } from './admin-boundaries';
+    import { pointInFeature } from '$lib/components/map/geo';
     import { summitedPeaksData } from '$lib/components/map/peaks-layer/peaks-store';
     import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
     import { visitedProtectedAreas } from '$lib/components/map/protected-areas/protected-area-visits';
@@ -15,12 +16,17 @@
     let zoom = $state(0);
     let center = $state<{ lng: number; lat: number } | null>(null);
     let mapInstance: maplibregl.Map | null = null;
+    let moveEndTimer: ReturnType<typeof setTimeout> | undefined;
 
     function updateFromMap() {
         if (!mapInstance) return;
         zoom = mapInstance.getZoom();
-        const c = mapInstance.getCenter();
-        center = { lng: c.lng, lat: c.lat };
+        if (moveEndTimer != null) clearTimeout(moveEndTimer);
+        moveEndTimer = setTimeout(() => {
+            if (!mapInstance) return;
+            const c = mapInstance.getCenter();
+            center = { lng: c.lng, lat: c.lat };
+        }, 150);
     }
 
     const unsubscribe = map.subscribe((m) => {
@@ -35,6 +41,7 @@
     });
 
     onDestroy(() => {
+        if (moveEndTimer != null) clearTimeout(moveEndTimer);
         if (mapInstance) mapInstance.off('move', updateFromMap);
         unsubscribe();
     });
@@ -121,40 +128,6 @@
         }
         return count;
     });
-
-    function pointInFeature(lng: number, lat: number, feature: GeoJSON.Feature): boolean {
-        const geom = feature.geometry;
-        if (geom.type === 'Polygon') {
-            return pointInPolygon(lng, lat, geom.coordinates);
-        }
-        if (geom.type === 'MultiPolygon') {
-            for (const polygon of geom.coordinates) {
-                if (pointInPolygon(lng, lat, polygon)) return true;
-            }
-        }
-        return false;
-    }
-
-    function pointInPolygon(lng: number, lat: number, rings: number[][][]): boolean {
-        if (rings.length === 0) return false;
-        if (!pointInRing(lng, lat, rings[0])) return false;
-        for (let i = 1; i < rings.length; i++) {
-            if (pointInRing(lng, lat, rings[i])) return false;
-        }
-        return true;
-    }
-
-    function pointInRing(lng: number, lat: number, ring: number[][]): boolean {
-        let inside = false;
-        for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-            const [xi, yi] = ring[i];
-            const [xj, yj] = ring[j];
-            const intersect =
-                yi > lat !== yj > lat && lng < ((xj - xi) * (lat - yi)) / (yj - yi + 1e-12) + xi;
-            if (intersect) inside = !inside;
-        }
-        return inside;
-    }
 </script>
 
 <div

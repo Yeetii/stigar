@@ -9,34 +9,22 @@
         regionBoundariesData,
         loadAdminBoundariesForBounds,
         resetAdminBoundaries,
-        pointInFeature,
     } from './admin-boundaries';
+    import { pointInFeature } from '$lib/components/map/geo';
     import { summitedPeaksData } from '$lib/components/map/peaks-layer/peaks-store';
     import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
     import { visitedProtectedAreas } from '$lib/components/map/protected-areas/protected-area-visits';
+    import { pathsData } from '$lib/components/map/paths-overlay/paths-overlay';
+    import { visitedPathIds } from '$lib/stores/visited-paths';
 
     const COUNTRY_SOURCE_ID = 'admin-boundaries-countries';
     const REGION_SOURCE_ID = 'admin-boundaries-regions';
     const VISITED_COUNTRY_SOURCE_ID = 'admin-boundaries-visited-countries';
-    const COUNTRY_LINE_LAYER_ID = 'admin-boundaries-countries-line';
     const REGION_LINE_LAYER_ID = 'admin-boundaries-regions-line';
     const VISITED_COUNTRY_FILL_LAYER_ID = 'admin-boundaries-visited-countries-fill';
 
     const COUNTRY_MIN_FETCH_ZOOM = 0;
     const REGION_MIN_FETCH_ZOOM = 6;
-
-    // Countries: invisible at zoom ≤ 4, fade in from 4 → 5, fade out from 5 → 7.
-    const countryOpacityExpression: ExpressionSpecification = [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        4,
-        0,
-        5,
-        0.9,
-        7,
-        0,
-    ];
 
     // Regions: invisible when zoomed out, fade in between 4 → 6, then stay.
     const regionOpacityExpression: ExpressionSpecification = [
@@ -47,18 +35,6 @@
         0,
         6,
         0.85,
-    ];
-
-    const countryLineWidthExpression: ExpressionSpecification = [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        0,
-        0.6,
-        5,
-        1.4,
-        8,
-        2,
     ];
 
     const regionLineWidthExpression: ExpressionSpecification = [
@@ -88,13 +64,21 @@
 
     const visitedCountryIds = new Set<string>();
     const visitedCountryFeatures: GeoJSON.Feature[] = [];
-    const checkedPeakIds = new Set<string | number | undefined>();
-    const checkedAreaIds = new Set<string>();
+    // Items that already matched a country — never recheck
+    const resolvedPeakIds = new Set<string | number | undefined>();
+    const resolvedAreaIds = new Set<string>();
+    const resolvedPathIds = new Set<string>();
+    // Items checked against current country set but not matched — recheck when countries change
+    const unresolvedPeakIds = new Set<string | number | undefined>();
+    const unresolvedAreaIds = new Set<string>();
+    const unresolvedPathIds = new Set<string>();
+    let lastCountryCount = 0;
     let visitedCountryData: GeoJSON.FeatureCollection = {
         type: 'FeatureCollection',
         features: [],
     };
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+    let sourceUpdateTimer: ReturnType<typeof setTimeout> | undefined;
 
     function findCountryForPoint(
         lng: number,
@@ -119,32 +103,44 @@
         const countries = get(countryBoundariesData).features;
         if (countries.length === 0) return false;
 
+        // When new countries arrive, previously-unresolved items need rechecking
+        const countriesChanged = countries.length !== lastCountryCount;
+        lastCountryCount = countries.length;
+        if (countriesChanged) {
+            unresolvedPeakIds.clear();
+            unresolvedAreaIds.clear();
+            unresolvedPathIds.clear();
+        }
+
         const peaks = get(summitedPeaksData).features;
         const visitedAreasList = get(visitedProtectedAreas);
         const visitedAreaIdSet = new Set(visitedAreasList.map((a) => a.areaId));
         const areas = get(protectedAreasData).features;
+        const visitedPaths = get(visitedPathIds);
+        const paths = get(pathsData).features;
 
         let changed = false;
 
-        // Only check peaks we haven't checked yet
         for (const peak of peaks) {
-            if (checkedPeakIds.has(peak.id)) continue;
-            checkedPeakIds.add(peak.id);
+            if (resolvedPeakIds.has(peak.id)) continue;
+            if (unresolvedPeakIds.has(peak.id)) continue;
             if (peak.geometry.type !== 'Point') continue;
             const [lng, lat] = peak.geometry.coordinates;
             const country = findCountryForPoint(lng, lat, countries);
             if (country) {
+                resolvedPeakIds.add(peak.id);
                 markVisited(country);
                 changed = true;
+            } else {
+                unresolvedPeakIds.add(peak.id);
             }
         }
 
-        // Only check visited protected areas we haven't checked yet
         for (const area of areas) {
             const areaId = area.id != null ? String(area.id) : null;
             if (!areaId || !visitedAreaIdSet.has(areaId)) continue;
-            if (checkedAreaIds.has(areaId)) continue;
-            checkedAreaIds.add(areaId);
+            if (resolvedAreaIds.has(areaId)) continue;
+            if (unresolvedAreaIds.has(areaId)) continue;
             const geom = area.geometry;
             let rep: [number, number] | null = null;
             if (geom.type === 'Polygon' && geom.coordinates[0]?.[0]) {
@@ -155,12 +151,51 @@
             if (!rep) continue;
             const country = findCountryForPoint(rep[0], rep[1], countries);
             if (country) {
+                resolvedAreaIds.add(areaId);
                 markVisited(country);
                 changed = true;
+            } else {
+                unresolvedAreaIds.add(areaId);
+            }
+        }
+
+        for (const path of paths) {
+            const pathId = path.id != null ? String(path.id) : null;
+            if (!pathId || !visitedPaths.has(pathId)) continue;
+            if (resolvedPathIds.has(pathId)) continue;
+            if (unresolvedPathIds.has(pathId)) continue;
+            const centroid = lineStringCentroid(path.geometry);
+            if (!centroid) continue;
+            const country = findCountryForPoint(centroid[0], centroid[1], countries);
+            if (country) {
+                resolvedPathIds.add(pathId);
+                markVisited(country);
+                changed = true;
+            } else {
+                unresolvedPathIds.add(pathId);
             }
         }
 
         return changed;
+    }
+
+    function lineStringCentroid(geom: GeoJSON.Geometry): [number, number] | null {
+        let coords: number[][];
+        if (geom.type === 'LineString') {
+            coords = geom.coordinates;
+        } else if (geom.type === 'MultiLineString') {
+            coords = geom.coordinates.flat();
+        } else {
+            return null;
+        }
+        if (coords.length === 0) return null;
+        let sumLng = 0,
+            sumLat = 0;
+        for (const [lng, lat] of coords) {
+            sumLng += lng;
+            sumLat += lat;
+        }
+        return [sumLng / coords.length, sumLat / coords.length];
     }
 
     function flushVisitedCountries() {
@@ -182,36 +217,39 @@
         debounceTimer = setTimeout(flushVisitedCountries, 300);
     }
 
+    function scheduleSourceUpdate() {
+        if (sourceUpdateTimer != null) clearTimeout(sourceUpdateTimer);
+        sourceUpdateTimer = setTimeout(flushSourceData, 200);
+    }
+
+    function flushSourceData() {
+        const mapInstance = get(map);
+        if (!mapInstance) return;
+        const countrySource = mapInstance.getSource(COUNTRY_SOURCE_ID) as GeoJSONSource | undefined;
+        if (countrySource) countrySource.setData(get(countryBoundariesData));
+        const regionSource = mapInstance.getSource(REGION_SOURCE_ID) as GeoJSONSource | undefined;
+        if (regionSource) regionSource.setData(get(regionBoundariesData));
+    }
+
     function ensureLayers() {
         const mapInstance = $map;
         if (!mapInstance || !mapInstance.getSource('empty-source')) return;
 
-        const countrySource = mapInstance.getSource(COUNTRY_SOURCE_ID) as GeoJSONSource | undefined;
-        if (countrySource) {
-            countrySource.setData($countryBoundariesData);
-        } else {
+        if (!mapInstance.getSource(COUNTRY_SOURCE_ID)) {
             mapInstance.addSource(COUNTRY_SOURCE_ID, {
                 type: 'geojson',
                 data: $countryBoundariesData,
             });
         }
 
-        const regionSource = mapInstance.getSource(REGION_SOURCE_ID) as GeoJSONSource | undefined;
-        if (regionSource) {
-            regionSource.setData($regionBoundariesData);
-        } else {
+        if (!mapInstance.getSource(REGION_SOURCE_ID)) {
             mapInstance.addSource(REGION_SOURCE_ID, {
                 type: 'geojson',
                 data: $regionBoundariesData,
             });
         }
 
-        const visitedSource = mapInstance.getSource(VISITED_COUNTRY_SOURCE_ID) as
-            | GeoJSONSource
-            | undefined;
-        if (visitedSource) {
-            visitedSource.setData(visitedCountryData);
-        } else {
+        if (!mapInstance.getSource(VISITED_COUNTRY_SOURCE_ID)) {
             mapInstance.addSource(VISITED_COUNTRY_SOURCE_ID, {
                 type: 'geojson',
                 data: visitedCountryData,
@@ -249,22 +287,6 @@
                 ANCHOR_LAYER_KEY.overlays
             );
         }
-
-        if (!mapInstance.getLayer(COUNTRY_LINE_LAYER_ID)) {
-            mapInstance.addLayer(
-                {
-                    id: COUNTRY_LINE_LAYER_ID,
-                    type: 'line',
-                    source: COUNTRY_SOURCE_ID,
-                    paint: {
-                        'line-color': '#57534e',
-                        'line-width': countryLineWidthExpression,
-                        'line-opacity': countryOpacityExpression,
-                    },
-                },
-                ANCHOR_LAYER_KEY.overlays
-            );
-        }
     }
 
     function loadForCurrentViewport() {
@@ -296,6 +318,7 @@
         $countryBoundariesData;
         $regionBoundariesData;
         ensureLayers();
+        scheduleSourceUpdate();
     });
 
     $effect(() => {
@@ -303,20 +326,21 @@
         $summitedPeaksData;
         $protectedAreasData;
         $visitedProtectedAreas;
+        $pathsData;
+        $visitedPathIds;
         scheduleVisitedCountryUpdate();
     });
 
     onDestroy(() => {
         if (debounceTimer != null) clearTimeout(debounceTimer);
+        if (sourceUpdateTimer != null) clearTimeout(sourceUpdateTimer);
         const mapInstance = $map;
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', loadForCurrentViewport);
-            [VISITED_COUNTRY_FILL_LAYER_ID, COUNTRY_LINE_LAYER_ID, REGION_LINE_LAYER_ID].forEach(
-                (id) => {
-                    if (mapInstance.getLayer(id)) mapInstance.removeLayer(id);
-                }
-            );
+            [VISITED_COUNTRY_FILL_LAYER_ID, REGION_LINE_LAYER_ID].forEach((id) => {
+                if (mapInstance.getLayer(id)) mapInstance.removeLayer(id);
+            });
             [COUNTRY_SOURCE_ID, REGION_SOURCE_ID, VISITED_COUNTRY_SOURCE_ID].forEach((id) => {
                 if (mapInstance.getSource(id)) mapInstance.removeSource(id);
             });

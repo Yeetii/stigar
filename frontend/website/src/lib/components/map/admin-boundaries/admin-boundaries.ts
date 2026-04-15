@@ -2,6 +2,13 @@ import { browser } from '$app/environment';
 import { config } from '$lib/config';
 import { db } from '$lib/db';
 import { writable } from 'svelte/store';
+import {
+    pointInFeature,
+    findContainingFeature,
+    lngLatToTileIndices,
+} from '$lib/components/map/geo';
+
+export { pointInFeature, findContainingFeature };
 
 /**
  * Admin Boundaries tile API contract
@@ -26,6 +33,8 @@ type LevelState = {
     desiredTiles: Set<string>;
     activeRequestCount: number;
     data: ReturnType<typeof writable<GeoJSON.FeatureCollection>>;
+    pendingMerge: GeoJSON.FeatureCollection[];
+    mergeScheduled: boolean;
 };
 
 function emptyFeatureCollection(): GeoJSON.FeatureCollection {
@@ -41,6 +50,8 @@ function createLevelState(): LevelState {
         desiredTiles: new Set(),
         activeRequestCount: 0,
         data: writable<GeoJSON.FeatureCollection>(emptyFeatureCollection()),
+        pendingMerge: [],
+        mergeScheduled: false,
     };
 }
 
@@ -56,17 +67,6 @@ export const regionBoundariesData = states[4].data;
 
 if (browser) {
     void hydrateAdminBoundariesFromCache(2);
-}
-
-export function findContainingFeature(
-    data: GeoJSON.FeatureCollection,
-    lng: number,
-    lat: number
-): GeoJSON.Feature | null {
-    for (const feature of data.features) {
-        if (pointInFeature(lng, lat, feature)) return feature;
-    }
-    return null;
 }
 
 export function resetAdminBoundaries(level?: AdminLevel) {
@@ -126,6 +126,15 @@ export function loadAdminBoundariesForPoint(level: AdminLevel, lng: number, lat:
     scheduleTile(level, tile.x, tile.y);
 }
 
+function isValidFeatureCollection(data: unknown): data is GeoJSON.FeatureCollection {
+    return (
+        data != null &&
+        typeof data === 'object' &&
+        'features' in data &&
+        Array.isArray((data as GeoJSON.FeatureCollection).features)
+    );
+}
+
 async function hydrateAdminBoundariesFromCache(level: AdminLevel) {
     const s = states[level];
     const now = Date.now();
@@ -139,11 +148,38 @@ async function hydrateAdminBoundariesFromCache(level: AdminLevel) {
 
     let hydratedData = emptyFeatureCollection();
     for (const tile of cachedTiles) {
+        if (!isValidFeatureCollection(tile.data)) {
+            void db.adminboundariestiles.delete([level, tile.x, tile.y]).catch(() => {});
+            continue;
+        }
         s.loadedTiles.add(`${tile.x},${tile.y}`);
         hydratedData = mergeFeatureCollections(hydratedData, tile.data);
     }
 
     s.data.update((fc) => mergeFeatureCollections(fc, hydratedData));
+}
+
+function scheduleMerge(level: AdminLevel, incoming: GeoJSON.FeatureCollection) {
+    const s = states[level];
+    s.pendingMerge.push(incoming);
+    if (!s.mergeScheduled) {
+        s.mergeScheduled = true;
+        queueMicrotask(() => flushMerge(level));
+    }
+}
+
+function flushMerge(level: AdminLevel) {
+    const s = states[level];
+    s.mergeScheduled = false;
+    const batch = s.pendingMerge.splice(0);
+    if (batch.length === 0) return;
+    s.data.update((fc) => {
+        let result = fc;
+        for (const incoming of batch) {
+            result = mergeFeatureCollections(result, incoming);
+        }
+        return result;
+    });
 }
 
 function scheduleTile(level: AdminLevel, x: number, y: number) {
@@ -172,11 +208,15 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         const cachedTile = await db.adminboundariestiles.get([level, x, y]);
 
         if (cachedTile && now - cachedTile.time < ADMIN_BOUNDARIES_TILE_TTL) {
-            if (s.activeTileRequests.get(key)?.requestId === requestId) {
-                s.loadedTiles.add(key);
-                s.data.update((fc) => mergeFeatureCollections(fc, cachedTile.data));
+            if (!isValidFeatureCollection(cachedTile.data)) {
+                void db.adminboundariestiles.delete([level, x, y]).catch(() => {});
+            } else {
+                if (s.activeTileRequests.get(key)?.requestId === requestId) {
+                    s.loadedTiles.add(key);
+                    scheduleMerge(level, cachedTile.data);
+                }
+                return;
             }
-            return;
         }
 
         const response = await fetch(`${config.apiUrl}boundaries/${x}/${y}?adminLevel=${level}`, {
@@ -194,7 +234,7 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         const payload = (await response.json()) as GeoJSON.FeatureCollection;
 
         if (s.activeTileRequests.get(key)?.requestId === requestId) {
-            s.data.update((fc) => mergeFeatureCollections(fc, payload));
+            scheduleMerge(level, payload);
         }
 
         void db.adminboundariestiles
@@ -228,67 +268,19 @@ function mergeFeatureCollections(
     incoming: GeoJSON.FeatureCollection
 ) {
     const mergedFeatures = [...existing.features];
-    const existingIds = new Set(existing.features.map((feature) => String(feature.id)));
+    const existingIds = new Set<string>();
+    for (const feature of existing.features) {
+        if (feature.id != null) existingIds.add(String(feature.id));
+    }
 
     for (const feature of incoming.features) {
-        const featureId = String(feature.id);
-        if (existingIds.has(featureId)) continue;
-        existingIds.add(featureId);
+        if (feature.id != null) {
+            const featureId = String(feature.id);
+            if (existingIds.has(featureId)) continue;
+            existingIds.add(featureId);
+        }
         mergedFeatures.push(feature);
     }
 
     return { ...existing, features: mergedFeatures };
-}
-
-function lngLatToTileIndices(lng: number, lat: number, zoom: number) {
-    const normalizedLat = Math.max(Math.min(lat, 85.05112878), -85.05112878);
-    const scale = 2 ** zoom;
-    return {
-        x: Math.floor(((lng + 180) / 360) * scale),
-        y: Math.floor(
-            ((1 -
-                Math.log(
-                    Math.tan((normalizedLat * Math.PI) / 180) +
-                        1 / Math.cos((normalizedLat * Math.PI) / 180)
-                ) /
-                    Math.PI) /
-                2) *
-                scale
-        ),
-    };
-}
-
-export function pointInFeature(lng: number, lat: number, feature: GeoJSON.Feature) {
-    const geom = feature.geometry;
-    if (!geom) return false;
-    if (geom.type === 'Polygon') {
-        return pointInPolygon(lng, lat, geom.coordinates);
-    }
-    if (geom.type === 'MultiPolygon') {
-        for (const polygon of geom.coordinates) {
-            if (pointInPolygon(lng, lat, polygon)) return true;
-        }
-    }
-    return false;
-}
-
-function pointInPolygon(lng: number, lat: number, rings: number[][][]): boolean {
-    if (rings.length === 0) return false;
-    if (!pointInRing(lng, lat, rings[0])) return false;
-    for (let index = 1; index < rings.length; index++) {
-        if (pointInRing(lng, lat, rings[index])) return false;
-    }
-    return true;
-}
-
-function pointInRing(lng: number, lat: number, ring: number[][]): boolean {
-    let inside = false;
-    for (let index = 0, previous = ring.length - 1; index < ring.length; previous = index++) {
-        const [x1, y1] = ring[index];
-        const [x2, y2] = ring[previous];
-        const intersects =
-            y1 > lat !== y2 > lat && lng < ((x2 - x1) * (lat - y1)) / (y2 - y1 + 1e-12) + x1;
-        if (intersects) inside = !inside;
-    }
-    return inside;
 }

@@ -3,6 +3,7 @@ import { db } from '$lib/db';
 import { activeSession } from '$lib/stores/session-store';
 import { get, writable } from 'svelte/store';
 import { normalizePeakFeature } from './peak-poi-details';
+import { lngLatToTileIndices } from '$lib/components/map/geo';
 
 const PEAKS_TILE_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days in ms
 
@@ -302,24 +303,5 @@ function mergeFeatureCollections(
     return {
         ...existing,
         features: mergedFeatures,
-    };
-}
-
-function lngLatToTileIndices(lng: number, lat: number, zoom: number) {
-    const normalizedLat = Math.max(Math.min(lat, 85.05112878), -85.05112878);
-    const scale = 2 ** zoom;
-
-    return {
-        x: Math.floor(((lng + 180) / 360) * scale),
-        y: Math.floor(
-            ((1 -
-                Math.log(
-                    Math.tan((normalizedLat * Math.PI) / 180) +
-                        1 / Math.cos((normalizedLat * Math.PI) / 180)
-                ) /
-                    Math.PI) /
-                2) *
-                scale
-        ),
     };
 }

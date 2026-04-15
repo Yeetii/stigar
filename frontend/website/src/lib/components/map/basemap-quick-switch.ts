@@ -7,8 +7,8 @@ import {
 } from '$lib/assets/layers';
 import {
     countryBoundariesData,
-    findContainingFeature,
 } from '$lib/components/map/admin-boundaries/admin-boundaries';
+import { findContainingFeature } from '$lib/components/map/geo';
 import { isSelected, toggle } from '$lib/components/map/layer-control/utils';
 import {
     settings,

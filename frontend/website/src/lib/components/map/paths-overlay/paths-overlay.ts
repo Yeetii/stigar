@@ -12,6 +12,7 @@
 import { config } from '$lib/config';
 import { db } from '$lib/db';
 import { writable } from 'svelte/store';
+import { lngLatToTileIndices } from '$lib/components/map/geo';
 
 const PATHS_TILE_ZOOM = 11;
 const MAX_CONCURRENT_TILE_REQUESTS = 4;
@@ -175,22 +176,4 @@ function mergeFeatureCollections(
         mergedFeatures.push(feature);
     }
     return { ...existing, features: mergedFeatures };
-}
-
-function lngLatToTileIndices(lng: number, lat: number, zoom: number) {
-    const normalizedLat = Math.max(Math.min(lat, 85.05112878), -85.05112878);
-    const scale = 2 ** zoom;
-    return {
-        x: Math.floor(((lng + 180) / 360) * scale),
-        y: Math.floor(
-            ((1 -
-                Math.log(
-                    Math.tan((normalizedLat * Math.PI) / 180) +
-                        1 / Math.cos((normalizedLat * Math.PI) / 180)
-                ) /
-                    Math.PI) /
-                2) *
-                scale
-        ),
-    };
 }
