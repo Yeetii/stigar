@@ -11,6 +11,8 @@ const LAYER_IDS = {
     lines: 'races-lines',
     highlight: 'races-highlight',
     labels: 'races-labels',
+    points: 'races-points',
+    pointLabels: 'races-point-labels',
 } as const;
 
 const RACE_LINE_COLOR = '#e11d48';
@@ -21,6 +23,10 @@ const HIGHLIGHT_LINE_WIDTH = 6;
 const HIGHLIGHT_LINE_OPACITY = 1;
 const LABEL_TEXT_COLOR = '#0f172a';
 const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
+const POINT_CIRCLE_RADIUS = 5;
+const POINT_CIRCLE_COLOR = '#e11d48';
+const POINT_CIRCLE_STROKE_COLOR = '#ffffff';
+const POINT_CIRCLE_STROKE_WIDTH = 1.5;
 
 const MIN_FETCH_ZOOM = 6;
 
@@ -60,6 +66,10 @@ export class RacesLayer {
         this.layerEventManager.on('mouseenter', LAYER_IDS.lines, this.handleMouseEnterBinded);
         this.layerEventManager.on('mouseleave', LAYER_IDS.lines, this.handleMouseLeaveBinded);
 
+        this.layerEventManager.on('click', LAYER_IDS.points, this.handleClickBinded);
+        this.layerEventManager.on('mouseenter', LAYER_IDS.points, this.handleMouseEnterBinded);
+        this.layerEventManager.on('mouseleave', LAYER_IDS.points, this.handleMouseLeaveBinded);
+
         this.popup.popup.on('close', this.handlePopupCloseBinded);
 
         this.update();
@@ -76,6 +86,10 @@ export class RacesLayer {
         this.layerEventManager.off('click', LAYER_IDS.lines, this.handleClickBinded);
         this.layerEventManager.off('mouseenter', LAYER_IDS.lines, this.handleMouseEnterBinded);
         this.layerEventManager.off('mouseleave', LAYER_IDS.lines, this.handleMouseLeaveBinded);
+
+        this.layerEventManager.off('click', LAYER_IDS.points, this.handleClickBinded);
+        this.layerEventManager.off('mouseenter', LAYER_IDS.points, this.handleMouseEnterBinded);
+        this.layerEventManager.off('mouseleave', LAYER_IDS.points, this.handleMouseLeaveBinded);
 
         try {
             for (const id of Object.values(LAYER_IDS)) {
@@ -102,6 +116,8 @@ export class RacesLayer {
             this.setLineLayers();
             this.setHighlightLayer();
             this.setLabelLayer();
+            this.setPointLayer();
+            this.setPointLabelLayer();
             this.setVisibility(showRaces);
         } catch {
             // Map not ready
@@ -125,6 +141,7 @@ export class RacesLayer {
                     type: 'line',
                     source: SOURCE_ID,
                     minzoom: 4,
+                    filter: ['==', ['geometry-type'], 'LineString'],
                     layout: {
                         'line-cap': 'round',
                         'line-join': 'round',
@@ -148,7 +165,11 @@ export class RacesLayer {
                     type: 'line',
                     source: SOURCE_ID,
                     minzoom: 4,
-                    filter: ['==', ['get', 'name'], ''],
+                    filter: [
+                        'all',
+                        ['==', ['geometry-type'], 'LineString'],
+                        ['==', ['get', 'name'], ''],
+                    ],
                     layout: {
                         'line-cap': 'round',
                         'line-join': 'round',
@@ -167,14 +188,22 @@ export class RacesLayer {
     setHighlight(name: string) {
         this.selectedRaceId = name;
         if (this.map.getLayer(LAYER_IDS.highlight)) {
-            this.map.setFilter(LAYER_IDS.highlight, ['==', ['get', 'name'], name]);
+            this.map.setFilter(LAYER_IDS.highlight, [
+                'all',
+                ['==', ['geometry-type'], 'LineString'],
+                ['==', ['get', 'name'], name],
+            ]);
         }
     }
 
     clearHighlight() {
         this.selectedRaceId = null;
         if (this.map.getLayer(LAYER_IDS.highlight)) {
-            this.map.setFilter(LAYER_IDS.highlight, ['==', ['get', 'name'], '']);
+            this.map.setFilter(LAYER_IDS.highlight, [
+                'all',
+                ['==', ['geometry-type'], 'LineString'],
+                ['==', ['get', 'name'], ''],
+            ]);
         }
     }
 
@@ -186,11 +215,64 @@ export class RacesLayer {
                     type: 'symbol',
                     source: SOURCE_ID,
                     minzoom: 9,
+                    filter: ['==', ['geometry-type'], 'LineString'],
                     layout: {
                         'symbol-placement': 'line-center',
                         'text-field': ['get', 'name'],
                         'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 14, 13],
                         'text-font': ['Noto Sans Regular'],
+                        'text-allow-overlap': false,
+                        'text-ignore-placement': false,
+                    },
+                    paint: {
+                        'text-color': LABEL_TEXT_COLOR,
+                        'text-halo-color': LABEL_HALO_COLOR,
+                        'text-halo-width': 1.25,
+                        'text-halo-blur': 0.35,
+                    },
+                },
+                ANCHOR_LAYER_KEY.overpass
+            );
+        }
+    }
+
+    setPointLayer() {
+        if (!this.map.getLayer(LAYER_IDS.points)) {
+            this.map.addLayer(
+                {
+                    id: LAYER_IDS.points,
+                    type: 'circle',
+                    source: SOURCE_ID,
+                    minzoom: 4,
+                    filter: ['==', ['geometry-type'], 'Point'],
+                    paint: {
+                        'circle-radius': POINT_CIRCLE_RADIUS,
+                        'circle-color': POINT_CIRCLE_COLOR,
+                        'circle-stroke-color': POINT_CIRCLE_STROKE_COLOR,
+                        'circle-stroke-width': POINT_CIRCLE_STROKE_WIDTH,
+                        'circle-opacity': 0.85,
+                    },
+                },
+                ANCHOR_LAYER_KEY.overpass
+            );
+        }
+    }
+
+    setPointLabelLayer() {
+        if (!this.map.getLayer(LAYER_IDS.pointLabels)) {
+            this.map.addLayer(
+                {
+                    id: LAYER_IDS.pointLabels,
+                    type: 'symbol',
+                    source: SOURCE_ID,
+                    minzoom: 9,
+                    filter: ['==', ['geometry-type'], 'Point'],
+                    layout: {
+                        'text-field': ['get', 'name'],
+                        'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 14, 13],
+                        'text-font': ['Noto Sans Regular'],
+                        'text-offset': [0, 1.2],
+                        'text-anchor': 'top',
                         'text-allow-overlap': false,
                         'text-ignore-placement': false,
                     },
