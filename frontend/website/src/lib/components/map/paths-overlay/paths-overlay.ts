@@ -13,8 +13,7 @@ import { config } from '$lib/config';
 import { db } from '$lib/db';
 import { writable } from 'svelte/store';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
-
-const PATHS_TILE_ZOOM = 11;
+import { PATHS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 const MAX_CONCURRENT_TILE_REQUESTS = 4;
 const PATHS_TILE_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_TILE_SPAN = 3; // max tiles in each dimension before we skip fetching

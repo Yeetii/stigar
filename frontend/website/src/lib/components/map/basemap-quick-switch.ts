@@ -5,9 +5,7 @@ import {
     isCompositeBasemapDefinition,
     maptilerKeyPlaceHolder,
 } from '$lib/assets/layers';
-import {
-    countryBoundariesData,
-} from '$lib/components/map/admin-boundaries/admin-boundaries';
+import { countryBoundariesData } from '$lib/components/map/admin-boundaries/admin-boundaries';
 import { findContainingFeature } from '$lib/components/map/geo';
 import { isSelected, toggle } from '$lib/components/map/layer-control/utils';
 import {
@@ -16,8 +14,11 @@ import {
     type BasemapQuickSwitchKey,
 } from '$lib/logic/settings';
 import { get } from 'svelte/store';
+import { COMPOSITE_BASEMAP_MIN_ZOOM } from '$lib/components/map/zoom-constants';
 
 export type PreviewStyleInput = string | maplibregl.StyleSpecification | null;
+
+export { COMPOSITE_BASEMAP_MIN_ZOOM };
 
 const { currentBasemap, previousBasemap, selectedBasemapTree, customLayers } = settings;
 
@@ -32,7 +33,6 @@ export const QUICK_SWITCH_KEYS: BasemapQuickSwitchKey[] = [
     '8',
     '9',
 ];
-export const COMPOSITE_BASEMAP_MIN_ZOOM = 4;
 
 function getBasemapInfo(basemapKey: string) {
     return basemaps[basemapKey] ?? get(customLayers)[basemapKey]?.value ?? basemaps[defaultBasemap];

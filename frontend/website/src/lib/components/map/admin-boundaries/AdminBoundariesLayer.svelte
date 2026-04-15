@@ -16,15 +16,16 @@
     import { visitedProtectedAreas } from '$lib/components/map/protected-areas/protected-area-visits';
     import { pathsData } from '$lib/components/map/paths-overlay/paths-overlay';
     import { visitedPathIds } from '$lib/stores/visited-paths';
+    import {
+        COUNTRY_MIN_FETCH_ZOOM,
+        REGION_MIN_FETCH_ZOOM,
+    } from '$lib/components/map/zoom-constants';
 
     const COUNTRY_SOURCE_ID = 'admin-boundaries-countries';
     const REGION_SOURCE_ID = 'admin-boundaries-regions';
     const VISITED_COUNTRY_SOURCE_ID = 'admin-boundaries-visited-countries';
     const REGION_LINE_LAYER_ID = 'admin-boundaries-regions-line';
     const VISITED_COUNTRY_FILL_LAYER_ID = 'admin-boundaries-visited-countries-fill';
-
-    const COUNTRY_MIN_FETCH_ZOOM = 0;
-    const REGION_MIN_FETCH_ZOOM = 6;
 
     // Regions: invisible when zoomed out, fade in between 4 → 6, then stay.
     const regionOpacityExpression: ExpressionSpecification = [

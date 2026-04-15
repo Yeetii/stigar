@@ -7,6 +7,7 @@ import {
     findContainingFeature,
     lngLatToTileIndices,
 } from '$lib/components/map/geo';
+import { ADMIN_BOUNDARIES_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 
 export { pointInFeature, findContainingFeature };
 
@@ -21,7 +22,6 @@ export { pointInFeature, findContainingFeature };
 
 export type AdminLevel = 2 | 4;
 
-const ADMIN_BOUNDARIES_TILE_ZOOM = 6;
 const MAX_CONCURRENT_TILE_REQUESTS = 3;
 const ADMIN_BOUNDARIES_TILE_TTL = 30 * 24 * 60 * 60 * 1000;
 

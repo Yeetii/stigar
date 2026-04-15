@@ -20,8 +20,10 @@ import { lngLatToTileIndices } from '$lib/components/map/geo';
  *                              is rendered horizontally (0°).
  */
 
-const PROTECTED_AREAS_TILE_ZOOM = 8;
-const MIN_FETCH_ZOOM = 7;
+import {
+    PROTECTED_AREAS_TILE_ZOOM,
+    PROTECTED_AREAS_MIN_FETCH_ZOOM,
+} from '$lib/components/map/zoom-constants';
 const MAX_CONCURRENT_TILE_REQUESTS = 3;
 
 const loadedTiles = new Set<string>();
@@ -72,7 +74,7 @@ export function resetProtectedAreas() {
 }
 
 export function canLoadProtectedAreas(zoom: number) {
-    return zoom >= MIN_FETCH_ZOOM;
+    return zoom >= PROTECTED_AREAS_MIN_FETCH_ZOOM;
 }
 
 export function loadProtectedAreasForBounds(bounds: [[number, number], [number, number]]) {

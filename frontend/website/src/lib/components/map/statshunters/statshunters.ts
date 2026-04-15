@@ -1,5 +1,6 @@
 import { tileToGeoJSON } from '@mapbox/tilebelt';
 import { writable } from 'svelte/store';
+import { STATSHUNTERS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 
 type StatsHuntersTile = {
     x: number;
@@ -18,8 +19,6 @@ type StatsHuntersResponse = {
     square?: StatsHuntersSquare;
     cluster?: StatsHuntersTile[];
 };
-
-const STATSHUNTERS_TILE_ZOOM = 14;
 
 function emptyFeatureCollection(): GeoJSON.FeatureCollection {
     return {

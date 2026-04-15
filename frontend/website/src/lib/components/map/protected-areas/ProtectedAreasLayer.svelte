@@ -29,6 +29,7 @@
     import { loadVisitedProtectedAreas, visitedProtectedAreas } from './protected-area-visits';
     import { get } from 'svelte/store';
     import { zoomToGeometry } from '$lib/components/map/map-focus';
+    import { PROTECTED_AREAS_UNVISITED_MIN_ZOOM } from '$lib/components/map/zoom-constants';
 
     const sourceId = 'protected-areas';
     const protectedAreaFillLayerId = 'protected-areas-fill';
@@ -53,13 +54,11 @@
     const NON_VISITED_FILL_OPACITY = 0.08;
     const NON_VISITED_LINE_OPACITY = 0.45;
 
-    const UNVISITED_MIN_ZOOM = 7;
-
     const visitedFillOpacityExpression: ExpressionSpecification = [
         'step',
         ['zoom'],
         ['case', ['boolean', ['get', 'visited'], false], VISITED_FILL_OPACITY, 0],
-        UNVISITED_MIN_ZOOM,
+        PROTECTED_AREAS_UNVISITED_MIN_ZOOM,
         [
             'case',
             ['boolean', ['get', 'visited'], false],
@@ -72,7 +71,7 @@
         'step',
         ['zoom'],
         ['case', ['boolean', ['get', 'visited'], false], VISITED_LINE_OPACITY, 0],
-        UNVISITED_MIN_ZOOM,
+        PROTECTED_AREAS_UNVISITED_MIN_ZOOM,
         [
             'case',
             ['boolean', ['get', 'visited'], false],
@@ -415,7 +414,6 @@
                 ANCHOR_LAYER_KEY.tracks
             );
         }
-
     }
 
     function cleanup() {

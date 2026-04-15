@@ -6,18 +6,17 @@
     import { settings } from '$lib/logic/settings';
     import { visitedPathIds } from '$lib/stores/visited-paths';
     import { pathsData, loadPathsForBounds } from '$lib/components/map/paths-overlay/paths-overlay';
+    import { TRAILS_MIN_FETCH_ZOOM } from '$lib/components/map/zoom-constants';
 
     const sourceId = 'trails';
     const lineLayerId = 'trails-line';
     const casingLayerId = 'trails-casing';
 
-    const MIN_FETCH_ZOOM = 9;
-
     const { showPathsOverlay, showExploredTrails } = settings;
 
     function getVisibleData(): GeoJSON.FeatureCollection {
         const mapInstance = $map;
-        if (!$showPathsOverlay || !mapInstance || mapInstance.getZoom() < MIN_FETCH_ZOOM) {
+        if (!$showPathsOverlay || !mapInstance || mapInstance.getZoom() < TRAILS_MIN_FETCH_ZOOM) {
             return { type: 'FeatureCollection', features: [] };
         }
 
@@ -61,7 +60,7 @@
                     id: casingLayerId,
                     type: 'line',
                     source: sourceId,
-                    minzoom: MIN_FETCH_ZOOM,
+                    minzoom: TRAILS_MIN_FETCH_ZOOM,
                     layout: {
                         'line-cap': 'round',
                         'line-join': 'round',
@@ -87,7 +86,7 @@
                     id: lineLayerId,
                     type: 'line',
                     source: sourceId,
-                    minzoom: MIN_FETCH_ZOOM,
+                    minzoom: TRAILS_MIN_FETCH_ZOOM,
                     layout: {
                         'line-cap': 'round',
                         'line-join': 'round',
@@ -130,7 +129,7 @@
         if (!mapInstance) return;
 
         const zoom = mapInstance.getZoom();
-        if (zoom < MIN_FETCH_ZOOM) {
+        if (zoom < TRAILS_MIN_FETCH_ZOOM) {
             ensureLayers();
             return;
         }

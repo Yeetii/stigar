@@ -10,8 +10,7 @@
         buildProtectedAreaVisitCandidate,
         protectedAreaVisitMatches,
     } from '$lib/components/map/protected-areas/protected-area-poi-details';
-
-    const SWITCH_ZOOM = 6;
+    import { WORLD_MAX_ZOOM, REGION_SWITCH_ZOOM } from '$lib/components/map/zoom-constants';
 
     let zoom = $state(0);
     let center = $state<{ lng: number; lat: number } | null>(null);
@@ -46,11 +45,12 @@
         unsubscribe();
     });
 
-    const showRegion = $derived(zoom >= SWITCH_ZOOM);
+    const showWorld = $derived(zoom <= WORLD_MAX_ZOOM);
+    const showRegion = $derived(zoom >= REGION_SWITCH_ZOOM);
     const sourceData = $derived(showRegion ? $regionBoundariesData : $countryBoundariesData);
 
     const containingFeature = $derived.by(() => {
-        if (!center) return null;
+        if (showWorld || !center) return null;
         for (const feature of sourceData.features) {
             if (pointInFeature(center.lng, center.lat, feature)) return feature;
         }
@@ -58,9 +58,11 @@
     });
 
     const name = $derived(
-        (containingFeature?.properties as Record<string, unknown> | undefined)?.name as
-            | string
-            | undefined
+        showWorld
+            ? 'World'
+            : ((containingFeature?.properties as Record<string, unknown> | undefined)?.name as
+                  | string
+                  | undefined)
     );
 
     type ProtectedAreaTypeStats = { total: number; visited: number };
@@ -75,12 +77,14 @@
         for (const { key } of PROTECTED_AREA_TYPES) byType[key] = { total: 0, visited: 0 };
         const totals = { total: 0, visited: 0 };
 
-        if (!containingFeature) return { byType, totals };
+        if (!showWorld && !containingFeature) return { byType, totals };
 
         for (const feature of $protectedAreasData.features) {
-            const rep = representativePoint(feature);
-            if (!rep) continue;
-            if (!pointInFeature(rep[0], rep[1], containingFeature)) continue;
+            if (!showWorld) {
+                const rep = representativePoint(feature);
+                if (!rep) continue;
+                if (!pointInFeature(rep[0], rep[1], containingFeature!)) continue;
+            }
 
             const props = (feature.properties ?? {}) as Record<string, unknown>;
             const areaType =
@@ -119,12 +123,15 @@
     }
 
     const summitedPeaksInArea = $derived.by(() => {
-        if (!containingFeature) return 0;
+        if (!showWorld && !containingFeature) return 0;
         let count = 0;
         for (const peak of $summitedPeaksData.features) {
             if (peak.geometry.type !== 'Point') continue;
-            const [lng, lat] = peak.geometry.coordinates;
-            if (pointInFeature(lng, lat, containingFeature)) count++;
+            if (!showWorld) {
+                const [lng, lat] = peak.geometry.coordinates;
+                if (!pointInFeature(lng, lat, containingFeature!)) continue;
+            }
+            count++;
         }
         return count;
     });
@@ -134,7 +141,7 @@
     class="pointer-events-auto absolute top-2 left-2 z-40 rounded-md bg-background/90 text-foreground shadow-md backdrop-blur-sm px-3 py-2 text-xs min-w-40 max-w-64"
 >
     <div class="text-[10px] uppercase tracking-wider text-muted-foreground">
-        {showRegion ? 'Region' : 'Country'}
+        {showWorld ? 'World' : showRegion ? 'Region' : 'Country'}
     </div>
     <div class="font-semibold truncate">{name ?? '—'}</div>
     {#if name}

@@ -24,9 +24,7 @@ import {
     type PeakPopupItem,
 } from './peak-poi-details';
 import { focusPeakFeature } from '$lib/components/map/map-focus';
-
-const TILE_ZOOM = 11;
-const MIN_FETCH_ZOOM = 6.5;
+import { PEAKS_TILE_ZOOM, PEAKS_MIN_FETCH_ZOOM } from '$lib/components/map/zoom-constants';
 const LABEL_TEXT_COLOR = '#0f172a';
 const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
 const SOURCE_IDS = {
@@ -100,9 +98,9 @@ export class PeaksLayer {
     }
 
     queryIfNeeded() {
-        if (this.map.getZoom() < MIN_FETCH_ZOOM) return;
+        if (this.map.getZoom() < PEAKS_MIN_FETCH_ZOOM) return;
 
-        ensurePeaksNear(this.map.getCenter(), TILE_ZOOM);
+        ensurePeaksNear(this.map.getCenter(), PEAKS_TILE_ZOOM);
     }
 
     update() {
