@@ -14,8 +14,7 @@
     import SavedPathsLayer from '$lib/components/map/saved-paths/SavedPathsLayer.svelte';
     import LibraryLocationsLayer from '$lib/components/map/library-locations/LibraryLocationsLayer.svelte';
     import StatsHuntersLayer from '$lib/components/map/statshunters/StatsHuntersLayer.svelte';
-    import ExploredTrailsLayer from '$lib/components/map/explored-trails/ExploredTrailsLayer.svelte';
-    import PathsOverlayLayer from '$lib/components/map/paths-overlay/PathsOverlayLayer.svelte';
+    import TrailsLayer from '$lib/components/map/trails/TrailsLayer.svelte';
     import PeaksLayer from '$lib/components/map/peaks-layer/PeaksLayer.svelte';
     import ProtectedAreasLayer from '$lib/components/map/protected-areas/ProtectedAreasLayer.svelte';
     import AdminBoundariesLayer from '$lib/components/map/admin-boundaries/AdminBoundariesLayer.svelte';
@@ -139,8 +138,7 @@
             <SavedPathsLayer />
             <LibraryLocationsLayer />
             <StatsHuntersLayer />
-            <ExploredTrailsLayer />
-            <PathsOverlayLayer />
+            <TrailsLayer />
             <ProtectedAreasLayer />
             <AdminBoundariesLayer />
             <CurrentAreaStats />
