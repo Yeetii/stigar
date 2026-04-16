@@ -8,6 +8,7 @@
     import { boundsManager } from '$lib/logic/bounds';
     import { ExternalLink, Download } from '@lucide/svelte';
     import { toast } from 'svelte-sonner';
+    import { parseDistanceKm } from './races-filters';
 
     export type RacePopupItem = {
         _type: 'race';
@@ -16,7 +17,12 @@
         gpxUrl?: string;
         gpx?: string;
         distance?: number;
+        distanceVerbose?: string;
         elevationGain?: number;
+        country?: string;
+        location?: string;
+        date?: string;
+        raceType?: string;
         lng: number;
         lat: number;
     };
@@ -29,13 +35,27 @@
 
     let saving = $state(false);
 
+    const distanceDisplay = $derived.by(() => {
+        if (race.item.distance != null) {
+            return `${Number(race.item.distance).toFixed(1)} km`;
+        }
+        if (race.item.distanceVerbose) {
+            const parsed = parseDistanceKm(race.item.distanceVerbose);
+            if (parsed != null) return `${parsed.toFixed(1)} km`;
+            return race.item.distanceVerbose;
+        }
+        return null;
+    });
+
     const rows = $derived.by(
         () =>
             [
-                race.item.distance
-                    ? ['Distance', `${Number(race.item.distance).toFixed(1)} km`]
-                    : null,
-                race.item.elevationGain
+                race.item.country ? ['Country', race.item.country] : null,
+                race.item.location ? ['Location', race.item.location] : null,
+                race.item.date ? ['Date', race.item.date] : null,
+                race.item.raceType ? ['Type', race.item.raceType] : null,
+                distanceDisplay ? ['Distance', distanceDisplay] : null,
+                race.item.elevationGain != null
                     ? ['Elevation gain', `${Math.round(Number(race.item.elevationGain))} m`]
                     : null,
             ].filter(Boolean) as [string, string][]

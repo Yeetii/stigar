@@ -9,6 +9,7 @@
     import { settings } from '$lib/logic/settings';
     import { map } from '$lib/components/map/map';
     import { peakFiltersOpen } from '$lib/components/map/peaks-layer/peaks-store';
+    import { raceFiltersOpen } from '$lib/components/map/races/races-filters';
 
     let container: HTMLDivElement;
     let overpassLayer: OverpassLayer;
@@ -124,6 +125,16 @@
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showRaces} />
                                     <span>Races</span>
+                                    {#if $showRaces}
+                                        <button
+                                            type="button"
+                                            class="ml-auto flex items-center rounded p-0.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                                            title="Race filters"
+                                            onclick={() => raceFiltersOpen.set(true)}
+                                        >
+                                            <SlidersHorizontal size="14" />
+                                        </button>
+                                    {/if}
                                 </label>
                                 <label class="flex items-center gap-2 text-sm">
                                     <Checkbox bind:checked={$showExploredTrails} />

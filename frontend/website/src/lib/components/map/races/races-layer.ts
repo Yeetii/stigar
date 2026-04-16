@@ -3,7 +3,8 @@ import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import { MapPopup } from '$lib/components/map/map-popup';
-import { racesData, ensureRacesForBounds } from './races-store';
+import { ensureRacesForBounds } from './races-store';
+import { filteredRacesData, raceFilters } from './races-filters';
 import { settings } from '$lib/logic/settings';
 
 const SOURCE_ID = 'races';
@@ -59,8 +60,9 @@ export class RacesLayer {
     add() {
         this.map.on('moveend', this.queryIfNeededBinded);
         this.map.on('style.load', this.updateBinded);
-        this.unsubscribes.push(racesData.subscribe(this.updateBinded));
+        this.unsubscribes.push(filteredRacesData.subscribe(this.updateBinded));
         this.unsubscribes.push(settings.showRaces.subscribe(this.updateBinded));
+        this.unsubscribes.push(raceFilters.subscribe(this.updateBinded));
 
         this.layerEventManager.on('click', LAYER_IDS.lines, this.handleClickBinded);
         this.layerEventManager.on('mouseenter', LAYER_IDS.lines, this.handleMouseEnterBinded);
@@ -109,7 +111,7 @@ export class RacesLayer {
 
     update() {
         const showRaces = get(settings.showRaces);
-        const data = get(racesData);
+        const data = get(filteredRacesData);
 
         try {
             this.setSource(data);
@@ -314,7 +316,12 @@ export class RacesLayer {
                     gpxUrl: props.gpxUrl,
                     gpx: props.gpx,
                     distance: props.distance,
+                    distanceVerbose: props.distanceVerbose,
                     elevationGain: props.elevationGain,
+                    country: props.country,
+                    location: props.location,
+                    date: props.date,
+                    raceType: props.raceType,
                     lng: e.lngLat.lng,
                     lat: e.lngLat.lat,
                 },
