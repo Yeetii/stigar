@@ -1,6 +1,7 @@
 <script lang="ts">
     import * as Card from '$lib/components/ui/card';
     import { Button } from '$lib/components/ui/button';
+    import { LoaderCircle } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import type { ProtectedAreaPopupItem } from './protected-area-poi-details';
@@ -32,6 +33,7 @@
 
     let wikidataDetails = $state<OverpassPoiWikidataDetails | null>(null);
     let wikidataState = $state<'idle' | 'loading' | 'error'>('idle');
+    let imageLoading = $state(false);
 
     const tags = $derived.by(() => {
         const t: Record<string, string> = {};
@@ -77,6 +79,14 @@
     const imageUrl = $derived(directImage?.imageUrl ?? wikidataDetails?.imageUrl);
     const imagePageUrl = $derived(directImage?.pageUrl ?? wikidataDetails?.imagePageUrl);
     const description = $derived(wikidataDetails?.description);
+
+    $effect(() => {
+        if (imageUrl) {
+            imageLoading = true;
+        } else {
+            imageLoading = false;
+        }
+    });
     const osmLink = $derived(
         (area.item.osmPath ?? getProtectedAreaOsmPath(area.item.id))
             ? `https://www.openstreetmap.org/${area.item.osmPath ?? getProtectedAreaOsmPath(area.item.id)}`
@@ -136,7 +146,7 @@
 
 <Card.Root class="border-none shadow-md text-base p-2 min-w-64 max-w-[50dvw] gap-0">
     <Card.Header class="p-0 gap-0">
-        <Card.Title class="text-md flex flex-row gap-3">
+        <Card.Title class="text-md flex flex-row gap-3 overflow-hidden">
             <div class="flex min-w-0 flex-col">
                 <p class="truncate">{area.item.name ?? 'Unknown area'}</p>
                 <div class="text-muted-foreground text-xs font-normal">
@@ -170,28 +180,41 @@
         </Card.Title>
     </Card.Header>
     <Card.Content class="flex flex-col gap-1 p-0 text-sm whitespace-normal break-all">
-        {#if imageUrl}
+        {#if imageUrl || wikidataState === 'loading'}
             <div class="w-full rounded-md overflow-clip my-2 max-w-96 mx-auto">
-                {#if imagePageUrl}
-                    <a href={imagePageUrl} target="_blank" rel="noopener noreferrer">
+                {#if imageLoading || (!imageUrl && wikidataState === 'loading')}
+                    <div class="flex items-center justify-center py-4">
+                        <LoaderCircle size="24" class="animate-spin text-muted-foreground" />
+                    </div>
+                {/if}
+                {#if imageUrl}
+                    {#if imagePageUrl}
+                        <a href={imagePageUrl} target="_blank" rel="noopener noreferrer">
+                            <img
+                                src={imageUrl}
+                                alt={area.item.name ?? 'Protected area'}
+                                loading="lazy"
+                                class={imageLoading ? 'hidden' : ''}
+                                onload={() => (imageLoading = false)}
+                                onerror={() => (imageLoading = false)}
+                            />
+                        </a>
+                    {:else}
                         <img
                             src={imageUrl}
                             alt={area.item.name ?? 'Protected area'}
                             loading="lazy"
+                            class={imageLoading ? 'hidden' : ''}
+                            onload={() => (imageLoading = false)}
+                            onerror={() => (imageLoading = false)}
                         />
-                    </a>
-                {:else}
-                    <img src={imageUrl} alt={area.item.name ?? 'Protected area'} loading="lazy" />
+                    {/if}
                 {/if}
             </div>
         {/if}
 
         {#if description}
             <p class="text-sm text-muted-foreground mb-2">{description}</p>
-        {:else if wikidataState === 'loading'}
-            <p class="text-xs text-muted-foreground mb-2">
-                {i18n._('layers.poi.wikidata_loading', 'Loading Wikidata details...')}
-            </p>
         {/if}
 
         {#if links.wikipediaUrl || links.wikidataUrl || links.commonsUrl}

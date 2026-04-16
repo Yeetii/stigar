@@ -328,6 +328,7 @@ export class RacesLayer {
                     elevationGain: props.elevationGain,
                     country: props.country,
                     lastScrapedUtc: props.lastScrapedUtc,
+                    date: props.date,
                     raceType: props.raceType,
                     geometryType,
                     linestring,

@@ -8,6 +8,7 @@
     import { selection } from '$lib/logic/selection';
     import { boundsManager } from '$lib/logic/bounds';
     import { ExternalLink, Download, Clock, MapPin } from '@lucide/svelte';
+    import Tooltip from '$lib/components/Tooltip.svelte';
     import { toast } from 'svelte-sonner';
     import { parseDistanceKm } from './races-filters';
 
@@ -20,6 +21,7 @@
         elevationGain?: number;
         country?: string;
         lastScrapedUtc?: string;
+        date?: string;
         raceType?: string;
         geometryType?: 'LineString' | 'Point';
         linestring?: number[][];
@@ -67,6 +69,7 @@
     const rows = $derived.by(
         () =>
             [
+                race.item.date ? ['Date', formatRaceDate(race.item.date)] : null,
                 race.item.raceType ? ['Type', race.item.raceType] : null,
                 distanceDisplay ? ['Distance', distanceDisplay] : null,
                 race.item.elevationGain != null
@@ -74,6 +77,16 @@
                     : null,
             ].filter(Boolean) as [string, string][]
     );
+
+    function formatRaceDate(value: string) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return value;
+        return new Intl.DateTimeFormat(undefined, {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric',
+        }).format(date);
+    }
 
     function saveGpxToLibrary() {
         if (!race.item.gpx) return;
@@ -175,7 +188,7 @@
 
 <Card.Root class="border-none shadow-md text-base p-2 min-w-56 max-w-[50dvw] gap-0">
     <Card.Header class="p-0 gap-0">
-        <Card.Title class="text-md flex flex-col gap-0.5">
+        <Card.Title class="text-md flex flex-col gap-0.5 overflow-hidden">
             <p class="truncate" title={race.item.name ?? 'Race'}>{race.item.name ?? 'Race'}</p>
             {#if race.item.country || scrapedTimeDisplay}
                 <div class="flex items-center gap-1.5">
@@ -185,12 +198,11 @@
                         </span>
                     {/if}
                     {#if scrapedTimeDisplay}
-                        <span
-                            class="text-muted-foreground"
-                            title={`Last scraped: ${scrapedTimeDisplay}`}
-                        >
-                            <Clock size="14" />
-                        </span>
+                        <Tooltip label={`Last synced: ${scrapedTimeDisplay}`} side="bottom">
+                            <span class="text-muted-foreground cursor-default">
+                                <Clock size="14" />
+                            </span>
+                        </Tooltip>
                     {/if}
                 </div>
             {/if}
