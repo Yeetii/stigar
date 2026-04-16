@@ -53,6 +53,23 @@ export const peakGroupsLoading = writable(false);
 export const summitStatsLoading = writable(false);
 export const peakFiltersOpen = writable(false);
 
+export type DebugTileInfo = { x: number; y: number; status: 'loaded' | 'pending' };
+export const debugPeaksTiles = writable<DebugTileInfo[]>([]);
+
+function refreshDebugPeaksTiles() {
+    const tiles: DebugTileInfo[] = [];
+    for (const key of queriedTiles) {
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'loaded' });
+    }
+    for (const [key] of activeTileRequests) {
+        if (queriedTiles.has(key)) continue;
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'pending' });
+    }
+    debugPeaksTiles.set(tiles);
+}
+
 activeSession.subscribe((active) => {
     if (active) {
         void loadSummitedPeaks();
@@ -92,6 +109,7 @@ export async function fetchTile(x: number, y: number, mode: 'viewport' | 'preloa
     }
 
     queriedTiles.add(key);
+    refreshDebugPeaksTiles();
 
     const controller = mode === 'viewport' ? new AbortController() : null;
 
@@ -110,6 +128,7 @@ export async function fetchTile(x: number, y: number, mode: 'viewport' | 'preloa
                         ),
                     })
                 );
+                refreshDebugPeaksTiles();
                 return;
             }
 
@@ -128,6 +147,7 @@ export async function fetchTile(x: number, y: number, mode: 'viewport' | 'preloa
             peaksData.update((featureCollection) =>
                 mergeFeatureCollections(featureCollection, newPeaks)
             );
+            refreshDebugPeaksTiles();
 
             db.transaction('rw', db.peakstiles, db.peaksdata, async () => {
                 await db.peakstiles.put({ x, y, time: now });
@@ -138,6 +158,7 @@ export async function fetchTile(x: number, y: number, mode: 'viewport' | 'preloa
             }).catch((err) => console.error('Failed to cache peaks tile', x, y, err));
         } catch (error) {
             queriedTiles.delete(key);
+            refreshDebugPeaksTiles();
             if (!(error instanceof DOMException && error.name === 'AbortError')) {
                 throw error;
             }

@@ -14,6 +14,23 @@ import { db } from '$lib/db';
 import { writable } from 'svelte/store';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
 import { PATHS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+
+export type DebugTileInfo = { x: number; y: number; status: 'loaded' | 'pending' };
+export const debugPathsTiles = writable<DebugTileInfo[]>([]);
+
+function refreshDebugPathsTiles() {
+    const tiles: DebugTileInfo[] = [];
+    for (const key of state.loadedTiles) {
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'loaded' });
+    }
+    for (const key of state.scheduledTiles) {
+        if (state.loadedTiles.has(key)) continue;
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'pending' });
+    }
+    debugPathsTiles.set(tiles);
+}
 const MAX_CONCURRENT_TILE_REQUESTS = 4;
 const PATHS_TILE_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
 const MAX_TILE_SPAN = 3; // max tiles in each dimension before we skip fetching
@@ -87,6 +104,7 @@ function scheduleTile(x: number, y: number) {
     const key = `${x},${y}`;
     if (state.loadedTiles.has(key) || state.scheduledTiles.has(key)) return;
     state.scheduledTiles.add(key);
+    refreshDebugPathsTiles();
 
     if (state.activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS) {
         void startTileFetch(x, y);
@@ -110,6 +128,7 @@ async function startTileFetch(x: number, y: number) {
             if (state.activeTileRequests.get(key)?.requestId === requestId) {
                 state.loadedTiles.add(key);
                 pathsData.update((fc) => mergeFeatureCollections(fc, cachedTile.data));
+                refreshDebugPathsTiles();
             }
             return;
         }
@@ -127,6 +146,7 @@ async function startTileFetch(x: number, y: number) {
         if (state.activeTileRequests.get(key)?.requestId === requestId) {
             state.loadedTiles.add(key);
             pathsData.update((fc) => mergeFeatureCollections(fc, payload));
+            refreshDebugPathsTiles();
         }
 
         void db.pathstiles
@@ -135,6 +155,7 @@ async function startTileFetch(x: number, y: number) {
     } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') return;
         state.loadedTiles.delete(key);
+        refreshDebugPathsTiles();
     } finally {
         state.scheduledTiles.delete(key);
         if (state.activeTileRequests.get(key)?.requestId === requestId) {

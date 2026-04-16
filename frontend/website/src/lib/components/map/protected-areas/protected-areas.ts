@@ -24,6 +24,23 @@ import {
     PROTECTED_AREAS_TILE_ZOOM,
     PROTECTED_AREAS_MIN_FETCH_ZOOM,
 } from '$lib/components/map/zoom-constants';
+
+export type DebugTileInfo = { x: number; y: number; status: 'loaded' | 'pending' };
+export const debugProtectedAreasTiles = writable<DebugTileInfo[]>([]);
+
+function refreshDebugProtectedAreasTiles() {
+    const tiles: DebugTileInfo[] = [];
+    for (const key of loadedTiles) {
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'loaded' });
+    }
+    for (const key of scheduledTiles) {
+        if (loadedTiles.has(key)) continue;
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'pending' });
+    }
+    debugProtectedAreasTiles.set(tiles);
+}
 const MAX_CONCURRENT_TILE_REQUESTS = 3;
 
 const loadedTiles = new Set<string>();
@@ -119,6 +136,7 @@ function scheduleTile(x: number, y: number) {
     const key = `${x},${y}`;
     if (loadedTiles.has(key) || scheduledTiles.has(key)) return;
     scheduledTiles.add(key);
+    refreshDebugProtectedAreasTiles();
 
     if (activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS) {
         void startTileFetch(x, y);
@@ -152,12 +170,14 @@ async function startTileFetch(x: number, y: number) {
 
         if (activeTileRequests.get(key)?.requestId === requestId) {
             protectedAreasData.update((fc) => mergeFeatureCollections(fc, payload));
+            refreshDebugProtectedAreasTiles();
         }
     } catch (error) {
         if (error instanceof DOMException && error.name === 'AbortError') {
             return;
         }
         loadedTiles.delete(key);
+        refreshDebugProtectedAreasTiles();
     } finally {
         scheduledTiles.delete(key);
 
