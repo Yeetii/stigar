@@ -26,9 +26,25 @@ export const raceFilters = writable<RaceFilters>({
 export function parseDistanceKm(value: string | number | undefined | null): number | null {
     if (value == null) return null;
     if (typeof value === 'number') return isNaN(value) ? null : value;
-    const match = String(value).match(/^(\d+(?:[.,]\d+)?)\s*km?$/i);
-    if (match) return parseFloat(match[1].replace(',', '.'));
+    const str = String(value);
+    // Handle comma-separated distances (e.g. "50 km, 100 km, 170 km") — return first value
+    const parts = str.split(',');
+    for (const part of parts) {
+        const match = part.trim().match(/^(\d+(?:[.,]\d+)?)\s*km?$/i);
+        if (match) return parseFloat(match[1].replace(',', '.'));
+    }
     return null;
+}
+
+export function parseAllDistancesKm(value: string | undefined | null): number[] {
+    if (value == null) return [];
+    return String(value)
+        .split(',')
+        .map((part) => {
+            const match = part.trim().match(/^(\d+(?:[.,]\d+)?)\s*km?$/i);
+            return match ? parseFloat(match[1].replace(',', '.')) : null;
+        })
+        .filter((n): n is number => n !== null);
 }
 
 export const availableRaceTypes = derived(racesData, ($racesData) => {
@@ -86,11 +102,17 @@ export const filteredRacesData = derived([racesData, raceFilters], ([$racesData,
         }
 
         if (hasDistMin || hasDistMax) {
-            const distKm =
-                parseDistanceKm(props.distance) ?? parseDistanceKm(props.distanceVerbose);
-            if (distKm != null) {
-                if (hasDistMin && distKm < ($filters.distanceMin ?? 0)) return false;
-                if (hasDistMax && distKm > ($filters.distanceMax ?? Infinity)) return false;
+            const distances = parseAllDistancesKm(props.distance);
+            const fallback = parseDistanceKm(props.distanceVerbose);
+            const candidates =
+                distances.length > 0 ? distances : fallback != null ? [fallback] : [];
+            if (candidates.length > 0) {
+                const inRange = candidates.some((distKm) => {
+                    if (hasDistMin && distKm < ($filters.distanceMin ?? 0)) return false;
+                    if (hasDistMax && distKm > ($filters.distanceMax ?? Infinity)) return false;
+                    return true;
+                });
+                if (!inRange) return false;
             }
         }
 

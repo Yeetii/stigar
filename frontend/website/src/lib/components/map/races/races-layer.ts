@@ -307,21 +307,29 @@ export class RacesLayer {
         const featureId = String(feature.id ?? props.name ?? '');
         this.setHighlight(props.name ?? featureId);
 
+        const geometry = feature.geometry;
+        const geometryType =
+            geometry?.type === 'LineString' || geometry?.type === 'Point'
+                ? (geometry.type as 'LineString' | 'Point')
+                : undefined;
+        const linestring =
+            geometry?.type === 'LineString'
+                ? (geometry as GeoJSON.LineString).coordinates
+                : undefined;
+
         this.popup.setItem(
             {
                 item: {
                     _type: 'race',
                     name: props.name,
-                    coursePageUrl: props.coursePageUrl,
-                    gpxUrl: props.gpxUrl,
+                    website: props.website,
                     gpx: props.gpx,
                     distance: props.distance,
-                    distanceVerbose: props.distanceVerbose,
                     elevationGain: props.elevationGain,
                     country: props.country,
-                    location: props.location,
-                    date: props.date,
-                    raceType: props.raceType,
+                    lastScrapedUtc: props.lastScrapedUtc,
+                    geometryType,
+                    linestring,
                     lng: e.lngLat.lng,
                     lat: e.lngLat.lat,
                 },
