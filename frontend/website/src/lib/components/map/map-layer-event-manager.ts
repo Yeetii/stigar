@@ -181,41 +181,64 @@ export class MapLayerEventManager {
     }
 
     private _handleMouseClick(type: string, e: maplibregl.MapMouseEvent) {
-        const featuresByLayer = this._getRenderedFeaturesByLayer(e);
-        let anyHandled = false;
-        Object.keys(this._listeners).forEach((layerId) => {
-            const features = featuresByLayer[layerId] || [];
-            const listener = this._listeners[layerId];
-            if (features.length > 0) {
-                anyHandled = true;
-                if (type === 'click' && listener.clicks.length > 0) {
-                    const event = new maplibregl.MapMouseEvent('click', e.target, e.originalEvent, {
-                        features: features,
-                    });
-                    listener.clicks.forEach((l) => l(event));
-                } else if (type === 'contextmenu' && listener.contextmenus.length > 0) {
-                    const event = new maplibregl.MapMouseEvent(
-                        'contextmenu',
-                        e.target,
-                        e.originalEvent,
-                        {
-                            features: features,
-                        }
-                    );
-                    listener.contextmenus.forEach((l) => l(event));
-                } else if (type === 'mousedown' && listener.mousedowns.length > 0) {
-                    const event = new maplibregl.MapMouseEvent(
-                        'mousedown',
-                        e.target,
-                        e.originalEvent,
-                        {
-                            features: features,
-                        }
-                    );
-                    listener.mousedowns.forEach((l) => l(event));
-                }
+        // Query rendered features once, preserving rendering order (topmost layer first).
+        // This ensures that layers drawn on top are given priority when consuming a click.
+        const layerIds = this._filterLayersIntersectingBounds(
+            Object.keys(this._listeners),
+            this._getBounds(e.point)
+        );
+        const allFeatures =
+            layerIds.length > 0
+                ? this._map.queryRenderedFeatures(e.point, { layers: layerIds })
+                : [];
+
+        // Group features by layer while preserving top-to-bottom rendering order.
+        const featuresByLayer: Record<string, maplibregl.MapGeoJSONFeature[]> = {};
+        const orderedLayerIds: string[] = [];
+        for (const f of allFeatures) {
+            if (!featuresByLayer[f.layer.id]) {
+                featuresByLayer[f.layer.id] = [];
+                orderedLayerIds.push(f.layer.id);
             }
-        });
+            featuresByLayer[f.layer.id].push(f);
+        }
+
+        let anyHandled = false;
+        for (const layerId of orderedLayerIds) {
+            // Stop propagating to lower layers once a handler has consumed the click.
+            if ((e.originalEvent as any).__mapLayerConsumed) break;
+            const features = featuresByLayer[layerId];
+            const listener = this._listeners[layerId];
+            if (!listener || !features || features.length === 0) continue;
+
+            anyHandled = true;
+            if (type === 'click' && listener.clicks.length > 0) {
+                const event = new maplibregl.MapMouseEvent('click', e.target, e.originalEvent, {
+                    features: features,
+                });
+                listener.clicks.forEach((l) => l(event));
+            } else if (type === 'contextmenu' && listener.contextmenus.length > 0) {
+                const event = new maplibregl.MapMouseEvent(
+                    'contextmenu',
+                    e.target,
+                    e.originalEvent,
+                    {
+                        features: features,
+                    }
+                );
+                listener.contextmenus.forEach((l) => l(event));
+            } else if (type === 'mousedown' && listener.mousedowns.length > 0) {
+                const event = new maplibregl.MapMouseEvent(
+                    'mousedown',
+                    e.target,
+                    e.originalEvent,
+                    {
+                        features: features,
+                    }
+                );
+                listener.mousedowns.forEach((l) => l(event));
+            }
+        }
         if (anyHandled && type === 'click') {
             (e.originalEvent as any).__mapLayerHandled = true;
         }

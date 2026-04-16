@@ -20,6 +20,7 @@
         elevationGain?: number;
         country?: string;
         lastScrapedUtc?: string;
+        raceType?: string;
         geometryType?: 'LineString' | 'Point';
         linestring?: number[][];
         lng: number;
@@ -66,6 +67,7 @@
     const rows = $derived.by(
         () =>
             [
+                race.item.raceType ? ['Type', race.item.raceType] : null,
                 distanceDisplay ? ['Distance', distanceDisplay] : null,
                 race.item.elevationGain != null
                     ? ['Elevation gain', `${Math.round(Number(race.item.elevationGain))} m`]
@@ -173,37 +175,25 @@
 
 <Card.Root class="border-none shadow-md text-base p-2 min-w-56 max-w-[50dvw] gap-0">
     <Card.Header class="p-0 gap-0">
-        <Card.Title class="text-md flex flex-row gap-2 items-start">
-            <div class="flex min-w-0 flex-col">
-                <p class="truncate">{race.item.name ?? 'Race'}</p>
-                {#if race.item.country}
-                    <span class="text-base leading-none" title={race.item.country}>
-                        {countryFlag(race.item.country)}
-                    </span>
-                {/if}
-            </div>
-            <div class="ml-auto flex shrink-0 items-center gap-1">
-                {#if scrapedTimeDisplay}
-                    <span
-                        class="text-muted-foreground"
-                        title={`Last scraped: ${scrapedTimeDisplay}`}
-                    >
-                        <Clock size="14" />
-                    </span>
-                {/if}
-                {#if race.item.website}
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
-                        href={race.item.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="Race website"
-                    >
-                        <ExternalLink size="14" />
-                    </Button>
-                {/if}
-            </div>
+        <Card.Title class="text-md flex flex-col gap-0.5">
+            <p class="truncate" title={race.item.name ?? 'Race'}>{race.item.name ?? 'Race'}</p>
+            {#if race.item.country || scrapedTimeDisplay}
+                <div class="flex items-center gap-1.5">
+                    {#if race.item.country}
+                        <span class="text-base leading-none" title={race.item.country}>
+                            {countryFlag(race.item.country)}
+                        </span>
+                    {/if}
+                    {#if scrapedTimeDisplay}
+                        <span
+                            class="text-muted-foreground"
+                            title={`Last scraped: ${scrapedTimeDisplay}`}
+                        >
+                            <Clock size="14" />
+                        </span>
+                    {/if}
+                </div>
+            {/if}
         </Card.Title>
     </Card.Header>
     <Card.Content class="flex flex-col gap-1 p-0 text-sm">
@@ -218,37 +208,91 @@
             </div>
         {/if}
         {#if race.item.gpx}
-            <Button
-                class="mt-2 w-full"
-                size="sm"
-                variant="default"
-                disabled={saving}
-                onclick={saveGpxToLibrary}
-            >
-                <Download size="14" class="mr-1" />
-                Save to library
-            </Button>
+            <div class="flex gap-1 mt-2">
+                <Button
+                    class="flex-1"
+                    size="sm"
+                    variant="default"
+                    disabled={saving}
+                    onclick={saveGpxToLibrary}
+                >
+                    <Download size="14" class="mr-1" />
+                    Save to library
+                </Button>
+                {#if race.item.website}
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        href={race.item.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Race website"
+                    >
+                        <ExternalLink size="14" />
+                    </Button>
+                {/if}
+            </div>
         {:else if race.item.geometryType === 'LineString' && race.item.linestring}
-            <Button
-                class="mt-2 w-full"
-                size="sm"
-                variant="default"
-                disabled={saving}
-                onclick={saveLinestringToLibrary}
-            >
-                <Download size="14" class="mr-1" />
-                Save to library
-            </Button>
+            <div class="flex gap-1 mt-2">
+                <Button
+                    class="flex-1"
+                    size="sm"
+                    variant="default"
+                    disabled={saving}
+                    onclick={saveLinestringToLibrary}
+                >
+                    <Download size="14" class="mr-1" />
+                    Save to library
+                </Button>
+                {#if race.item.website}
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        href={race.item.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Race website"
+                    >
+                        <ExternalLink size="14" />
+                    </Button>
+                {/if}
+            </div>
         {:else if race.item.geometryType === 'Point'}
+            <div class="flex gap-1 mt-2">
+                <Button
+                    class="flex-1"
+                    size="sm"
+                    variant="default"
+                    disabled={saving}
+                    onclick={saveAsPoi}
+                >
+                    <MapPin size="14" class="mr-1" />
+                    Save as POI
+                </Button>
+                {#if race.item.website}
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        href={race.item.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Race website"
+                    >
+                        <ExternalLink size="14" />
+                    </Button>
+                {/if}
+            </div>
+        {:else if race.item.website}
             <Button
                 class="mt-2 w-full"
                 size="sm"
-                variant="default"
-                disabled={saving}
-                onclick={saveAsPoi}
+                variant="outline"
+                href={race.item.website}
+                target="_blank"
+                rel="noopener noreferrer"
             >
-                <MapPin size="14" class="mr-1" />
-                Save as POI
+                <ExternalLink size="14" class="mr-1" />
+                Race website
             </Button>
         {/if}
     </Card.Content>

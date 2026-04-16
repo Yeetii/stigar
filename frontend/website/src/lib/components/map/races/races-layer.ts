@@ -51,7 +51,7 @@ export class RacesLayer {
         this.popup = new MapPopup(map, {
             closeButton: false,
             focusAfterOpen: false,
-            maxWidth: undefined,
+            maxWidth: 'none',
             offset: 10,
             hideOnMouseMove: false,
         });
@@ -328,6 +328,7 @@ export class RacesLayer {
                     elevationGain: props.elevationGain,
                     country: props.country,
                     lastScrapedUtc: props.lastScrapedUtc,
+                    raceType: props.raceType,
                     geometryType,
                     linestring,
                     lng: e.lngLat.lng,
@@ -337,6 +338,7 @@ export class RacesLayer {
             { pinned: true }
         );
         this.popup.popup.setLngLat(e.lngLat).addTo(this.map);
+        (e.originalEvent as any).__mapLayerConsumed = true;
     }
 
     handleMouseEnter() {
