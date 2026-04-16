@@ -175,30 +175,43 @@ export class OverpassLayer {
         let tileLimits = mercator.xyz(bbox, this.queryZoom);
         let time = Date.now();
 
+        const centerX = (tileLimits.minX + tileLimits.maxX) / 2;
+        const centerY = (tileLimits.minY + tileLimits.maxY) / 2;
+        const tiles: Array<{ x: number; y: number }> = [];
         for (let x = tileLimits.minX; x <= tileLimits.maxX; x++) {
             for (let y = tileLimits.minY; y <= tileLimits.maxY; y++) {
-                if (this.currentQueries.has(`${x},${y}`)) {
-                    continue;
-                }
-
-                db.overpasstiles
-                    .where('[x+y]')
-                    .equals([x, y])
-                    .toArray()
-                    .then((querytiles) => {
-                        let missingQueries = queries.filter(
-                            (query) =>
-                                !querytiles.some(
-                                    (querytile) =>
-                                        querytile.query === query &&
-                                        time - querytile.time < this.expirationTime
-                                )
-                        );
-                        if (missingQueries.length > 0) {
-                            this.queryTile(x, y, missingQueries);
-                        }
-                    });
+                tiles.push({ x, y });
             }
+        }
+        tiles.sort(
+            (a, b) =>
+                (a.x - centerX) ** 2 +
+                (a.y - centerY) ** 2 -
+                ((b.x - centerX) ** 2 + (b.y - centerY) ** 2)
+        );
+
+        for (const { x, y } of tiles) {
+            if (this.currentQueries.has(`${x},${y}`)) {
+                continue;
+            }
+
+            db.overpasstiles
+                .where('[x+y]')
+                .equals([x, y])
+                .toArray()
+                .then((querytiles) => {
+                    let missingQueries = queries.filter(
+                        (query) =>
+                            !querytiles.some(
+                                (querytile) =>
+                                    querytile.query === query &&
+                                    time - querytile.time < this.expirationTime
+                            )
+                    );
+                    if (missingQueries.length > 0) {
+                        this.queryTile(x, y, missingQueries);
+                    }
+                });
         }
     }
 

@@ -58,10 +58,22 @@ export function ensureRacesForBounds(bounds: maplibregl.LngLatBounds) {
     const tileMin = lngLatToTileIndices(sw.lng, ne.lat, RACES_TILE_ZOOM);
     const tileMax = lngLatToTileIndices(ne.lng, sw.lat, RACES_TILE_ZOOM);
 
+    const centerX = (tileMin.x + tileMax.x) / 2;
+    const centerY = (tileMin.y + tileMax.y) / 2;
+    const tiles: Array<{ x: number; y: number }> = [];
     for (let x = tileMin.x; x <= tileMax.x; x++) {
         for (let y = tileMin.y; y <= tileMax.y; y++) {
-            fetchRaceTile(x, y);
+            tiles.push({ x, y });
         }
+    }
+    tiles.sort(
+        (a, b) =>
+            (a.x - centerX) ** 2 +
+            (a.y - centerY) ** 2 -
+            ((b.x - centerX) ** 2 + (b.y - centerY) ** 2)
+    );
+    for (const { x, y } of tiles) {
+        fetchRaceTile(x, y);
     }
 }
 

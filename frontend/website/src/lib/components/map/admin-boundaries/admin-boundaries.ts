@@ -127,12 +127,23 @@ export function loadAdminBoundariesForBounds(
     const xMax = Math.max(minimum.x, maximum.x);
     const yMin = Math.min(minimum.y, maximum.y);
     const yMax = Math.max(minimum.y, maximum.y);
-
+    const centerX = (xMin + xMax) / 2;
+    const centerY = (yMin + yMax) / 2;
+    const tiles: Array<{ x: number; y: number }> = [];
     for (let x = xMin; x <= xMax; x++) {
         for (let y = yMin; y <= yMax; y++) {
-            s.desiredTiles.add(`${x},${y}`);
-            scheduleTile(level, x, y);
+            tiles.push({ x, y });
         }
+    }
+    tiles.sort(
+        (a, b) =>
+            (a.x - centerX) ** 2 +
+            (a.y - centerY) ** 2 -
+            ((b.x - centerX) ** 2 + (b.y - centerY) ** 2)
+    );
+    for (const { x, y } of tiles) {
+        s.desiredTiles.add(`${x},${y}`);
+        scheduleTile(level, x, y);
     }
 
     for (const [key, request] of s.activeTileRequests) {

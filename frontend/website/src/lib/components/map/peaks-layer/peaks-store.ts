@@ -175,12 +175,22 @@ export function ensurePeaksNear(center: { lng: number; lat: number }, tileZoom: 
     const tile = lngLatToTileIndices(center.lng, center.lat, tileZoom);
     const nextViewportTileKeys = new Set<string>();
 
+    const tiles: Array<{ x: number; y: number }> = [];
     for (let x = tile.x - 1; x <= tile.x + 1; x++) {
         for (let y = tile.y - 1; y <= tile.y + 1; y++) {
-            const key = `${x},${y}`;
-            nextViewportTileKeys.add(key);
-            void fetchTile(x, y, 'viewport');
+            tiles.push({ x, y });
         }
+    }
+    tiles.sort(
+        (a, b) =>
+            (a.x - tile.x) ** 2 +
+            (a.y - tile.y) ** 2 -
+            ((b.x - tile.x) ** 2 + (b.y - tile.y) ** 2)
+    );
+    for (const { x, y } of tiles) {
+        const key = `${x},${y}`;
+        nextViewportTileKeys.add(key);
+        void fetchTile(x, y, 'viewport');
     }
 
     for (const [key, request] of activeTileRequests) {
