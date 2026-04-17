@@ -289,13 +289,6 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
             if (!isValidFeatureCollection(cachedTile.data)) {
                 void db.adminboundariestiles.delete([level, x, y]).catch(() => {});
             } else {
-                if (level === 2) {
-                    for (const f of cachedTile.data.features) {
-                        if (!isPointerFeature(f)) {
-                            console.log(`[cache] tile ${key} level=${level}`, f.properties);
-                        }
-                    }
-                }
                 if (s.activeTileRequests.get(key)?.requestId === requestId) {
                     s.loadedTiles.add(key);
                     followPointers(level, cachedTile.data);
@@ -320,14 +313,6 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         }
 
         const payload = (await response.json()) as GeoJSON.FeatureCollection;
-
-        if (level === 2) {
-            for (const f of payload.features) {
-                if (!isPointerFeature(f)) {
-                    console.log(`[fetch] tile ${key} level=${level}`, f.properties);
-                }
-            }
-        }
 
         followPointers(level, payload);
 

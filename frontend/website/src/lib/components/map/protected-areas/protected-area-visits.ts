@@ -47,9 +47,12 @@ export async function loadVisitedProtectedAreas(force = false) {
 
     visitedProtectedAreasLoading.set(true);
     try {
-        const response = await fetch(`${config.apiUrl}visitedProtectedAreas`, {
-            credentials: 'include',
-        });
+        const response = await fetch(
+            `${config.apiUrl}visitedAreas?areaType=national_park,nature_reserve,protected_area`,
+            {
+                credentials: 'include',
+            }
+        );
 
         if (response.status === 401) {
             activeSession.set(false);

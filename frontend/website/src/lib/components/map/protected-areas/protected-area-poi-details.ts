@@ -78,23 +78,10 @@ export function debugMatchingProtectedAreaVisit<T extends ProtectedAreaVisitCand
     visitedAreas: T[],
     candidate: ProtectedAreaVisitCandidate
 ) {
-    console.groupCollapsed('[ProtectedAreaPopup] visit matching');
-    console.log('candidate', candidate);
-    console.log('visitedAreas.length', visitedAreas.length);
-
     const matchedArea = visitedAreas.find((visitedArea, index) => {
         const matched = protectedAreaVisitMatches(visitedArea, candidate);
-        console.log('compare', {
-            index,
-            visitedAreaId: visitedArea.areaId,
-            candidateAreaId: candidate.areaId,
-            matched,
-        });
         return matched;
     });
-
-    console.log('matchedArea', matchedArea ?? null);
-    console.groupEnd();
 
     return matchedArea;
 }
