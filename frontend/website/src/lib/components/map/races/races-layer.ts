@@ -10,6 +10,7 @@ import { settings } from '$lib/logic/settings';
 const SOURCE_ID = 'races';
 const LAYER_IDS = {
     lines: 'races-lines',
+    hover: 'races-hover',
     highlight: 'races-highlight',
     labels: 'races-labels',
     points: 'races-points',
@@ -116,6 +117,7 @@ export class RacesLayer {
         try {
             this.setSource(data);
             this.setLineLayers();
+            this.setHoverLayer();
             this.setHighlightLayer();
             this.setLabelLayer();
             this.setPointLayer();
@@ -159,6 +161,34 @@ export class RacesLayer {
         }
     }
 
+    setHoverLayer() {
+        if (!this.map.getLayer(LAYER_IDS.hover)) {
+            this.map.addLayer(
+                {
+                    id: LAYER_IDS.hover,
+                    type: 'line',
+                    source: SOURCE_ID,
+                    minzoom: 4,
+                    filter: [
+                        'all',
+                        ['==', ['geometry-type'], 'LineString'],
+                        ['==', ['get', 'name'], ''],
+                    ],
+                    layout: {
+                        'line-cap': 'round',
+                        'line-join': 'round',
+                    },
+                    paint: {
+                        'line-color': RACE_LINE_COLOR,
+                        'line-width': RACE_LINE_WIDTH + 4,
+                        'line-opacity': RACE_LINE_OPACITY,
+                    },
+                },
+                LAYER_IDS.lines
+            );
+        }
+    }
+
     setHighlightLayer() {
         if (!this.map.getLayer(LAYER_IDS.highlight)) {
             this.map.addLayer(
@@ -184,6 +214,26 @@ export class RacesLayer {
                 },
                 ANCHOR_LAYER_KEY.overpass
             );
+        }
+    }
+
+    setHover(name: string) {
+        if (this.map.getLayer(LAYER_IDS.hover)) {
+            this.map.setFilter(LAYER_IDS.hover, [
+                'all',
+                ['==', ['geometry-type'], 'LineString'],
+                ['==', ['get', 'name'], name],
+            ]);
+        }
+    }
+
+    clearHover() {
+        if (this.map.getLayer(LAYER_IDS.hover)) {
+            this.map.setFilter(LAYER_IDS.hover, [
+                'all',
+                ['==', ['geometry-type'], 'LineString'],
+                ['==', ['get', 'name'], ''],
+            ]);
         }
     }
 
@@ -332,8 +382,20 @@ export class RacesLayer {
                     raceType: props.raceType,
                     geometryType,
                     linestring,
+                    image: props.image,
+                    logo: props.logo,
+                    isUtmb:
+                        typeof props.website === 'string' &&
+                        props.website.toLowerCase().includes('utmb'),
+                    runningStones:
+                        props.runningStones != null ? Number(props.runningStones) : undefined,
+                    registrationOpen:
+                        props.registrationOpen != null
+                            ? props.registrationOpen === true || props.registrationOpen === 'true'
+                            : undefined,
                     lng: e.lngLat.lng,
                     lat: e.lngLat.lat,
+                    lon: e.lngLat.lng,
                 },
             },
             { pinned: true }
@@ -342,12 +404,15 @@ export class RacesLayer {
         (e.originalEvent as any).__mapLayerConsumed = true;
     }
 
-    handleMouseEnter() {
+    handleMouseEnter(e: maplibregl.MapLayerMouseEvent) {
         this.map.getCanvas().style.cursor = 'pointer';
+        const name = e.features?.[0]?.properties?.name;
+        if (name) this.setHover(name);
     }
 
     handleMouseLeave() {
         this.map.getCanvas().style.cursor = '';
+        this.clearHover();
     }
 
     handlePopupClose() {

@@ -20,7 +20,6 @@
 
     let wikidataDetails = $state<OverpassPoiWikidataDetails | null>(null);
     let wikidataState = $state<'idle' | 'loading' | 'error'>('idle');
-    let imageLoading = $state(false);
 
     const rows = $derived.by(
         () =>
@@ -42,20 +41,14 @@
     const imageUrl = $derived(directImage?.imageUrl ?? wikidataDetails?.imageUrl);
     const imagePageUrl = $derived(directImage?.pageUrl ?? wikidataDetails?.imagePageUrl);
     const description = $derived(wikidataDetails?.description);
+    let imageLoadedUrl = $state<string | undefined>(undefined);
+    const imageLoading = $derived(!!imageUrl && imageUrl !== imageLoadedUrl);
     const osmLink = $derived(
         peak.item.osmPath ? `https://www.openstreetmap.org/${peak.item.osmPath}` : undefined
     );
     const wikidataAttributes = $derived(
         (wikidataDetails?.attributes ?? []).filter((attribute) => attribute.propertyId !== 'P2044')
     );
-
-    $effect(() => {
-        if (imageUrl) {
-            imageLoading = true;
-        } else {
-            imageLoading = false;
-        }
-    });
 
     $effect(() => {
         const requestKey = `${peak.item.osmId}:${peak.item.id}:${i18n.lang || 'en'}`;
@@ -149,20 +142,18 @@
                             <img
                                 src={imageUrl}
                                 alt={peak.item.name ?? 'Peak'}
-                                loading="lazy"
                                 class={imageLoading ? 'hidden' : ''}
-                                onload={() => (imageLoading = false)}
-                                onerror={() => (imageLoading = false)}
+                                onload={() => (imageLoadedUrl = imageUrl)}
+                                onerror={() => (imageLoadedUrl = imageUrl)}
                             />
                         </a>
                     {:else}
                         <img
                             src={imageUrl}
                             alt={peak.item.name ?? 'Peak'}
-                            loading="lazy"
                             class={imageLoading ? 'hidden' : ''}
-                            onload={() => (imageLoading = false)}
-                            onerror={() => (imageLoading = false)}
+                            onload={() => (imageLoadedUrl = imageUrl)}
+                            onerror={() => (imageLoadedUrl = imageUrl)}
                         />
                     {/if}
                 {/if}

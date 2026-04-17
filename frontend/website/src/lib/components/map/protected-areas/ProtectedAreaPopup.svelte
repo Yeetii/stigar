@@ -33,7 +33,6 @@
 
     let wikidataDetails = $state<OverpassPoiWikidataDetails | null>(null);
     let wikidataState = $state<'idle' | 'loading' | 'error'>('idle');
-    let imageLoading = $state(false);
 
     const tags = $derived.by(() => {
         const t: Record<string, string> = {};
@@ -79,14 +78,9 @@
     const imageUrl = $derived(directImage?.imageUrl ?? wikidataDetails?.imageUrl);
     const imagePageUrl = $derived(directImage?.pageUrl ?? wikidataDetails?.imagePageUrl);
     const description = $derived(wikidataDetails?.description);
+    let imageLoadedUrl = $state<string | undefined>(undefined);
+    const imageLoading = $derived(!!imageUrl && imageUrl !== imageLoadedUrl);
 
-    $effect(() => {
-        if (imageUrl) {
-            imageLoading = true;
-        } else {
-            imageLoading = false;
-        }
-    });
     const osmLink = $derived(
         (area.item.osmPath ?? getProtectedAreaOsmPath(area.item.id))
             ? `https://www.openstreetmap.org/${area.item.osmPath ?? getProtectedAreaOsmPath(area.item.id)}`
@@ -193,20 +187,18 @@
                             <img
                                 src={imageUrl}
                                 alt={area.item.name ?? 'Protected area'}
-                                loading="lazy"
                                 class={imageLoading ? 'hidden' : ''}
-                                onload={() => (imageLoading = false)}
-                                onerror={() => (imageLoading = false)}
+                                onload={() => (imageLoadedUrl = imageUrl)}
+                                onerror={() => (imageLoadedUrl = imageUrl)}
                             />
                         </a>
                     {:else}
                         <img
                             src={imageUrl}
                             alt={area.item.name ?? 'Protected area'}
-                            loading="lazy"
                             class={imageLoading ? 'hidden' : ''}
-                            onload={() => (imageLoading = false)}
-                            onerror={() => (imageLoading = false)}
+                            onload={() => (imageLoadedUrl = imageUrl)}
+                            onerror={() => (imageLoadedUrl = imageUrl)}
                         />
                     {/if}
                 {/if}

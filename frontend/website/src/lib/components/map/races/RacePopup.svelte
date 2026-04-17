@@ -7,7 +7,7 @@
     import { fileActions, getFileIds } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
     import { boundsManager } from '$lib/logic/bounds';
-    import { ExternalLink, Download, Clock, MapPin } from '@lucide/svelte';
+    import { ExternalLink, Download, Clock, MapPin, LoaderCircle } from '@lucide/svelte';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import { toast } from 'svelte-sonner';
     import { parseDistanceKm } from './races-filters';
@@ -25,7 +25,13 @@
         raceType?: string;
         geometryType?: 'LineString' | 'Point';
         linestring?: number[][];
+        image?: string;
+        logo?: string;
+        isUtmb?: boolean;
+        runningStones?: number;
+        registrationOpen?: boolean;
         lng: number;
+        lon: number;
         lat: number;
     };
 
@@ -36,6 +42,9 @@
     } = $props();
 
     let saving = $state(false);
+    let imageLoadedUrl = $state<string | undefined>(undefined);
+    const imageLoading = $derived(!!race.item.image && race.item.image !== imageLoadedUrl);
+    const isUtmb = $derived(race.item.isUtmb ?? false);
 
     const DEFAULT_NAME = 'Race';
 
@@ -190,17 +199,50 @@
     <Card.Header class="p-0 gap-0">
         <Card.Title class="text-md flex flex-col gap-0.5 overflow-hidden">
             <p class="truncate" title={race.item.name ?? 'Race'}>{race.item.name ?? 'Race'}</p>
-            {#if race.item.country || scrapedTimeDisplay}
-                <div class="flex items-center gap-1.5">
+            {#if race.item.country || race.item.logo || isUtmb || scrapedTimeDisplay}
+                <div class="flex items-center gap-1.5 h-5">
                     {#if race.item.country}
-                        <span class="text-base leading-none" title={race.item.country}>
+                        <span class="text-[20px] leading-none" title={race.item.country}>
                             {countryFlag(race.item.country)}
                         </span>
                     {/if}
+                    {#if race.item.logo}
+                        <img
+                            src={race.item.logo}
+                            alt="Race logo"
+                            class="h-5 w-auto object-contain"
+                        />
+                    {/if}
+                    {#if isUtmb}
+                        <img
+                            src="https://upload.wikimedia.org/wikipedia/commons/d/d1/Logo_UTMB_World_Series.svg"
+                            alt="UTMB World Series"
+                            class="h-5 w-auto object-contain"
+                        />
+                    {/if}
+                    {#if isUtmb && race.item.runningStones != null}
+                        <Tooltip label="UTMB Running Stones" side="bottom">
+                            <span class="text-muted-foreground font-bold leading-none h-5 flex items-center cursor-default">
+                                {race.item.runningStones}
+                            </span>
+                        </Tooltip>
+                    {/if}
+                    {#if isUtmb && race.item.registrationOpen != null}
+                        <Tooltip
+                            label={race.item.registrationOpen
+                                ? 'Registration is open'
+                                : 'Registration is closed'}
+                            side="bottom"
+                        >
+                            <span class="cursor-default leading-none h-5 flex items-center text-[20px]">
+                                {race.item.registrationOpen ? '✅' : '❌'}
+                            </span>
+                        </Tooltip>
+                    {/if}
                     {#if scrapedTimeDisplay}
                         <Tooltip label={`Last synced: ${scrapedTimeDisplay}`} side="bottom">
-                            <span class="text-muted-foreground cursor-default">
-                                <Clock size="14" />
+                            <span class="text-muted-foreground cursor-default h-5 flex items-center">
+                                <Clock size="20" />
                             </span>
                         </Tooltip>
                     {/if}
@@ -209,6 +251,22 @@
         </Card.Title>
     </Card.Header>
     <Card.Content class="flex flex-col gap-1 p-0 text-sm">
+        {#if race.item.image}
+            <div class="w-full rounded-md overflow-clip my-2 max-w-96 mx-auto">
+                {#if imageLoading}
+                    <div class="flex items-center justify-center py-4">
+                        <LoaderCircle size="24" class="animate-spin text-muted-foreground" />
+                    </div>
+                {/if}
+                <img
+                    src={race.item.image}
+                    alt={race.item.name ?? 'Race'}
+                    class={imageLoading ? 'hidden' : ''}
+                    onload={() => (imageLoadedUrl = race.item.image)}
+                    onerror={() => (imageLoadedUrl = race.item.image)}
+                />
+            </div>
+        {/if}
         {#if rows.length > 0}
             <div class="flex flex-col gap-0.5 mt-1">
                 {#each rows as [label, value]}
