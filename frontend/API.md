@@ -24,6 +24,7 @@ Exchange a Strava OAuth authorization code for a session.
 Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days). No response body.
 
 **Errors**
+
 - `400` — token exchange failed
 
 ---
@@ -35,10 +36,11 @@ Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days). No re
 Returns connection info for the Azure SignalR hub. Pass the `session` cookie value as the `session` header to authenticate the SignalR connection.
 
 **Response** `200 OK` `application/json`
+
 ```ts
 {
-  url: string
-  accessToken: string
+    url: string;
+    accessToken: string;
 }
 ```
 
@@ -55,6 +57,7 @@ All activities for the current user that have a polyline, as a GeoJSON FeatureCo
 **Response** `200 OK` `application/json` — GeoJSON `FeatureCollection`
 
 Each Feature:
+
 ```ts
 {
   type: "Feature"
@@ -127,15 +130,16 @@ Paths in a slippy tile (zoom 11), same data source as `/paths/{x}/{y}`.
 All paths the current user has visited.
 
 **Response** `200 OK` `application/json`
+
 ```ts
 Array<{
-  pathId: string          // OSM way ID — join against /paths/{x}/{y} features
-  name: string | null     // OSM name tag, if present
-  type: string | null     // OSM highway tag, e.g. "path", "footway", "track"
-  timesVisited: number
-  activityIds: string[]   // sorted ascending
-  dates: string[]         // ISO 8601, sorted ascending by activity start date
-}>
+    pathId: string; // OSM way ID — join against /paths/{x}/{y} features
+    name: string | null; // OSM name tag, if present
+    type: string | null; // OSM highway tag, e.g. "path", "footway", "track"
+    timesVisited: number;
+    activityIds: string[]; // sorted ascending
+    dates: string[]; // ISO 8601, sorted ascending by activity start date
+}>;
 ```
 
 Ordered by `timesVisited` descending.
@@ -158,6 +162,7 @@ Peaks near a coordinate, returned as a GeoJSON FeatureCollection.
 **Response** `200 OK` — GeoJSON `FeatureCollection` of peak Points with OSM tags as properties.
 
 **Errors**
+
 - `400` — invalid lat/lon
 
 ---
@@ -190,13 +195,14 @@ All peaks the current user has summited, as a GeoJSON FeatureCollection.
 **Response** `200 OK` — GeoJSON `FeatureCollection`
 
 Each Feature is a peak Point with OSM properties plus:
+
 ```ts
 properties: {
-  // ...OSM tags (name, ele, etc.)
-  summited: true
-  summitsCount: number
-  firstAscent: string | undefined   // ISO 8601
-  lastAscent: string | undefined    // ISO 8601
+    // ...OSM tags (name, ele, etc.)
+    summited: true;
+    summitsCount: number;
+    firstAscent: string | undefined; // ISO 8601
+    lastAscent: string | undefined; // ISO 8601
 }
 ```
 
@@ -207,15 +213,16 @@ properties: {
 All configured peak groups (e.g. mountain ranges, lists).
 
 **Response** `200 OK` `application/json`
+
 ```ts
 Array<{
-  id: string          // UUID
-  parentId: string | null
-  name: string
-  amountOfPeaks: number
-  peakIds: string[]
-  boundrary: GeoJSON.Feature | null   // note: intentional spelling in API
-}>
+    id: string; // UUID
+    parentId: string | null;
+    name: string;
+    amountOfPeaks: number;
+    peakIds: string[];
+    boundrary: GeoJSON.Feature | null; // note: intentional spelling in API
+}>;
 ```
 
 ---
@@ -230,11 +237,13 @@ Slippy tile coordinates containing the given peaks.
 | `peakIds` | string | ✓ | Comma-separated peak IDs |
 
 **Response** `200 OK` `application/json`
+
 ```ts
 string[]   // each entry is "x,y"
 ```
 
 **Errors**
+
 - `400` — missing `peakIds`
 
 ---
@@ -260,26 +269,6 @@ National parks, nature reserves, and protected areas in a slippy tile.
 
 ---
 
-### `GET /visitedProtectedAreas`
-
-🔒 Authenticated
-
-All protected areas the current user has visited.
-
-**Response** `200 OK` `application/json`
-```ts
-Array<{
-  areaId: string            // OSM ID, e.g. "relation:2202162" — join against /protectedAreas/{x}/{y}
-  name: string
-  areaType: string          // "national_park" | "nature_reserve" | "protected_area"
-  timesVisited: number
-  activityIds: string[]     // sorted ascending
-  dates: string[]           // ISO 8601, sorted ascending by activity start date
-  wikidata: string | null   // Wikidata QID, e.g. "Q123456"
-  wikimediaCommons: string | null
-}>
-```
-
 Ordered by `timesVisited` descending, then `name` ascending.
 
 ---
@@ -293,6 +282,7 @@ Ordered by `timesVisited` descending, then `name` ascending.
 Aggregated summit statistics for the current user.
 
 **Response** `200 OK` `application/json`
+
 ```ts
 {
   totalPeaksClimbed: number
@@ -324,15 +314,16 @@ Ski day statistics. Requires function API key (`?code=...`).
 | `after` | string (ISO 8601) | Filter activities after this date |
 
 **Response** `200 OK` `application/json`
+
 ```ts
 {
-  alpineSkiDays: number
-  backcountrySkiDays: number
-  nordicSkiDays: number
-  snowboardDays: number
-  backcountrySkiElevationGain: number
-  alpineSkiVerticalDrop: number
-  totalSkiDays: number
+    alpineSkiDays: number;
+    backcountrySkiDays: number;
+    nordicSkiDays: number;
+    snowboardDays: number;
+    backcountrySkiElevationGain: number;
+    alpineSkiVerticalDrop: number;
+    totalSkiDays: number;
 }
 ```
 
@@ -354,13 +345,14 @@ Activity streak statistics. Requires function API key (`?code=...`).
 | `after` | string (ISO 8601) | Filter activities after this date |
 
 **Response** `200 OK` `application/json`
+
 ```ts
 {
-  currentActivityStreak: number
-  longestActivityStreak: number
-  currentRunningStreak: number
-  longestRunningStreak: number
-  // date fields present but not yet computed
+    currentActivityStreak: number;
+    longestActivityStreak: number;
+    currentRunningStreak: number;
+    longestRunningStreak: number;
+    // date fields present but not yet computed
 }
 ```
 
@@ -398,9 +390,11 @@ Re-queue activity processing jobs for the current user.
 | `endDate` | string (ISO 8601) | Only queue activities on or before this date |
 
 **Response** `200 OK` `application/json`
+
 ```ts
-number   // count of jobs queued
+number; // count of jobs queued
 ```
 
 **Errors**
+
 - `400` — unknown `jobType`

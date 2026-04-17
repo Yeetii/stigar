@@ -1,5 +1,6 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
+    import { get } from 'svelte/store';
     import { map } from '$lib/components/map/map';
     import { countryBoundariesData, regionBoundariesData } from './admin-boundaries';
     import { pointInFeature } from '$lib/components/map/geo';
@@ -10,6 +11,7 @@
         buildProtectedAreaVisitCandidate,
         protectedAreaVisitMatches,
     } from '$lib/components/map/protected-areas/protected-area-poi-details';
+    import { zoomToCoordinates } from '$lib/components/map/map-focus';
     import { WORLD_MAX_ZOOM, REGION_SWITCH_ZOOM } from '$lib/components/map/zoom-constants';
 
     let zoom = $state(0);
@@ -135,6 +137,44 @@
         }
         return count;
     });
+
+    type TallestPeak = { id: string; name: string; elevation: number; lat: number; lng: number };
+
+    const areaMetrics = $derived.by(() => {
+        const props = (containingFeature?.properties ?? {}) as Record<string, unknown>;
+        const totalPeaks =
+            typeof props.totalPeaksWithin === 'number' ? props.totalPeaksWithin : null;
+        const tallestRaw = props.tallestPeakWithin as Record<string, unknown> | null | undefined;
+        const tallest: TallestPeak | null =
+            tallestRaw &&
+            typeof tallestRaw === 'object' &&
+            typeof tallestRaw.name === 'string' &&
+            typeof tallestRaw.elevation === 'number'
+                ? {
+                      id: String(tallestRaw.id ?? ''),
+                      name: tallestRaw.name as string,
+                      elevation: tallestRaw.elevation as number,
+                      lat: Number(tallestRaw.lat),
+                      lng: Number(tallestRaw.lng),
+                  }
+                : null;
+        const paCounts = props.protectedAreaCounts as Record<string, number> | null | undefined;
+        const totalProtectedAreas =
+            paCounts && typeof paCounts === 'object'
+                ? (paCounts.nationalParks ?? 0) +
+                  (paCounts.natureReserves ?? 0) +
+                  (paCounts.protectedAreas ?? 0)
+                : null;
+        return { totalPeaks, tallest, totalProtectedAreas, protectedAreaCounts: paCounts ?? null };
+    });
+
+    function zoomToTallestPeak() {
+        const peak = areaMetrics.tallest;
+        if (!peak) return;
+        const mapInstance = get(map);
+        if (!mapInstance) return;
+        zoomToCoordinates(mapInstance, [[peak.lng, peak.lat]]);
+    }
 </script>
 
 <div
@@ -146,20 +186,47 @@
     <div class="font-semibold truncate">{name ?? '—'}</div>
     {#if name}
         <div class="mt-1 flex justify-between gap-2 font-mono">
-            <span class="text-muted-foreground">Summited</span>
-            <span>{summitedPeaksInArea}</span>
+            <span class="text-muted-foreground">Peaks</span>
+            <span>
+                {summitedPeaksInArea}{#if !showWorld && areaMetrics.totalPeaks != null}/{areaMetrics.totalPeaks}{/if}
+            </span>
         </div>
+        {#if !showWorld && areaMetrics.tallest}
+            <button
+                type="button"
+                class="mt-0.5 flex w-full items-baseline justify-between gap-2 rounded px-1 -mx-1 font-mono text-left transition-colors hover:bg-accent/40"
+                onclick={zoomToTallestPeak}
+            >
+                <span class="text-muted-foreground truncate">Tallest</span>
+                <span class="shrink-0 truncate max-w-[60%] text-right">
+                    {areaMetrics.tallest.name} ({areaMetrics.tallest.elevation}&nbsp;m)
+                </span>
+            </button>
+        {/if}
         <div class="mt-1 flex justify-between gap-2 font-mono">
-            <span class="text-muted-foreground">Protected Areas</span>
-            <span>{protectedAreaStats.totals.visited}/{protectedAreaStats.totals.total}</span>
+            <span class="text-muted-foreground">Protected areas</span>
+            <span>
+                {protectedAreaStats.totals
+                    .visited}{#if !showWorld && areaMetrics.totalProtectedAreas != null}/{areaMetrics.totalProtectedAreas}{/if}
+            </span>
         </div>
         <div class="mt-2 space-y-1 border-t border-border/60 pt-2">
             {#each PROTECTED_AREA_TYPES as areaType (areaType.key)}
+                {@const countKey =
+                    areaType.key === 'national_park'
+                        ? 'nationalParks'
+                        : areaType.key === 'nature_reserve'
+                          ? 'natureReserves'
+                          : 'protectedAreas'}
+                {@const metaTotal =
+                    !showWorld && areaMetrics.protectedAreaCounts
+                        ? (areaMetrics.protectedAreaCounts[countKey] ?? null)
+                        : null}
                 <div class="flex justify-between gap-2">
                     <span class="text-muted-foreground">{areaType.label}</span>
                     <span class="font-mono">
-                        {protectedAreaStats.byType[areaType.key].visited}/{protectedAreaStats
-                            .byType[areaType.key].total}
+                        {protectedAreaStats.byType[areaType.key]
+                            .visited}{#if metaTotal != null}/{metaTotal}{/if}
                     </span>
                 </div>
             {/each}

@@ -259,14 +259,18 @@
                 activeSource === 'admin'
                     ? $debugCountryTiles.find((tt) => tt.x === t.x && tt.y === t.y)
                     : undefined;
-            const names = adminTile?.names ?? [];
+            const featureLines = (adminTile?.features ?? []).map((f) => {
+                const tag = f.geomType === 'Point' ? 'ptr' : f.geomType.slice(0, 4).toLowerCase();
+                const shortId = f.id.replace(/^adminBoundary:\d+:/, '');
+                return f.name ? `${f.name} [${tag}] ${shortId}` : `[${tag}] ${shortId}`;
+            });
             const label =
                 t.status === 'pending'
                     ? `[${t.x},${t.y}] ⏳`
                     : t.status === 'unknown'
                       ? `[${t.x},${t.y}]`
-                      : names.length > 0
-                        ? `[${t.x},${t.y}]\n${names.join('\n')}`
+                      : featureLines.length > 0
+                        ? `[${t.x},${t.y}]\n${featureLines.join('\n')}`
                         : `[${t.x},${t.y}]`;
             return {
                 type: 'Feature',
