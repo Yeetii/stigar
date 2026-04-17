@@ -249,7 +249,9 @@ function flushMerge(level: AdminLevel) {
     s.data.update((fc) => {
         let result = fc;
         for (const incoming of batch) {
-            result = mergeFeatureCollections(result, incoming);
+            const next = mergeFeatureCollections(result, incoming);
+            if (next === result) continue; // nothing new from this batch
+            result = next;
         }
         return result;
     });
@@ -373,20 +375,49 @@ function mergeFeatureCollections(
     incoming: GeoJSON.FeatureCollection
 ) {
     const filtered = filterNonPointerFeatures(incoming);
-    const mergedFeatures = [...existing.features];
+    // Each country exists as a real polygon in exactly one tile — other tiles
+    // only contain pointers (filtered out above). Deduplicate by feature ID to
+    // guard against the same tile being merged via both cache hydration and a
+    // concurrent fetch.
+    if (filtered.features.length === 0) return existing;
+
     const existingIds = new Set<string>();
-    for (const feature of existing.features) {
-        if (feature.id != null) existingIds.add(String(feature.id));
+    for (const f of existing.features) {
+        if (f.id != null) existingIds.add(String(f.id));
     }
 
-    for (const feature of filtered.features) {
-        if (feature.id != null) {
-            const featureId = String(feature.id);
-            if (existingIds.has(featureId)) continue;
-            existingIds.add(featureId);
+    const newFeatures: GeoJSON.Feature[] = [];
+    for (const f of filtered.features) {
+        if (f.id != null) {
+            const fid = String(f.id);
+            if (existingIds.has(fid)) continue;
+            existingIds.add(fid);
         }
-        mergedFeatures.push(feature);
+        newFeatures.push(f);
     }
 
-    return { ...existing, features: mergedFeatures };
+    if (newFeatures.length === 0) return existing;
+    const mergedFeatures = [...existing.features, ...newFeatures];
+
+    const result = { ...existing, features: mergedFeatures };
+
+    // Debug: log all non-empty, non-pointer level-2 features after merge
+    const real = result.features.filter((f) => {
+        const props = f.properties as Record<string, unknown> | null;
+        if (props?.isPointer) return false;
+        const geom = f.geometry;
+        if (!geom) return false;
+        if (geom.type === 'Point') return false;
+        return true;
+    });
+    console.log(
+        `[merge] ${real.length} country features after merge (${newFeatures.length} new):`,
+        real.map((f) => ({
+            id: f.id,
+            geomType: f.geometry?.type,
+            name: (f.properties as Record<string, unknown>)?.name,
+        }))
+    );
+
+    return result;
 }

@@ -15,35 +15,49 @@
     import { WORLD_MAX_ZOOM, REGION_SWITCH_ZOOM } from '$lib/components/map/zoom-constants';
 
     let zoom = $state(0);
-    let center = $state<{ lng: number; lat: number } | null>(null);
+    let cursor = $state<{ lng: number; lat: number } | null>(null);
     let mapInstance: maplibregl.Map | null = null;
-    let moveEndTimer: ReturnType<typeof setTimeout> | undefined;
+    let cursorTimer: ReturnType<typeof setTimeout> | undefined;
 
-    function updateFromMap() {
+    function onZoomOrMove() {
         if (!mapInstance) return;
         zoom = mapInstance.getZoom();
-        if (moveEndTimer != null) clearTimeout(moveEndTimer);
-        moveEndTimer = setTimeout(() => {
-            if (!mapInstance) return;
-            const c = mapInstance.getCenter();
-            center = { lng: c.lng, lat: c.lat };
+    }
+
+    function onMouseMove(e: maplibregl.MapMouseEvent) {
+        if (cursorTimer != null) clearTimeout(cursorTimer);
+        cursorTimer = setTimeout(() => {
+            cursor = { lng: e.lngLat.lng, lat: e.lngLat.lat };
         }, 150);
+    }
+
+    function onMouseOut() {
+        if (cursorTimer != null) clearTimeout(cursorTimer);
+        cursor = null;
     }
 
     const unsubscribe = map.subscribe((m) => {
         if (mapInstance && mapInstance !== m) {
-            mapInstance.off('move', updateFromMap);
+            mapInstance.off('move', onZoomOrMove);
+            mapInstance.off('mousemove', onMouseMove);
+            mapInstance.off('mouseout', onMouseOut);
         }
         mapInstance = m;
         if (m) {
-            m.on('move', updateFromMap);
-            updateFromMap();
+            m.on('move', onZoomOrMove);
+            m.on('mousemove', onMouseMove);
+            m.on('mouseout', onMouseOut);
+            onZoomOrMove();
         }
     });
 
     onDestroy(() => {
-        if (moveEndTimer != null) clearTimeout(moveEndTimer);
-        if (mapInstance) mapInstance.off('move', updateFromMap);
+        if (cursorTimer != null) clearTimeout(cursorTimer);
+        if (mapInstance) {
+            mapInstance.off('move', onZoomOrMove);
+            mapInstance.off('mousemove', onMouseMove);
+            mapInstance.off('mouseout', onMouseOut);
+        }
         unsubscribe();
     });
 
@@ -52,15 +66,18 @@
     const sourceData = $derived(showRegion ? $regionBoundariesData : $countryBoundariesData);
 
     const containingFeature = $derived.by(() => {
-        if (showWorld || !center) return null;
+        if (showWorld || !cursor) return null;
         for (const feature of sourceData.features) {
-            if (pointInFeature(center.lng, center.lat, feature)) return feature;
+            if (pointInFeature(cursor.lng, cursor.lat, feature)) return feature;
         }
         return null;
     });
 
+    const showWorldStats = $derived(showWorld);
+    const hasTarget = $derived(showWorld || containingFeature != null);
+
     const name = $derived(
-        showWorld
+        showWorldStats
             ? 'World'
             : ((containingFeature?.properties as Record<string, unknown> | undefined)?.name as
                   | string
@@ -79,10 +96,10 @@
         for (const { key } of PROTECTED_AREA_TYPES) byType[key] = { total: 0, visited: 0 };
         const totals = { total: 0, visited: 0 };
 
-        if (!showWorld && !containingFeature) return { byType, totals };
+        if (!showWorldStats && !containingFeature) return { byType, totals };
 
         for (const feature of $protectedAreasData.features) {
-            if (!showWorld) {
+            if (!showWorldStats) {
                 const rep = representativePoint(feature);
                 if (!rep) continue;
                 if (!pointInFeature(rep[0], rep[1], containingFeature!)) continue;
@@ -125,11 +142,11 @@
     }
 
     const summitedPeaksInArea = $derived.by(() => {
-        if (!showWorld && !containingFeature) return 0;
+        if (!showWorldStats && !containingFeature) return 0;
         let count = 0;
         for (const peak of $summitedPeaksData.features) {
             if (peak.geometry.type !== 'Point') continue;
-            if (!showWorld) {
+            if (!showWorldStats) {
                 const [lng, lat] = peak.geometry.coordinates;
                 if (!pointInFeature(lng, lat, containingFeature!)) continue;
             }
@@ -138,10 +155,16 @@
         return count;
     });
 
+    function fmt(n: number): string {
+        if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+        if (n >= 10_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+        if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+        return String(n);
+    }
+
     type TallestPeak = { id: string; name: string; elevation: number; lat: number; lng: number };
 
-    const areaMetrics = $derived.by(() => {
-        const props = (containingFeature?.properties ?? {}) as Record<string, unknown>;
+    function parseSingleAreaMetrics(props: Record<string, unknown>) {
         const totalPeaks =
             typeof props.totalPeaksWithin === 'number' ? props.totalPeaksWithin : null;
         const tallestRaw = props.tallestPeakWithin as Record<string, unknown> | null | undefined;
@@ -166,6 +189,81 @@
                   (paCounts.protectedAreas ?? 0)
                 : null;
         return { totalPeaks, tallest, totalProtectedAreas, protectedAreaCounts: paCounts ?? null };
+    }
+
+    const areaMetrics = $derived.by(() => {
+        if (!showWorldStats) {
+            return parseSingleAreaMetrics(
+                (containingFeature?.properties ?? {}) as Record<string, unknown>
+            );
+        }
+
+        // Sum metadata across all country features for world stats
+        let totalPeaks = 0;
+        let hasPeaks = false;
+        let tallest: TallestPeak | null = null;
+        let nationalParks = 0;
+        let natureReserves = 0;
+        let protectedAreas = 0;
+        let hasPaCounts = false;
+
+        for (const feature of $countryBoundariesData.features) {
+            const props = (feature.properties ?? {}) as Record<string, unknown>;
+            if (props.isPointer) continue;
+            if (typeof props.totalPeaksWithin === 'number') {
+                totalPeaks += props.totalPeaksWithin;
+                hasPeaks = true;
+            }
+            const tallestRaw = props.tallestPeakWithin as
+                | Record<string, unknown>
+                | null
+                | undefined;
+            if (
+                tallestRaw &&
+                typeof tallestRaw === 'object' &&
+                typeof tallestRaw.name === 'string' &&
+                typeof tallestRaw.elevation === 'number' &&
+                (tallest === null || (tallestRaw.elevation as number) > tallest.elevation)
+            ) {
+                tallest = {
+                    id: String(tallestRaw.id ?? ''),
+                    name: tallestRaw.name as string,
+                    elevation: tallestRaw.elevation as number,
+                    lat: Number(tallestRaw.lat),
+                    lng: Number(tallestRaw.lng),
+                };
+            }
+            const paCounts = props.protectedAreaCounts as Record<string, number> | null | undefined;
+            if (paCounts && typeof paCounts === 'object') {
+                nationalParks += paCounts.nationalParks ?? 0;
+                natureReserves += paCounts.natureReserves ?? 0;
+                protectedAreas += paCounts.protectedAreas ?? 0;
+                hasPaCounts = true;
+            }
+        }
+
+        const protectedAreaCounts = hasPaCounts
+            ? { nationalParks, natureReserves, protectedAreas }
+            : null;
+        const totalProtectedAreas = hasPaCounts
+            ? nationalParks + natureReserves + protectedAreas
+            : null;
+
+        return {
+            totalPeaks: hasPeaks ? totalPeaks : null,
+            tallest,
+            totalProtectedAreas,
+            protectedAreaCounts,
+        };
+    });
+
+    const tallestPeakSummited = $derived.by(() => {
+        const peakId = areaMetrics.tallest?.id.split(':')[1];
+        if (!peakId) return false;
+        const match = $summitedPeaksData.features.find(
+            (f) => f.id != null && String(f.id) === peakId
+        );
+        return match != null;
     });
 
     function zoomToTallestPeak() {
@@ -177,59 +275,67 @@
     }
 </script>
 
-<div
-    class="pointer-events-auto absolute top-2 left-2 z-40 rounded-md bg-background/90 text-foreground shadow-md backdrop-blur-sm px-3 py-2 text-xs min-w-40 max-w-64"
->
-    <div class="text-[10px] uppercase tracking-wider text-muted-foreground">
-        {showWorld ? 'World' : showRegion ? 'Region' : 'Country'}
-    </div>
-    <div class="font-semibold truncate">{name ?? '—'}</div>
-    {#if name}
-        <div class="mt-1 flex justify-between gap-2 font-mono">
-            <span class="text-muted-foreground">Peaks</span>
-            <span>
-                {summitedPeaksInArea}{#if !showWorld && areaMetrics.totalPeaks != null}/{areaMetrics.totalPeaks}{/if}
-            </span>
+{#if hasTarget}
+    <div
+        class="pointer-events-auto absolute top-2 left-2 z-40 rounded-md bg-background/90 text-foreground shadow-md backdrop-blur-sm px-3 py-2 text-xs min-w-40 max-w-64"
+    >
+        <div class="text-[10px] uppercase tracking-wider text-muted-foreground">
+            {showWorldStats ? 'World' : showRegion ? 'Region' : 'Country'}
         </div>
-        {#if !showWorld && areaMetrics.tallest}
-            <button
-                type="button"
-                class="mt-0.5 flex w-full items-baseline justify-between gap-2 rounded px-1 -mx-1 font-mono text-left transition-colors hover:bg-accent/40"
-                onclick={zoomToTallestPeak}
-            >
-                <span class="text-muted-foreground truncate">Tallest</span>
-                <span class="shrink-0 truncate max-w-[60%] text-right">
-                    {areaMetrics.tallest.name} ({areaMetrics.tallest.elevation}&nbsp;m)
+        <div class="font-semibold truncate">{name ?? '—'}</div>
+        {#if name}
+            <div class="mt-1 flex justify-between gap-2 font-mono">
+                <span class="text-muted-foreground">Peaks</span>
+                <span>
+                    {fmt(summitedPeaksInArea)}{#if areaMetrics.totalPeaks != null}/{fmt(
+                            areaMetrics.totalPeaks
+                        )}{/if}
                 </span>
-            </button>
-        {/if}
-        <div class="mt-1 flex justify-between gap-2 font-mono">
-            <span class="text-muted-foreground">Protected areas</span>
-            <span>
-                {protectedAreaStats.totals
-                    .visited}{#if !showWorld && areaMetrics.totalProtectedAreas != null}/{areaMetrics.totalProtectedAreas}{/if}
-            </span>
-        </div>
-        <div class="mt-2 space-y-1 border-t border-border/60 pt-2">
-            {#each PROTECTED_AREA_TYPES as areaType (areaType.key)}
-                {@const countKey =
-                    areaType.key === 'national_park'
-                        ? 'nationalParks'
-                        : areaType.key === 'nature_reserve'
-                          ? 'natureReserves'
-                          : 'protectedAreas'}
-                {@const metaTotal =
-                    !showWorld && areaMetrics.protectedAreaCounts
+            </div>
+            {#if areaMetrics.tallest}
+                <button
+                    type="button"
+                    class="mt-0.5 flex w-full items-center justify-between gap-2 rounded font-mono text-left transition-colors hover:bg-accent/40"
+                    onclick={zoomToTallestPeak}
+                >
+                    <span class="text-muted-foreground">Tallest</span>
+                    <span class="shrink-0 inline-flex items-center gap-1">
+                        {#if tallestPeakSummited}<span class="text-[10px] leading-none">🚩</span
+                            >{/if}{fmt(areaMetrics.tallest.elevation)}&nbsp;m
+                    </span>
+                </button>
+            {/if}
+            <div class="mt-1 flex justify-between gap-2 font-mono">
+                <span class="text-muted-foreground">Protected areas</span>
+                <span>
+                    {fmt(
+                        protectedAreaStats.totals.visited
+                    )}{#if areaMetrics.totalProtectedAreas != null}/{fmt(
+                            areaMetrics.totalProtectedAreas
+                        )}{/if}
+                </span>
+            </div>
+            <div class="mt-2 space-y-1 border-t border-border/60 pt-2">
+                {#each PROTECTED_AREA_TYPES as areaType (areaType.key)}
+                    {@const countKey =
+                        areaType.key === 'national_park'
+                            ? 'nationalParks'
+                            : areaType.key === 'nature_reserve'
+                              ? 'natureReserves'
+                              : 'protectedAreas'}
+                    {@const metaTotal = areaMetrics.protectedAreaCounts
                         ? (areaMetrics.protectedAreaCounts[countKey] ?? null)
                         : null}
-                <div class="flex justify-between gap-2">
-                    <span class="text-muted-foreground">{areaType.label}</span>
-                    <span class="font-mono">
-                        {protectedAreaStats.byType[areaType.key]
-                            .visited}{#if metaTotal != null}/{metaTotal}{/if}
-                    </span>
-                </div>
-            {/each}
-        </div>
-    {/if}
-</div>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-muted-foreground">{areaType.label}</span>
+                        <span class="font-mono">
+                            {fmt(
+                                protectedAreaStats.byType[areaType.key].visited
+                            )}{#if metaTotal != null}/{fmt(metaTotal)}{/if}
+                        </span>
+                    </div>
+                {/each}
+            </div>
+        {/if}
+    </div>
+{/if}
