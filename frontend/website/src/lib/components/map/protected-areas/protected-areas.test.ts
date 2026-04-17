@@ -56,15 +56,16 @@ describe('loadProtectedAreasForBounds', () => {
     it('aborts the previous viewport batch before starting the next one', async () => {
         loadProtectedAreasForBounds([
             [0, 0],
-            [20, 20],
+            [1, 1],
         ]);
 
         const firstBatch = [...pendingFetches];
         expect(firstBatch.length).toBeGreaterThan(0);
 
+        // Non-overlapping viewport — all original tiles should be aborted
         loadProtectedAreasForBounds([
-            [10, 0],
-            [30, 20],
+            [90, 0],
+            [91, 1],
         ]);
 
         await Promise.resolve();
@@ -73,10 +74,10 @@ describe('loadProtectedAreasForBounds', () => {
     });
 
     it('starts at most 3 concurrent requests', () => {
-        // Viewport spanning many zoom-8 tiles
+        // Viewport spanning more than 3 zoom-8 tiles
         loadProtectedAreasForBounds([
-            [-180, -85],
-            [180, 85],
+            [0, 0],
+            [20, 20],
         ]);
 
         expect(pendingFetches.length).toBe(3);
@@ -84,8 +85,8 @@ describe('loadProtectedAreasForBounds', () => {
 
     it('starts a queued request when an active one completes', async () => {
         loadProtectedAreasForBounds([
-            [-180, -85],
-            [180, 85],
+            [0, 0],
+            [20, 20],
         ]);
 
         expect(pendingFetches.length).toBe(3);
