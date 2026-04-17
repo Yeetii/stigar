@@ -10,6 +10,7 @@
         loadAdminBoundariesForBounds,
         loadAdminBoundariesForPoint,
         resetAdminBoundaries,
+        visitedFillEnabled,
     } from './admin-boundaries';
     import { pointInFeature } from '$lib/components/map/geo';
     import { summitedPeaksData } from '$lib/components/map/peaks-layer/peaks-store';
@@ -453,6 +454,18 @@
         $regionBoundariesData;
         $visitedRegions;
         scheduleVisitedRegionUpdate();
+    });
+
+    $effect(() => {
+        const mapInst = $map;
+        if (!mapInst) return;
+        const vis = $visitedFillEnabled ? 'visible' : 'none';
+        if (mapInst.getLayer(VISITED_COUNTRY_FILL_LAYER_ID)) {
+            mapInst.setLayoutProperty(VISITED_COUNTRY_FILL_LAYER_ID, 'visibility', vis);
+        }
+        if (mapInst.getLayer(VISITED_REGION_FILL_LAYER_ID)) {
+            mapInst.setLayoutProperty(VISITED_REGION_FILL_LAYER_ID, 'visibility', vis);
+        }
     });
 
     onDestroy(() => {

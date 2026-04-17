@@ -87,25 +87,35 @@ export type DebugTileInfo = {
     status: 'loaded' | 'pending';
 };
 export const debugCountryTiles = writable<DebugTileInfo[]>([]);
+export const debugRegionTiles = writable<DebugTileInfo[]>([]);
 
-function refreshDebugTiles() {
-    const s = states[2];
-    const tiles: DebugTileInfo[] = [];
-    for (const key of s.loadedTiles) {
-        const [x, y] = key.split(',').map(Number);
-        tiles.push({ x, y, features: tileFeatureInfo.get(key) ?? [], status: 'loaded' });
+/** Controls whether visited-country/region fill layers are shown on the map. */
+export const visitedFillEnabled = writable(true);
+
+function refreshDebugTiles(level?: AdminLevel) {
+    const levels: AdminLevel[] = level ? [level] : [2, 4];
+    for (const l of levels) {
+        const s = states[l];
+        const store = l === 2 ? debugCountryTiles : debugRegionTiles;
+        const tiles: DebugTileInfo[] = [];
+        for (const key of s.loadedTiles) {
+            const [x, y] = key.split(',').map(Number);
+            const infoKey = `${l}:${key}`;
+            tiles.push({ x, y, features: tileFeatureInfo.get(infoKey) ?? [], status: 'loaded' });
+        }
+        for (const key of s.scheduledTiles) {
+            if (s.loadedTiles.has(key)) continue;
+            const [x, y] = key.split(',').map(Number);
+            tiles.push({ x, y, features: [], status: 'pending' });
+        }
+        store.set(tiles);
     }
-    for (const key of s.scheduledTiles) {
-        if (s.loadedTiles.has(key)) continue;
-        const [x, y] = key.split(',').map(Number);
-        tiles.push({ x, y, features: [], status: 'pending' });
-    }
-    debugCountryTiles.set(tiles);
 }
 
 const tileFeatureInfo = new Map<string, DebugFeatureInfo[]>();
 
-function recordTileNames(key: string, fc: GeoJSON.FeatureCollection) {
+function recordTileNames(level: AdminLevel, key: string, fc: GeoJSON.FeatureCollection) {
+    const infoKey = `${level}:${key}`;
     const seen = new Set<string>();
     const features: DebugFeatureInfo[] = [];
     for (const f of fc.features) {
@@ -117,7 +127,7 @@ function recordTileNames(key: string, fc: GeoJSON.FeatureCollection) {
         const geomType = f.geometry?.type ?? '?';
         features.push({ id, name, geomType });
     }
-    tileFeatureInfo.set(key, features);
+    tileFeatureInfo.set(infoKey, features);
 }
 
 if (browser) {
@@ -224,12 +234,12 @@ async function hydrateAdminBoundariesFromCache(level: AdminLevel) {
         const key = `${tile.x},${tile.y}`;
         s.loadedTiles.add(key);
         followPointers(level, tile.data);
-        if (level === 2) recordTileNames(key, tile.data);
+        recordTileNames(level, key, tile.data);
         hydratedData = mergeFeatureCollections(hydratedData, tile.data);
     }
 
     s.data.update((fc) => mergeFeatureCollections(fc, hydratedData));
-    if (level === 2) refreshDebugTiles();
+    refreshDebugTiles(level);
 }
 
 function scheduleMerge(level: AdminLevel, incoming: GeoJSON.FeatureCollection) {
@@ -262,7 +272,7 @@ function scheduleTile(level: AdminLevel, x: number, y: number) {
     const key = `${x},${y}`;
     if (s.loadedTiles.has(key) || s.scheduledTiles.has(key)) return;
     s.scheduledTiles.add(key);
-    if (level === 2) refreshDebugTiles();
+    refreshDebugTiles(level);
 
     if (s.activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS) {
         void startTileFetch(level, x, y);
@@ -294,10 +304,10 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
                 if (s.activeTileRequests.get(key)?.requestId === requestId) {
                     s.loadedTiles.add(key);
                     followPointers(level, cachedTile.data);
-                    if (level === 2) recordTileNames(key, cachedTile.data);
+                    recordTileNames(level, key, cachedTile.data);
                     scheduleMerge(level, cachedTile.data);
                 }
-                if (level === 2) refreshDebugTiles();
+                refreshDebugTiles(level);
                 return;
             }
         }
@@ -319,10 +329,10 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         followPointers(level, payload);
 
         if (s.activeTileRequests.get(key)?.requestId === requestId) {
-            if (level === 2) recordTileNames(key, payload);
+            recordTileNames(level, key, payload);
             scheduleMerge(level, payload);
         }
-        if (level === 2) refreshDebugTiles();
+        refreshDebugTiles(level);
 
         void db.adminboundariestiles
             .put({ level, x, y, time: now, data: payload })
@@ -339,7 +349,7 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
             s.activeRequestCount--;
             drainPending(level);
         }
-        if (level === 2) refreshDebugTiles();
+        refreshDebugTiles(level);
     }
 }
 
@@ -420,4 +430,59 @@ function mergeFeatureCollections(
     );
 
     return result;
+}
+
+/**
+ * Force-refresh a single admin boundary tile by calling the API with
+ * `?forceRefresh=true` and the `x-admin-key` header. This wipes the Cosmos
+ * cache for that tile + admin level and re-fetches from Overpass.
+ *
+ * Also deletes the local Dexie cache entry and evicts the tile from the
+ * in-memory loaded set so subsequent loads will re-fetch.
+ */
+export async function forceRefreshTile(
+    level: AdminLevel,
+    x: number,
+    y: number,
+    adminKey: string
+): Promise<GeoJSON.FeatureCollection> {
+    const key = `${x},${y}`;
+    const s = states[level];
+
+    // Remove from local Dexie cache
+    void db.adminboundariestiles.delete([level, x, y]).catch(() => {});
+
+    // Evict from in-memory loaded set so the tile will be refetched normally next time
+    s.loadedTiles.delete(key);
+    tileFeatureInfo.delete(`${level}:${key}`);
+
+    const response = await fetch(
+        `${config.apiUrl}boundaries/${x}/${y}?adminLevel=${level}&forceRefresh=true`,
+        {
+            headers: { 'x-admin-key': adminKey },
+        }
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            `Force-refresh failed for tile ${x},${y} level ${level}: ${response.status} ${response.statusText}`
+        );
+    }
+
+    const payload = (await response.json()) as GeoJSON.FeatureCollection;
+
+    // Store fresh data in Dexie and update in-memory state
+    s.loadedTiles.add(key);
+    followPointers(level, payload);
+    recordTileNames(level, key, payload);
+    scheduleMerge(level, payload);
+    refreshDebugTiles(level);
+
+    void db.adminboundariestiles
+        .put({ level, x, y, time: Date.now(), data: payload })
+        .catch((error) =>
+            console.error('Failed to cache force-refreshed tile', level, x, y, error)
+        );
+
+    return payload;
 }
