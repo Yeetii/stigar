@@ -25,12 +25,15 @@
         getVisitedPathName,
         getVisitedPathSummary,
         loadVisitedPaths,
+        loadVisitedRegions,
         type VisitedPath,
         loadVisitedProtectedAreas,
         visitedPaths,
         visitedPathsLoading,
         visitedProtectedAreas,
         visitedProtectedAreasLoading,
+        visitedRegions,
+        visitedRegionsLoading,
     } from './protected-areas/protected-area-visits';
 
     let open = $state(false);
@@ -80,6 +83,7 @@
 
         void loadSummitStats();
         void loadVisitedProtectedAreas();
+        void loadVisitedRegions();
         void loadVisitedPaths();
     });
 
@@ -427,6 +431,71 @@
                                         Show more
                                     </Button>
                                 {/if}
+                            {/if}
+                        {/if}
+                    </section>
+
+                    <section class="flex flex-col gap-3 rounded-md border p-3">
+                        <div>
+                            <h3 class="font-semibold">Visited regions</h3>
+                            <p class="text-sm text-muted-foreground">
+                                Administrative regions intersected by your activities.
+                            </p>
+                        </div>
+
+                        {#if $visitedRegionsLoading && $visitedRegions.length === 0}
+                            <p class="text-sm text-muted-foreground">Loading visited regions...</p>
+                        {:else}
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div class="rounded-md bg-secondary p-3">
+                                    <p
+                                        class="text-xs uppercase tracking-[0.16em] text-muted-foreground"
+                                    >
+                                        Total regions
+                                    </p>
+                                    <p class="mt-1 text-2xl font-semibold">
+                                        {$visitedRegions.length}
+                                    </p>
+                                </div>
+                            </div>
+
+                            {#if $visitedRegions.length === 0}
+                                <p class="text-sm text-muted-foreground">
+                                    No region visits have been matched yet.
+                                </p>
+                            {:else}
+                                <ol class="flex flex-col gap-2 text-sm">
+                                    {#each $visitedRegions.slice(0, 12) as region (region.areaId)}
+                                        <li>
+                                            <div
+                                                class="w-full rounded-md border px-3 py-2 text-left"
+                                            >
+                                                <div class="flex items-start justify-between gap-3">
+                                                    <div class="min-w-0">
+                                                        <p class="truncate font-medium">
+                                                            {region.name}
+                                                        </p>
+                                                    </div>
+                                                    <span class="shrink-0 text-muted-foreground">
+                                                        {region.timesVisited}x
+                                                    </span>
+                                                </div>
+                                                {#if region.dates.length > 0}
+                                                    <p class="mt-1 text-xs text-muted-foreground">
+                                                        First: {formatDate(region.dates[0])}
+                                                        {#if region.dates.length > 1}
+                                                            {' · '}Last: {formatDate(
+                                                                region.dates[
+                                                                    region.dates.length - 1
+                                                                ]
+                                                            )}
+                                                        {/if}
+                                                    </p>
+                                                {/if}
+                                            </div>
+                                        </li>
+                                    {/each}
+                                </ol>
                             {/if}
                         {/if}
                     </section>

@@ -13,6 +13,17 @@ export type VisitedProtectedArea = {
     wikimediaCommons?: string | null;
 };
 
+export type VisitedRegion = {
+    areaId: string;
+    name: string;
+    areaType: 'region';
+    timesVisited: number;
+    activityIds: string[];
+    dates: string[];
+    'isO3166-1'?: boolean;
+    countryId?: string;
+};
+
 export type VisitedPath = {
     pathId: string;
     name: string | null;
@@ -24,6 +35,8 @@ export type VisitedPath = {
 
 export const visitedProtectedAreas = writable<VisitedProtectedArea[]>([]);
 export const visitedProtectedAreasLoading = writable(false);
+export const visitedRegions = writable<VisitedRegion[]>([]);
+export const visitedRegionsLoading = writable(false);
 export const visitedPaths = writable<VisitedPath[]>([]);
 export const visitedPathsLoading = writable(false);
 
@@ -33,6 +46,7 @@ activeSession.subscribe((active) => {
     }
 
     visitedProtectedAreas.set([]);
+    visitedRegions.set([]);
     visitedPaths.set([]);
 });
 
@@ -71,6 +85,41 @@ export async function loadVisitedProtectedAreas(force = false) {
         visitedProtectedAreas.set(areas);
     } finally {
         visitedProtectedAreasLoading.set(false);
+    }
+}
+
+export async function loadVisitedRegions(force = false) {
+    if (!get(activeSession) || (get(visitedRegionsLoading) && !force)) {
+        return;
+    }
+
+    if (!force && get(visitedRegions).length > 0) {
+        return;
+    }
+
+    visitedRegionsLoading.set(true);
+    try {
+        const response = await fetch(`${config.apiUrl}visitedAreas?areaType=region`, {
+            credentials: 'include',
+        });
+
+        if (response.status === 401) {
+            activeSession.set(false);
+            visitedRegions.set([]);
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch visited regions');
+        }
+
+        const regions = ((await response.json()) as VisitedRegion[]).sort(
+            (left, right) =>
+                right.timesVisited - left.timesVisited || left.name.localeCompare(right.name)
+        );
+        visitedRegions.set(regions);
+    } finally {
+        visitedRegionsLoading.set(false);
     }
 }
 
