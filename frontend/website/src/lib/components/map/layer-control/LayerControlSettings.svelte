@@ -4,7 +4,6 @@
     import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
     import * as Sheet from '$lib/components/ui/sheet';
     import * as Accordion from '$lib/components/ui/accordion';
-    import { Checkbox } from '$lib/components/ui/checkbox';
     import { Input } from '$lib/components/ui/input';
     import { Label } from '$lib/components/ui/label';
     import * as Select from '$lib/components/ui/select';
@@ -30,10 +29,6 @@
         statsHuntersLoading,
         statsHuntersTileCount,
     } from '$lib/components/map/statshunters/statshunters';
-    import {
-        exploredTrailsError,
-        exploredTrailsLoading,
-    } from '$lib/components/map/explored-trails/explored-trails';
 
     const {
         selectedBasemapTree,
@@ -46,11 +41,7 @@
         customLayers,
         opacities,
         terrainSource,
-        showProtectedAreas,
-        showStatshuntersTiles,
         statshuntersApiKey,
-        showExploredTrails,
-        showPathsOverlay,
     } = settings;
 
     const { isLayerFromExtension, getLayerName } = extensionAPI;
@@ -347,52 +338,12 @@
                             </Select.Root>
                         </Accordion.Content>
                     </Accordion.Item>
-                    <Accordion.Item value="protected-areas">
-                        <Accordion.Trigger>
-                            {i18n._('layers.protected_areas.title', 'Protected areas')}
-                        </Accordion.Trigger>
-                        <Accordion.Content class="flex flex-col gap-4 overflow-visible">
-                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
-                                <Checkbox bind:checked={$showProtectedAreas} />
-                                <span class="flex min-w-0 flex-1 flex-col">
-                                    <span class="font-medium">
-                                        {i18n._(
-                                            'layers.protected_areas.show',
-                                            'Show national parks and nature reserves'
-                                        )}
-                                    </span>
-                                    <span class="text-sm text-muted-foreground">
-                                        {i18n._(
-                                            'layers.protected_areas.help',
-                                            'Fetches protected-area polygons for the current map view and draws them as overlays.'
-                                        )}
-                                    </span>
-                                </span>
-                            </label>
-                        </Accordion.Content>
-                    </Accordion.Item>
+
                     <Accordion.Item value="statshunters">
                         <Accordion.Trigger>
                             {i18n._('layers.statshunters.title', 'StatsHunters')}
                         </Accordion.Trigger>
                         <Accordion.Content class="flex flex-col gap-4 overflow-visible">
-                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
-                                <Checkbox bind:checked={$showStatshuntersTiles} />
-                                <span class="flex min-w-0 flex-1 flex-col">
-                                    <span class="font-medium">
-                                        {i18n._(
-                                            'layers.statshunters.show',
-                                            'Show collected tiles on the map'
-                                        )}
-                                    </span>
-                                    <span class="text-sm text-muted-foreground">
-                                        {i18n._(
-                                            'layers.statshunters.help',
-                                            'Fetches your collected z14 tiles from StatsHunters using a personal API key stored in this browser.'
-                                        )}
-                                    </span>
-                                </span>
-                            </label>
                             <div class="flex flex-col gap-2">
                                 <Label for="statshunters-api-key">
                                     {i18n._('layers.statshunters.api_key', 'StatsHunters API key')}
@@ -419,7 +370,7 @@
                                     </p>
                                 {:else if $statsHuntersError}
                                     <p class="text-sm text-destructive">{$statsHuntersError}</p>
-                                {:else if $showStatshuntersTiles && $statsHuntersTileCount > 0}
+                                {:else if $statsHuntersTileCount > 0}
                                     <p class="text-sm text-muted-foreground">
                                         {i18n._(
                                             'layers.statshunters.loaded',
@@ -428,57 +379,6 @@
                                     </p>
                                 {/if}
                             </div>
-                        </Accordion.Content>
-                    </Accordion.Item>
-                    <Accordion.Item value="explored-trails">
-                        <Accordion.Trigger>
-                            {i18n._('layers.explored_trails.title', 'Trails')}
-                        </Accordion.Trigger>
-                        <Accordion.Content class="flex flex-col gap-4 overflow-visible">
-                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
-                                <Checkbox bind:checked={$showPathsOverlay} />
-                                <span class="flex min-w-0 flex-1 flex-col">
-                                    <span class="font-medium">
-                                        {i18n._(
-                                            'layers.paths_overlay.show',
-                                            'Show trail network on the map'
-                                        )}
-                                    </span>
-                                    <span class="text-sm text-muted-foreground">
-                                        {i18n._(
-                                            'layers.paths_overlay.help',
-                                            'Displays OSM hiking and cycling paths. Only visible when zoomed in (zoom ≥ 9).'
-                                        )}
-                                    </span>
-                                </span>
-                            </label>
-                            <label class="flex items-start gap-3 rounded-md border px-3 py-2">
-                                <Checkbox bind:checked={$showExploredTrails} />
-                                <span class="flex min-w-0 flex-1 flex-col">
-                                    <span class="font-medium">
-                                        {i18n._(
-                                            'layers.explored_trails.show',
-                                            'Show explored trails on the map'
-                                        )}
-                                    </span>
-                                    <span class="text-sm text-muted-foreground">
-                                        {i18n._(
-                                            'layers.explored_trails.help',
-                                            'Highlights the OSM highway segments you have traversed based on your recorded activities. Requires an account.'
-                                        )}
-                                    </span>
-                                </span>
-                            </label>
-                            {#if $exploredTrailsLoading}
-                                <p class="text-sm text-muted-foreground">
-                                    {i18n._(
-                                        'layers.explored_trails.loading',
-                                        'Loading explored trails...'
-                                    )}
-                                </p>
-                            {:else if $exploredTrailsError}
-                                <p class="text-sm text-destructive">{$exploredTrailsError}</p>
-                            {/if}
                         </Accordion.Content>
                     </Accordion.Item>
                 </Accordion.Root>

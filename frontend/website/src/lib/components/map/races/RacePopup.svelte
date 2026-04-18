@@ -7,7 +7,7 @@
     import { fileActions, getFileIds } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
     import { boundsManager } from '$lib/logic/bounds';
-    import { ExternalLink, Download, Clock, MapPin, LoaderCircle } from '@lucide/svelte';
+    import { ExternalLink, Download, Clock, MapPin, LoaderCircle, Navigation } from '@lucide/svelte';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import { toast } from 'svelte-sonner';
     import { parseDistanceKm } from './races-filters';
@@ -85,6 +85,10 @@
                     ? ['Elevation gain', `${Math.round(Number(race.item.elevationGain))} m`]
                     : null,
             ].filter(Boolean) as [string, string][]
+    );
+
+    const googleMapsUrl = $derived(
+        `https://www.google.com/maps/dir/?api=1&destination=${race.item.lat},${race.item.lng}&travelmode=driving`
     );
 
     function formatRaceDate(value: string) {
@@ -301,6 +305,16 @@
                         <ExternalLink size="14" />
                     </Button>
                 {/if}
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Directions in Google Maps"
+                >
+                    <Navigation size="14" />
+                </Button>
             </div>
         {:else if race.item.geometryType === 'LineString' && race.item.linestring}
             <div class="flex gap-1 mt-2">
@@ -326,6 +340,16 @@
                         <ExternalLink size="14" />
                     </Button>
                 {/if}
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Directions in Google Maps"
+                >
+                    <Navigation size="14" />
+                </Button>
             </div>
         {:else if race.item.geometryType === 'Point'}
             <div class="flex gap-1 mt-2">
@@ -351,19 +375,43 @@
                         <ExternalLink size="14" />
                     </Button>
                 {/if}
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Directions in Google Maps"
+                >
+                    <Navigation size="14" />
+                </Button>
             </div>
-        {:else if race.item.website}
-            <Button
-                class="mt-2 w-full"
-                size="sm"
-                variant="outline"
-                href={race.item.website}
-                target="_blank"
-                rel="noopener noreferrer"
-            >
-                <ExternalLink size="14" class="mr-1" />
-                Race website
-            </Button>
+        {:else}
+            <div class="flex gap-1 mt-2">
+                {#if race.item.website}
+                    <Button
+                        class="flex-1"
+                        size="sm"
+                        variant="outline"
+                        href={race.item.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        <ExternalLink size="14" class="mr-1" />
+                        Race website
+                    </Button>
+                {/if}
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    href={googleMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Directions in Google Maps"
+                >
+                    <Navigation size="14" />
+                </Button>
+            </div>
         {/if}
     </Card.Content>
 </Card.Root>
