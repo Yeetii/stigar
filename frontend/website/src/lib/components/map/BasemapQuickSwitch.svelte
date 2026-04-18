@@ -10,6 +10,7 @@
         switchToBasemap,
     } from '$lib/components/map/basemap-quick-switch';
     import { settings, type BasemapQuickSwitchKey } from '$lib/logic/settings';
+    import { isTypingTarget } from '$lib/components/map/keyboard';
     import type maplibregl from 'maplibre-gl';
 
     const { basemapQuickSwitches } = settings;
@@ -23,22 +24,6 @@
         const nextCenter = mapInstance.getCenter();
         center = { lng: nextCenter.lng, lat: nextCenter.lat };
         zoom = mapInstance.getZoom();
-    }
-
-    function isTypingTarget(target: EventTarget | null) {
-        return (
-            target instanceof HTMLElement &&
-            (target.tagName === 'INPUT' ||
-                target.tagName === 'TEXTAREA' ||
-                target.tagName === 'SELECT' ||
-                target.isContentEditable ||
-                target.role === 'combobox' ||
-                target.role === 'textbox' ||
-                target.role === 'menu' ||
-                target.role === 'menuitem' ||
-                target.role === 'menuitemradio' ||
-                target.role === 'menuitemcheckbox')
-        );
     }
 
     function onKeyDown(event: KeyboardEvent) {

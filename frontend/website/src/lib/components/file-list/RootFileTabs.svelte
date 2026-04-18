@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onMount, setContext } from 'svelte';
     import BasemapQuickSwitch from '$lib/components/map/BasemapQuickSwitch.svelte';
+    import OverlayQuickSwitch from '$lib/components/map/OverlayQuickSwitch.svelte';
     import FileListNodeStore from '$lib/components/file-list/FileListNodeStore.svelte';
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { library, getChildren, getFileIdFromRef, isFileRef } from '$lib/logic/library';
@@ -37,6 +38,7 @@
 
 <div class="pointer-events-auto flex h-8 items-start gap-2 px-1">
     <BasemapQuickSwitch />
+    <OverlayQuickSwitch />
 
     {#if !$treeFileView}
         <div class="horizontal flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto">

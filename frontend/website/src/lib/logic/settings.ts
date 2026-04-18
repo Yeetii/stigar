@@ -197,6 +197,27 @@ function getBasemapQuickSwitchValidator(allowed: Record<string, any>) {
     };
 }
 
+function getOverlayQuickSwitchValidator() {
+    const allowedKeys = new Set<string>(['q', 'w', 'e', 'r', 't', 'y']);
+    const allowedPackages = new Set<string>([
+        'visited',
+        'peaks-parks',
+        'races',
+        'poi',
+        'trails',
+        'statshunters',
+    ]);
+    return (value: Record<string, string>) => {
+        const filtered: Record<string, string> = {};
+        for (const [key, packageId] of Object.entries(value ?? {})) {
+            if (allowedKeys.has(key) && allowedPackages.has(packageId)) {
+                filtered[key] = packageId;
+            }
+        }
+        return filtered;
+    };
+}
+
 function filterLayerTree(t: LayerTreeType, allowed: LayerTreeType | undefined): LayerTreeType {
     const filtered: LayerTreeType = {};
     const values = Object.values(t);
@@ -278,6 +299,16 @@ type StreetViewSource = 'mapillary' | 'google';
 export type BasemapQuickSwitchKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 export type BasemapQuickSwitchBindings = Partial<Record<BasemapQuickSwitchKey, string>>;
 
+export type OverlayPackageId =
+    | 'visited'
+    | 'peaks-parks'
+    | 'races'
+    | 'poi'
+    | 'trails'
+    | 'statshunters';
+export type OverlayQuickSwitchKey = 'q' | 'w' | 'e' | 'r' | 't' | 'y';
+export type OverlayQuickSwitchBindings = Partial<Record<OverlayQuickSwitchKey, OverlayPackageId>>;
+
 export const settings = {
     distanceUnits: new Setting<DistanceUnits>(
         'distanceUnits',
@@ -346,6 +377,30 @@ export const settings = {
         'basemapQuickSwitches',
         {},
         getBasemapQuickSwitchValidator(basemaps)
+    ),
+    overlayQuickSwitches: new Setting<OverlayQuickSwitchBindings>(
+        'overlayQuickSwitches',
+        {
+            q: 'visited',
+            w: 'peaks-parks',
+            e: 'races',
+            r: 'poi',
+            t: 'trails',
+            y: 'statshunters',
+        },
+        getOverlayQuickSwitchValidator()
+    ),
+    activeOverlayPackages: new Setting<OverlayPackageId[]>(
+        'activeOverlayPackages',
+        [],
+        getArrayValidator<OverlayPackageId>([
+            'visited',
+            'peaks-parks',
+            'races',
+            'poi',
+            'trails',
+            'statshunters',
+        ])
     ),
     currentOverlays: new SettingInitOnFirstRead(
         'currentOverlays',

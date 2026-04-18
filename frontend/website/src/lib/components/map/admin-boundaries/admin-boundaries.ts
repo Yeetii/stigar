@@ -409,27 +409,7 @@ function mergeFeatureCollections(
     if (newFeatures.length === 0) return existing;
     const mergedFeatures = [...existing.features, ...newFeatures];
 
-    const result = { ...existing, features: mergedFeatures };
-
-    // Debug: log all non-empty, non-pointer level-2 features after merge
-    const real = result.features.filter((f) => {
-        const props = f.properties as Record<string, unknown> | null;
-        if (props?.isPointer) return false;
-        const geom = f.geometry;
-        if (!geom) return false;
-        if (geom.type === 'Point') return false;
-        return true;
-    });
-    console.log(
-        `[merge] ${real.length} country features after merge (${newFeatures.length} new):`,
-        real.map((f) => ({
-            id: f.id,
-            geomType: f.geometry?.type,
-            name: (f.properties as Record<string, unknown>)?.name,
-        }))
-    );
-
-    return result;
+    return { ...existing, features: mergedFeatures };
 }
 
 /**
