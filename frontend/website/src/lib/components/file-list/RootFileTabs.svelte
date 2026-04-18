@@ -2,6 +2,7 @@
     import { onMount, setContext } from 'svelte';
     import BasemapQuickSwitch from '$lib/components/map/BasemapQuickSwitch.svelte';
     import OverlayQuickSwitch from '$lib/components/map/OverlayQuickSwitch.svelte';
+    import OverlayControls from '$lib/components/map/OverlayControls.svelte';
     import FileListNodeStore from '$lib/components/file-list/FileListNodeStore.svelte';
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { library, getChildren, getFileIdFromRef, isFileRef } from '$lib/logic/library';
@@ -36,21 +37,26 @@
     });
 </script>
 
-<div class="pointer-events-auto flex h-8 items-start gap-2 px-1">
-    <BasemapQuickSwitch />
-    <OverlayQuickSwitch />
+<div class="pointer-events-none flex flex-col items-start gap-1 px-1">
+    <div class="px-0.5">
+        <OverlayControls />
+    </div>
+    <div class="pointer-events-auto flex h-10 items-start gap-2">
+        <BasemapQuickSwitch />
+        <OverlayQuickSwitch />
 
-    {#if !$treeFileView}
-        <div class="horizontal flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto">
-            {#each rootFiles as entry (entry.fileId)}
-                {#if entry.file}
-                    <div class="tab-item shrink-0">
-                        <FileListNodeStore file={entry.file} />
-                    </div>
-                {/if}
-            {/each}
-        </div>
-    {/if}
+        {#if !$treeFileView}
+            <div class="horizontal flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto">
+                {#each rootFiles as entry (entry.fileId)}
+                    {#if entry.file}
+                        <div class="tab-item shrink-0">
+                            <FileListNodeStore file={entry.file} />
+                        </div>
+                    {/if}
+                {/each}
+            </div>
+        {/if}
+    </div>
 </div>
 
 <style lang="postcss">
@@ -63,7 +69,7 @@
     }
 
     .horizontal {
-        @apply h-8 items-start;
+        @apply h-10 items-start;
     }
 
     .horizontal :global(button) {

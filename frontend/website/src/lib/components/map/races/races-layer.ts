@@ -30,7 +30,7 @@ const POINT_CIRCLE_COLOR = '#e11d48';
 const POINT_CIRCLE_STROKE_COLOR = '#ffffff';
 const POINT_CIRCLE_STROKE_WIDTH = 1.5;
 
-const MIN_FETCH_ZOOM = 6;
+const MIN_FETCH_ZOOM = 5;
 
 export class RacesLayer {
     map: maplibregl.Map;

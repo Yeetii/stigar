@@ -1,8 +1,7 @@
 import { config } from '$lib/config';
 import { writable } from 'svelte/store';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
-
-const RACES_TILE_ZOOM = 8;
+import { RACES_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 
 const emptyFeatureCollection = (): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
@@ -12,6 +11,18 @@ const emptyFeatureCollection = (): GeoJSON.FeatureCollection => ({
 const queriedTiles = new Set<string>();
 
 export const racesData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
+
+type DebugTileInfo = { x: number; y: number; status: 'loaded' | 'pending' };
+export const debugRacesTiles = writable<DebugTileInfo[]>([]);
+
+function refreshDebugRacesTiles() {
+    const tiles: DebugTileInfo[] = [];
+    for (const key of queriedTiles) {
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'loaded' });
+    }
+    debugRacesTiles.set(tiles);
+}
 
 function mergeFeatureCollections(
     existing: GeoJSON.FeatureCollection,
@@ -47,8 +58,10 @@ export async function fetchRaceTile(x: number, y: number) {
             }
         }
         racesData.update((existing) => mergeFeatureCollections(existing, fc));
+        refreshDebugRacesTiles();
     } catch {
         queriedTiles.delete(key);
+        refreshDebugRacesTiles();
     }
 }
 
@@ -76,5 +89,3 @@ export function ensureRacesForBounds(bounds: maplibregl.LngLatBounds) {
         fetchRaceTile(x, y);
     }
 }
-
-export { RACES_TILE_ZOOM };

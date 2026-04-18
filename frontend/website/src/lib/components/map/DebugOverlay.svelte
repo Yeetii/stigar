@@ -14,19 +14,63 @@
     import { debugPathsTiles } from '$lib/components/map/paths-overlay/paths-overlay';
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
     import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
+    import { debugRacesTiles } from '$lib/components/map/races/races-store';
     import {
         ADMIN_BOUNDARIES_TILE_ZOOM,
         PROTECTED_AREAS_TILE_ZOOM,
         PATHS_TILE_ZOOM,
         PEAKS_TILE_ZOOM,
+        RACES_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
     import { lngLatToTileIndices } from '$lib/components/map/geo';
     import type maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
-    type DebugSource = 'admin' | 'admin-regions' | 'protected' | 'paths' | 'peaks';
     type TileStatus = 'loaded' | 'pending' | 'unknown';
     type DebugTile = { x: number; y: number; status: TileStatus };
+
+    interface DebugSourceConfig {
+        label: string;
+        zoom: number;
+        /** Get current tiles (non-reactive snapshot via get()) */
+        getTiles: () => { x: number; y: number; status: 'loaded' | 'pending' }[];
+        /** Optional boundary fill data shown when this source is active */
+        getBoundaryData?: () => GeoJSON.FeatureCollection;
+        /** Optional custom label for loaded tiles. Return null for default [x,y] label. */
+        formatTileLabel?: (tile: DebugTile, currentZoom: number) => string | null;
+        /** Whether clicking a tile triggers force-refresh */
+        canForceRefresh?: boolean;
+    }
+
+    function formatAdminTileLabel(
+        store: typeof debugCountryTiles | typeof debugRegionTiles,
+        tile: DebugTile,
+        currentZoom: number
+    ): string | null {
+        const adminTile = get(store).find((tt) => tt.x === tile.x && tt.y === tile.y);
+        if (!adminTile?.features?.length) return null;
+        const allFeatures = adminTile.features;
+        const showPointers = currentZoom >= 8;
+        const realFeatures = allFeatures.filter((f) => f.geomType !== 'Point');
+        const pointerFeatures = allFeatures.filter((f) => f.geomType === 'Point');
+
+        const formatFeature = (f: (typeof allFeatures)[0]) => {
+            const tag = f.geomType === 'Point' ? 'ptr' : f.geomType.slice(0, 4).toLowerCase();
+            const shortId = f.id.replace(/^adminBoundary:\d+:/, '');
+            return f.name ? `${f.name} [${tag}] ${shortId}` : `[${tag}] ${shortId}`;
+        };
+
+        const parts = [`[${tile.x},${tile.y}]`];
+        if (realFeatures.length > 0) parts.push(...realFeatures.map(formatFeature));
+        const pointerLines = showPointers ? pointerFeatures.map(formatFeature) : [];
+        if (pointerLines.length > 0) parts.push('— ptrs —', ...pointerLines);
+        if (!showPointers && pointerFeatures.length > 0)
+            parts.push(`(${pointerFeatures.length} ptrs)`);
+        return parts.join('\n');
+    }
+
+    // To add a new debug source: add entry here + add reactive case in activeStoreTiles below
+    type DebugSource = 'admin' | 'admin-regions' | 'protected' | 'paths' | 'peaks' | 'races';
 
     let visible = $state(false);
     let zoom = $state(0);
@@ -85,7 +129,7 @@
         forceRefreshTile(4, x, y, adminKey)
             .then((fc) => {
                 lastRefreshResult = `✓ ${tileKey} level 4: ${fc.features.length} features`;
-                if (mapInstance) updateDebugTileData(mapInstance, getActiveTiles());
+                refreshDebugOverlay();
             })
             .catch((err) => {
                 lastRefreshResult = `✗ ${tileKey}: ${err instanceof Error ? err.message : String(err)}`;
@@ -103,13 +147,62 @@
         node.focus();
     }
 
-    const DEBUG_SOURCES: Record<DebugSource, { label: string; zoom: number }> = {
-        admin: { label: 'Countries z6', zoom: ADMIN_BOUNDARIES_TILE_ZOOM },
-        'admin-regions': { label: 'Regions z6', zoom: ADMIN_BOUNDARIES_TILE_ZOOM },
-        protected: { label: 'Protected z8', zoom: PROTECTED_AREAS_TILE_ZOOM },
-        paths: { label: 'Paths z11', zoom: PATHS_TILE_ZOOM },
-        peaks: { label: 'Peaks z11', zoom: PEAKS_TILE_ZOOM },
+    const DEBUG_SOURCES: Record<DebugSource, DebugSourceConfig> = {
+        admin: {
+            label: 'Countries z6',
+            zoom: ADMIN_BOUNDARIES_TILE_ZOOM,
+            getTiles: () => get(debugCountryTiles),
+            getBoundaryData: () => get(countryBoundariesData),
+            formatTileLabel: (tile, z) => formatAdminTileLabel(debugCountryTiles, tile, z),
+        },
+        'admin-regions': {
+            label: 'Regions z6',
+            zoom: ADMIN_BOUNDARIES_TILE_ZOOM,
+            getTiles: () => get(debugRegionTiles),
+            getBoundaryData: () => get(regionBoundariesData),
+            formatTileLabel: (tile, z) => formatAdminTileLabel(debugRegionTiles, tile, z),
+            canForceRefresh: true,
+        },
+        protected: {
+            label: 'Protected z8',
+            zoom: PROTECTED_AREAS_TILE_ZOOM,
+            getTiles: () => get(debugProtectedAreasTiles),
+        },
+        paths: {
+            label: 'Paths z11',
+            zoom: PATHS_TILE_ZOOM,
+            getTiles: () => get(debugPathsTiles),
+        },
+        peaks: {
+            label: 'Peaks z11',
+            zoom: PEAKS_TILE_ZOOM,
+            getTiles: () => get(debugPeaksTiles),
+        },
+        races: {
+            label: 'Races z8',
+            zoom: RACES_TILE_ZOOM,
+            getTiles: () => get(debugRacesTiles),
+        },
     };
+
+    // Reactive subscription to the active source's tile store.
+    // $store syntax is required for reactivity — add new cases here when adding sources.
+    const activeStoreTiles = $derived.by(() => {
+        switch (activeSource) {
+            case 'admin':
+                return $debugCountryTiles;
+            case 'admin-regions':
+                return $debugRegionTiles;
+            case 'protected':
+                return $debugProtectedAreasTiles;
+            case 'paths':
+                return $debugPathsTiles;
+            case 'peaks':
+                return $debugPeaksTiles;
+            case 'races':
+                return $debugRacesTiles;
+        }
+    });
 
     function updateFromMap() {
         if (!mapInstance) return;
@@ -130,7 +223,7 @@
 
     function onMove() {
         updateFromMap();
-        if (visible && mapInstance) updateDebugTileData(mapInstance, getActiveTiles());
+        refreshDebugOverlay();
     }
 
     function onMouseMove(e: maplibregl.MapMouseEvent) {
@@ -161,14 +254,11 @@
     }
 
     function onStyleLoad() {
-        if (visible && mapInstance) {
-            addDebugLayers(mapInstance);
-            updateDebugTileData(mapInstance, getActiveTiles());
-        }
+        refreshDebugOverlay();
     }
 
     function onDebugTileClick(e: maplibregl.MapMouseEvent) {
-        if (!visible || activeSource !== 'admin-regions' || !mapInstance) return;
+        if (!visible || !DEBUG_SOURCES[activeSource].canForceRefresh || !mapInstance) return;
         const features = mapInstance.queryRenderedFeatures(e.point, {
             layers: [DEBUG_GRID_FILL_LAYER],
         });
@@ -279,12 +369,7 @@
         const tileZoom = DEBUG_SOURCES[activeSource].zoom;
         const fetchedMap = new Map<string, 'loaded' | 'pending'>();
 
-        let storeTiles: { x: number; y: number; status: 'loaded' | 'pending' }[] = [];
-        if (activeSource === 'admin') storeTiles = $debugCountryTiles;
-        else if (activeSource === 'admin-regions') storeTiles = $debugRegionTiles;
-        else if (activeSource === 'protected') storeTiles = $debugProtectedAreasTiles;
-        else if (activeSource === 'paths') storeTiles = $debugPathsTiles;
-        else if (activeSource === 'peaks') storeTiles = $debugPeaksTiles;
+        const storeTiles = activeStoreTiles;
 
         for (const t of storeTiles) {
             fetchedMap.set(`${t.x},${t.y}`, t.status);
@@ -339,34 +424,12 @@
         tiles: DebugTile[],
         tileZoom: number
     ): GeoJSON.FeatureCollection {
-        const showPointers = zoom >= 8;
+        const config = DEBUG_SOURCES[activeSource];
         const features: GeoJSON.Feature[] = tiles.map((t) => {
             const [w, n] = tileToLngLat(t.x, t.y, tileZoom);
             const [e, s] = tileToLngLat(t.x + 1, t.y + 1, tileZoom);
             const cLng = (w + e) / 2;
             const cLat = (n + s) / 2;
-            const adminTile =
-                activeSource === 'admin'
-                    ? $debugCountryTiles.find((tt) => tt.x === t.x && tt.y === t.y)
-                    : activeSource === 'admin-regions'
-                      ? $debugRegionTiles.find((tt) => tt.x === t.x && tt.y === t.y)
-                      : undefined;
-            const allFeatures = adminTile?.features ?? [];
-            const realFeatures = allFeatures.filter((f) => f.geomType !== 'Point');
-            const pointerFeatures = allFeatures.filter((f) => f.geomType === 'Point');
-
-            const formatFeature = (f: (typeof allFeatures)[0]) => {
-                const tag = f.geomType === 'Point' ? 'ptr' : f.geomType.slice(0, 4).toLowerCase();
-                const shortId = f.id.replace(/^adminBoundary:\d+:/, '');
-                return f.name ? `${f.name} [${tag}] ${shortId}` : `[${tag}] ${shortId}`;
-            };
-
-            const realLines = realFeatures.map(formatFeature);
-            const pointerLines = showPointers ? pointerFeatures.map(formatFeature) : [];
-            const pointerSummary =
-                !showPointers && pointerFeatures.length > 0
-                    ? `(${pointerFeatures.length} ptrs)`
-                    : '';
 
             let label: string;
             if (t.status === 'pending') {
@@ -374,11 +437,7 @@
             } else if (t.status === 'unknown') {
                 label = `[${t.x},${t.y}]`;
             } else {
-                const parts = [`[${t.x},${t.y}]`];
-                if (realLines.length > 0) parts.push(...realLines);
-                if (pointerLines.length > 0) parts.push('— ptrs —', ...pointerLines);
-                if (pointerSummary) parts.push(pointerSummary);
-                label = parts.join('\n');
+                label = config.formatTileLabel?.(t, zoom) ?? `[${t.x},${t.y}]`;
             }
             return {
                 type: 'Feature',
@@ -494,75 +553,42 @@
         const tileZoom = DEBUG_SOURCES[activeSource].zoom;
         const gridSource = m.getSource(DEBUG_GRID_SOURCE) as GeoJSONSource | undefined;
         const labelSource = m.getSource(DEBUG_LABEL_SOURCE) as GeoJSONSource | undefined;
+        const boundarySource = m.getSource(DEBUG_BOUNDARY_FILL_SOURCE) as GeoJSONSource | undefined;
         if (gridSource) gridSource.setData(buildTileGridGeoJSON(tiles, tileZoom));
         if (labelSource) labelSource.setData(buildTileLabelGeoJSON(tiles, tileZoom));
-    }
-
-    function updateBoundaryFillImperative(m: maplibregl.Map) {
-        const source = m.getSource(DEBUG_BOUNDARY_FILL_SOURCE) as GeoJSONSource | undefined;
-        if (!source) return;
-        let data: GeoJSON.FeatureCollection;
-        if (activeSource === 'admin') {
-            data = get(countryBoundariesData);
-        } else if (activeSource === 'admin-regions') {
-            data = get(regionBoundariesData);
-        } else {
-            data = emptyFc;
-        }
-        if (data !== lastBoundaryFillData) {
-            lastBoundaryFillData = data;
-            source.setData(data);
-        }
+        if (boundarySource)
+            boundarySource.setData(DEBUG_SOURCES[activeSource].getBoundaryData?.() ?? emptyFc);
     }
 
     const emptyFc: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
-    let lastBoundaryFillData: GeoJSON.FeatureCollection | null = null;
+
+    function refreshDebugOverlay() {
+        if (!visible || !mapInstance) return;
+        addDebugLayers(mapInstance);
+        updateDebugTileData(mapInstance, getActiveTiles());
+    }
 
     $effect(() => {
         if (!mapInstance) return;
         if (visible) {
             addDebugLayers(mapInstance);
-            updateDebugTileData(mapInstance, getActiveTiles());
-            updateBoundaryFillImperative(mapInstance);
         } else {
             removeDebugLayers(mapInstance);
-            lastBoundaryFillData = null;
         }
     });
 
     $effect(() => {
-        // react to activeSource changes
-        const _src = activeSource;
-        if (!visible || !mapInstance) return;
-        updateDebugTileData(mapInstance, getActiveTiles());
-        lastBoundaryFillData = null; // force update on tab switch
-        updateBoundaryFillImperative(mapInstance);
-    });
-
-    $effect(() => {
-        // react to any tile store change
-        const _a = $debugCountryTiles;
-        const _ar = $debugRegionTiles;
-        const _b = $debugProtectedAreasTiles;
-        const _c = $debugPathsTiles;
-        const _d = $debugPeaksTiles;
-        if (!visible || !mapInstance) return;
-        updateDebugTileData(mapInstance, getActiveTiles());
-    });
-
-    $effect(() => {
-        // react to boundary data changes for the fill layer
+        // Single effect: reacts to active source changes, tile store changes, and boundary data
+        const _tiles = activeStoreTiles;
         const _cd = $countryBoundariesData;
         const _rd = $regionBoundariesData;
         if (!visible || !mapInstance) return;
-        updateBoundaryFillImperative(mapInstance);
+        updateDebugTileData(mapInstance, getActiveTiles());
     });
 
-    // Disable visited fill layers when debug admin view is active
+    // Disable visited fill layers when debug overlay is active
     $effect(() => {
-        const isAdminDebug =
-            visible && (activeSource === 'admin' || activeSource === 'admin-regions');
-        visitedFillEnabled.set(!isAdminDebug);
+        visitedFillEnabled.set(!visible);
     });
 
     function copyCenter() {
@@ -570,34 +596,15 @@
     }
 
     function getTileCount(src: DebugSource) {
-        if (src === 'admin') return $debugCountryTiles.length;
-        if (src === 'admin-regions') return $debugRegionTiles.length;
-        if (src === 'protected') return $debugProtectedAreasTiles.length;
-        if (src === 'paths') return $debugPathsTiles.length;
-        if (src === 'peaks') return $debugPeaksTiles.length;
-        return 0;
+        return DEBUG_SOURCES[src].getTiles().length;
     }
 
     function getLoadedCount(src: DebugSource) {
-        if (src === 'admin') return $debugCountryTiles.filter((t) => t.status === 'loaded').length;
-        if (src === 'admin-regions')
-            return $debugRegionTiles.filter((t) => t.status === 'loaded').length;
-        if (src === 'protected')
-            return $debugProtectedAreasTiles.filter((t) => t.status === 'loaded').length;
-        if (src === 'paths') return $debugPathsTiles.filter((t) => t.status === 'loaded').length;
-        if (src === 'peaks') return $debugPeaksTiles.filter((t) => t.status === 'loaded').length;
-        return 0;
+        return DEBUG_SOURCES[src].getTiles().filter((t) => t.status === 'loaded').length;
     }
 
     function getPendingCount(src: DebugSource) {
-        if (src === 'admin') return $debugCountryTiles.filter((t) => t.status === 'pending').length;
-        if (src === 'admin-regions')
-            return $debugRegionTiles.filter((t) => t.status === 'pending').length;
-        if (src === 'protected')
-            return $debugProtectedAreasTiles.filter((t) => t.status === 'pending').length;
-        if (src === 'paths') return $debugPathsTiles.filter((t) => t.status === 'pending').length;
-        if (src === 'peaks') return $debugPeaksTiles.filter((t) => t.status === 'pending').length;
-        return 0;
+        return DEBUG_SOURCES[src].getTiles().filter((t) => t.status === 'pending').length;
     }
 </script>
 
@@ -668,10 +675,8 @@
                     <span class="text-white/40 ml-1">— no tiles fetched yet</span>
                 {/if}
             </div>
-            {#if activeSource === 'admin-regions'}
-                <div class="mt-1 text-[10px] text-white/50">
-                    Click a tile to force-refresh regions
-                </div>
+            {#if DEBUG_SOURCES[activeSource].canForceRefresh}
+                <div class="mt-1 text-[10px] text-white/50">Click a tile to force-refresh</div>
             {/if}
             {#if pendingFlush}
                 <div class="mt-1 p-1 rounded bg-white/10 text-[10px]">

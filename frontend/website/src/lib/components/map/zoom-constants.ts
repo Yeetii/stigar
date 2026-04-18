@@ -25,3 +25,6 @@ export const PROTECTED_AREAS_UNVISITED_MIN_ZOOM = 7;
 
 // Statshunters
 export const STATSHUNTERS_TILE_ZOOM = 14;
+
+// Races
+export const RACES_TILE_ZOOM = 8;

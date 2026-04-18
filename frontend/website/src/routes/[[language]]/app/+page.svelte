@@ -24,7 +24,6 @@
     import StatsPanel from '$lib/components/map/StatsPanel.svelte';
     import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
-    import RacesPanel from '$lib/components/map/races/RacesPanel.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
     import { ListRootItem } from '$lib/components/file-list/file-list';
@@ -150,7 +149,6 @@
             <PeaksAuth />
             <StatsPanel />
             <PeaksPanel />
-            <RacesPanel />
             <CoordinatesPopup />
             <Toaster richColors />
             <div class="pointer-events-none absolute bottom-[3px] left-0 z-30 w-full">

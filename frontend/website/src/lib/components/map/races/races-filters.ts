@@ -11,8 +11,6 @@ export type RaceFilters = {
     elevationMax: number | null;
 };
 
-export const raceFiltersOpen = writable(false);
-
 export const raceFilters = writable<RaceFilters>({
     raceTypes: [],
     dateFrom: '',
@@ -46,20 +44,6 @@ export function parseAllDistancesKm(value: string | undefined | null): number[] 
         })
         .filter((n): n is number => n !== null);
 }
-
-export const availableRaceTypes = derived(racesData, ($racesData) => {
-    const types = new Set<string>();
-    for (const feature of $racesData.features) {
-        const rt = feature.properties?.raceType;
-        if (rt) {
-            for (const t of String(rt).split(',')) {
-                const trimmed = t.trim();
-                if (trimmed) types.add(trimmed);
-            }
-        }
-    }
-    return [...types].sort();
-});
 
 export const filteredRacesData = derived([racesData, raceFilters], ([$racesData, $filters]) => {
     const hasTypeFilter = $filters.raceTypes.length > 0;

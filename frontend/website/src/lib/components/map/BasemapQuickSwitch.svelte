@@ -94,7 +94,7 @@
         {#each entries as entry (entry.key)}
             <button
                 type="button"
-                class="relative size-8 shrink-0 overflow-hidden rounded-md bg-background/95 shadow-sm ring-1 backdrop-blur transition-transform hover:scale-[1.05] {entry.isActive
+                class="relative size-10 shrink-0 overflow-hidden rounded-md bg-background/95 shadow-sm ring-1 backdrop-blur transition-transform hover:scale-[1.05] {entry.isActive
                     ? 'ring-primary ring-2'
                     : 'ring-border/80'}"
                 title={`${entry.key}: ${entry.basemapKey}`}

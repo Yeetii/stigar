@@ -54,7 +54,7 @@
             {@const Icon = PACKAGE_ICONS[entry.packageId]}
             <button
                 type="button"
-                class="relative size-8 shrink-0 overflow-hidden rounded-md bg-background/95 shadow-sm ring-1 backdrop-blur transition-transform hover:scale-[1.05] {isActive
+                class="relative size-10 shrink-0 overflow-hidden rounded-md bg-background/95 shadow-sm ring-1 backdrop-blur transition-transform hover:scale-[1.05] {isActive
                     ? 'ring-primary ring-2'
                     : 'ring-border/80'}"
                 title={`${entry.key.toUpperCase()}: ${OVERLAY_PACKAGE_LABELS[entry.packageId]}`}
@@ -64,14 +64,14 @@
                 <div
                     class="absolute inset-0 flex items-center justify-center {isActive
                         ? 'text-primary'
-                        : 'text-foreground/70'}"
+                        : 'text-foreground'}"
                 >
                     <Icon size={16} />
                 </div>
                 <span
                     class="absolute bottom-0 right-0.5 text-[9px] font-bold leading-none {isActive
                         ? 'text-primary'
-                        : 'text-muted-foreground'}"
+                        : 'text-foreground/80'}"
                 >
                     {entry.key.toUpperCase()}
                 </span>
