@@ -53,6 +53,7 @@
                     paint: {
                         'fill-color': '#f59e0b',
                         'fill-opacity': 0.1,
+                        'fill-antialias': false,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -65,7 +66,7 @@
                     id: allLineLayerId,
                     type: 'line',
                     source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'all'],
+                    filter: ['==', ['get', 'kind'], 'all-outline'],
                     paint: {
                         'line-color': '#d97706',
                         'line-width': 1,
@@ -86,6 +87,7 @@
                     paint: {
                         'fill-color': '#2563eb',
                         'fill-opacity': 0.17,
+                        'fill-antialias': false,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -119,6 +121,7 @@
                     paint: {
                         'fill-color': '#16a34a',
                         'fill-opacity': 0.15,
+                        'fill-antialias': false,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -131,7 +134,7 @@
                     id: clusterLineLayerId,
                     type: 'line',
                     source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'cluster'],
+                    filter: ['==', ['get', 'kind'], 'cluster-outline'],
                     paint: {
                         'line-color': '#15803d',
                         'line-width': 1,

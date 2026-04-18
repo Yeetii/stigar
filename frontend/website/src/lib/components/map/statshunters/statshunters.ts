@@ -40,6 +40,39 @@ function tileKey(tile: StatsHuntersTile): string {
     return `${tile.x},${tile.y}`;
 }
 
+/**
+ * Compute only the external (non-shared) edges of a set of grid-aligned tiles.
+ * For each tile, an edge is external if there is no adjacent tile on that side.
+ */
+function tilesToExternalEdges(tiles: StatsHuntersTile[]): GeoJSON.MultiLineString['coordinates'] {
+    const tileSet = new Set(tiles.map(tileKey));
+    const edges: GeoJSON.Position[][] = [];
+
+    for (const tile of tiles) {
+        const polygon = tileToGeoJSON([tile.x, tile.y, STATSHUNTERS_TILE_ZOOM]) as GeoJSON.Polygon;
+        const ring = polygon.coordinates[0]; // [NW, SW, SE, NE, NW]
+
+        // West edge (NW→SW): no neighbor at x-1
+        if (!tileSet.has(`${tile.x - 1},${tile.y}`)) {
+            edges.push([ring[0], ring[1]]);
+        }
+        // South edge (SW→SE): no neighbor at y+1
+        if (!tileSet.has(`${tile.x},${tile.y + 1}`)) {
+            edges.push([ring[1], ring[2]]);
+        }
+        // East edge (SE→NE): no neighbor at x+1
+        if (!tileSet.has(`${tile.x + 1},${tile.y}`)) {
+            edges.push([ring[2], ring[3]]);
+        }
+        // North edge (NE→NW): no neighbor at y-1
+        if (!tileSet.has(`${tile.x},${tile.y - 1}`)) {
+            edges.push([ring[3], ring[0]]);
+        }
+    }
+
+    return edges;
+}
+
 function getSquareTiles(square: StatsHuntersSquare): StatsHuntersTile[] {
     const tiles: StatsHuntersTile[] = [];
 
@@ -116,6 +149,16 @@ function toFeatureCollection(
                 tileCount: collectedTiles.length,
             },
         });
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiLineString',
+                coordinates: tilesToExternalEdges(collectedTiles),
+            },
+            properties: {
+                kind: 'all-outline',
+            },
+        });
     }
 
     if (square && squareTiles.length > 0) {
@@ -153,6 +196,16 @@ function toFeatureCollection(
             properties: {
                 kind: 'cluster',
                 tileCount: clusterTiles.length,
+            },
+        });
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiLineString',
+                coordinates: tilesToExternalEdges(clusterTiles),
+            },
+            properties: {
+                kind: 'cluster-outline',
             },
         });
     }

@@ -7,7 +7,14 @@
     import { fileActions, getFileIds } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
     import { boundsManager } from '$lib/logic/bounds';
-    import { ExternalLink, Download, Clock, MapPin, LoaderCircle, Navigation } from '@lucide/svelte';
+    import {
+        ExternalLink,
+        Download,
+        Clock,
+        MapPin,
+        LoaderCircle,
+        Navigation,
+    } from '@lucide/svelte';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import { toast } from 'svelte-sonner';
     import { parseDistanceKm } from './races-filters';
@@ -226,7 +233,9 @@
                     {/if}
                     {#if isUtmb && race.item.runningStones != null}
                         <Tooltip label="UTMB Running Stones" side="bottom">
-                            <span class="text-muted-foreground font-bold leading-none h-5 flex items-center cursor-default">
+                            <span
+                                class="text-muted-foreground font-bold leading-none h-5 flex items-center cursor-default"
+                            >
                                 {race.item.runningStones}
                             </span>
                         </Tooltip>
@@ -238,14 +247,18 @@
                                 : 'Registration is closed'}
                             side="bottom"
                         >
-                            <span class="cursor-default leading-none h-5 flex items-center text-[20px]">
+                            <span
+                                class="cursor-default leading-none h-5 flex items-center text-[20px]"
+                            >
                                 {race.item.registrationOpen ? '✅' : '❌'}
                             </span>
                         </Tooltip>
                     {/if}
                     {#if scrapedTimeDisplay}
                         <Tooltip label={`Last synced: ${scrapedTimeDisplay}`} side="bottom">
-                            <span class="text-muted-foreground cursor-default h-5 flex items-center">
+                            <span
+                                class="text-muted-foreground cursor-default h-5 flex items-center"
+                            >
                                 <Clock size="20" />
                             </span>
                         </Tooltip>
