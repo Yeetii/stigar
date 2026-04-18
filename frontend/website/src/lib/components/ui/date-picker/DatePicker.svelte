@@ -27,9 +27,10 @@
     });
 
     let contentRef = $state<HTMLElement | null>(null);
+    let open = $state(false);
 </script>
 
-<Popover.Root>
+<Popover.Root bind:open>
     <Popover.Trigger
         class={cn(
             buttonVariants({
@@ -45,6 +46,14 @@
         {value ? df.format(value.toDate(getLocalTimeZone())) : placeholder}
     </Popover.Trigger>
     <Popover.Content bind:ref={contentRef} class="w-auto p-0">
-        <Calendar type="single" captionLayout="dropdown" bind:value onValueChange={onchange} />
+        <Calendar
+            type="single"
+            captionLayout="dropdown"
+            bind:value
+            onValueChange={(v) => {
+                onchange(v);
+                requestAnimationFrame(() => { open = false; });
+            }}
+        />
     </Popover.Content>
 </Popover.Root>

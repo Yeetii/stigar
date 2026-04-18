@@ -11,8 +11,8 @@ export const OVERLAY_QUICK_SWITCH_KEYS: OverlayQuickSwitchKey[] = ['q', 'w', 'e'
 export const OVERLAY_PACKAGE_LABELS: Record<OverlayPackageId, string> = {
     visited: 'Visited',
     'peaks-parks': 'Peaks & Parks',
-    races: 'Races',
     poi: 'POI',
+    races: 'Races',
     trails: 'Trails',
     statshunters: 'Stats Hunters',
 };
@@ -118,6 +118,32 @@ function deactivatePackage(id: OverlayPackageId) {
     }
 }
 
+let previousActive: Set<OverlayPackageId> = new Set();
+
+/**
+ * Subscribe to activeOverlayPackages and reactively apply overlay state.
+ * Returns an unsubscribe function. Call once on app mount.
+ */
+export function initOverlaySync(): () => void {
+    return settings.activeOverlayPackages.subscribe((packages) => {
+        const current = new Set(packages ?? []);
+
+        for (const pkg of previousActive) {
+            if (!current.has(pkg)) {
+                deactivatePackage(pkg);
+            }
+        }
+
+        for (const pkg of current) {
+            if (!previousActive.has(pkg)) {
+                activatePackage(pkg);
+            }
+        }
+
+        previousActive = current;
+    });
+}
+
 /**
  * Toggle an overlay package.
  *
@@ -134,28 +160,13 @@ export function toggleOverlayPackage(id: OverlayPackageId, additive: boolean) {
     if (additive) {
         if (isActive) {
             settings.activeOverlayPackages.set(current.filter((p) => p !== id));
-            deactivatePackage(id);
         } else {
             settings.activeOverlayPackages.set([...current, id]);
-            activatePackage(id);
         }
     } else {
         if (isActive && current.length === 1) {
-            // Only active package — turn it off
             settings.activeOverlayPackages.set([]);
-            deactivatePackage(id);
-        } else if (!isActive) {
-            // Activate this one, deactivate all others
-            for (const pkg of current) {
-                deactivatePackage(pkg);
-            }
-            activatePackage(id);
-            settings.activeOverlayPackages.set([id]);
         } else {
-            // Already active alongside others — make it the sole active package
-            for (const pkg of current) {
-                if (pkg !== id) deactivatePackage(pkg);
-            }
             settings.activeOverlayPackages.set([id]);
         }
     }

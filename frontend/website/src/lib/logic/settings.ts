@@ -309,6 +309,54 @@ export type OverlayPackageId =
 export type OverlayQuickSwitchKey = 'q' | 'w' | 'e' | 'r' | 't' | 'y';
 export type OverlayQuickSwitchBindings = Partial<Record<OverlayQuickSwitchKey, OverlayPackageId>>;
 
+export type RaceFilters = {
+    raceTypes: string[];
+    dateFrom: string;
+    dateTo: string;
+    distanceMin: number | null;
+    distanceMax: number | null;
+    elevationMin: number | null;
+    elevationMax: number | null;
+};
+
+function todayString(): string {
+    const d = new Date();
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function getRaceFiltersValidator(): (value: RaceFilters) => RaceFilters {
+    return (value: RaceFilters) => {
+        const defaults = defaultRaceFilters();
+        if (!value || typeof value !== 'object') return defaults;
+        return {
+            raceTypes: Array.isArray(value.raceTypes)
+                ? value.raceTypes.filter((t) => typeof t === 'string')
+                : [],
+            dateFrom: typeof value.dateFrom === 'string' ? value.dateFrom : defaults.dateFrom,
+            dateTo: typeof value.dateTo === 'string' ? value.dateTo : defaults.dateTo,
+            distanceMin: typeof value.distanceMin === 'number' ? value.distanceMin : null,
+            distanceMax: typeof value.distanceMax === 'number' ? value.distanceMax : null,
+            elevationMin: typeof value.elevationMin === 'number' ? value.elevationMin : null,
+            elevationMax: typeof value.elevationMax === 'number' ? value.elevationMax : null,
+        };
+    };
+}
+
+function defaultRaceFilters(): RaceFilters {
+    return {
+        raceTypes: [],
+        dateFrom: todayString(),
+        dateTo: '',
+        distanceMin: null,
+        distanceMax: null,
+        elevationMin: null,
+        elevationMax: null,
+    };
+}
+
 export const settings = {
     distanceUnits: new Setting<DistanceUnits>(
         'distanceUnits',
@@ -383,8 +431,8 @@ export const settings = {
         {
             q: 'visited',
             w: 'peaks-parks',
-            e: 'races',
-            r: 'poi',
+            e: 'poi',
+            r: 'races',
             t: 'trails',
             y: 'statshunters',
         },
@@ -392,7 +440,7 @@ export const settings = {
     ),
     activeOverlayPackages: new Setting<OverlayPackageId[]>(
         'activeOverlayPackages',
-        [],
+        ['visited'],
         getArrayValidator<OverlayPackageId>([
             'visited',
             'peaks-parks',
@@ -401,6 +449,11 @@ export const settings = {
             'trails',
             'statshunters',
         ])
+    ),
+    raceFilters: new Setting<RaceFilters>(
+        'raceFilters',
+        defaultRaceFilters(),
+        getRaceFiltersValidator()
     ),
     currentOverlays: new SettingInitOnFirstRead(
         'currentOverlays',

@@ -9,7 +9,7 @@
     import Toolbar from '$lib/components/toolbar/Toolbar.svelte';
     import { ChevronLeft, ChevronRight } from '@lucide/svelte';
     import StreetViewControl from '$lib/components/map/street-view-control/StreetViewControl.svelte';
-    import LayerControl from '$lib/components/map/layer-control/LayerControl.svelte';
+    import OverpassLayerInit from '$lib/components/map/layer-control/OverpassLayerInit.svelte';
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
     import SavedPathsLayer from '$lib/components/map/saved-paths/SavedPathsLayer.svelte';
     import LibraryLocationsLayer from '$lib/components/map/library-locations/LibraryLocationsLayer.svelte';
@@ -134,7 +134,7 @@
             </div>
             <Map class="h-full {$treeFileView ? 'tree-view' : 'horizontal'}" />
             <StreetViewControl />
-            <LayerControl />
+            <OverpassLayerInit />
             <GPXLayers />
             <SavedPathsLayer />
             <LibraryLocationsLayer />

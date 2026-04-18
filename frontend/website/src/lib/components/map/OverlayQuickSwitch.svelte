@@ -6,10 +6,12 @@
         OVERLAY_PACKAGE_LABELS,
         getBoundOverlayEntries,
         toggleOverlayPackage,
+        initOverlaySync,
         type OverlayPackageId,
         type OverlayQuickSwitchKey,
     } from '$lib/components/map/overlay-quick-switch';
     import { settings } from '$lib/logic/settings';
+    import { bumpRaceDateFromIfStale } from '$lib/components/map/races/races-filters';
     import { isTypingTarget } from '$lib/components/map/keyboard';
     import type { Component } from 'svelte';
 
@@ -36,11 +38,16 @@
         event.preventDefault();
     }
 
+    let unsubSync: (() => void) | undefined;
+
     onMount(() => {
+        unsubSync = initOverlaySync();
+        bumpRaceDateFromIfStale();
         window.addEventListener('keydown', onKeyDown);
     });
 
     onDestroy(() => {
+        unsubSync?.();
         window.removeEventListener('keydown', onKeyDown);
     });
 

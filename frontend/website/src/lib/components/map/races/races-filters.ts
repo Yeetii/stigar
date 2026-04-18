@@ -1,25 +1,34 @@
-import { writable, derived } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 import { racesData } from './races-store';
+import { settings } from '$lib/logic/settings';
 
-export type RaceFilters = {
-    raceTypes: string[];
-    dateFrom: string;
-    dateTo: string;
-    distanceMin: number | null;
-    distanceMax: number | null;
-    elevationMin: number | null;
-    elevationMax: number | null;
-};
+export type { RaceFilters } from '$lib/logic/settings';
 
-export const raceFilters = writable<RaceFilters>({
-    raceTypes: [],
-    dateFrom: '',
-    dateTo: '',
-    distanceMin: null,
-    distanceMax: null,
-    elevationMin: null,
-    elevationMax: null,
-});
+export const raceFilters = settings.raceFilters;
+
+/**
+ * One-shot check: if the persisted dateFrom is older than today, bump it to today.
+ * Skips the initial default value and waits for the DB-restored value before checking.
+ */
+export function bumpRaceDateFromIfStale(): void {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const todayStr = `${yyyy}-${mm}-${dd}`;
+
+    let emitCount = 0;
+    const unsub = raceFilters.subscribe((filters) => {
+        emitCount++;
+        // First emit is the in-memory default; wait for the second (DB-restored) value.
+        if (emitCount < 2) return;
+        queueMicrotask(() => unsub());
+
+        if (filters.dateFrom && filters.dateFrom < todayStr) {
+            raceFilters.update((f) => ({ ...f, dateFrom: todayStr }));
+        }
+    });
+}
 
 export function parseDistanceKm(value: string | number | undefined | null): number | null {
     if (value == null) return null;
