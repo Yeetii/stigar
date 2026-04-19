@@ -22,7 +22,6 @@
         PEAKS_TILE_ZOOM,
         RACES_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
-    import { lngLatToTileIndices } from '$lib/components/map/geo';
     import type maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
@@ -221,11 +220,6 @@
         }
     }
 
-    function onMove() {
-        updateFromMap();
-        refreshDebugOverlay();
-    }
-
     function onMouseMove(e: maplibregl.MapMouseEvent) {
         cursor = { lng: e.lngLat.lng, lat: e.lngLat.lat, x: e.point.x, y: e.point.y };
     }
@@ -276,10 +270,6 @@
 
     const unsubscribe = map.subscribe((m) => {
         if (mapInstance && mapInstance !== m) {
-            mapInstance.off('move', onMove);
-            mapInstance.off('zoom', onMove);
-            mapInstance.off('rotate', onMove);
-            mapInstance.off('pitch', onMove);
             mapInstance.off('render', updateFromMap);
             mapInstance.off('mousemove', onMouseMove);
             mapInstance.off('mouseout', onMouseOut);
@@ -288,10 +278,6 @@
         }
         mapInstance = m;
         if (m) {
-            m.on('move', onMove);
-            m.on('zoom', onMove);
-            m.on('rotate', onMove);
-            m.on('pitch', onMove);
             m.on('render', updateFromMap);
             m.on('mousemove', onMouseMove);
             m.on('mouseout', onMouseOut);
@@ -311,10 +297,6 @@
         cancelAnimationFrame(rafId);
         unsubscribe();
         if (mapInstance) {
-            mapInstance.off('move', onMove);
-            mapInstance.off('zoom', onMove);
-            mapInstance.off('rotate', onMove);
-            mapInstance.off('pitch', onMove);
             mapInstance.off('render', updateFromMap);
             mapInstance.off('mousemove', onMouseMove);
             mapInstance.off('mouseout', onMouseOut);
@@ -333,10 +315,6 @@
     const DEBUG_BOUNDARY_FILL_SOURCE = 'debug-boundary-fill';
     const DEBUG_BOUNDARY_FILL_LAYER = 'debug-boundary-fill-layer';
 
-    // Limit viewport tile grid to avoid performance issues when zoomed out far.
-    // When exceeded the viewport grid is skipped and only fetched tiles are shown.
-    const MAX_VIEWPORT_TILES = 256;
-
     function tileToLngLat(x: number, y: number, z: number): [number, number] {
         const n = 2 ** z;
         const lng = (x / n) * 360 - 180;
@@ -345,52 +323,12 @@
         return [lng, lat];
     }
 
-    function getViewportTiles(tileZoom: number): Array<{ x: number; y: number }> {
-        if (!mapInstance) return [];
-        const bounds = mapInstance.getBounds();
-        const sw = lngLatToTileIndices(bounds.getWest(), bounds.getSouth(), tileZoom);
-        const ne = lngLatToTileIndices(bounds.getEast(), bounds.getNorth(), tileZoom);
-        const xMin = Math.min(sw.x, ne.x);
-        const xMax = Math.max(sw.x, ne.x);
-        const yMin = Math.min(sw.y, ne.y);
-        const yMax = Math.max(sw.y, ne.y);
-        const total = (xMax - xMin + 1) * (yMax - yMin + 1);
-        if (total > MAX_VIEWPORT_TILES) return [];
-        const tiles: Array<{ x: number; y: number }> = [];
-        for (let x = xMin; x <= xMax; x++) {
-            for (let y = yMin; y <= yMax; y++) {
-                tiles.push({ x, y });
-            }
-        }
-        return tiles;
-    }
-
     function getActiveTiles(): DebugTile[] {
-        const tileZoom = DEBUG_SOURCES[activeSource].zoom;
-        const fetchedMap = new Map<string, 'loaded' | 'pending'>();
-
-        const storeTiles = activeStoreTiles;
-
-        for (const t of storeTiles) {
-            fetchedMap.set(`${t.x},${t.y}`, t.status);
-        }
-
-        const viewport = getViewportTiles(tileZoom);
-        const result: DebugTile[] = [];
-        const seen = new Set<string>();
-
-        for (const t of viewport) {
-            const key = `${t.x},${t.y}`;
-            seen.add(key);
-            const status: TileStatus = fetchedMap.get(key) ?? 'unknown';
-            result.push({ x: t.x, y: t.y, status });
-        }
-        // also include fetched tiles that may be outside current viewport
-        for (const t of storeTiles) {
-            const key = `${t.x},${t.y}`;
-            if (!seen.has(key)) result.push({ x: t.x, y: t.y, status: t.status });
-        }
-        return result;
+        return activeStoreTiles.map((tile) => ({
+            x: tile.x,
+            y: tile.y,
+            status: tile.status,
+        }));
     }
 
     function buildTileGridGeoJSON(tiles: DebugTile[], tileZoom: number): GeoJSON.FeatureCollection {
@@ -549,13 +487,43 @@
         });
     }
 
+    let lastDebugTileKey = '';
+    let lastDebugLabelEnabled = false;
+    let lastDebugSource = '';
+
+    function buildDebugTileKey(tiles: DebugTile[]) {
+        return tiles.map((t) => `${t.x},${t.y},${t.status}`).join(';');
+    }
+
     function updateDebugTileData(m: maplibregl.Map, tiles: DebugTile[]) {
         const tileZoom = DEBUG_SOURCES[activeSource].zoom;
+        const labelEnabled = zoom >= 5.5;
+        const currentKey = `${activeSource}|${tileZoom}|${labelEnabled ? 1 : 0}|${buildDebugTileKey(tiles)}`;
+
+        if (
+            currentKey === lastDebugTileKey &&
+            lastDebugSource === activeSource &&
+            lastDebugLabelEnabled === labelEnabled
+        ) {
+            return;
+        }
+
+        lastDebugTileKey = currentKey;
+        lastDebugSource = activeSource;
+        lastDebugLabelEnabled = labelEnabled;
+
         const gridSource = m.getSource(DEBUG_GRID_SOURCE) as GeoJSONSource | undefined;
         const labelSource = m.getSource(DEBUG_LABEL_SOURCE) as GeoJSONSource | undefined;
         const boundarySource = m.getSource(DEBUG_BOUNDARY_FILL_SOURCE) as GeoJSONSource | undefined;
+
         if (gridSource) gridSource.setData(buildTileGridGeoJSON(tiles, tileZoom));
-        if (labelSource) labelSource.setData(buildTileLabelGeoJSON(tiles, tileZoom));
+        if (labelSource) {
+            if (!labelEnabled) {
+                labelSource.setData(emptyFc);
+            } else {
+                labelSource.setData(buildTileLabelGeoJSON(tiles, tileZoom));
+            }
+        }
         if (boundarySource)
             boundarySource.setData(DEBUG_SOURCES[activeSource].getBoundaryData?.() ?? emptyFc);
     }
@@ -586,9 +554,20 @@
         updateDebugTileData(mapInstance, getActiveTiles());
     });
 
-    // Disable visited fill layers when debug overlay is active
+    let restoreVisitedFill = false;
+
+    // Disable visited fill layers when debug overlay is active, but don't enable them
+    // when the overlay is hidden unless we previously disabled them ourselves.
     $effect(() => {
-        visitedFillEnabled.set(!visible);
+        if (visible) {
+            restoreVisitedFill = $visitedFillEnabled;
+            if ($visitedFillEnabled) {
+                visitedFillEnabled.set(false);
+            }
+        } else if (restoreVisitedFill) {
+            visitedFillEnabled.set(true);
+            restoreVisitedFill = false;
+        }
     });
 
     function copyCenter() {

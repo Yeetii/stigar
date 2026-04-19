@@ -30,7 +30,7 @@ const POINT_CIRCLE_COLOR = '#e11d48';
 const POINT_CIRCLE_STROKE_COLOR = '#ffffff';
 const POINT_CIRCLE_STROKE_WIDTH = 1.5;
 
-const MIN_FETCH_ZOOM = 5;
+const MIN_FETCH_ZOOM = 4;
 
 export class RacesLayer {
     map: maplibregl.Map;
@@ -144,7 +144,6 @@ export class RacesLayer {
                     id: LAYER_IDS.lines,
                     type: 'line',
                     source: SOURCE_ID,
-                    minzoom: 4,
                     filter: ['==', ['geometry-type'], 'LineString'],
                     layout: {
                         'line-cap': 'round',
@@ -168,7 +167,6 @@ export class RacesLayer {
                     id: LAYER_IDS.hover,
                     type: 'line',
                     source: SOURCE_ID,
-                    minzoom: 4,
                     filter: [
                         'all',
                         ['==', ['geometry-type'], 'LineString'],
@@ -196,7 +194,6 @@ export class RacesLayer {
                     id: LAYER_IDS.highlight,
                     type: 'line',
                     source: SOURCE_ID,
-                    minzoom: 4,
                     filter: [
                         'all',
                         ['==', ['geometry-type'], 'LineString'],
@@ -295,7 +292,6 @@ export class RacesLayer {
                     id: LAYER_IDS.points,
                     type: 'circle',
                     source: SOURCE_ID,
-                    minzoom: 4,
                     filter: ['==', ['geometry-type'], 'Point'],
                     paint: {
                         'circle-radius': POINT_CIRCLE_RADIUS,

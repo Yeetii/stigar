@@ -143,7 +143,6 @@
             <ProtectedAreasLayer />
             <AdminBoundariesLayer />
             <CurrentAreaStats />
-            <DebugOverlay />
             <PeaksLayer />
             <RacesLayer />
             <PeaksAuth />

@@ -9,6 +9,16 @@ const emptyFeatureCollection = (): GeoJSON.FeatureCollection => ({
 });
 
 const queriedTiles = new Set<string>();
+const queuedRaceTiles = new Set<string>();
+const queuedRaceTileRequests: Array<{ x: number; y: number }> = [];
+const activeTileRequests = new Map<
+    string,
+    {
+        controller: AbortController | null;
+        promise: Promise<void>;
+    }
+>();
+const MAX_CONCURRENT_RACE_FETCHES = 15;
 
 export const racesData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 
@@ -20,6 +30,16 @@ function refreshDebugRacesTiles() {
     for (const key of queriedTiles) {
         const [x, y] = key.split(',').map(Number);
         tiles.push({ x, y, status: 'loaded' });
+    }
+    for (const key of activeTileRequests.keys()) {
+        if (queriedTiles.has(key)) continue;
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'pending' });
+    }
+    for (const key of queuedRaceTiles) {
+        if (queriedTiles.has(key) || activeTileRequests.has(key)) continue;
+        const [x, y] = key.split(',').map(Number);
+        tiles.push({ x, y, status: 'pending' });
     }
     debugRacesTiles.set(tiles);
 }
@@ -39,30 +59,63 @@ function mergeFeatureCollections(
     };
 }
 
-export async function fetchRaceTile(x: number, y: number) {
-    const key = `${x},${y}`;
-    if (queriedTiles.has(key)) return;
-    queriedTiles.add(key);
-
-    try {
-        const response = await fetch(`${config.apiUrl}races/${x}/${y}?zoom=${RACES_TILE_ZOOM}`);
-        if (!response.ok) {
-            queriedTiles.delete(key);
-            return;
-        }
-        const fc: GeoJSON.FeatureCollection = await response.json();
-        // Assign stable ids based on name + coordinates to avoid duplicates
-        for (const feature of fc.features) {
-            if (!feature.id && feature.properties?.name) {
-                feature.id = feature.properties.name;
-            }
-        }
-        racesData.update((existing) => mergeFeatureCollections(existing, fc));
-        refreshDebugRacesTiles();
-    } catch {
-        queriedTiles.delete(key);
-        refreshDebugRacesTiles();
+function processQueuedRaceTiles() {
+    while (
+        activeTileRequests.size < MAX_CONCURRENT_RACE_FETCHES &&
+        queuedRaceTileRequests.length > 0
+    ) {
+        const { x, y } = queuedRaceTileRequests.shift()!;
+        queuedRaceTiles.delete(`${x},${y}`);
+        startRaceTileFetch(x, y);
     }
+}
+
+function startRaceTileFetch(x: number, y: number) {
+    const key = `${x},${y}`;
+    const controller = new AbortController();
+    const request = (async () => {
+        try {
+            const response = await fetch(
+                `${config.apiUrl}races/${x}/${y}?zoom=${RACES_TILE_ZOOM}`,
+                { signal: controller.signal }
+            );
+            if (!response.ok) {
+                return;
+            }
+            queriedTiles.add(key);
+            const fc: GeoJSON.FeatureCollection = await response.json();
+            // Assign stable ids based on name + coordinates to avoid duplicates
+            for (const feature of fc.features) {
+                if (!feature.id && feature.properties?.name) {
+                    feature.id = feature.properties.name;
+                }
+            }
+            racesData.update((existing) => mergeFeatureCollections(existing, fc));
+        } finally {
+            activeTileRequests.delete(key);
+            refreshDebugRacesTiles();
+            processQueuedRaceTiles();
+        }
+    })();
+
+    activeTileRequests.set(key, { controller, promise: request });
+    refreshDebugRacesTiles();
+    return request;
+}
+
+export function fetchRaceTile(x: number, y: number) {
+    const key = `${x},${y}`;
+    if (queriedTiles.has(key) || activeTileRequests.has(key) || queuedRaceTiles.has(key)) {
+        return;
+    }
+
+    if (activeTileRequests.size < MAX_CONCURRENT_RACE_FETCHES) {
+        return startRaceTileFetch(x, y);
+    }
+
+    queuedRaceTiles.add(key);
+    queuedRaceTileRequests.push({ x, y });
+    refreshDebugRacesTiles();
 }
 
 export function ensureRacesForBounds(bounds: maplibregl.LngLatBounds) {
