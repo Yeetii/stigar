@@ -40,46 +40,62 @@
     }
 
     function handleSavedPathClick(e: maplibregl.MapLayerMouseEvent) {
-        const pathId = e.features?.[0]?.properties?.id;
-        if (typeof pathId !== 'string' || pathId.length === 0) {
+        const items = (e.features ?? [])
+            .map((feature) => {
+                const pathId = feature.properties?.id;
+                if (typeof pathId !== 'string' || pathId.length === 0) {
+                    return null;
+                }
+                const path = $library.savedPaths[pathId];
+                if (!path) {
+                    return null;
+                }
+                const coordinates =
+                    path.geometry.type === 'LineString'
+                        ? path.geometry.coordinates
+                        : path.geometry.type === 'MultiLineString'
+                          ? path.geometry.coordinates[0]
+                          : [];
+                const midpoint = coordinates[Math.floor(coordinates.length / 2)] ?? coordinates[0];
+                if (!midpoint) {
+                    return null;
+                }
+                return {
+                    item: {
+                        _type: 'trail-marking',
+                        osmId: path.osmId ?? `path:${pathId}`,
+                        name: path.name,
+                        highway: path.highway,
+                        surface: path.surface,
+                        lat: midpoint[1],
+                        lon: midpoint[0],
+                        geometry: path.geometry,
+                    },
+                };
+            })
+            .filter((item): item is { item: any } => item !== null);
+
+        if (items.length === 0) {
             return;
         }
 
-        const path = $library.savedPaths[pathId];
-        if (!path) {
-            return;
+        const firstPathId = e.features?.[0]?.properties?.id;
+        if (typeof firstPathId === 'string' && firstPathId.length > 0) {
+            selection.clear();
+            librarySelection.selectOnly(`path:${firstPathId}`);
         }
-
-        (e.originalEvent as any).__mapLayerHandled = true;
-        selection.clear();
-        librarySelection.selectOnly(`path:${pathId}`);
 
         const mapInstance = $map;
-        if (mapInstance) {
-            zoomToGeometry(mapInstance, path.geometry);
+        if (mapInstance && e.features?.[0]) {
+            const feature = e.features[0];
+            const path = $library.savedPaths[String(feature.properties?.id)];
+            if (path) zoomToGeometry(mapInstance, path.geometry);
         }
 
-        const coordinates =
-            path.geometry.type === 'LineString'
-                ? path.geometry.coordinates
-                : path.geometry.type === 'MultiLineString'
-                  ? path.geometry.coordinates[0]
-                  : [];
-        const midpoint = coordinates[Math.floor(coordinates.length / 2)] ?? coordinates[0];
-
-        if (midpoint) {
-            trailMarkingPopup?.setItem({
-                item: {
-                    _type: 'trail-marking',
-                    osmId: path.osmId ?? `path:${pathId}`,
-                    name: path.name,
-                    highway: path.highway,
-                    surface: path.surface,
-                    lat: midpoint[1],
-                    lon: midpoint[0],
-                    geometry: path.geometry,
-                },
-            });
+        if (items.length === 1) {
+            trailMarkingPopup?.setItem({ item: items[0].item });
+        } else {
+            trailMarkingPopup?.setItem({ item: items[0].item, items, itemIndex: 0 });
         }
     }
 

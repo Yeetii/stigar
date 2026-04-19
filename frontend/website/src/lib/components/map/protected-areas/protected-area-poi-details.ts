@@ -3,7 +3,7 @@ import { idsMatch } from '$lib/components/map/id-matching';
 export type ProtectedAreaPopupItem = {
     _type: 'protected-area';
     id: string;
-    osmPath?: string;
+    osmPath: string;
     name?: string;
     areaType: string;
     lat: number;
@@ -78,7 +78,7 @@ export function debugMatchingProtectedAreaVisit<T extends ProtectedAreaVisitCand
     visitedAreas: T[],
     candidate: ProtectedAreaVisitCandidate
 ) {
-    const matchedArea = visitedAreas.find((visitedArea, index) => {
+    const matchedArea = visitedAreas.find((visitedArea) => {
         const matched = protectedAreaVisitMatches(visitedArea, candidate);
         return matched;
     });

@@ -9,6 +9,8 @@ export type PopupItem<T = Waypoint | TrackPoint | any> = {
     fileId?: string;
     locationId?: string;
     hide?: () => void;
+    items?: PopupItem<T>[];
+    itemIndex?: number;
 };
 
 type MapPopupOptions = maplibregl.PopupOptions & {
@@ -27,7 +29,7 @@ export class MapPopup {
     hoverHideDelay: number;
     pinned: boolean = false;
     hoveringPopup: boolean = false;
-    hideTimeout: ReturnType<typeof window.setTimeout> | null = null;
+    hideTimeout: number | null = null;
     maybeHideBinded = this.maybeHide.bind(this);
     hideIfEmptyClickBinded = this.hideIfEmptyClick.bind(this);
     handlePopupMouseEnterBinded = this.handlePopupMouseEnter.bind(this);
@@ -60,10 +62,36 @@ export class MapPopup {
         });
     }
 
+    private getActiveItem(item: PopupItem | null): PopupItem | null {
+        if (!item) return null;
+        if (Array.isArray(item.items) && item.items.length > 0) {
+            const index = item.itemIndex ?? 0;
+            const normalizedIndex = Math.min(Math.max(index, 0), item.items.length - 1);
+            return item.items[normalizedIndex] ?? item;
+        }
+        return item;
+    }
+
     setItem(item: PopupItem | null, options?: { pinned?: boolean }) {
         this.clearHideTimeout();
         this.pinned = options?.pinned ?? false;
-        if (item) item.hide = () => this.hide();
+        if (item) {
+            if (Array.isArray(item.items) && item.items.length > 0) {
+                item.items = item.items.map((child) => ({
+                    ...child,
+                    hide: () => this.hide(),
+                }));
+                if (
+                    item.itemIndex == null ||
+                    item.itemIndex < 0 ||
+                    item.itemIndex >= item.items.length
+                ) {
+                    item.itemIndex = 0;
+                }
+            } else {
+                item.hide = () => this.hide();
+            }
+        }
         this.item.set(item);
         if (item === null) {
             this.hide();
@@ -131,7 +159,7 @@ export class MapPopup {
     }
 
     getCoordinates() {
-        const item = get(this.item);
+        const item = this.getActiveItem(get(this.item));
         if (item === null) {
             return new maplibregl.LngLat(0, 0);
         }

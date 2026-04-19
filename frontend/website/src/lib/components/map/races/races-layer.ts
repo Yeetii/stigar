@@ -349,57 +349,77 @@ export class RacesLayer {
     }
 
     handleClick(e: maplibregl.MapLayerMouseEvent) {
-        if (!e.features || e.features.length === 0) return;
-        const feature = e.features[0];
-        const props = feature.properties;
-        if (!props) return;
+        const features = e.features ?? [];
+        if (features.length === 0) return;
 
-        const featureId = String(feature.id ?? props.name ?? '');
-        this.setHighlight(props.name ?? featureId);
+        const popupItems = features
+            .map((feature) => {
+                const props = feature.properties;
+                if (!props) return null;
+                const geometry = feature.geometry;
+                const geometryType =
+                    geometry?.type === 'LineString' || geometry?.type === 'Point'
+                        ? (geometry.type as 'LineString' | 'Point')
+                        : undefined;
+                const linestring =
+                    geometry?.type === 'LineString'
+                        ? (geometry as GeoJSON.LineString).coordinates
+                        : undefined;
+                return {
+                    item: {
+                        _type: 'race',
+                        name: props.name,
+                        website: props.website,
+                        gpx: props.gpx,
+                        distance: props.distance,
+                        elevationGain: props.elevationGain,
+                        country: props.country,
+                        lastScrapedUtc: props.lastScrapedUtc,
+                        date: props.date,
+                        raceType: props.raceType,
+                        geometryType,
+                        linestring,
+                        image: props.image,
+                        logo: props.logo,
+                        isUtmb:
+                            typeof props.website === 'string' &&
+                            props.website.toLowerCase().includes('utmb'),
+                        runningStones:
+                            props.runningStones != null ? Number(props.runningStones) : undefined,
+                        registrationOpen:
+                            props.registrationOpen != null
+                                ? props.registrationOpen === true ||
+                                  props.registrationOpen === 'true'
+                                : undefined,
+                        lng: e.lngLat.lng,
+                        lat: e.lngLat.lat,
+                        lon: e.lngLat.lng,
+                    },
+                };
+            })
+            .filter((item): item is { item: any } => item !== null);
 
-        const geometry = feature.geometry;
-        const geometryType =
-            geometry?.type === 'LineString' || geometry?.type === 'Point'
-                ? (geometry.type as 'LineString' | 'Point')
-                : undefined;
-        const linestring =
-            geometry?.type === 'LineString'
-                ? (geometry as GeoJSON.LineString).coordinates
-                : undefined;
+        if (popupItems.length === 0) return;
 
-        this.popup.setItem(
-            {
-                item: {
-                    _type: 'race',
-                    name: props.name,
-                    website: props.website,
-                    gpx: props.gpx,
-                    distance: props.distance,
-                    elevationGain: props.elevationGain,
-                    country: props.country,
-                    lastScrapedUtc: props.lastScrapedUtc,
-                    date: props.date,
-                    raceType: props.raceType,
-                    geometryType,
-                    linestring,
-                    image: props.image,
-                    logo: props.logo,
-                    isUtmb:
-                        typeof props.website === 'string' &&
-                        props.website.toLowerCase().includes('utmb'),
-                    runningStones:
-                        props.runningStones != null ? Number(props.runningStones) : undefined,
-                    registrationOpen:
-                        props.registrationOpen != null
-                            ? props.registrationOpen === true || props.registrationOpen === 'true'
-                            : undefined,
-                    lng: e.lngLat.lng,
-                    lat: e.lngLat.lat,
-                    lon: e.lngLat.lng,
+        const firstFeature = features[0];
+        const props = firstFeature.properties;
+        if (props) {
+            const featureId = String(firstFeature.id ?? props.name ?? '');
+            this.setHighlight(props.name ?? featureId);
+        }
+
+        if (popupItems.length === 1) {
+            this.popup.setItem(popupItems[0], { pinned: true });
+        } else {
+            this.popup.setItem(
+                {
+                    item: popupItems[0].item,
+                    items: popupItems,
+                    itemIndex: 0,
                 },
-            },
-            { pinned: true }
-        );
+                { pinned: true }
+            );
+        }
         this.popup.popup.setLngLat(e.lngLat).addTo(this.map);
         (e.originalEvent as any).__mapLayerConsumed = true;
     }

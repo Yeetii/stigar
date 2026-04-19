@@ -17,30 +17,71 @@
         $props();
 
     let container: HTMLDivElement | null = $state(null);
+    let currentIndex = $state(0);
+    let activePopup: PopupItem | null = $state(null);
 
     $effect(() => {
         if (container) {
             onContainerReady(container);
         }
     });
+
+    $effect(() => {
+        if (!$item?.items || $item.items.length === 0) {
+            currentIndex = 0;
+            activePopup = $item;
+            return;
+        }
+
+        const normalizedIndex = Math.min(Math.max($item.itemIndex ?? 0, 0), $item.items.length - 1);
+        currentIndex = normalizedIndex;
+        activePopup = $item.items[normalizedIndex];
+    });
+
+    function selectPopupIndex(index: number) {
+        if (!$item?.items || $item.items.length === 0) return;
+        const normalizedIndex = Math.min(Math.max(index, 0), $item.items.length - 1);
+        item.set({ ...$item, itemIndex: normalizedIndex });
+    }
 </script>
 
 <div bind:this={container}>
     {#if $item}
-        {#if $item.item instanceof Waypoint}
-            <WaypointPopup waypoint={$item} />
-        {:else if $item.item instanceof TrackPoint}
-            <TrackpointPopup trackpoint={$item} />
-        {:else if $item.item?._type === 'trail-marking'}
-            <TrailMarkingPopup item={$item} />
-        {:else if $item.item?._type === 'peak'}
-            <PeakPopup peak={$item} />
-        {:else if $item.item?._type === 'protected-area'}
-            <ProtectedAreaPopup area={$item} />
-        {:else if $item.item?._type === 'race'}
-            <RacePopup race={$item} />
-        {:else}
-            <OverpassPopup poi={$item} />
+        {#if $item.items && $item.items.length > 1}
+            <div class="mb-2 flex items-center gap-2 text-[11px] text-slate-300">
+                <button
+                    class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
+                    onclick={() => selectPopupIndex(currentIndex - 1)}
+                    disabled={currentIndex === 0}
+                >
+                    ←
+                </button>
+                <span class="font-medium">
+                    {currentIndex + 1}/{$item.items.length}
+                </span>
+                <button
+                    class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
+                    onclick={() => selectPopupIndex(currentIndex + 1)}
+                    disabled={currentIndex === $item.items.length - 1}
+                >
+                    →
+                </button>
+            </div>
+        {/if}
+        {#if activePopup?.item instanceof Waypoint}
+            <WaypointPopup waypoint={activePopup} />
+        {:else if activePopup?.item instanceof TrackPoint}
+            <TrackpointPopup trackpoint={activePopup} />
+        {:else if activePopup?.item?._type === 'trail-marking'}
+            <TrailMarkingPopup item={activePopup} />
+        {:else if activePopup?.item?._type === 'peak'}
+            <PeakPopup peak={activePopup} />
+        {:else if activePopup?.item?._type === 'protected-area'}
+            <ProtectedAreaPopup area={activePopup} />
+        {:else if activePopup?.item?._type === 'race'}
+            <RacePopup race={activePopup} />
+        {:else if activePopup}
+            <OverpassPopup poi={activePopup} />
         {/if}
     {/if}
 </div>

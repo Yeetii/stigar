@@ -145,7 +145,7 @@ async function startTileFetch(x: number, y: number) {
             return;
         }
 
-        const response = await fetch(`${config.apiUrl}paths/${x}/${y}`, {
+        const response = await fetch(`${config.apiUrl}paths/${x}/${y}?zoom=${PATHS_TILE_ZOOM}`, {
             signal: controller.signal,
         });
 

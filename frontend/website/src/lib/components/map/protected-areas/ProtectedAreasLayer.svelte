@@ -120,8 +120,8 @@
 
     function handleAreaClick(event: MapLayerMouseEvent) {
         if ((event.originalEvent as any).__mapLayerConsumed) return;
-        const renderedFeature = event.features?.[0];
-        if (!renderedFeature) return;
+        const renderedFeatures = event.features ?? [];
+        if (renderedFeatures.length === 0) return;
 
         const mapForQuery = $map;
         if (mapForQuery) {
@@ -144,47 +144,67 @@
             }
         }
 
-        const lngLat = event.lngLat;
-        const renderedProperties = (renderedFeature.properties ?? {}) as Record<string, unknown>;
-        const candidate = getFeatureVisitCandidate(renderedFeature);
-        const visitData = findMatchingProtectedAreaVisit(get(visitedProtectedAreas), candidate);
-        const popupAreaId = visitData?.areaId ?? candidate.areaId ?? '';
+        const items = renderedFeatures
+            .map((renderedFeature) => {
+                const lngLat = event.lngLat;
+                const renderedProperties = (renderedFeature.properties ?? {}) as Record<
+                    string,
+                    unknown
+                >;
+                const candidate = getFeatureVisitCandidate(renderedFeature);
+                const visitData = findMatchingProtectedAreaVisit(
+                    get(visitedProtectedAreas),
+                    candidate
+                );
+                const popupAreaId = visitData?.areaId ?? candidate.areaId ?? '';
+                return {
+                    item: {
+                        _type: 'protected-area',
+                        id: popupAreaId,
+                        osmPath: getProtectedAreaOsmPath(popupAreaId),
+                        name:
+                            typeof renderedProperties.name === 'string'
+                                ? renderedProperties.name
+                                : undefined,
+                        areaType:
+                            typeof renderedProperties.areaType === 'string'
+                                ? renderedProperties.areaType
+                                : 'protected_area',
+                        lat: lngLat.lat,
+                        lon: lngLat.lng,
+                        visitsCount: visitData?.timesVisited,
+                        firstVisit: visitData?.dates?.[0],
+                        lastVisit:
+                            visitData && visitData.dates.length > 1
+                                ? visitData.dates[visitData.dates.length - 1]
+                                : undefined,
+                        wikidata:
+                            visitData?.wikidata ??
+                            (typeof renderedProperties.wikidata === 'string'
+                                ? renderedProperties.wikidata
+                                : undefined),
+                        wikimediaCommons:
+                            visitData?.wikimediaCommons ??
+                            (typeof renderedProperties.wikimedia_commons === 'string'
+                                ? renderedProperties.wikimedia_commons
+                                : undefined),
+                    },
+                };
+            })
+            .filter(Boolean) as Array<{ item: ProtectedAreaPopupItem }>;
 
-        const popupItem: ProtectedAreaPopupItem = {
-            _type: 'protected-area',
-            id: popupAreaId,
-            osmPath: getProtectedAreaOsmPath(popupAreaId),
-            name: typeof renderedProperties.name === 'string' ? renderedProperties.name : undefined,
-            areaType:
-                typeof renderedProperties.areaType === 'string'
-                    ? renderedProperties.areaType
-                    : 'protected_area',
-            lat: lngLat.lat,
-            lon: lngLat.lng,
-            visitsCount: visitData?.timesVisited,
-            firstVisit: visitData?.dates?.[0],
-            lastVisit:
-                visitData && visitData.dates.length > 1
-                    ? visitData.dates[visitData.dates.length - 1]
-                    : undefined,
-            wikidata:
-                visitData?.wikidata ??
-                (typeof renderedProperties.wikidata === 'string'
-                    ? renderedProperties.wikidata
-                    : undefined),
-            wikimediaCommons:
-                visitData?.wikimediaCommons ??
-                (typeof renderedProperties.wikimedia_commons === 'string'
-                    ? renderedProperties.wikimedia_commons
-                    : undefined),
-        };
+        if (items.length === 0) return;
 
         const mapInstance = $map;
         if (mapInstance) {
-            zoomToGeometry(mapInstance, renderedFeature.geometry);
+            zoomToGeometry(mapInstance, renderedFeatures[0].geometry);
         }
 
-        popup?.setItem({ item: popupItem }, { pinned: true });
+        if (items.length === 1) {
+            popup?.setItem(items[0], { pinned: true });
+        } else {
+            popup?.setItem({ item: items[0].item, items, itemIndex: 0 }, { pinned: true });
+        }
     }
 
     function handleMouseEnter() {

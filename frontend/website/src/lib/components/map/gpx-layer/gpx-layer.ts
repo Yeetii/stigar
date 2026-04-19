@@ -581,12 +581,27 @@ export class GPXLayer {
     waypointLayerOnClick(e: MapLayerMouseEvent) {
         e.preventDefault();
 
-        let waypointIndex = e.features![0].properties!.waypointIndex;
-        let file = get(this.file)?.file;
+        const file = get(this.file)?.file;
         if (!file) {
             return;
         }
 
+        const targets = (e.features ?? [])
+            .map((feature) => {
+                const waypointIndex = feature.properties?.waypointIndex;
+                if (typeof waypointIndex !== 'number') return null;
+                const waypoint = file.wpt[waypointIndex];
+                if (!waypoint) return null;
+                return {
+                    item: waypoint,
+                    fileId: this.fileId,
+                };
+            })
+            .filter((item): item is { item: Waypoint; fileId: string } => item !== null);
+
+        if (targets.length === 0) return;
+
+        let waypointIndex = e.features![0].properties!.waypointIndex;
         let waypoint = file.wpt[waypointIndex];
         if (get(currentTool) === Tool.WAYPOINT) {
             if (this.selected) {
@@ -617,7 +632,14 @@ export class GPXLayer {
                 }
             }
 
-            waypointPopup?.setItem({ item: waypoint, fileId: this.fileId }, { pinned: true });
+            if (targets.length === 1) {
+                waypointPopup?.setItem(targets[0], { pinned: true });
+            } else {
+                waypointPopup?.setItem(
+                    { item: targets[0].item, items: targets, itemIndex: 0 },
+                    { pinned: true }
+                );
+            }
         }
     }
 

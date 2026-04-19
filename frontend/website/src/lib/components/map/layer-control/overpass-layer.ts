@@ -155,15 +155,32 @@ export class OverpassLayer {
     }
 
     onClick(e: any) {
-        this.popup.setItem(
-            {
-                item: {
-                    ...e.features[0].properties,
-                    sym: overpassQueryData[e.features[0].properties.query].symbol ?? '',
+        const popupItems = (e.features ?? [])
+            .map((feature: any) => {
+                const props = feature.properties;
+                if (!props) return null;
+                return {
+                    item: {
+                        ...props,
+                        sym: overpassQueryData[props.query]?.symbol ?? '',
+                    },
+                };
+            })
+            .filter((item: any): item is { item: any } => item !== null);
+
+        if (popupItems.length === 0) return;
+        if (popupItems.length === 1) {
+            this.popup.setItem(popupItems[0], { pinned: true });
+        } else {
+            this.popup.setItem(
+                {
+                    item: popupItems[0].item,
+                    items: popupItems,
+                    itemIndex: 0,
                 },
-            },
-            { pinned: true }
-        );
+                { pinned: true }
+            );
+        }
     }
 
     query(bbox: [number, number, number, number]) {

@@ -4,6 +4,7 @@ import { activeSession } from '$lib/stores/session-store';
 import { get, writable } from 'svelte/store';
 import { normalizePeakFeature } from './peak-poi-details';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
+import { PEAKS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 
 const PEAKS_TILE_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days in ms
 
@@ -132,9 +133,12 @@ export async function fetchTile(x: number, y: number, mode: 'viewport' | 'preloa
                 return;
             }
 
-            const response = await fetch(`${config.apiUrl}peaks/${x}/${y}`, {
-                signal: controller?.signal,
-            });
+            const response = await fetch(
+                `${config.apiUrl}peaks/${x}/${y}?zoom=${PEAKS_TILE_ZOOM}`,
+                {
+                    signal: controller?.signal,
+                }
+            );
             if (!response.ok) {
                 throw new Error('Failed to fetch peaks');
             }
@@ -183,9 +187,7 @@ export function ensurePeaksNear(center: { lng: number; lat: number }, tileZoom: 
     }
     tiles.sort(
         (a, b) =>
-            (a.x - tile.x) ** 2 +
-            (a.y - tile.y) ** 2 -
-            ((b.x - tile.x) ** 2 + (b.y - tile.y) ** 2)
+            (a.x - tile.x) ** 2 + (a.y - tile.y) ** 2 - ((b.x - tile.x) ** 2 + (b.y - tile.y) ** 2)
     );
     for (const { x, y } of tiles) {
         const key = `${x},${y}`;
@@ -207,7 +209,7 @@ export async function ensurePeaksForIds(peakIds: string[]) {
 
     const uniquePeakIds = [...new Set(peakIds)];
     const response = await fetch(
-        `${config.apiUrl}gridIndices?peakIds=${encodeURIComponent(uniquePeakIds.join(','))}`
+        `${config.apiUrl}gridIndices?peakIds=${encodeURIComponent(uniquePeakIds.join(','))}&zoom=${PEAKS_TILE_ZOOM}`
     );
 
     if (!response.ok) {

@@ -302,36 +302,46 @@ export class PeaksLayer {
     }
 
     handlePeakClick(event: maplibregl.MapLayerMouseEvent) {
-        const feature = event.features?.[0];
-        if (!feature) return;
+        const features = (event.features ?? []).filter(
+            (feature) => feature.geometry?.type === 'Point'
+        );
+        if (features.length === 0) return;
         (event.originalEvent as any).__mapLayerConsumed = true;
 
-        const geometry = feature.geometry;
-        if (geometry.type !== 'Point') return;
+        const peakItems = features.map((feature) => {
+            const [lng, lat] = (feature.geometry as GeoJSON.Point).coordinates;
+            const properties = (feature.properties ?? {}) as PeakFeatureProperties;
+            const osmId = getPeakOsmId(feature);
+            return {
+                item: {
+                    _type: 'peak',
+                    id: String(feature.id ?? `${lng},${lat}`),
+                    osmId,
+                    osmPath: getPeakOsmPath(osmId, properties),
+                    lat,
+                    lon: lng,
+                    name: properties.name,
+                    country: properties.country,
+                    elevation: getPeakElevation(properties),
+                    summitsCount: properties.summitsCount,
+                    firstAscent: properties.firstAscent,
+                    lastAscent: properties.lastAscent,
+                    summited: feature.layer.id === LAYER_IDS.summitedPeaks,
+                    tags: getPeakTags(properties),
+                },
+            };
+        });
 
-        const [lng, lat] = geometry.coordinates;
-        const properties = (feature.properties ?? {}) as PeakFeatureProperties;
-        const osmId = getPeakOsmId(feature);
-        const peakItem: PeakPopupItem = {
-            _type: 'peak',
-            id: String(feature.id ?? `${lng},${lat}`),
-            osmId,
-            osmPath: getPeakOsmPath(osmId, properties),
-            lat,
-            lon: lng,
-            name: properties.name,
-            country: properties.country,
-            elevation: getPeakElevation(properties),
-            summitsCount: properties.summitsCount,
-            firstAscent: properties.firstAscent,
-            lastAscent: properties.lastAscent,
-            summited: feature.layer.id === LAYER_IDS.summitedPeaks,
-            tags: getPeakTags(properties),
-        };
+        focusPeakFeature(this.map, features[0]);
 
-        focusPeakFeature(this.map, feature);
-
-        this.popup.setItem({ item: peakItem }, { pinned: true });
+        if (peakItems.length === 1) {
+            this.popup.setItem(peakItems[0], { pinned: true });
+        } else {
+            this.popup.setItem(
+                { item: peakItems[0].item, items: peakItems, itemIndex: 0 },
+                { pinned: true }
+            );
+        }
     }
 
     handleClusterClick(event: maplibregl.MapLayerMouseEvent) {

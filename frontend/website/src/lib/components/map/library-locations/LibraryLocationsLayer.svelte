@@ -107,19 +107,35 @@
     );
 
     function handleClick(event: MapLayerMouseEvent) {
-        const locationId = String(event.features?.[0]?.properties?.id ?? '');
-        const location = $library.locations[locationId];
-        if (!location) {
+        const rawFeatures = event.features ?? [];
+        const items = rawFeatures
+            .map((feature) => {
+                const locationId = String(feature.properties?.id ?? '');
+                const location = $library.locations[locationId];
+                if (!location) return null;
+                return {
+                    item: new Waypoint(location.waypoint),
+                    locationId: location.id,
+                };
+            })
+            .filter((item): item is { item: Waypoint; locationId: string } => item !== null);
+
+        if (items.length === 0) {
             return;
         }
 
         (event.originalEvent as any).__mapLayerHandled = true;
         selection.clear();
-        librarySelection.selectOnly(`location:${location.id}`);
-        waypointPopup?.setItem(
-            { item: new Waypoint(location.waypoint), locationId: location.id },
-            { pinned: true }
-        );
+        librarySelection.selectOnly(`location:${items[0].locationId}`);
+
+        if (items.length === 1) {
+            waypointPopup?.setItem(
+                { item: items[0].item, locationId: items[0].locationId },
+                { pinned: true }
+            );
+        } else {
+            waypointPopup?.setItem({ item: items[0].item, items, itemIndex: 0 }, { pinned: true });
+        }
     }
 
     function handleMouseEnter() {
