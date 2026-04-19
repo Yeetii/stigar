@@ -8,7 +8,7 @@ const emptyFeatureCollection = (): GeoJSON.FeatureCollection => ({
     features: [],
 });
 
-const queriedTiles = new Set<string>();
+const loadedRaceTiles = new Map<string, GeoJSON.FeatureCollection>();
 const queuedRaceTiles = new Set<string>();
 const queuedRaceTileRequests: Array<{ x: number; y: number }> = [];
 const activeTileRequests = new Map<
@@ -25,38 +25,28 @@ export const racesData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollect
 type DebugTileInfo = { x: number; y: number; status: 'loaded' | 'pending' };
 export const debugRacesTiles = writable<DebugTileInfo[]>([]);
 
+function getMergedRacesData(): GeoJSON.FeatureCollection {
+    const features = Array.from(loadedRaceTiles.values()).flatMap((tile) => tile.features);
+    return { type: 'FeatureCollection', features };
+}
+
 function refreshDebugRacesTiles() {
     const tiles: DebugTileInfo[] = [];
-    for (const key of queriedTiles) {
+    for (const key of loadedRaceTiles.keys()) {
         const [x, y] = key.split(',').map(Number);
         tiles.push({ x, y, status: 'loaded' });
     }
     for (const key of activeTileRequests.keys()) {
-        if (queriedTiles.has(key)) continue;
+        if (loadedRaceTiles.has(key)) continue;
         const [x, y] = key.split(',').map(Number);
         tiles.push({ x, y, status: 'pending' });
     }
     for (const key of queuedRaceTiles) {
-        if (queriedTiles.has(key) || activeTileRequests.has(key)) continue;
+        if (loadedRaceTiles.has(key) || activeTileRequests.has(key)) continue;
         const [x, y] = key.split(',').map(Number);
         tiles.push({ x, y, status: 'pending' });
     }
     debugRacesTiles.set(tiles);
-}
-
-function mergeFeatureCollections(
-    existing: GeoJSON.FeatureCollection,
-    incoming: GeoJSON.FeatureCollection
-): GeoJSON.FeatureCollection {
-    const existingIds = new Set(existing.features.map((f) => f.id ?? f.properties?.name));
-    const newFeatures = incoming.features.filter(
-        (f) => !existingIds.has(f.id ?? f.properties?.name)
-    );
-    if (newFeatures.length === 0) return existing;
-    return {
-        type: 'FeatureCollection',
-        features: [...existing.features, ...newFeatures],
-    };
 }
 
 function processQueuedRaceTiles() {
@@ -82,7 +72,6 @@ function startRaceTileFetch(x: number, y: number) {
             if (!response.ok) {
                 return;
             }
-            queriedTiles.add(key);
             const fc: GeoJSON.FeatureCollection = await response.json();
             // Assign stable ids based on name + coordinates to avoid duplicates
             for (const feature of fc.features) {
@@ -90,7 +79,8 @@ function startRaceTileFetch(x: number, y: number) {
                     feature.id = feature.properties.name;
                 }
             }
-            racesData.update((existing) => mergeFeatureCollections(existing, fc));
+            loadedRaceTiles.set(key, fc);
+            racesData.set(getMergedRacesData());
         } finally {
             activeTileRequests.delete(key);
             refreshDebugRacesTiles();
@@ -105,7 +95,7 @@ function startRaceTileFetch(x: number, y: number) {
 
 export function fetchRaceTile(x: number, y: number) {
     const key = `${x},${y}`;
-    if (queriedTiles.has(key) || activeTileRequests.has(key) || queuedRaceTiles.has(key)) {
+    if (loadedRaceTiles.has(key) || activeTileRequests.has(key) || queuedRaceTiles.has(key)) {
         return;
     }
 
