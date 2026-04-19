@@ -14,7 +14,10 @@
     import { debugPathsTiles } from '$lib/components/map/paths-overlay/paths-overlay';
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
     import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
-    import { debugRacesTiles } from '$lib/components/map/races/races-store';
+    import {
+        debugRacesTiles,
+        setDebugRacesUpdatesEnabled,
+    } from '$lib/components/map/races/races-store';
     import {
         ADMIN_BOUNDARIES_TILE_ZOOM,
         PROTECTED_AREAS_TILE_ZOOM,
@@ -552,6 +555,10 @@
         const _rd = $regionBoundariesData;
         if (!visible || !mapInstance) return;
         updateDebugTileData(mapInstance, getActiveTiles());
+    });
+
+    $effect(() => {
+        setDebugRacesUpdatesEnabled(visible);
     });
 
     let restoreVisitedFill = false;

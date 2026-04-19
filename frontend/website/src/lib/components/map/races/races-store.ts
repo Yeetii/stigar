@@ -18,7 +18,10 @@ const activeTileRequests = new Map<
         promise: Promise<void>;
     }
 >();
-const MAX_CONCURRENT_RACE_FETCHES = 15;
+const MAX_CONCURRENT_RACE_FETCHES = 7;
+let debugRefreshScheduled = false;
+let debugStoreEnabled = false;
+let racesDataRefreshScheduled = false;
 
 export const racesData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 
@@ -47,6 +50,31 @@ function refreshDebugRacesTiles() {
         tiles.push({ x, y, status: 'pending' });
     }
     debugRacesTiles.set(tiles);
+}
+
+export function setDebugRacesUpdatesEnabled(enabled: boolean) {
+    debugStoreEnabled = enabled;
+    if (enabled) {
+        refreshDebugRacesTiles();
+    }
+}
+
+function scheduleDebugRefresh() {
+    if (!debugStoreEnabled || debugRefreshScheduled) return;
+    debugRefreshScheduled = true;
+    queueMicrotask(() => {
+        debugRefreshScheduled = false;
+        refreshDebugRacesTiles();
+    });
+}
+
+function scheduleRacesDataRefresh() {
+    if (racesDataRefreshScheduled) return;
+    racesDataRefreshScheduled = true;
+    queueMicrotask(() => {
+        racesDataRefreshScheduled = false;
+        racesData.set(getMergedRacesData());
+    });
 }
 
 function processQueuedRaceTiles() {
@@ -80,16 +108,16 @@ function startRaceTileFetch(x: number, y: number) {
                 }
             }
             loadedRaceTiles.set(key, fc);
-            racesData.set(getMergedRacesData());
+            scheduleRacesDataRefresh();
         } finally {
             activeTileRequests.delete(key);
-            refreshDebugRacesTiles();
+            scheduleDebugRefresh();
             processQueuedRaceTiles();
         }
     })();
 
     activeTileRequests.set(key, { controller, promise: request });
-    refreshDebugRacesTiles();
+    scheduleDebugRefresh();
     return request;
 }
 
@@ -105,7 +133,7 @@ export function fetchRaceTile(x: number, y: number) {
 
     queuedRaceTiles.add(key);
     queuedRaceTileRequests.push({ x, y });
-    refreshDebugRacesTiles();
+    scheduleDebugRefresh();
 }
 
 export function ensureRacesForBounds(bounds: maplibregl.LngLatBounds) {
