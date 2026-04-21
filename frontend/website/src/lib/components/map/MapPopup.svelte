@@ -46,42 +46,44 @@
 </script>
 
 <div bind:this={container}>
-    {#if $item}
-        {#if $item.items && $item.items.length > 1}
-            <div class="mb-2 flex items-center gap-2 text-[11px] text-slate-300">
-                <button
-                    class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
-                    onclick={() => selectPopupIndex(currentIndex - 1)}
-                    disabled={currentIndex === 0}
-                >
-                    ←
-                </button>
-                <span class="font-medium">
-                    {currentIndex + 1}/{$item.items.length}
-                </span>
-                <button
-                    class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
-                    onclick={() => selectPopupIndex(currentIndex + 1)}
-                    disabled={currentIndex === $item.items.length - 1}
-                >
-                    →
-                </button>
-            </div>
+    <div class="popup-center-content flex flex-col items-center justify-center">
+        {#if $item}
+            {#if $item.items && $item.items.length > 1}
+                <div class="flex items-center gap-2 text-[11px] text-slate-300">
+                    <button
+                        class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
+                        onclick={() => selectPopupIndex(currentIndex - 1)}
+                        disabled={currentIndex === 0}
+                    >
+                        ←
+                    </button>
+                    <span class="font-medium">
+                        {currentIndex + 1}/{$item.items.length}
+                    </span>
+                    <button
+                        class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
+                        onclick={() => selectPopupIndex(currentIndex + 1)}
+                        disabled={currentIndex === $item.items.length - 1}
+                    >
+                        →
+                    </button>
+                </div>
+            {/if}
+            {#if activePopup?.item instanceof Waypoint}
+                <WaypointPopup waypoint={activePopup} />
+            {:else if activePopup?.item instanceof TrackPoint}
+                <TrackpointPopup trackpoint={activePopup} />
+            {:else if activePopup?.item?._type === 'trail-marking'}
+                <TrailMarkingPopup item={activePopup} />
+            {:else if activePopup?.item?._type === 'peak'}
+                <PeakPopup peak={activePopup} />
+            {:else if activePopup?.item?._type === 'protected-area'}
+                <ProtectedAreaPopup area={activePopup} />
+            {:else if activePopup?.item?._type === 'race'}
+                <RacePopup race={activePopup} />
+            {:else if activePopup}
+                <OverpassPopup poi={activePopup} />
+            {/if}
         {/if}
-        {#if activePopup?.item instanceof Waypoint}
-            <WaypointPopup waypoint={activePopup} />
-        {:else if activePopup?.item instanceof TrackPoint}
-            <TrackpointPopup trackpoint={activePopup} />
-        {:else if activePopup?.item?._type === 'trail-marking'}
-            <TrailMarkingPopup item={activePopup} />
-        {:else if activePopup?.item?._type === 'peak'}
-            <PeakPopup peak={activePopup} />
-        {:else if activePopup?.item?._type === 'protected-area'}
-            <ProtectedAreaPopup area={activePopup} />
-        {:else if activePopup?.item?._type === 'race'}
-            <RacePopup race={activePopup} />
-        {:else if activePopup}
-            <OverpassPopup poi={activePopup} />
-        {/if}
-    {/if}
+    </div>
 </div>

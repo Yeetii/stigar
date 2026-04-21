@@ -305,33 +305,64 @@
         @apply p-0;
         @apply bg-transparent;
         @apply shadow-none;
+        background-color: rgba(15, 23, 42, 0.8);
+        backdrop-filter: blur(14px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 0.75rem;
+        color: inherit;
     }
 
-    div :global(.maplibregl-popup-anchor-top .maplibregl-popup-tip) {
-        @apply border-b-background;
+    div :global(.maplibregl-popup-anchor-top),
+    div :global(.maplibregl-popup-anchor-top-left),
+    div :global(.maplibregl-popup-anchor-top-right) {
+        flex-direction: column-reverse;
+        align-items: center;
     }
 
-    div :global(.maplibregl-popup-anchor-top-left .maplibregl-popup-tip) {
-        @apply border-b-background;
+    div :global(.maplibregl-popup-anchor-bottom),
+    div :global(.maplibregl-popup-anchor-bottom-left),
+    div :global(.maplibregl-popup-anchor-bottom-right) {
+        align-items: center;
     }
 
+    div :global(.maplibregl-popup-tip) {
+        @apply drop-shadow-md;
+        border-color: transparent;
+        align-self: center !important;
+        margin: 0;
+        padding: 0;
+    }
+
+    div :global(.maplibregl-popup-anchor-top .maplibregl-popup-tip),
+    div :global(.maplibregl-popup-anchor-top-left .maplibregl-popup-tip),
     div :global(.maplibregl-popup-anchor-top-right .maplibregl-popup-tip) {
-        @apply border-b-background;
+        border-bottom-color: rgba(15, 23, 42, 0.8);
+        border-top-color: transparent;
+        align-self: center !important;
     }
 
-    div :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip) {
-        @apply border-t-background;
-        @apply drop-shadow-md;
-    }
-
-    div :global(.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip) {
-        @apply border-t-background;
-        @apply drop-shadow-md;
-    }
-
+    div :global(.maplibregl-popup-anchor-bottom .maplibregl-popup-tip),
+    div :global(.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip),
     div :global(.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip) {
-        @apply border-t-background;
-        @apply drop-shadow-md;
+        border-top-color: rgba(15, 23, 42, 0.8);
+        border-bottom-color: transparent;
+        align-self: center !important;
+    }
+
+    div :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip),
+    div :global(.maplibregl-popup-anchor-right .maplibregl-popup-tip) {
+        align-self: center !important;
+    }
+
+    :global(.maplibregl-popup-content > .popup-center-content) {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+    }
+
+    :global(.maplibregl-popup-content > .popup-center-content > *) {
+        width: 100%;
     }
 
     div :global(.maplibregl-popup-anchor-left .maplibregl-popup-tip) {
