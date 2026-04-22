@@ -124,6 +124,7 @@ export class MapLibreGLMap {
             this.resize();
             scaleControl.setUnit(get(distanceUnits));
         });
+        map.on('style.load', () => this.resize());
         map.on('style.load', this.callOnLoadBinded);
 
         this._unsubscribes.push(treeFileView.subscribe(() => this.resize()));
