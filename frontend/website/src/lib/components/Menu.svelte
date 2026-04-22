@@ -54,6 +54,7 @@
     import { languages } from '$lib/languages';
     import { getURLForLanguage } from '$lib/utils';
     import { settings } from '$lib/logic/settings';
+    import { supportedCurrencies } from '$lib/logic/currency';
     import {
         createFile,
         fileActions,
@@ -83,6 +84,7 @@
     import { get } from 'svelte/store';
 
     const {
+        currency,
         distanceUnits,
         velocityUnits,
         temperatureUnits,
@@ -445,6 +447,18 @@
                                 <Menubar.RadioItem value="fahrenheit"
                                     >{i18n._('menu.fahrenheit')}</Menubar.RadioItem
                                 >
+                            </Menubar.RadioGroup>
+                        </Menubar.SubContent>
+                    </Menubar.Sub>
+                    <Menubar.Sub>
+                        <Menubar.SubTrigger>
+                            <Coins size="16" class="mr-2" />{i18n._('menu.currency')}
+                        </Menubar.SubTrigger>
+                        <Menubar.SubContent>
+                            <Menubar.RadioGroup bind:value={$currency}>
+                                {#each supportedCurrencies as cur}
+                                    <Menubar.RadioItem value={cur}>{cur}</Menubar.RadioItem>
+                                {/each}
                             </Menubar.RadioGroup>
                         </Menubar.SubContent>
                     </Menubar.Sub>

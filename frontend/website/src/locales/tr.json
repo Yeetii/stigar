@@ -81,7 +81,8 @@
         "center": "Merkez",
         "open_in": "Uygulamada Aç",
         "copy_coordinates": "Koordinatları kopyala",
-        "edit_osm": "Edit in OpenStreetMap"
+        "edit_osm": "Edit in OpenStreetMap",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

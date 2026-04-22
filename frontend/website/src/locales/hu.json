@@ -81,7 +81,8 @@
         "center": "Középre ",
         "open_in": "Megnyitás itt ",
         "copy_coordinates": "Koordináták másolása",
-        "edit_osm": "Edit in OpenStreetMap"
+        "edit_osm": "Edit in OpenStreetMap",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

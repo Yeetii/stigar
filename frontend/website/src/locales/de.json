@@ -81,7 +81,8 @@
         "center": "Zentrieren",
         "open_in": "Öffnen in",
         "copy_coordinates": "Koordinaten kopieren",
-        "edit_osm": "In OpenStreetMap bearbeiten"
+        "edit_osm": "In OpenStreetMap bearbeiten",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

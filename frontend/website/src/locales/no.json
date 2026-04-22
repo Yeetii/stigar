@@ -81,7 +81,8 @@
         "center": "Sentrer",
         "open_in": "Åpne I",
         "copy_coordinates": "Kopier koordinater",
-        "edit_osm": "Rediger i OpenStreetMap"
+        "edit_osm": "Rediger i OpenStreetMap",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

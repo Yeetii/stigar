@@ -1,11 +1,18 @@
 <script lang="ts">
-    import { X, ChevronDown } from '@lucide/svelte';
+    import { X, ChevronDown, Info } from '@lucide/svelte';
     import DatePicker from '$lib/components/ui/date-picker/DatePicker.svelte';
+    import Tooltip from '$lib/components/Tooltip.svelte';
+    import {
+        conversionLastUpdated,
+        supportedCurrencies,
+        type CurrencyCode,
+    } from '$lib/logic/currency';
     import { settings } from '$lib/logic/settings';
     import { raceFilters, filteredRacesData, type RaceFilters } from './races-filters';
     import { racesData } from './races-store';
     import { i18n } from '$lib/i18n.svelte';
 
+    const { currency } = settings;
     const MAX_VISIBLE_TYPES = 6;
     let raceTypesExpanded = $state(false);
 
@@ -232,7 +239,9 @@
                 onchange={(v) => setRaceField('dateTo', toDateString(v))}
             />
         </div>
+    </div>
 
+    <div class="flex flex-wrap items-center gap-1.5">
         <div class="flex items-center gap-1">
             <span class="text-[10px] text-muted-foreground">UTMB Stones</span>
             <select
@@ -262,6 +271,39 @@
                     .fill(0)
                     .map((_, i) => i) as n}
                     <option value={n}>{n}</option>
+                {/each}
+            </select>
+        </div>
+
+        <div class="flex items-center gap-1">
+            <Tooltip
+                label={`Currency conversion last updated: ${conversionLastUpdated}`}
+                side="bottom"
+            >
+                <span
+                    class="inline-flex cursor-help items-center gap-1 text-[10px] text-muted-foreground"
+                >
+                    Entry fee
+                    <Info size={12} />
+                </span>
+            </Tooltip>
+            <input
+                type="number"
+                min="0"
+                step="1"
+                placeholder="max"
+                value={$raceFilters.maxFee ?? ''}
+                oninput={(e) => setRaceField('maxFee', (e.target as HTMLInputElement).value)}
+                class="h-6 w-20 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+            />
+            <select
+                class="h-6 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                value={$currency}
+                onchange={(e) =>
+                    currency.set((e.target as HTMLSelectElement).value as CurrencyCode)}
+            >
+                {#each supportedCurrencies as cur}
+                    <option value={cur}>{cur}</option>
                 {/each}
             </select>
         </div>

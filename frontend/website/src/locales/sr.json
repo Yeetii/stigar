@@ -81,7 +81,8 @@
         "center": "Centar",
         "open_in": "Otvorite u",
         "copy_coordinates": "Kopiraj koordinate",
-        "edit_osm": "Edit in OpenStreetMap"
+        "edit_osm": "Edit in OpenStreetMap",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

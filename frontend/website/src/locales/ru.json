@@ -81,7 +81,8 @@
         "center": "По центру",
         "open_in": "Открыть в",
         "copy_coordinates": "Скопировать координаты",
-        "edit_osm": "Edit in OpenStreetMap"
+        "edit_osm": "Edit in OpenStreetMap",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

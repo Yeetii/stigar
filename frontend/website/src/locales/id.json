@@ -81,7 +81,8 @@
         "center": "Tengah",
         "open_in": "Buka di",
         "copy_coordinates": "Salin koordinat",
-        "edit_osm": "Edit in OpenStreetMap"
+        "edit_osm": "Edit in OpenStreetMap",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

@@ -2,6 +2,7 @@ import { derived } from 'svelte/store';
 import { racesData } from './races-store';
 import { visibleMapBounds } from './visible-bounds-store';
 import { settings } from '$lib/logic/settings';
+import { convertToUserCurrency, parseFeeAmount } from '$lib/logic/currency';
 
 export type { RaceFilters } from '$lib/logic/settings';
 
@@ -9,8 +10,8 @@ export const raceFilters = settings.raceFilters;
 
 // Filter races by visible bounds and user filters
 export const filteredRacesData = derived(
-    [racesData, raceFilters, visibleMapBounds],
-    ([$racesData, $filters, $visibleMapBounds]) => {
+    [racesData, raceFilters, visibleMapBounds, settings.currency],
+    ([$racesData, $filters, $visibleMapBounds, $currency]) => {
         const hasTypeFilter = $filters.raceTypes.length > 0;
         const hasDateFrom = $filters.dateFrom !== '';
         const hasDateTo = $filters.dateTo !== '';
@@ -129,8 +130,10 @@ export const filteredRacesData = derived(
             }
 
             if (hasMaxFee && $filters.maxFee != null) {
-                const fee = Number(props.startFee ?? 0);
-                if (isNaN(fee) || fee > $filters.maxFee) return false;
+                const fee = parseFeeAmount(props.startFee);
+                if (fee == null) return false;
+                const convertedFee = convertToUserCurrency(fee, props.currency, $currency);
+                if (convertedFee == null || convertedFee > $filters.maxFee) return false;
             }
 
             return true;

@@ -86,6 +86,23 @@
         }
     });
 
+    function formatStartFee(startFee: string, currency?: string): string {
+        const feeText = String(startFee).trim();
+        if (!currency) return feeText;
+
+        const normalizedCurrency = currency.trim().toUpperCase();
+        const normalizedFee = feeText.toUpperCase();
+        if (
+            normalizedFee.endsWith(` ${normalizedCurrency}`) ||
+            normalizedFee === normalizedCurrency ||
+            normalizedFee.endsWith(normalizedCurrency)
+        ) {
+            return feeText;
+        }
+
+        return `${feeText} ${currency.trim()}`;
+    }
+
     const rows = $derived.by(
         () =>
             [
@@ -98,9 +115,7 @@
                 race.item.startFee
                     ? [
                           'Start fee',
-                          race.item.currency
-                              ? `${race.item.startFee} ${race.item.currency}`
-                              : race.item.startFee,
+                          formatStartFee(race.item.startFee, race.item.currency),
                       ]
                     : null,
                 race.item.itraPoints != null ? ['ITRA Points', String(race.item.itraPoints)] : null,

@@ -81,7 +81,8 @@
         "center": "Giữa",
         "open_in": "Mở ra",
         "copy_coordinates": "Sao chép tọa độ",
-        "edit_osm": ""
+        "edit_osm": "",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {

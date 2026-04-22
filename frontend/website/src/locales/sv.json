@@ -28,11 +28,11 @@
         "undo": "Ångra",
         "redo": "Upprepa",
         "delete": "Radera",
-        "delete_all": "Delete all",
+        "delete_all": "Radera alla",
         "select_all": "Markera allt",
         "view": "Visa",
         "elevation_profile": "Höjdprofil",
-        "tree_file_view": "File tree",
+        "tree_file_view": "Filträd",
         "switch_basemap": "Växla till föregående baskarta",
         "toggle_overlays": "Växla överlagring",
         "toggle_3d": "Växla 3D",
@@ -80,8 +80,9 @@
         "unhide": "Visa",
         "center": "Center",
         "open_in": "Öppna i",
-        "copy_coordinates": "Copy coordinates",
-        "edit_osm": "Edit in OpenStreetMap"
+        "copy_coordinates": "Kopiera koordinater",
+        "edit_osm": "Redigera i OpenStreetMap",
+        "currency": "Valuta"
     },
     "toolbar": {
         "routing": {

@@ -21,6 +21,8 @@ import {
     isUserSyncSettingKey,
     markSettingsUpdated,
 } from '$lib/logic/sync-metadata';
+import { getDefaultCurrency, supportedCurrencies } from '$lib/logic/currency';
+import type { CurrencyCode } from '$lib/logic/currency';
 
 export class Setting<V> {
     private _db: Database | null = null;
@@ -367,6 +369,11 @@ function defaultRaceFilters(): RaceFilters {
 }
 
 export const settings = {
+    currency: new Setting<CurrencyCode>(
+        'currency',
+        getDefaultCurrency(),
+        getValueValidator<CurrencyCode>(supportedCurrencies, 'EUR')
+    ),
     distanceUnits: new Setting<DistanceUnits>(
         'distanceUnits',
         'metric',
@@ -550,3 +557,5 @@ export const settings = {
         }
     },
 };
+
+export { supportedCurrencies };

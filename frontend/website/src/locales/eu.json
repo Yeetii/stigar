@@ -81,7 +81,8 @@
         "center": "Erdiratu",
         "open_in": "Ireki hemen",
         "copy_coordinates": "Kopiatu koordenatuak",
-        "edit_osm": "Editatu OpenStreeMapen"
+        "edit_osm": "Editatu OpenStreeMapen",
+        "currency": "Currency"
     },
     "toolbar": {
         "routing": {
