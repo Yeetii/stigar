@@ -5,6 +5,7 @@ import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
 import { MapPopup } from '$lib/components/map/map-popup';
 import { ensureRacesForBounds } from './races-store';
 import { filteredRacesData, raceFilters } from './races-filters';
+import { updateVisibleMapBounds } from './visible-bounds-store';
 import { settings } from '$lib/logic/settings';
 
 const SOURCE_ID = 'races';
@@ -61,7 +62,12 @@ export class RacesLayer {
     }
 
     add() {
-        this.map.on('moveend', this.queryIfNeededBinded);
+        this.map.on('moveend', () => {
+            this.queryIfNeededBinded();
+            updateVisibleMapBounds(this.map.getBounds());
+        });
+        // Set initial bounds
+        updateVisibleMapBounds(this.map.getBounds());
         this.map.on('style.load', this.updateBinded);
         this.unsubscribes.push(filteredRacesData.subscribe(this.updateBinded));
         this.unsubscribes.push(settings.showRaces.subscribe(this.updateBinded));

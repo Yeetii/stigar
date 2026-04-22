@@ -1,10 +1,147 @@
 import { derived } from 'svelte/store';
 import { racesData } from './races-store';
+import { visibleMapBounds } from './visible-bounds-store';
 import { settings } from '$lib/logic/settings';
 
 export type { RaceFilters } from '$lib/logic/settings';
 
 export const raceFilters = settings.raceFilters;
+
+// Filter races by visible bounds and user filters
+export const filteredRacesData = derived(
+    [racesData, raceFilters, visibleMapBounds],
+    ([$racesData, $filters, $visibleMapBounds]) => {
+        const hasTypeFilter = $filters.raceTypes.length > 0;
+        const hasDateFrom = $filters.dateFrom !== '';
+        const hasDateTo = $filters.dateTo !== '';
+        const hasDistMin = $filters.distanceMin != null;
+        const hasDistMax = $filters.distanceMax != null;
+        const hasElevMin = $filters.elevationMin != null;
+        const hasElevMax = $filters.elevationMax != null;
+        const hasMinStones = $filters.minStones != null;
+        const hasMinItraPoints = $filters.minItraPoints != null;
+        const hasMaxFee = $filters.maxFee != null;
+
+        let features = $racesData.features;
+
+        // Only include races within the current visible map bounds
+        if ($visibleMapBounds) {
+            const [[swLng, swLat], [neLng, neLat]] = $visibleMapBounds;
+            features = features.filter((feature) => {
+                const geom = feature.geometry;
+                if (!geom) return false;
+                let lng: number | undefined, lat: number | undefined;
+                if (geom.type === 'Point' && Array.isArray(geom.coordinates)) {
+                    [lng, lat] = geom.coordinates;
+                } else if (
+                    geom.type === 'LineString' &&
+                    Array.isArray(geom.coordinates) &&
+                    Array.isArray(geom.coordinates[0])
+                ) {
+                    // Use first coordinate of line
+                    const first = geom.coordinates[0];
+                    if (
+                        Array.isArray(first) &&
+                        typeof first[0] === 'number' &&
+                        typeof first[1] === 'number'
+                    ) {
+                        lng = first[0];
+                        lat = first[1];
+                    }
+                } else if (
+                    geom.type === 'Polygon' &&
+                    Array.isArray(geom.coordinates) &&
+                    Array.isArray(geom.coordinates[0]) &&
+                    Array.isArray(geom.coordinates[0][0])
+                ) {
+                    // Use first coordinate of first ring of polygon
+                    const first = geom.coordinates[0][0];
+                    if (
+                        Array.isArray(first) &&
+                        typeof first[0] === 'number' &&
+                        typeof first[1] === 'number'
+                    ) {
+                        lng = first[0];
+                        lat = first[1];
+                    }
+                } else {
+                    // Skip MultiPoint, MultiLineString, MultiPolygon, GeometryCollection, etc.
+                    return false;
+                }
+                if (typeof lng !== 'number' || typeof lat !== 'number') return false;
+                return lng >= swLng && lng <= neLng && lat >= swLat && lat <= neLat;
+            });
+        }
+
+        features = features.filter((feature) => {
+            const props = feature.properties ?? {};
+
+            if (hasTypeFilter) {
+                const raceTypes = props.raceType
+                    ? String(props.raceType)
+                          .split(',')
+                          .map((t) => t.trim())
+                    : [];
+                if (!$filters.raceTypes.some((ft) => raceTypes.includes(ft))) return false;
+            }
+
+            if (hasDateFrom || hasDateTo) {
+                const date = props.date;
+                if (!date) return false;
+                if (hasDateFrom && date < $filters.dateFrom) return false;
+                if (hasDateTo && date > $filters.dateTo) return false;
+            }
+
+            if (hasDistMin || hasDistMax) {
+                const distances = parseAllDistancesKm(props.distance);
+                const fallback = parseDistanceKm(props.distanceVerbose);
+                const candidates =
+                    distances.length > 0 ? distances : fallback != null ? [fallback] : [];
+                if (candidates.length > 0) {
+                    const inRange = candidates.some((distKm) => {
+                        if (hasDistMin && distKm < ($filters.distanceMin ?? 0)) return false;
+                        if (hasDistMax && distKm > ($filters.distanceMax ?? Infinity)) return false;
+                        return true;
+                    });
+                    if (!inRange) return false;
+                }
+            }
+
+            if (hasElevMin || hasElevMax) {
+                const elev =
+                    props.elevationGain != null && !isNaN(Number(props.elevationGain))
+                        ? Number(props.elevationGain)
+                        : null;
+                if (elev != null) {
+                    if (hasElevMin && elev < ($filters.elevationMin ?? 0)) return false;
+                    if (hasElevMax && elev > ($filters.elevationMax ?? Infinity)) return false;
+                }
+            }
+
+            if (hasMinStones && $filters.minStones != null) {
+                const stones = Number(props.runningStones ?? 0);
+                if (isNaN(stones) || stones < $filters.minStones) return false;
+            }
+
+            if (hasMinItraPoints && $filters.minItraPoints != null) {
+                const points = Number(props.itraPoints ?? 0);
+                if (isNaN(points) || points < $filters.minItraPoints) return false;
+            }
+
+            if (hasMaxFee && $filters.maxFee != null) {
+                const fee = Number(props.startFee ?? 0);
+                if (isNaN(fee) || fee > $filters.maxFee) return false;
+            }
+
+            return true;
+        });
+
+        return {
+            type: 'FeatureCollection' as const,
+            features,
+        };
+    }
+);
 
 /**
  * One-shot check: if the persisted dateFrom is older than today, bump it to today.
@@ -53,99 +190,3 @@ export function parseAllDistancesKm(value: string | undefined | null): number[] 
         })
         .filter((n): n is number => n !== null);
 }
-
-export const filteredRacesData = derived([racesData, raceFilters], ([$racesData, $filters]) => {
-    const hasTypeFilter = $filters.raceTypes.length > 0;
-    const hasDateFrom = $filters.dateFrom !== '';
-    const hasDateTo = $filters.dateTo !== '';
-    const hasDistMin = $filters.distanceMin != null;
-    const hasDistMax = $filters.distanceMax != null;
-    const hasElevMin = $filters.elevationMin != null;
-    const hasElevMax = $filters.elevationMax != null;
-    const hasMinStones = $filters.minStones != null;
-    const hasMinItraPoints = $filters.minItraPoints != null;
-    const hasMaxFee = $filters.maxFee != null;
-
-    if (
-        !hasTypeFilter &&
-        !hasDateFrom &&
-        !hasDateTo &&
-        !hasDistMin &&
-        !hasDistMax &&
-        !hasElevMin &&
-        !hasElevMax &&
-        !hasMinStones &&
-        !hasMinItraPoints &&
-        !hasMaxFee
-    ) {
-        return $racesData;
-    }
-
-    const features = $racesData.features.filter((feature) => {
-        const props = feature.properties ?? {};
-
-        if (hasTypeFilter) {
-            const raceTypes = props.raceType
-                ? String(props.raceType)
-                      .split(',')
-                      .map((t: string) => t.trim())
-                : [];
-            if (!$filters.raceTypes.some((ft) => raceTypes.includes(ft))) return false;
-        }
-
-        if (hasDateFrom || hasDateTo) {
-            const date = props.date;
-            if (!date) return false;
-            if (hasDateFrom && date < $filters.dateFrom) return false;
-            if (hasDateTo && date > $filters.dateTo) return false;
-        }
-
-        if (hasDistMin || hasDistMax) {
-            const distances = parseAllDistancesKm(props.distance);
-            const fallback = parseDistanceKm(props.distanceVerbose);
-            const candidates =
-                distances.length > 0 ? distances : fallback != null ? [fallback] : [];
-            if (candidates.length > 0) {
-                const inRange = candidates.some((distKm) => {
-                    if (hasDistMin && distKm < ($filters.distanceMin ?? 0)) return false;
-                    if (hasDistMax && distKm > ($filters.distanceMax ?? Infinity)) return false;
-                    return true;
-                });
-                if (!inRange) return false;
-            }
-        }
-
-        if (hasElevMin || hasElevMax) {
-            const elev =
-                props.elevationGain != null && !isNaN(Number(props.elevationGain))
-                    ? Number(props.elevationGain)
-                    : null;
-            if (elev != null) {
-                if (hasElevMin && elev < ($filters.elevationMin ?? 0)) return false;
-                if (hasElevMax && elev > ($filters.elevationMax ?? Infinity)) return false;
-            }
-        }
-
-        if (hasMinStones && $filters.minStones != null) {
-            const stones = Number(props.runningStones ?? 0);
-            if (isNaN(stones) || stones < $filters.minStones) return false;
-        }
-
-        if (hasMinItraPoints && $filters.minItraPoints != null) {
-            const points = Number(props.itraPoints ?? 0);
-            if (isNaN(points) || points < $filters.minItraPoints) return false;
-        }
-
-        if (hasMaxFee && $filters.maxFee != null) {
-            const fee = Number(props.startFee ?? 0);
-            if (isNaN(fee) || fee > $filters.maxFee) return false;
-        }
-
-        return true;
-    });
-
-    return {
-        type: 'FeatureCollection' as const,
-        features,
-    };
-});
