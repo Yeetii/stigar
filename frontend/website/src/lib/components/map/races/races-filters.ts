@@ -62,6 +62,9 @@ export const filteredRacesData = derived([racesData, raceFilters], ([$racesData,
     const hasDistMax = $filters.distanceMax != null;
     const hasElevMin = $filters.elevationMin != null;
     const hasElevMax = $filters.elevationMax != null;
+    const hasMinStones = $filters.minStones != null;
+    const hasMinItraPoints = $filters.minItraPoints != null;
+    const hasMaxFee = $filters.maxFee != null;
 
     if (
         !hasTypeFilter &&
@@ -70,7 +73,10 @@ export const filteredRacesData = derived([racesData, raceFilters], ([$racesData,
         !hasDistMin &&
         !hasDistMax &&
         !hasElevMin &&
-        !hasElevMax
+        !hasElevMax &&
+        !hasMinStones &&
+        !hasMinItraPoints &&
+        !hasMaxFee
     ) {
         return $racesData;
     }
@@ -118,6 +124,21 @@ export const filteredRacesData = derived([racesData, raceFilters], ([$racesData,
                 if (hasElevMin && elev < ($filters.elevationMin ?? 0)) return false;
                 if (hasElevMax && elev > ($filters.elevationMax ?? Infinity)) return false;
             }
+        }
+
+        if (hasMinStones && $filters.minStones != null) {
+            const stones = Number(props.runningStones ?? 0);
+            if (isNaN(stones) || stones < $filters.minStones) return false;
+        }
+
+        if (hasMinItraPoints && $filters.minItraPoints != null) {
+            const points = Number(props.itraPoints ?? 0);
+            if (isNaN(points) || points < $filters.minItraPoints) return false;
+        }
+
+        if (hasMaxFee && $filters.maxFee != null) {
+            const fee = Number(props.startFee ?? 0);
+            if (isNaN(fee) || fee > $filters.maxFee) return false;
         }
 
         return true;

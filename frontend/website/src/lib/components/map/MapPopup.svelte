@@ -49,23 +49,61 @@
     <div class="popup-center-content flex flex-col items-center justify-center">
         {#if $item}
             {#if $item.items && $item.items.length > 1}
-                <div class="flex items-center gap-2 text-[11px] text-slate-300">
+                <div class="flex items-center gap-3 text-[18px] text-slate-200 p-[2px]">
                     <button
-                        class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
+                        class="rounded-full w-8 h-8 flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 transition-all"
                         onclick={() => selectPopupIndex(currentIndex - 1)}
                         disabled={currentIndex === 0}
+                        aria-label="Previous item"
                     >
-                        ←
+                        <span
+                            class="flex items-center justify-center text-2xl font-black"
+                            style="line-height:1"
+                        >
+                            <svg
+                                width="22"
+                                height="22"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="3.2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="chevron-icon"
+                                style="display:block;margin:auto"
+                            >
+                                <polyline points="15 18 9 12 15 6" />
+                            </svg>
+                        </span>
                     </button>
-                    <span class="font-medium">
+                    <span class="font-semibold text-base select-none">
                         {currentIndex + 1}/{$item.items.length}
                     </span>
                     <button
-                        class="rounded px-2 py-1 bg-slate-900/80 hover:bg-slate-800"
+                        class="rounded-full w-8 h-8 flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 transition-all"
                         onclick={() => selectPopupIndex(currentIndex + 1)}
                         disabled={currentIndex === $item.items.length - 1}
+                        aria-label="Next item"
                     >
-                        →
+                        <span
+                            class="flex items-center justify-center text-2xl font-black"
+                            style="line-height:1"
+                        >
+                            <svg
+                                width="22"
+                                height="22"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="3.2"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="chevron-icon"
+                                style="display:block;margin:auto;transform:scaleX(-1)"
+                            >
+                                <polyline points="15 18 9 12 15 6" />
+                            </svg>
+                        </span>
                     </button>
                 </div>
             {/if}

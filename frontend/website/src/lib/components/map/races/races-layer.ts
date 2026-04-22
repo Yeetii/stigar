@@ -410,6 +410,10 @@ export class RacesLayer {
                         lng: e.lngLat.lng,
                         lat: e.lngLat.lat,
                         lon: e.lngLat.lng,
+                        startFee: props.startFee,
+                        currency: props.currency,
+                        itraPoints: props.itraPoints,
+                        itraNationalLeague: props.itraNationalLeague,
                     },
                 };
             })

@@ -317,6 +317,9 @@ export type RaceFilters = {
     distanceMax: number | null;
     elevationMin: number | null;
     elevationMax: number | null;
+    minStones: number | null;
+    minItraPoints: number | null;
+    maxFee: number | null;
 };
 
 function todayString(): string {
@@ -341,6 +344,9 @@ function getRaceFiltersValidator(): (value: RaceFilters) => RaceFilters {
             distanceMax: typeof value.distanceMax === 'number' ? value.distanceMax : null,
             elevationMin: typeof value.elevationMin === 'number' ? value.elevationMin : null,
             elevationMax: typeof value.elevationMax === 'number' ? value.elevationMax : null,
+            minStones: typeof value.minStones === 'number' ? value.minStones : null,
+            minItraPoints: typeof value.minItraPoints === 'number' ? value.minItraPoints : null,
+            maxFee: typeof value.maxFee === 'number' ? value.maxFee : null,
         };
     };
 }
@@ -354,6 +360,9 @@ function defaultRaceFilters(): RaceFilters {
         distanceMax: null,
         elevationMin: null,
         elevationMax: null,
+        minStones: null,
+        minItraPoints: null,
+        maxFee: null,
     };
 }
 
