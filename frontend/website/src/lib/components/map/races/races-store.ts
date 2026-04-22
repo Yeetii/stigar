@@ -1,7 +1,14 @@
-import { config } from '$lib/config';
 import { writable } from 'svelte/store';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
 import { RACES_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import { PMTiles } from 'pmtiles';
+import { VectorTile } from '@mapbox/vector-tile';
+import Pbf from 'pbf';
+
+const RACES_PM_TILES_URL =
+    'https://cosmoslocalstorage.blob.core.windows.net/race-tiles/production/trails.pmtiles';
+let racesPMTiles: PMTiles | null = null;
+let racesPMTilesLoading: Promise<void> | null = null;
 
 const emptyFeatureCollection = (): GeoJSON.FeatureCollection => ({
     type: 'FeatureCollection',
@@ -18,7 +25,7 @@ const activeTileRequests = new Map<
         promise: Promise<void>;
     }
 >();
-const MAX_CONCURRENT_RACE_FETCHES = 7;
+const MAX_CONCURRENT_RACE_FETCHES = 15;
 let debugRefreshScheduled = false;
 let debugStoreEnabled = false;
 let racesDataRefreshScheduled = false;
@@ -68,6 +75,47 @@ function scheduleDebugRefresh() {
     });
 }
 
+async function getRacesPMTiles(): Promise<PMTiles> {
+    if (racesPMTiles) return racesPMTiles;
+    if (!racesPMTilesLoading) {
+        racesPMTiles = new PMTiles(RACES_PM_TILES_URL);
+        racesPMTilesLoading = racesPMTiles
+            .getHeader()
+            .then(() => undefined)
+            .catch((error) => {
+                racesPMTiles = null;
+                racesPMTilesLoading = null;
+                throw error;
+            });
+    }
+    await racesPMTilesLoading;
+    return racesPMTiles!;
+}
+
+function tileToGeoJSON(
+    x: number,
+    y: number,
+    z: number,
+    data: Uint8Array
+): GeoJSON.FeatureCollection {
+    const vt = new VectorTile(new Pbf(data));
+    const layerNames = Object.keys(vt.layers);
+    if (layerNames.length === 0) {
+        return emptyFeatureCollection();
+    }
+    const layer = vt.layers[layerNames[0]];
+    const features: GeoJSON.Feature[] = [];
+    for (let i = 0; i < layer.length; i++) {
+        const feature = layer.feature(i);
+        const geo = feature.toGeoJSON(x, y, z) as GeoJSON.Feature;
+        if (!geo.id && geo.properties?.name) {
+            geo.id = String(geo.properties.name);
+        }
+        features.push(geo);
+    }
+    return { type: 'FeatureCollection', features };
+}
+
 function scheduleRacesDataRefresh() {
     if (racesDataRefreshScheduled) return;
     racesDataRefreshScheduled = true;
@@ -93,20 +141,16 @@ function startRaceTileFetch(x: number, y: number) {
     const controller = new AbortController();
     const request = (async () => {
         try {
-            const response = await fetch(
-                `${config.apiUrl}races/${x}/${y}?zoom=${RACES_TILE_ZOOM}`,
-                { signal: controller.signal }
-            );
-            if (!response.ok) {
+            const pmtiles = await getRacesPMTiles();
+            const tile = await pmtiles.getZxy(RACES_TILE_ZOOM, x, y, controller.signal);
+            if (!tile?.data || tile.data.byteLength === 0) {
                 return;
             }
-            const fc: GeoJSON.FeatureCollection = await response.json();
-            // Assign stable ids based on name + coordinates to avoid duplicates
-            for (const feature of fc.features) {
-                if (!feature.id && feature.properties?.name) {
-                    feature.id = feature.properties.name;
-                }
-            }
+            const tileData =
+                tile.data instanceof Uint8Array
+                    ? tile.data
+                    : new Uint8Array(tile.data as ArrayBuffer);
+            const fc = tileToGeoJSON(x, y, RACES_TILE_ZOOM, tileData);
             loadedRaceTiles.set(key, fc);
             scheduleRacesDataRefresh();
         } finally {

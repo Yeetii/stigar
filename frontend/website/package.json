@@ -66,6 +66,7 @@
         "@internationalized/date": "^3.8.2",
         "@mapbox/sphericalmercator": "^2.0.1",
         "@mapbox/tilebelt": "^2.0.2",
+        "@mapbox/vector-tile": "^2.0.4",
         "@maplibre/maplibre-gl-geocoder": "^1.9.4",
         "chart.js": "^4.5.1",
         "chartjs-plugin-zoom": "^2.2.0",
@@ -77,6 +78,8 @@
         "jszip": "^3.10.1",
         "mapillary-js": "^4.1.2",
         "maplibre-gl": "^5.21.1",
+        "pbf": "^4.0.1",
+        "pmtiles": "^4.4.1",
         "sanitize-html": "^2.17.0",
         "sortablejs": "^1.15.6",
         "tailwind-merge": "^3.3.0"
