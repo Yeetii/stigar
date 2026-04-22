@@ -25,10 +25,12 @@ const HIGHLIGHT_LINE_WIDTH = 6;
 const HIGHLIGHT_LINE_OPACITY = 1;
 const LABEL_TEXT_COLOR = '#0f172a';
 const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
-const POINT_CIRCLE_RADIUS = 5;
+const POINT_CIRCLE_MAX_RADIUS = 7;
+const POINT_CIRCLE_MIN_RADIUS = 1.5;
 const POINT_CIRCLE_COLOR = '#e11d48';
 const POINT_CIRCLE_STROKE_COLOR = '#ffffff';
-const POINT_CIRCLE_STROKE_WIDTH = 1.5;
+const POINT_CIRCLE_MAX_STROKE_WIDTH = 1;
+const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
 
 const MIN_FETCH_ZOOM = 4;
 
@@ -294,10 +296,28 @@ export class RacesLayer {
                     source: SOURCE_ID,
                     filter: ['==', ['geometry-type'], 'Point'],
                     paint: {
-                        'circle-radius': POINT_CIRCLE_RADIUS,
+                        // Dots shrink as you zoom out: radius 5 at zoom 12+, 3 at zoom 8, 1.5 at zoom 4
+                        'circle-radius': [
+                            'interpolate',
+                            ['linear'],
+                            ['zoom'],
+                            4,
+                            POINT_CIRCLE_MIN_RADIUS,
+                            12,
+                            POINT_CIRCLE_MAX_RADIUS,
+                        ],
                         'circle-color': POINT_CIRCLE_COLOR,
                         'circle-stroke-color': POINT_CIRCLE_STROKE_COLOR,
-                        'circle-stroke-width': POINT_CIRCLE_STROKE_WIDTH,
+                        // Stroke width scales with radius, keeping the same ratio as at max zoom
+                        'circle-stroke-width': [
+                            'interpolate',
+                            ['linear'],
+                            ['zoom'],
+                            4,
+                            POINT_CIRCLE_MIN_STROKE_WIDTH,
+                            12,
+                            POINT_CIRCLE_MAX_STROKE_WIDTH,
+                        ],
                         'circle-opacity': 0.85,
                     },
                 },
