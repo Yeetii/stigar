@@ -8,59 +8,149 @@
         type CurrencyCode,
     } from '$lib/logic/currency';
     import { settings } from '$lib/logic/settings';
+    import { get } from 'svelte/store';
     import { raceFilters, type RaceFilters } from './races-filters';
-    import { map } from '$lib/components/map/map';
+    import { racesData } from './races-store';
     import { visibleMapBounds } from './visible-bounds-store';
+    import { map } from '$lib/components/map/map';
     import { i18n } from '$lib/i18n.svelte';
+    import { parseFeeAmount, convertToUserCurrency } from '$lib/logic/currency';
 
     const { currency } = settings;
     const MAX_VISIBLE_TYPES = 6;
     let raceTypesExpanded = $state(false);
 
+    function isPointInBounds(point: [number, number], bounds: [[number, number], [number, number]]) {
+        const [[minLng, minLat], [maxLng, maxLat]] = bounds;
+        return point[0] >= minLng && point[0] <= maxLng && point[1] >= minLat && point[1] <= maxLat;
+    }
+
+    function geometryIntersectsBounds(
+        geometry: { type: string; coordinates: any } | null,
+        bounds: [[number, number], [number, number]]
+    ) {
+        if (!geometry) return false;
+        if (geometry.type === 'Point') {
+            return isPointInBounds(geometry.coordinates as [number, number], bounds);
+        }
+        if (geometry.type === 'MultiPoint' || geometry.type === 'LineString') {
+            return (geometry.coordinates as [number, number][]).some((coord) => isPointInBounds(coord, bounds));
+        }
+        if (geometry.type === 'MultiLineString') {
+            return (geometry.coordinates as [number, number][][]).some((line) =>
+                line.some((coord) => isPointInBounds(coord, bounds))
+            );
+        }
+        return false;
+    }
+
+    function matchesRaceFilters(props: Record<string, unknown> | null, filters: RaceFilters) {
+        if (!props) return false;
+
+        if (filters.raceTypes.length > 0) {
+            const raceType = String(props.raceType ?? '');
+            const raceTypeValues = raceType
+                .split(',')
+                .map((value) => value.trim())
+                .filter(Boolean);
+            if (!filters.raceTypes.some((selected) => raceTypeValues.includes(selected))) {
+                return false;
+            }
+        }
+
+        const date = String(props.date ?? '');
+        if (filters.dateFrom && date < filters.dateFrom) return false;
+        if (filters.dateTo && date > filters.dateTo) return false;
+
+        const distance = Number(props.distance);
+        if (filters.distanceMin != null && (Number.isNaN(distance) || distance < filters.distanceMin)) return false;
+        if (filters.distanceMax != null && (Number.isNaN(distance) || distance > filters.distanceMax)) return false;
+
+        const elevationGain = Number(props.elevationGain);
+        if (
+            filters.elevationMin != null &&
+            (Number.isNaN(elevationGain) || elevationGain < filters.elevationMin)
+        )
+            return false;
+        if (
+            filters.elevationMax != null &&
+            (Number.isNaN(elevationGain) || elevationGain > filters.elevationMax)
+        )
+            return false;
+
+        const runningStones = Number(props.runningStones);
+        if (
+            filters.minStones != null &&
+            (Number.isNaN(runningStones) || runningStones < filters.minStones)
+        )
+            return false;
+
+        const itraPoints = Number(props.itraPoints);
+        if (
+            filters.minItraPoints != null &&
+            (Number.isNaN(itraPoints) || itraPoints < filters.minItraPoints)
+        )
+            return false;
+
+        if (filters.maxFee != null) {
+            const feeAmount = parseFeeAmount(props.startFee);
+            if (feeAmount == null) return false;
+            const converted = convertToUserCurrency(
+                feeAmount,
+                String(props.currency ?? undefined),
+                String($currency)
+            );
+            if (converted == null || converted > filters.maxFee) return false;
+        }
+
+        return true;
+    }
+
     const visibleRaceStats = $derived.by(() => {
-        if (!$map || !$visibleMapBounds) {
+        const loadedFeatures = $racesData.features ?? [];
+        const typeCounts = new Map<string, number>();
+        const seen = new Set<string>();
+        const activeMap = get(map);
+        const zoom = activeMap?.getZoom?.();
+        const countAll = typeof zoom === 'number' && zoom < 2;
+
+        if (!countAll && !$visibleMapBounds) {
             return {
                 count: 0,
                 raceTypes: [] as Array<{ type: string; count: number }>,
             };
         }
 
-        try {
-            const rendered = $map.queryRenderedFeatures({
-                layers: ['races-lines', 'races-points'],
-            });
-            const typeCounts = new Map<string, number>();
-            const seen = new Set<string>();
+        const bounds = countAll ? null : $visibleMapBounds;
 
-            for (const feature of rendered) {
-                const props = feature.properties;
-                const id = props?.name ? String(props.name) : String(feature.id ?? '');
-                if (!id || seen.has(id)) continue;
-                seen.add(id);
+        for (const feature of loadedFeatures) {
+            const id =
+                feature.id != null
+                    ? String(feature.id)
+                    : String(feature.properties?.name ?? JSON.stringify(feature.properties));
+            if (!id || seen.has(id)) continue;
+            if (!countAll && bounds && !geometryIntersectsBounds(feature.geometry as any, bounds)) continue;
+            if (!matchesRaceFilters(feature.properties as Record<string, unknown> | null, $raceFilters)) continue;
 
-                const rt = props?.raceType;
-                if (rt) {
-                    for (const t of String(rt).split(',')) {
-                        const trimmed = t.trim();
-                        if (trimmed) {
-                            typeCounts.set(trimmed, (typeCounts.get(trimmed) ?? 0) + 1);
-                        }
+            seen.add(id);
+
+            const rt = feature.properties?.raceType;
+            if (rt) {
+                for (const t of String(rt).split(',')) {
+                    const trimmed = t.trim();
+                    if (trimmed) {
+                        typeCounts.set(trimmed, (typeCounts.get(trimmed) ?? 0) + 1);
                     }
                 }
             }
-
-            return {
-                count: seen.size,
-                raceTypes: [...typeCounts.entries()]
-                    .sort((a, b) => b[1] - a[1])
-                    .map(([type, count]) => ({ type, count })),
-            };
-        } catch {
-            return {
-                count: 0,
-                raceTypes: [],
-            };
         }
+
+        return {
+            count: seen.size,
+            raceTypes: [...typeCounts.entries()]
+                .sort((a, b) => b[1] - a[1])
+                .map(([type, count]) => ({ type, count })),
+        };
     });
 
     const visibleRaceCount = $derived.by(() => visibleRaceStats.count);

@@ -5,6 +5,7 @@ import maplibregl, { type VectorTileSource } from 'maplibre-gl';
 import { MapPopup } from '$lib/components/map/map-popup';
 import { raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';
+import { ensureRacesForBounds } from './races-store';
 import { settings } from '$lib/logic/settings';
 import type { RaceFilters } from '$lib/logic/settings';
 import { buildStartFeeConversionExpression } from '$lib/logic/currency';
@@ -37,6 +38,17 @@ const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
 const RACES_PM_TILES_URL =
     'https://cosmoslocalstorage.blob.core.windows.net/race-tiles/production/trails.pmtiles';
 const RACE_SOURCE_LAYER = 'trails';
+const BASE_MOVE_UPDATE_DEBOUNCE_MS = 150;
+const MAX_MOVE_UPDATE_DEBOUNCE_MS = 800;
+
+function getMoveUpdateDebounceMs(zoom: number) {
+    const clampedZoom = Math.max(0, Math.min(16, zoom));
+    const t = 1 - clampedZoom / 16;
+    return Math.round(
+        BASE_MOVE_UPDATE_DEBOUNCE_MS +
+            t * (MAX_MOVE_UPDATE_DEBOUNCE_MS - BASE_MOVE_UPDATE_DEBOUNCE_MS)
+    );
+}
 
 function buildRaceFilterExpression(filters: RaceFilters) {
     const expression: any[] = ['all'];
@@ -86,10 +98,13 @@ export class RacesLayer {
 
     unsubscribes: (() => void)[] = [];
     updateBinded = this.update.bind(this);
+    handleMoveBinded = this.handleMove.bind(this);
     handleClickBinded = this.handleClick.bind(this);
     handleMouseEnterBinded = this.handleMouseEnter.bind(this);
     handleMouseLeaveBinded = this.handleMouseLeave.bind(this);
     handlePopupCloseBinded = this.handlePopupClose.bind(this);
+    moveUpdateTimeout: number | null = null;
+    lastMoveUpdate = 0;
 
     constructor(map: maplibregl.Map, layerEventManager: MapLayerEventManager) {
         this.map = map;
@@ -104,11 +119,12 @@ export class RacesLayer {
     }
 
     add() {
+        this.map.on('move', this.handleMoveBinded);
         this.map.on('moveend', () => {
-            updateVisibleMapBounds(this.map.getBounds());
+            this.updateBounds();
         });
-        // Set initial bounds
-        updateVisibleMapBounds(this.map.getBounds());
+        // Set initial bounds and prefetch visible race tiles
+        this.updateBounds();
         this.map.on('style.load', this.updateBinded);
         this.unsubscribes.push(settings.showRaces.subscribe(this.updateBinded));
         this.unsubscribes.push(raceFilters.subscribe(this.updateBinded));
@@ -127,6 +143,11 @@ export class RacesLayer {
     }
 
     remove() {
+        this.map.off('move', this.handleMoveBinded);
+        if (this.moveUpdateTimeout != null) {
+            window.clearTimeout(this.moveUpdateTimeout);
+            this.moveUpdateTimeout = null;
+        }
         this.map.off('style.load', this.updateBinded);
         this.popup.popup.off('close', this.handlePopupCloseBinded);
         this.unsubscribes.forEach((u) => u());
@@ -444,6 +465,34 @@ export class RacesLayer {
                 ['==', ['get', 'name'], ''],
             ] as any);
         }
+    }
+
+    updateBounds() {
+        const bounds = this.map.getBounds();
+        updateVisibleMapBounds(bounds);
+        ensureRacesForBounds(bounds);
+        this.lastMoveUpdate = performance.now();
+    }
+
+    handleMove() {
+        const now = performance.now();
+        const elapsed = now - this.lastMoveUpdate;
+        const delayMs = getMoveUpdateDebounceMs(this.map.getZoom());
+        const delay = Math.max(0, delayMs - elapsed);
+
+        if (delay === 0) {
+            this.updateBounds();
+            return;
+        }
+
+        if (this.moveUpdateTimeout != null) {
+            window.clearTimeout(this.moveUpdateTimeout);
+        }
+
+        this.moveUpdateTimeout = window.setTimeout(() => {
+            this.moveUpdateTimeout = null;
+            this.updateBounds();
+        }, delay);
     }
 
     setVisibility(visible: boolean) {

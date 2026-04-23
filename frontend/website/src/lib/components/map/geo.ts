@@ -87,17 +87,21 @@ export function findContainingFeature(
 export function lngLatToTileIndices(lng: number, lat: number, zoom: number) {
     const normalizedLat = Math.max(Math.min(lat, 85.05112878), -85.05112878);
     const scale = 2 ** zoom;
+    const maxIndex = scale - 1;
+    const rawX = Math.floor(((lng + 180) / 360) * scale);
+    const rawY = Math.floor(
+        ((1 -
+            Math.log(
+                Math.tan((normalizedLat * Math.PI) / 180) +
+                    1 / Math.cos((normalizedLat * Math.PI) / 180)
+            ) /
+                Math.PI) /
+            2) *
+            scale
+    );
+
     return {
-        x: Math.floor(((lng + 180) / 360) * scale),
-        y: Math.floor(
-            ((1 -
-                Math.log(
-                    Math.tan((normalizedLat * Math.PI) / 180) +
-                        1 / Math.cos((normalizedLat * Math.PI) / 180)
-                ) /
-                    Math.PI) /
-                2) *
-                scale
-        ),
+        x: Math.min(maxIndex, Math.max(0, rawX)),
+        y: Math.min(maxIndex, Math.max(0, rawY)),
     };
 }
