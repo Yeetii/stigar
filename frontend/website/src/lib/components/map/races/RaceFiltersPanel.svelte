@@ -19,8 +19,12 @@
     const { currency } = settings;
     const MAX_VISIBLE_TYPES = 6;
     let raceTypesExpanded = $state(false);
+    let raceFiltersCollapsed = $state(true);
 
-    function isPointInBounds(point: [number, number], bounds: [[number, number], [number, number]]) {
+    function isPointInBounds(
+        point: [number, number],
+        bounds: [[number, number], [number, number]]
+    ) {
         const [[minLng, minLat], [maxLng, maxLat]] = bounds;
         return point[0] >= minLng && point[0] <= maxLng && point[1] >= minLat && point[1] <= maxLat;
     }
@@ -34,7 +38,9 @@
             return isPointInBounds(geometry.coordinates as [number, number], bounds);
         }
         if (geometry.type === 'MultiPoint' || geometry.type === 'LineString') {
-            return (geometry.coordinates as [number, number][]).some((coord) => isPointInBounds(coord, bounds));
+            return (geometry.coordinates as [number, number][]).some((coord) =>
+                isPointInBounds(coord, bounds)
+            );
         }
         if (geometry.type === 'MultiLineString') {
             return (geometry.coordinates as [number, number][][]).some((line) =>
@@ -63,8 +69,16 @@
         if (filters.dateTo && date > filters.dateTo) return false;
 
         const distance = Number(props.distance);
-        if (filters.distanceMin != null && (Number.isNaN(distance) || distance < filters.distanceMin)) return false;
-        if (filters.distanceMax != null && (Number.isNaN(distance) || distance > filters.distanceMax)) return false;
+        if (
+            filters.distanceMin != null &&
+            (Number.isNaN(distance) || distance < filters.distanceMin)
+        )
+            return false;
+        if (
+            filters.distanceMax != null &&
+            (Number.isNaN(distance) || distance > filters.distanceMax)
+        )
+            return false;
 
         const elevationGain = Number(props.elevationGain);
         if (
@@ -129,8 +143,15 @@
                     ? String(feature.id)
                     : String(feature.properties?.name ?? JSON.stringify(feature.properties));
             if (!id || seen.has(id)) continue;
-            if (!countAll && bounds && !geometryIntersectsBounds(feature.geometry as any, bounds)) continue;
-            if (!matchesRaceFilters(feature.properties as Record<string, unknown> | null, $raceFilters)) continue;
+            if (!countAll && bounds && !geometryIntersectsBounds(feature.geometry as any, bounds))
+                continue;
+            if (
+                !matchesRaceFilters(
+                    feature.properties as Record<string, unknown> | null,
+                    $raceFilters
+                )
+            )
+                continue;
 
             seen.add(id);
 
@@ -172,6 +193,22 @@
             $raceFilters.minItraPoints != null ||
             $raceFilters.maxFee != null
     );
+    const activeRaceFilterSummary = $derived.by(() => {
+        const filters = $raceFilters;
+        const labels: string[] = [];
+        if (filters.raceTypes.length) {
+            labels.push(
+                `${filters.raceTypes.length} type${filters.raceTypes.length === 1 ? '' : 's'}`
+            );
+        }
+        if (filters.dateFrom || filters.dateTo) labels.push('date');
+        if (filters.distanceMin != null || filters.distanceMax != null) labels.push('distance');
+        if (filters.elevationMin != null || filters.elevationMax != null) labels.push('elevation');
+        if (filters.minStones != null) labels.push('stones');
+        if (filters.minItraPoints != null) labels.push('ITRA points');
+        if (filters.maxFee != null) labels.push('fee');
+        return labels.length > 0 ? labels : ['No active filters'];
+    });
 
     const defaultFilters = (): RaceFilters => ({
         raceTypes: [],
@@ -246,184 +283,227 @@
         <span class="text-xs font-semibold"
             >Races <span class="font-normal text-muted-foreground">({visibleRaceCount})</span></span
         >
-        {#if hasActiveRaceFilters}
-            <button
-                type="button"
-                class="flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
-                onclick={clearRaceFilters}
-            >
-                <X size={10} />
-                Clear
-            </button>
-        {/if}
-    </div>
-
-    {#if raceTypesByCount.length > 0}
-        <div class="flex flex-wrap gap-1">
-            {#each visibleRaceTypes as { type } (type)}
-                {@const selected = $raceFilters.raceTypes.includes(type)}
+        <div class="flex items-center gap-1">
+            {#if hasActiveRaceFilters}
                 <button
                     type="button"
-                    class="rounded-md border px-2 py-0.5 text-[11px] transition-colors {selected
-                        ? 'bg-primary border-primary text-primary-foreground'
-                        : 'bg-background text-foreground hover:bg-accent'}"
-                    onclick={() => toggleRaceType(type)}
+                    class="flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                    onclick={clearRaceFilters}
                 >
-                    {type}
-                </button>
-            {/each}
-            {#if hasMoreTypes}
-                <button
-                    type="button"
-                    class="flex items-center gap-0.5 rounded-md border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
-                    onclick={() => (raceTypesExpanded = !raceTypesExpanded)}
-                >
-                    {raceTypesExpanded
-                        ? 'Less'
-                        : `+${raceTypesByCount.length - MAX_VISIBLE_TYPES} more`}
-                    <ChevronDown
-                        size={10}
-                        class="transition-transform {raceTypesExpanded ? 'rotate-180' : ''}"
-                    />
+                    <X size={10} />
+                    Clear
                 </button>
             {/if}
+            <button
+                type="button"
+                class="flex items-center gap-1 rounded px-1 py-0.5 text-[10px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                onclick={() => (raceFiltersCollapsed = !raceFiltersCollapsed)}
+            >
+                {raceFiltersCollapsed ? 'Show filters' : 'Hide filters'}
+                <ChevronDown
+                    size={10}
+                    class="transition-transform {raceFiltersCollapsed ? '' : 'rotate-180'}"
+                />
+            </button>
+        </div>
+    </div>
+
+    {#if raceFiltersCollapsed}
+        <div class="rounded-md border bg-background/95 p-2 text-[11px] text-muted-foreground">
+            {#if hasActiveRaceFilters}
+                <div
+                    class="font-semibold text-[10px] uppercase tracking-[0.2em] text-muted-foreground"
+                >
+                    Active filters
+                </div>
+                <div class="mt-2 flex flex-wrap gap-1">
+                    {#each activeRaceFilterSummary as label}
+                        <span
+                            class="rounded-full bg-accent/20 px-2 py-1 text-[10px] text-foreground"
+                        >
+                            {label}
+                        </span>
+                    {/each}
+                </div>
+            {:else}
+                <div class="text-[11px] text-muted-foreground">
+                    No active filters. Expand to edit race filter options.
+                </div>
+            {/if}
+        </div>
+    {:else}
+        {#if raceTypesByCount.length > 0}
+            <div class="flex flex-wrap gap-1">
+                {#each visibleRaceTypes as { type } (type)}
+                    {@const selected = $raceFilters.raceTypes.includes(type)}
+                    <button
+                        type="button"
+                        class="rounded-md border px-2 py-0.5 text-[11px] transition-colors {selected
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : 'bg-background text-foreground hover:bg-accent'}"
+                        onclick={() => toggleRaceType(type)}
+                    >
+                        {type}
+                    </button>
+                {/each}
+                {#if hasMoreTypes}
+                    <button
+                        type="button"
+                        class="flex items-center gap-0.5 rounded-md border bg-background px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
+                        onclick={() => (raceTypesExpanded = !raceTypesExpanded)}
+                    >
+                        {raceTypesExpanded
+                            ? 'Less'
+                            : `+${raceTypesByCount.length - MAX_VISIBLE_TYPES} more`}
+                        <ChevronDown
+                            size={10}
+                            class="transition-transform {raceTypesExpanded ? 'rotate-180' : ''}"
+                        />
+                    </button>
+                {/if}
+            </div>
+        {/if}
+
+        <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] text-muted-foreground">Dist</span>
+                <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="min"
+                    value={$raceFilters.distanceMin ?? ''}
+                    oninput={(e) =>
+                        setRaceField('distanceMin', (e.target as HTMLInputElement).value)}
+                    class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                />
+                <span class="text-[10px] text-muted-foreground">–</span>
+                <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="max"
+                    value={$raceFilters.distanceMax ?? ''}
+                    oninput={(e) =>
+                        setRaceField('distanceMax', (e.target as HTMLInputElement).value)}
+                    class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                />
+                <span class="text-[10px] text-muted-foreground">km</span>
+            </div>
+
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] text-muted-foreground">Elev</span>
+                <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    placeholder="min"
+                    value={$raceFilters.elevationMin ?? ''}
+                    oninput={(e) =>
+                        setRaceField('elevationMin', (e.target as HTMLInputElement).value)}
+                    class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                />
+                <span class="text-[10px] text-muted-foreground">–</span>
+                <input
+                    type="number"
+                    min="0"
+                    step="100"
+                    placeholder="max"
+                    value={$raceFilters.elevationMax ?? ''}
+                    oninput={(e) =>
+                        setRaceField('elevationMax', (e.target as HTMLInputElement).value)}
+                    class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                />
+                <span class="text-[10px] text-muted-foreground">m</span>
+            </div>
+
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] text-muted-foreground">Date</span>
+                <DatePicker
+                    value={dateFromValue}
+                    placeholder="From"
+                    locale={i18n.lang}
+                    class="h-6 gap-1 rounded border bg-background px-1.5 text-[11px] shadow-none"
+                    onchange={(v) => setRaceField('dateFrom', toDateString(v))}
+                />
+                <span class="text-[10px] text-muted-foreground">–</span>
+                <DatePicker
+                    value={dateToValue}
+                    placeholder="To"
+                    locale={i18n.lang}
+                    class="h-6 gap-1 rounded border bg-background px-1.5 text-[11px] shadow-none"
+                    onchange={(v) => setRaceField('dateTo', toDateString(v))}
+                />
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] text-muted-foreground">UTMB Stones</span>
+                <select
+                    class="h-6 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                    value={$raceFilters.minStones ?? ''}
+                    onchange={(e) =>
+                        setRaceField('minStones', (e.target as HTMLSelectElement).value)}
+                >
+                    <option value="">min</option>
+                    {#each Array(9)
+                        .fill(0)
+                        .map((_, i) => i) as n}
+                        <option value={n}>{n}</option>
+                    {/each}
+                </select>
+            </div>
+
+            <div class="flex items-center gap-1">
+                <span class="text-[10px] text-muted-foreground">ITRA Points</span>
+                <select
+                    class="h-6 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                    value={$raceFilters.minItraPoints ?? ''}
+                    onchange={(e) =>
+                        setRaceField('minItraPoints', (e.target as HTMLSelectElement).value)}
+                >
+                    <option value="">min</option>
+                    {#each Array(7)
+                        .fill(0)
+                        .map((_, i) => i) as n}
+                        <option value={n}>{n}</option>
+                    {/each}
+                </select>
+            </div>
+
+            <div class="flex items-center gap-1">
+                <Tooltip
+                    label={`Currency conversion last updated: ${conversionLastUpdated}`}
+                    side="bottom"
+                >
+                    <span
+                        class="inline-flex cursor-help items-center gap-1 text-[10px] text-muted-foreground"
+                    >
+                        Entry fee
+                        <Info size={12} />
+                    </span>
+                </Tooltip>
+                <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    placeholder="max"
+                    value={$raceFilters.maxFee ?? ''}
+                    oninput={(e) => setRaceField('maxFee', (e.target as HTMLInputElement).value)}
+                    class="h-6 w-20 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                />
+                <select
+                    class="h-6 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
+                    value={$currency}
+                    onchange={(e) =>
+                        currency.set((e.target as HTMLSelectElement).value as CurrencyCode)}
+                >
+                    {#each supportedCurrencies as cur}
+                        <option value={cur}>{cur}</option>
+                    {/each}
+                </select>
+            </div>
         </div>
     {/if}
-
-    <div class="flex flex-wrap items-center gap-1.5">
-        <div class="flex items-center gap-1">
-            <span class="text-[10px] text-muted-foreground">Dist</span>
-            <input
-                type="number"
-                min="0"
-                step="1"
-                placeholder="min"
-                value={$raceFilters.distanceMin ?? ''}
-                oninput={(e) => setRaceField('distanceMin', (e.target as HTMLInputElement).value)}
-                class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-            />
-            <span class="text-[10px] text-muted-foreground">–</span>
-            <input
-                type="number"
-                min="0"
-                step="1"
-                placeholder="max"
-                value={$raceFilters.distanceMax ?? ''}
-                oninput={(e) => setRaceField('distanceMax', (e.target as HTMLInputElement).value)}
-                class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-            />
-            <span class="text-[10px] text-muted-foreground">km</span>
-        </div>
-
-        <div class="flex items-center gap-1">
-            <span class="text-[10px] text-muted-foreground">Elev</span>
-            <input
-                type="number"
-                min="0"
-                step="100"
-                placeholder="min"
-                value={$raceFilters.elevationMin ?? ''}
-                oninput={(e) => setRaceField('elevationMin', (e.target as HTMLInputElement).value)}
-                class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-            />
-            <span class="text-[10px] text-muted-foreground">–</span>
-            <input
-                type="number"
-                min="0"
-                step="100"
-                placeholder="max"
-                value={$raceFilters.elevationMax ?? ''}
-                oninput={(e) => setRaceField('elevationMax', (e.target as HTMLInputElement).value)}
-                class="h-6 w-14 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-            />
-            <span class="text-[10px] text-muted-foreground">m</span>
-        </div>
-
-        <div class="flex items-center gap-1">
-            <span class="text-[10px] text-muted-foreground">Date</span>
-            <DatePicker
-                value={dateFromValue}
-                placeholder="From"
-                locale={i18n.lang}
-                class="h-6 gap-1 rounded border bg-background px-1.5 text-[11px] shadow-none"
-                onchange={(v) => setRaceField('dateFrom', toDateString(v))}
-            />
-            <span class="text-[10px] text-muted-foreground">–</span>
-            <DatePicker
-                value={dateToValue}
-                placeholder="To"
-                locale={i18n.lang}
-                class="h-6 gap-1 rounded border bg-background px-1.5 text-[11px] shadow-none"
-                onchange={(v) => setRaceField('dateTo', toDateString(v))}
-            />
-        </div>
-    </div>
-
-    <div class="flex flex-wrap items-center gap-1.5">
-        <div class="flex items-center gap-1">
-            <span class="text-[10px] text-muted-foreground">UTMB Stones</span>
-            <select
-                class="h-6 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-                value={$raceFilters.minStones ?? ''}
-                onchange={(e) => setRaceField('minStones', (e.target as HTMLSelectElement).value)}
-            >
-                <option value="">min</option>
-                {#each Array(9)
-                    .fill(0)
-                    .map((_, i) => i) as n}
-                    <option value={n}>{n}</option>
-                {/each}
-            </select>
-        </div>
-
-        <div class="flex items-center gap-1">
-            <span class="text-[10px] text-muted-foreground">ITRA Points</span>
-            <select
-                class="h-6 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-                value={$raceFilters.minItraPoints ?? ''}
-                onchange={(e) =>
-                    setRaceField('minItraPoints', (e.target as HTMLSelectElement).value)}
-            >
-                <option value="">min</option>
-                {#each Array(7)
-                    .fill(0)
-                    .map((_, i) => i) as n}
-                    <option value={n}>{n}</option>
-                {/each}
-            </select>
-        </div>
-
-        <div class="flex items-center gap-1">
-            <Tooltip
-                label={`Currency conversion last updated: ${conversionLastUpdated}`}
-                side="bottom"
-            >
-                <span
-                    class="inline-flex cursor-help items-center gap-1 text-[10px] text-muted-foreground"
-                >
-                    Entry fee
-                    <Info size={12} />
-                </span>
-            </Tooltip>
-            <input
-                type="number"
-                min="0"
-                step="1"
-                placeholder="max"
-                value={$raceFilters.maxFee ?? ''}
-                oninput={(e) => setRaceField('maxFee', (e.target as HTMLInputElement).value)}
-                class="h-6 w-20 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-            />
-            <select
-                class="h-6 rounded border bg-background px-1.5 text-[11px] outline-none focus-visible:border-ring"
-                value={$currency}
-                onchange={(e) =>
-                    currency.set((e.target as HTMLSelectElement).value as CurrencyCode)}
-            >
-                {#each supportedCurrencies as cur}
-                    <option value={cur}>{cur}</option>
-                {/each}
-            </select>
-        </div>
-    </div>
 </div>

@@ -277,7 +277,7 @@
 
 {#if hasTarget}
     <div
-        class="pointer-events-auto absolute top-2 left-2 z-40 rounded-md bg-background/90 text-foreground shadow-md backdrop-blur-sm px-3 py-2 text-xs min-w-40 max-w-64"
+        class="hidden sm:block pointer-events-auto absolute top-2 left-2 z-40 rounded-md bg-background/90 text-foreground shadow-md backdrop-blur-sm px-3 py-2 text-xs min-w-40 max-w-64"
     >
         <div class="text-[10px] uppercase tracking-wider text-muted-foreground">
             {showWorldStats ? 'World' : showRegion ? 'Region' : 'Country'}

@@ -105,12 +105,12 @@ export class StyleManager {
         const { style, styleKey } = await this.buildStyle();
         if (requestId !== this._basemapRequestId) return;
 
-        if (styleKey === this._appliedStyleKey) return;
-        this._appliedStyleKey = styleKey;
-
         const map_ = get(this._map);
         if (!map_) return;
+
+        if (styleKey === this._appliedStyleKey) return;
         map_.setStyle(style);
+        this._appliedStyleKey = styleKey;
     }
 
     async buildStyle(): Promise<{ style: maplibregl.StyleSpecification; styleKey: string }> {

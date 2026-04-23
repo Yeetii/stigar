@@ -269,6 +269,24 @@
         @apply overflow-hidden;
     }
 
+    div :global(.maplibregl-ctrl-bottom-left),
+    div :global(.maplibregl-ctrl-bottom-right) {
+        max-width: calc(100vw - 1rem);
+        overflow-x: auto;
+        overflow-y: hidden;
+        white-space: nowrap;
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        gap: 0.25rem;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    div :global(.maplibregl-ctrl-bottom-left > .maplibregl-ctrl),
+    div :global(.maplibregl-ctrl-bottom-right > .maplibregl-ctrl) {
+        flex-shrink: 0;
+    }
+
     .horizontal :global(.maplibregl-ctrl-bottom-left) {
         @apply bottom-[42px];
     }
