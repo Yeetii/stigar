@@ -32,12 +32,12 @@ export async function handle({ event, resolve }) {
     <meta property="og:description" content="${description}" />
     <meta name="twitter:title" content="Trailscope — ${title}" />
     <meta name="twitter:description" content="${description}" />
-    <meta property="og:image" content="${origin}${base}/og_logo.png" />
+    <meta property="og:image" content="${origin}${base}/icon.svg" />
     <meta property="og:url" content="${origin}/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Trailscope" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="${origin}${base}/og_logo.png" />
+    <meta name="twitter:image" content="${origin}${base}/icon.svg" />
     <meta name="twitter:url" content="${origin}/" />
     <link rel="alternate" hreflang="x-default" href="${origin}${isLocalizedRoute ? getURLForLanguage('en', path) : path}" />
     <link rel="manifest" href="/${language}.manifest.webmanifest" />`;

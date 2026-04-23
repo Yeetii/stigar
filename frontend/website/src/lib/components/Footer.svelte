@@ -48,10 +48,10 @@
                     rel="noopener noreferrer"
                     class="underline underline-offset-2 hover:text-foreground"
                     ><img
-                        src="{base}/logo.svg"
+                        src="{base}/gpx-studio-logo.svg"
                         alt="gpx.studio logo"
                         class="inline-block h-4 w-auto align-middle mr-0.5"
-                    />gpx.studio</a
+                    /></a
                 > (MIT).
             </div>
         </div>

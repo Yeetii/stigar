@@ -12,19 +12,11 @@
     <div class="flex w-full max-w-5xl flex-row items-center gap-3 sm:gap-6">
         <a
             href={getURLForLanguage(i18n.lang, '/')}
-            class="shrink-0 translate-y-px justify-self-start"
+            class="inline-flex items-center gap-2 shrink-0 translate-y-px justify-self-start whitespace-nowrap"
         >
             <Logo class="h-8 md:hidden" iconOnly={true} />
-            <Logo class="hidden h-7 md:block lg:h-8" />
+            <Logo class="hidden h-7 md:inline-flex lg:h-8" />
         </a>
-        <Button
-            variant="link"
-            class="ml-auto px-0 text-sm has-[>svg]:px-0 sm:text-base"
-            href={getURLForLanguage(i18n.lang, '/')}
-        >
-            <House size="18" />
-            {i18n._('homepage.home')}
-        </Button>
         <Button
             data-sveltekit-preload-code
             variant="link"

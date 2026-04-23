@@ -48,8 +48,23 @@
 <div bind:this={container}>
     <div class="popup-center-content flex flex-col items-center justify-center">
         {#if $item}
+            {#if activePopup?.item instanceof Waypoint}
+                <WaypointPopup waypoint={activePopup} />
+            {:else if activePopup?.item instanceof TrackPoint}
+                <TrackpointPopup trackpoint={activePopup} />
+            {:else if activePopup?.item?._type === 'trail-marking'}
+                <TrailMarkingPopup item={activePopup} />
+            {:else if activePopup?.item?._type === 'peak'}
+                <PeakPopup peak={activePopup} />
+            {:else if activePopup?.item?._type === 'protected-area'}
+                <ProtectedAreaPopup area={activePopup} />
+            {:else if activePopup?.item?._type === 'race'}
+                <RacePopup race={activePopup} />
+            {:else if activePopup}
+                <OverpassPopup poi={activePopup} />
+            {/if}
             {#if $item.items && $item.items.length > 1}
-                <div class="flex items-center gap-3 text-[18px] text-slate-200 p-[2px]">
+                <div class="mt-2 flex items-center gap-3 text-[18px] text-slate-200 p-[2px]">
                     <button
                         class="rounded-full w-8 h-8 flex items-center justify-center bg-slate-900/80 hover:bg-slate-800 transition-all"
                         onclick={() => selectPopupIndex(currentIndex - 1)}
@@ -106,21 +121,6 @@
                         </span>
                     </button>
                 </div>
-            {/if}
-            {#if activePopup?.item instanceof Waypoint}
-                <WaypointPopup waypoint={activePopup} />
-            {:else if activePopup?.item instanceof TrackPoint}
-                <TrackpointPopup trackpoint={activePopup} />
-            {:else if activePopup?.item?._type === 'trail-marking'}
-                <TrailMarkingPopup item={activePopup} />
-            {:else if activePopup?.item?._type === 'peak'}
-                <PeakPopup peak={activePopup} />
-            {:else if activePopup?.item?._type === 'protected-area'}
-                <ProtectedAreaPopup area={activePopup} />
-            {:else if activePopup?.item?._type === 'race'}
-                <RacePopup race={activePopup} />
-            {:else if activePopup}
-                <OverpassPopup poi={activePopup} />
             {/if}
         {/if}
     </div>

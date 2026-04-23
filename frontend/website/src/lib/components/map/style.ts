@@ -74,10 +74,10 @@ export class StyleManager {
         this._maptilerKey = maptilerKey;
         this._map.subscribe((map_) => {
             if (map_) {
-                void this.updateBasemap();
                 map_.on('style.load', () => this.updateOverlays());
                 map_.on('pitch', () => this.updateTerrain());
                 map_.on('moveend', () => void this.handleMapMoveEnd());
+                void this.updateBasemap();
                 this.loadCompositeBasemapBoundaries(map_);
             }
         });

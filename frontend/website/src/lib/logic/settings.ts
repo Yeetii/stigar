@@ -439,7 +439,11 @@ export const settings = {
     ),
     basemapQuickSwitches: new Setting<BasemapQuickSwitchBindings>(
         'basemapQuickSwitches',
-        {},
+        {
+            '1': 'openStreetMap',
+            '2': 'nationalTopo',
+            '3': 'nationalAerial',
+        },
         getBasemapQuickSwitchValidator(basemaps)
     ),
     overlayQuickSwitches: new Setting<OverlayQuickSwitchBindings>(
