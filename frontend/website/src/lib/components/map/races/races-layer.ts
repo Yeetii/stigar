@@ -38,17 +38,6 @@ const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
 const RACES_PM_TILES_URL =
     'https://cosmoslocalstorage.blob.core.windows.net/race-tiles/production/trails.pmtiles';
 const RACE_SOURCE_LAYER = 'trails';
-const BASE_MOVE_UPDATE_DEBOUNCE_MS = 150;
-const MAX_MOVE_UPDATE_DEBOUNCE_MS = 800;
-
-function getMoveUpdateDebounceMs(zoom: number) {
-    const clampedZoom = Math.max(0, Math.min(16, zoom));
-    const t = 1 - clampedZoom / 16;
-    return Math.round(
-        BASE_MOVE_UPDATE_DEBOUNCE_MS +
-            t * (MAX_MOVE_UPDATE_DEBOUNCE_MS - BASE_MOVE_UPDATE_DEBOUNCE_MS)
-    );
-}
 
 function buildRaceFilterExpression(filters: RaceFilters) {
     const expression: any[] = ['all'];
@@ -103,8 +92,6 @@ export class RacesLayer {
     handleMouseEnterBinded = this.handleMouseEnter.bind(this);
     handleMouseLeaveBinded = this.handleMouseLeave.bind(this);
     handlePopupCloseBinded = this.handlePopupClose.bind(this);
-    moveUpdateTimeout: number | null = null;
-    lastMoveUpdate = 0;
 
     constructor(map: maplibregl.Map, layerEventManager: MapLayerEventManager) {
         this.map = map;
@@ -119,7 +106,6 @@ export class RacesLayer {
     }
 
     add() {
-        this.map.on('move', this.handleMoveBinded);
         this.map.on('moveend', () => {
             this.updateBounds();
         });
@@ -144,10 +130,6 @@ export class RacesLayer {
 
     remove() {
         this.map.off('move', this.handleMoveBinded);
-        if (this.moveUpdateTimeout != null) {
-            window.clearTimeout(this.moveUpdateTimeout);
-            this.moveUpdateTimeout = null;
-        }
         this.map.off('style.load', this.updateBinded);
         this.popup.popup.off('close', this.handlePopupCloseBinded);
         this.unsubscribes.forEach((u) => u());
@@ -471,28 +453,10 @@ export class RacesLayer {
         const bounds = this.map.getBounds();
         updateVisibleMapBounds(bounds);
         ensureRacesForBounds(bounds);
-        this.lastMoveUpdate = performance.now();
     }
 
     handleMove() {
-        const now = performance.now();
-        const elapsed = now - this.lastMoveUpdate;
-        const delayMs = getMoveUpdateDebounceMs(this.map.getZoom());
-        const delay = Math.max(0, delayMs - elapsed);
-
-        if (delay === 0) {
-            this.updateBounds();
-            return;
-        }
-
-        if (this.moveUpdateTimeout != null) {
-            window.clearTimeout(this.moveUpdateTimeout);
-        }
-
-        this.moveUpdateTimeout = window.setTimeout(() => {
-            this.moveUpdateTimeout = null;
-            this.updateBounds();
-        }, delay);
+        // No-op: race count / bounds updates are only processed on moveend.
     }
 
     setVisibility(visible: boolean) {
