@@ -26,6 +26,27 @@ const currencyRates = {
 export type CurrencyCode = keyof typeof currencyRates;
 export const supportedCurrencies = Object.keys(currencyRates) as CurrencyCode[];
 
+export function buildStartFeeValueExpression(): any[] {
+    const fee = ['get', 'startFee'];
+    const dashIndex = ['index-of', '-', fee];
+    const feeValue = ['case', ['==', dashIndex, -1], fee, ['slice', fee, 0, dashIndex]];
+    return ['to-number', feeValue];
+}
+
+export function buildStartFeeConversionExpression(targetCurrency: CurrencyCode): any[] {
+    const feeValue = buildStartFeeValueExpression();
+    const targetRate = currencyRates[targetCurrency];
+    const cases: any[] = ['case'];
+
+    for (const [currency, sourceRate] of Object.entries(currencyRates)) {
+        const factor = sourceRate / targetRate;
+        cases.push(['==', ['get', 'currency'], currency], ['*', feeValue, factor]);
+    }
+
+    cases.push(feeValue);
+    return cases;
+}
+
 const regionToCurrency: Record<string, CurrencyCode> = {
     US: 'USD',
     CA: 'CAD',

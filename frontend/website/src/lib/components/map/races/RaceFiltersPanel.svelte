@@ -8,13 +8,80 @@
         type CurrencyCode,
     } from '$lib/logic/currency';
     import { settings } from '$lib/logic/settings';
-    import { raceFilters, filteredRacesData, type RaceFilters } from './races-filters';
-    import { racesData } from './races-store';
+    import { raceFilters, type RaceFilters } from './races-filters';
+    import { map } from '$lib/components/map/map';
+    import { visibleMapBounds } from './visible-bounds-store';
     import { i18n } from '$lib/i18n.svelte';
 
     const { currency } = settings;
     const MAX_VISIBLE_TYPES = 6;
     let raceTypesExpanded = $state(false);
+
+    const visibleRaceStats = $derived.by(() => {
+        if (!$map || !$visibleMapBounds) {
+            return {
+                count: 0,
+                raceTypes: [] as Array<{ type: string; count: number }>,
+            };
+        }
+
+        try {
+            const rendered = $map.queryRenderedFeatures({
+                layers: ['races-lines', 'races-points'],
+            });
+            const typeCounts = new Map<string, number>();
+            const seen = new Set<string>();
+
+            for (const feature of rendered) {
+                const props = feature.properties;
+                const id = props?.name ? String(props.name) : String(feature.id ?? '');
+                if (!id || seen.has(id)) continue;
+                seen.add(id);
+
+                const rt = props?.raceType;
+                if (rt) {
+                    for (const t of String(rt).split(',')) {
+                        const trimmed = t.trim();
+                        if (trimmed) {
+                            typeCounts.set(trimmed, (typeCounts.get(trimmed) ?? 0) + 1);
+                        }
+                    }
+                }
+            }
+
+            return {
+                count: seen.size,
+                raceTypes: [...typeCounts.entries()]
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([type, count]) => ({ type, count })),
+            };
+        } catch {
+            return {
+                count: 0,
+                raceTypes: [],
+            };
+        }
+    });
+
+    const visibleRaceCount = $derived.by(() => visibleRaceStats.count);
+    const raceTypesByCount = $derived.by(() => visibleRaceStats.raceTypes);
+    const visibleRaceTypes = $derived.by(() =>
+        raceTypesExpanded ? raceTypesByCount : raceTypesByCount.slice(0, MAX_VISIBLE_TYPES)
+    );
+    const hasMoreTypes = $derived.by(() => raceTypesByCount.length > MAX_VISIBLE_TYPES);
+    const hasActiveRaceFilters = $derived.by(
+        () =>
+            $raceFilters.raceTypes.length > 0 ||
+            $raceFilters.dateFrom !== '' ||
+            $raceFilters.dateTo !== '' ||
+            $raceFilters.distanceMin != null ||
+            $raceFilters.distanceMax != null ||
+            $raceFilters.elevationMin != null ||
+            $raceFilters.elevationMax != null ||
+            $raceFilters.minStones != null ||
+            $raceFilters.minItraPoints != null ||
+            $raceFilters.maxFee != null
+    );
 
     const defaultFilters = (): RaceFilters => ({
         raceTypes: [],
@@ -28,43 +95,6 @@
         minItraPoints: null,
         maxFee: null,
     });
-
-    const hasActiveRaceFilters = $derived.by(() => {
-        const f = $raceFilters;
-        return (
-            f.raceTypes.length > 0 ||
-            f.dateFrom !== '' ||
-            f.dateTo !== '' ||
-            f.distanceMin != null ||
-            f.distanceMax != null ||
-            f.elevationMin != null ||
-            f.elevationMax != null ||
-            f.minStones != null ||
-            f.minItraPoints != null ||
-            f.maxFee != null
-        );
-    });
-
-    const raceTypesByCount = $derived.by(() => {
-        const counts = new Map<string, number>();
-        for (const feature of $racesData.features) {
-            const rt = feature.properties?.raceType;
-            if (rt) {
-                for (const t of String(rt).split(',')) {
-                    const trimmed = t.trim();
-                    if (trimmed) counts.set(trimmed, (counts.get(trimmed) ?? 0) + 1);
-                }
-            }
-        }
-        return [...counts.entries()]
-            .sort((a, b) => b[1] - a[1])
-            .map(([type, count]) => ({ type, count }));
-    });
-
-    const visibleRaceTypes = $derived(
-        raceTypesExpanded ? raceTypesByCount : raceTypesByCount.slice(0, MAX_VISIBLE_TYPES)
-    );
-    const hasMoreTypes = $derived(raceTypesByCount.length > MAX_VISIBLE_TYPES);
 
     function toggleRaceType(type: string) {
         raceFilters.update((f) => {
@@ -124,9 +154,7 @@
 <div class="flex flex-col gap-1.5">
     <div class="flex items-center justify-between gap-2">
         <span class="text-xs font-semibold"
-            >Races <span class="font-normal text-muted-foreground"
-                >({$filteredRacesData.features.length})</span
-            ></span
+            >Races <span class="font-normal text-muted-foreground">({visibleRaceCount})</span></span
         >
         {#if hasActiveRaceFilters}
             <button

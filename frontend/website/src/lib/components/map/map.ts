@@ -1,5 +1,6 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { Protocol } from 'pmtiles';
 import MaplibreGeocoder, {
     type MaplibreGeocoderFeatureResults,
 } from '@maplibre/maplibre-gl-geocoder';
@@ -43,6 +44,12 @@ export class MapLibreGLMap {
     ) {
         this._maptilerKey = maptilerKey;
         this._styleManager = new StyleManager(this._mapStore, this._maptilerKey);
+        const maplibreglAny = maplibregl as any;
+        if (!maplibreglAny.__pmtilesProtocolRegistered) {
+            const pmtilesProtocol = new Protocol();
+            maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile.bind(pmtilesProtocol));
+            maplibreglAny.__pmtilesProtocolRegistered = true;
+        }
         const map = new maplibregl.Map({
             container: 'map',
             style: {

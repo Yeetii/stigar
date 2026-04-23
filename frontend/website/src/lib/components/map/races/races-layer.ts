@@ -1,12 +1,13 @@
 import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
+import maplibregl, { type VectorTileSource } from 'maplibre-gl';
 import { MapPopup } from '$lib/components/map/map-popup';
-import { ensureRacesForBounds } from './races-store';
-import { filteredRacesData, raceFilters } from './races-filters';
+import { raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';
 import { settings } from '$lib/logic/settings';
+import type { RaceFilters } from '$lib/logic/settings';
+import { buildStartFeeConversionExpression } from '$lib/logic/currency';
 
 const SOURCE_ID = 'races';
 const LAYER_IDS = {
@@ -33,7 +34,49 @@ const POINT_CIRCLE_STROKE_COLOR = '#ffffff';
 const POINT_CIRCLE_MAX_STROKE_WIDTH = 1;
 const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
 
-const MIN_FETCH_ZOOM = 4;
+const RACES_PM_TILES_URL =
+    'https://cosmoslocalstorage.blob.core.windows.net/race-tiles/production/trails.pmtiles';
+const RACE_SOURCE_LAYER = 'trails';
+
+function buildRaceFilterExpression(filters: RaceFilters) {
+    const expression: any[] = ['all'];
+    if (filters.raceTypes.length > 0) {
+        expression.push([
+            'any',
+            ...filters.raceTypes.map((type) => ['!=', ['index-of', type, ['get', 'raceType']], -1]),
+        ]);
+    }
+    if (filters.dateFrom) {
+        expression.push(['>=', ['get', 'date'], filters.dateFrom]);
+    }
+    if (filters.dateTo) {
+        expression.push(['<=', ['get', 'date'], filters.dateTo]);
+    }
+    if (filters.distanceMin != null) {
+        expression.push(['>=', ['to-number', ['get', 'distance']], filters.distanceMin]);
+    }
+    if (filters.distanceMax != null) {
+        expression.push(['<=', ['to-number', ['get', 'distance']], filters.distanceMax]);
+    }
+    if (filters.elevationMin != null) {
+        expression.push(['>=', ['to-number', ['get', 'elevationGain']], filters.elevationMin]);
+    }
+    if (filters.elevationMax != null) {
+        expression.push(['<=', ['to-number', ['get', 'elevationGain']], filters.elevationMax]);
+    }
+    if (filters.minStones != null) {
+        expression.push(['>=', ['to-number', ['get', 'runningStones']], filters.minStones]);
+    }
+    if (filters.minItraPoints != null) {
+        expression.push(['>=', ['to-number', ['get', 'itraPoints']], filters.minItraPoints]);
+    }
+    if (filters.maxFee != null) {
+        const userCurrency = get(settings.currency);
+        const convertedFee = buildStartFeeConversionExpression(userCurrency);
+        expression.push(['<=', convertedFee, filters.maxFee]);
+    }
+    return expression;
+}
 
 export class RacesLayer {
     map: maplibregl.Map;
@@ -42,7 +85,6 @@ export class RacesLayer {
     selectedRaceId: string | null = null;
 
     unsubscribes: (() => void)[] = [];
-    queryIfNeededBinded = this.queryIfNeeded.bind(this);
     updateBinded = this.update.bind(this);
     handleClickBinded = this.handleClick.bind(this);
     handleMouseEnterBinded = this.handleMouseEnter.bind(this);
@@ -63,13 +105,11 @@ export class RacesLayer {
 
     add() {
         this.map.on('moveend', () => {
-            this.queryIfNeededBinded();
             updateVisibleMapBounds(this.map.getBounds());
         });
         // Set initial bounds
         updateVisibleMapBounds(this.map.getBounds());
         this.map.on('style.load', this.updateBinded);
-        this.unsubscribes.push(filteredRacesData.subscribe(this.updateBinded));
         this.unsubscribes.push(settings.showRaces.subscribe(this.updateBinded));
         this.unsubscribes.push(raceFilters.subscribe(this.updateBinded));
 
@@ -84,11 +124,9 @@ export class RacesLayer {
         this.popup.popup.on('close', this.handlePopupCloseBinded);
 
         this.update();
-        this.queryIfNeeded();
     }
 
     remove() {
-        this.map.off('moveend', this.queryIfNeededBinded);
         this.map.off('style.load', this.updateBinded);
         this.popup.popup.off('close', this.handlePopupCloseBinded);
         this.unsubscribes.forEach((u) => u());
@@ -112,36 +150,32 @@ export class RacesLayer {
         }
     }
 
-    queryIfNeeded() {
-        if (this.map.getZoom() < MIN_FETCH_ZOOM) return;
-        if (!get(settings.showRaces)) return;
-        ensureRacesForBounds(this.map.getBounds());
-    }
-
     update() {
         const showRaces = get(settings.showRaces);
-        const data = get(filteredRacesData);
+        const filters = get(raceFilters);
 
         try {
-            this.setSource(data);
+            this.setSource();
             this.setLineLayers();
             this.setHoverLayer();
             this.setHighlightLayer();
             this.setLabelLayer();
             this.setPointLayer();
             this.setPointLabelLayer();
+            this.applyRaceFilters(filters);
             this.setVisibility(showRaces);
         } catch {
             // Map not ready
         }
     }
 
-    setSource(data: GeoJSON.FeatureCollection) {
-        const source = this.map.getSource(SOURCE_ID) as GeoJSONSource | undefined;
-        if (source) {
-            source.setData(data);
-        } else {
-            this.map.addSource(SOURCE_ID, { type: 'geojson', data });
+    setSource() {
+        const source = this.map.getSource(SOURCE_ID) as VectorTileSource | undefined;
+        if (!source) {
+            this.map.addSource(SOURCE_ID, {
+                type: 'vector',
+                url: `pmtiles://${RACES_PM_TILES_URL}`,
+            });
         }
     }
 
@@ -152,7 +186,8 @@ export class RacesLayer {
                     id: LAYER_IDS.lines,
                     type: 'line',
                     source: SOURCE_ID,
-                    filter: ['==', ['geometry-type'], 'LineString'],
+                    'source-layer': RACE_SOURCE_LAYER,
+                    filter: ['all', ['==', ['geometry-type'], 'LineString']],
                     layout: {
                         'line-cap': 'round',
                         'line-join': 'round',
@@ -175,6 +210,7 @@ export class RacesLayer {
                     id: LAYER_IDS.hover,
                     type: 'line',
                     source: SOURCE_ID,
+                    'source-layer': RACE_SOURCE_LAYER,
                     filter: [
                         'all',
                         ['==', ['geometry-type'], 'LineString'],
@@ -202,6 +238,7 @@ export class RacesLayer {
                     id: LAYER_IDS.highlight,
                     type: 'line',
                     source: SOURCE_ID,
+                    'source-layer': RACE_SOURCE_LAYER,
                     filter: [
                         'all',
                         ['==', ['geometry-type'], 'LineString'],
@@ -224,43 +261,51 @@ export class RacesLayer {
 
     setHover(name: string) {
         if (this.map.getLayer(LAYER_IDS.hover)) {
+            const baseFilter = buildRaceFilterExpression(get(raceFilters));
             this.map.setFilter(LAYER_IDS.hover, [
                 'all',
+                baseFilter,
                 ['==', ['geometry-type'], 'LineString'],
                 ['==', ['get', 'name'], name],
-            ]);
+            ] as any);
         }
     }
 
     clearHover() {
         if (this.map.getLayer(LAYER_IDS.hover)) {
+            const baseFilter = buildRaceFilterExpression(get(raceFilters));
             this.map.setFilter(LAYER_IDS.hover, [
                 'all',
+                baseFilter,
                 ['==', ['geometry-type'], 'LineString'],
                 ['==', ['get', 'name'], ''],
-            ]);
+            ] as any);
         }
     }
 
     setHighlight(name: string) {
         this.selectedRaceId = name;
         if (this.map.getLayer(LAYER_IDS.highlight)) {
+            const baseFilter = buildRaceFilterExpression(get(raceFilters));
             this.map.setFilter(LAYER_IDS.highlight, [
                 'all',
+                baseFilter,
                 ['==', ['geometry-type'], 'LineString'],
                 ['==', ['get', 'name'], name],
-            ]);
+            ] as any);
         }
     }
 
     clearHighlight() {
         this.selectedRaceId = null;
         if (this.map.getLayer(LAYER_IDS.highlight)) {
+            const baseFilter = buildRaceFilterExpression(get(raceFilters));
             this.map.setFilter(LAYER_IDS.highlight, [
                 'all',
+                baseFilter,
                 ['==', ['geometry-type'], 'LineString'],
                 ['==', ['get', 'name'], ''],
-            ]);
+            ] as any);
         }
     }
 
@@ -271,15 +316,16 @@ export class RacesLayer {
                     id: LAYER_IDS.labels,
                     type: 'symbol',
                     source: SOURCE_ID,
-                    minzoom: 9,
+                    'source-layer': RACE_SOURCE_LAYER,
                     filter: ['==', ['geometry-type'], 'LineString'],
                     layout: {
                         'symbol-placement': 'line-center',
                         'text-field': ['get', 'name'],
-                        'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 14, 13],
+                        'text-size': ['interpolate', ['linear'], ['zoom'], 6, 8, 12, 11, 14, 13],
                         'text-font': ['Noto Sans Regular'],
-                        'text-allow-overlap': false,
-                        'text-ignore-placement': false,
+                        'text-allow-overlap': true,
+                        'text-ignore-placement': true,
+                        'text-optional': true,
                     },
                     paint: {
                         'text-color': LABEL_TEXT_COLOR,
@@ -300,6 +346,7 @@ export class RacesLayer {
                     id: LAYER_IDS.points,
                     type: 'circle',
                     source: SOURCE_ID,
+                    'source-layer': RACE_SOURCE_LAYER,
                     filter: ['==', ['geometry-type'], 'Point'],
                     paint: {
                         // Dots shrink as you zoom out: radius 5 at zoom 12+, 3 at zoom 8, 1.5 at zoom 4
@@ -339,16 +386,18 @@ export class RacesLayer {
                     id: LAYER_IDS.pointLabels,
                     type: 'symbol',
                     source: SOURCE_ID,
-                    minzoom: 9,
+                    'source-layer': RACE_SOURCE_LAYER,
+                    minzoom: 6,
                     filter: ['==', ['geometry-type'], 'Point'],
                     layout: {
                         'text-field': ['get', 'name'],
-                        'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 14, 13],
+                        'text-size': ['interpolate', ['linear'], ['zoom'], 6, 8, 12, 11, 14, 13],
                         'text-font': ['Noto Sans Regular'],
                         'text-offset': [0, 1.2],
                         'text-anchor': 'top',
-                        'text-allow-overlap': false,
-                        'text-ignore-placement': false,
+                        'text-allow-overlap': true,
+                        'text-ignore-placement': true,
+                        'text-optional': true,
                     },
                     paint: {
                         'text-color': LABEL_TEXT_COLOR,
@@ -359,6 +408,41 @@ export class RacesLayer {
                 },
                 ANCHOR_LAYER_KEY.overpass
             );
+        }
+    }
+
+    applyRaceFilters(filters: RaceFilters) {
+        const baseFilter: any = buildRaceFilterExpression(filters);
+        const lineFilter: any = ['all', baseFilter, ['==', ['geometry-type'], 'LineString']];
+        const pointFilter: any = ['all', baseFilter, ['==', ['geometry-type'], 'Point']];
+
+        if (this.map.getLayer(LAYER_IDS.lines)) {
+            this.map.setFilter(LAYER_IDS.lines, lineFilter as any);
+        }
+        if (this.map.getLayer(LAYER_IDS.labels)) {
+            this.map.setFilter(LAYER_IDS.labels, lineFilter as any);
+        }
+        if (this.map.getLayer(LAYER_IDS.points)) {
+            this.map.setFilter(LAYER_IDS.points, pointFilter as any);
+        }
+        if (this.map.getLayer(LAYER_IDS.pointLabels)) {
+            this.map.setFilter(LAYER_IDS.pointLabels, pointFilter as any);
+        }
+        if (this.map.getLayer(LAYER_IDS.hover)) {
+            this.map.setFilter(LAYER_IDS.hover, [
+                'all',
+                baseFilter,
+                ['==', ['geometry-type'], 'LineString'],
+                ['==', ['get', 'name'], ''],
+            ] as any);
+        }
+        if (this.map.getLayer(LAYER_IDS.highlight)) {
+            this.map.setFilter(LAYER_IDS.highlight, [
+                'all',
+                baseFilter,
+                ['==', ['geometry-type'], 'LineString'],
+                ['==', ['get', 'name'], ''],
+            ] as any);
         }
     }
 
