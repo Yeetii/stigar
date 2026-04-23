@@ -10,7 +10,7 @@
     import { settings } from '$lib/logic/settings';
     import { get } from 'svelte/store';
     import { raceFilters, type RaceFilters } from './races-filters';
-    import { racesData } from './races-store';
+    import { ensureRacesMetadataLoaded, racesSourceFeatureCount } from './races-store';
     import { visibleMapBounds } from './visible-bounds-store';
     import { map } from '$lib/components/map/map';
     import { i18n } from '$lib/i18n.svelte';
@@ -20,6 +20,10 @@
     const MAX_VISIBLE_TYPES = 6;
     let raceTypesExpanded = $state(false);
     let raceFiltersCollapsed = $state(true);
+
+    $effect(() => {
+        void ensureRacesMetadataLoaded();
+    });
 
     function isPointInBounds(
         point: [number, number],
@@ -121,21 +125,49 @@
     }
 
     const visibleRaceStats = $derived.by(() => {
-        const loadedFeatures = $racesData.features ?? [];
+        const activeMap = get(map);
+        const currentVisibleBounds = $visibleMapBounds;
+        const loadedFeatures = (() => {
+            if (!activeMap) return [] as any[];
+            try {
+                return activeMap.querySourceFeatures('races', {
+                    sourceLayer: 'trails',
+                });
+            } catch {
+                return [] as any[];
+            }
+        })();
         const typeCounts = new Map<string, number>();
         const seen = new Set<string>();
-        const activeMap = get(map);
         const zoom = activeMap?.getZoom?.();
         const countAll = typeof zoom === 'number' && zoom < 2;
+        const hasActiveFilters =
+            $raceFilters.raceTypes.length > 0 ||
+            $raceFilters.dateFrom !== '' ||
+            $raceFilters.dateTo !== '' ||
+            $raceFilters.distanceMin != null ||
+            $raceFilters.distanceMax != null ||
+            $raceFilters.elevationMin != null ||
+            $raceFilters.elevationMax != null ||
+            $raceFilters.minStones != null ||
+            $raceFilters.minItraPoints != null ||
+            $raceFilters.maxFee != null;
 
-        if (!countAll && !$visibleMapBounds) {
+        if (countAll && !hasActiveFilters && $racesSourceFeatureCount != null) {
+            return {
+                count: $racesSourceFeatureCount,
+                raceTypes: [] as Array<{ type: string; count: number }>,
+            };
+        }
+
+        if (!countAll && !currentVisibleBounds) {
             return {
                 count: 0,
                 raceTypes: [] as Array<{ type: string; count: number }>,
             };
         }
 
-        const bounds = countAll ? null : $visibleMapBounds;
+        const bounds = countAll ? null : currentVisibleBounds;
 
         for (const feature of loadedFeatures) {
             const id =

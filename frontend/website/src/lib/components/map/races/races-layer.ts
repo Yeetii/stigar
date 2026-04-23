@@ -1,11 +1,10 @@
 import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import maplibregl, { type VectorTileSource } from 'maplibre-gl';
+import maplibregl, { type PropertyValueSpecification, type VectorTileSource } from 'maplibre-gl';
 import { MapPopup } from '$lib/components/map/map-popup';
 import { raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';
-import { ensureRacesForBounds } from './races-store';
 import { settings } from '$lib/logic/settings';
 import type { RaceFilters } from '$lib/logic/settings';
 import { buildStartFeeConversionExpression } from '$lib/logic/currency';
@@ -15,10 +14,14 @@ const LAYER_IDS = {
     lines: 'races-lines',
     hover: 'races-hover',
     highlight: 'races-highlight',
-    labels: 'races-labels',
+    /** Names along LineString routes (`symbol-placement: line`, spaced). */
+    lineNameLabels: 'races-line-name-labels',
     points: 'races-points',
     pointLabels: 'races-point-labels',
 } as const;
+
+/** Removed in favor of `lineNameLabels`; strip if still present from an older session. */
+const LEGACY_RACE_LINE_LABEL_LAYER_ID = 'races-labels';
 
 const RACE_LINE_COLOR = '#e11d48';
 const RACE_LINE_WIDTH = 3;
@@ -26,8 +29,35 @@ const RACE_LINE_OPACITY = 0.7;
 const HIGHLIGHT_LINE_COLOR = '#f43f5e';
 const HIGHLIGHT_LINE_WIDTH = 6;
 const HIGHLIGHT_LINE_OPACITY = 1;
-const LABEL_TEXT_COLOR = '#0f172a';
-const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
+/** Shared typography / paint for race point + line name symbol layers. */
+const RACE_LABEL_TEXT_COLOR = '#0f172a';
+const RACE_LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
+const RACE_LABEL_TEXT_FONT = ['Noto Sans Regular', 'Arial Unicode MS Regular'] as const;
+// Style spec expects mutable expression tuples; plain literals infer `readonly [...]`.
+const RACE_LABEL_TEXT_FIELD = ['get', 'name'] as PropertyValueSpecification<string>;
+/** Zoom-scaled size for both point labels and repeating line labels. */
+const RACE_LABEL_TEXT_SIZE = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    6,
+    8,
+    14,
+    14,
+] as PropertyValueSpecification<number>;
+const RACE_LABEL_SYMBOL_PAINT = {
+    'text-color': RACE_LABEL_TEXT_COLOR,
+    'text-halo-color': RACE_LABEL_HALO_COLOR,
+    'text-halo-width': 1.25,
+    'text-halo-blur': 0.35,
+} satisfies NonNullable<maplibregl.SymbolLayerSpecification['paint']>;
+/** Screen-aligned text for globe + pitch. */
+const RACE_LABEL_VIEWPORT_TEXT_LAYOUT = {
+    'text-pitch-alignment': 'viewport' as const,
+    'text-rotation-alignment': 'viewport' as const,
+};
+/** Pixels between anchors for `symbol-placement: 'line'` (sparse repeats on long routes). */
+const RACE_LINE_LABEL_SYMBOL_SPACING = 1000;
 const POINT_CIRCLE_MAX_RADIUS = 7;
 const POINT_CIRCLE_MIN_RADIUS = 1.5;
 const POINT_CIRCLE_COLOR = '#e11d48';
@@ -144,6 +174,9 @@ export class RacesLayer {
         this.layerEventManager.off('mouseleave', LAYER_IDS.points, this.handleMouseLeaveBinded);
 
         try {
+            if (this.map.getLayer(LEGACY_RACE_LINE_LABEL_LAYER_ID)) {
+                this.map.removeLayer(LEGACY_RACE_LINE_LABEL_LAYER_ID);
+            }
             for (const id of Object.values(LAYER_IDS)) {
                 if (this.map.getLayer(id)) this.map.removeLayer(id);
             }
@@ -162,9 +195,10 @@ export class RacesLayer {
             this.setLineLayers();
             this.setHoverLayer();
             this.setHighlightLayer();
-            this.setLabelLayer();
+            // Point layers must exist first so line labels can sit above circles but under point text.
             this.setPointLayer();
             this.setPointLabelLayer();
+            this.setLineNameLabelLayer();
             this.applyRaceFilters(filters);
             this.setVisibility(showRaces);
         } catch {
@@ -178,6 +212,7 @@ export class RacesLayer {
             this.map.addSource(SOURCE_ID, {
                 type: 'vector',
                 url: `pmtiles://${RACES_PM_TILES_URL}`,
+                promoteId: { [RACE_SOURCE_LAYER]: 'featureId' },
             });
         }
     }
@@ -312,36 +347,6 @@ export class RacesLayer {
         }
     }
 
-    setLabelLayer() {
-        if (!this.map.getLayer(LAYER_IDS.labels)) {
-            this.map.addLayer(
-                {
-                    id: LAYER_IDS.labels,
-                    type: 'symbol',
-                    source: SOURCE_ID,
-                    'source-layer': RACE_SOURCE_LAYER,
-                    filter: ['==', ['geometry-type'], 'LineString'],
-                    layout: {
-                        'symbol-placement': 'line-center',
-                        'text-field': ['get', 'name'],
-                        'text-size': ['interpolate', ['linear'], ['zoom'], 6, 8, 12, 11, 14, 13],
-                        'text-font': ['Noto Sans Regular'],
-                        'text-allow-overlap': true,
-                        'text-ignore-placement': true,
-                        'text-optional': true,
-                    },
-                    paint: {
-                        'text-color': LABEL_TEXT_COLOR,
-                        'text-halo-color': LABEL_HALO_COLOR,
-                        'text-halo-width': 1.25,
-                        'text-halo-blur': 0.35,
-                    },
-                },
-                ANCHOR_LAYER_KEY.overpass
-            );
-        }
-    }
-
     setPointLayer() {
         if (!this.map.getLayer(LAYER_IDS.points)) {
             this.map.addLayer(
@@ -393,25 +398,72 @@ export class RacesLayer {
                     minzoom: 6,
                     filter: ['==', ['geometry-type'], 'Point'],
                     layout: {
-                        'text-field': ['get', 'name'],
-                        'text-size': ['interpolate', ['linear'], ['zoom'], 6, 8, 12, 11, 14, 13],
-                        'text-font': ['Noto Sans Regular'],
+                        'text-field': RACE_LABEL_TEXT_FIELD,
+                        'text-size': RACE_LABEL_TEXT_SIZE,
+                        'text-font': [...RACE_LABEL_TEXT_FONT],
                         'text-offset': [0, 1.2],
                         'text-anchor': 'top',
-                        'text-allow-overlap': true,
-                        'text-ignore-placement': true,
+                        ...RACE_LABEL_VIEWPORT_TEXT_LAYOUT,
+                        'text-allow-overlap': false,
+                        'text-ignore-placement': false,
                         'text-optional': true,
                     },
-                    paint: {
-                        'text-color': LABEL_TEXT_COLOR,
-                        'text-halo-color': LABEL_HALO_COLOR,
-                        'text-halo-width': 1.25,
-                        'text-halo-blur': 0.35,
-                    },
+                    paint: RACE_LABEL_SYMBOL_PAINT,
                 },
                 ANCHOR_LAYER_KEY.overpass
             );
         }
+    }
+
+    setLineNameLabelLayer() {
+        if (this.map.getLayer(LEGACY_RACE_LINE_LABEL_LAYER_ID)) {
+            this.map.removeLayer(LEGACY_RACE_LINE_LABEL_LAYER_ID);
+        }
+        const beforeId = this.map.getLayer(LAYER_IDS.pointLabels)
+            ? LAYER_IDS.pointLabels
+            : LAYER_IDS.points;
+
+        const lineNameLayout = {
+            'symbol-placement': 'line-center' as const,
+            'text-field': RACE_LABEL_TEXT_FIELD,
+            'text-size': RACE_LABEL_TEXT_SIZE,
+            'text-font': [...RACE_LABEL_TEXT_FONT],
+            'text-allow-overlap': false,
+            'text-ignore-placement': true,
+            'text-optional': true,
+            ...RACE_LABEL_VIEWPORT_TEXT_LAYOUT,
+            // Globe: dense tile subdivision can fail the default angle window; keep labels placeable.
+            'text-max-angle': 360,
+        } satisfies NonNullable<maplibregl.SymbolLayerSpecification['layout']>;
+
+        const spec: maplibregl.LayerSpecification = {
+            id: LAYER_IDS.lineNameLabels,
+            type: 'symbol',
+            source: SOURCE_ID,
+            'source-layer': RACE_SOURCE_LAYER,
+            filter: ['==', ['geometry-type'], 'LineString'],
+            layout: lineNameLayout,
+            paint: RACE_LABEL_SYMBOL_PAINT,
+        };
+
+        if (this.map.getLayer(LAYER_IDS.lineNameLabels)) {
+            this.map.moveLayer(LAYER_IDS.lineNameLabels, beforeId);
+            for (const key of Object.keys(lineNameLayout) as (keyof typeof lineNameLayout)[]) {
+                this.map.setLayoutProperty(LAYER_IDS.lineNameLabels, key, lineNameLayout[key]);
+            }
+            for (const key of Object.keys(
+                RACE_LABEL_SYMBOL_PAINT
+            ) as (keyof typeof RACE_LABEL_SYMBOL_PAINT)[]) {
+                this.map.setPaintProperty(
+                    LAYER_IDS.lineNameLabels,
+                    key,
+                    RACE_LABEL_SYMBOL_PAINT[key]
+                );
+            }
+            return;
+        }
+
+        this.map.addLayer(spec, beforeId);
     }
 
     applyRaceFilters(filters: RaceFilters) {
@@ -422,8 +474,8 @@ export class RacesLayer {
         if (this.map.getLayer(LAYER_IDS.lines)) {
             this.map.setFilter(LAYER_IDS.lines, lineFilter as any);
         }
-        if (this.map.getLayer(LAYER_IDS.labels)) {
-            this.map.setFilter(LAYER_IDS.labels, lineFilter as any);
+        if (this.map.getLayer(LAYER_IDS.lineNameLabels)) {
+            this.map.setFilter(LAYER_IDS.lineNameLabels, lineFilter as any);
         }
         if (this.map.getLayer(LAYER_IDS.points)) {
             this.map.setFilter(LAYER_IDS.points, pointFilter as any);
@@ -452,7 +504,6 @@ export class RacesLayer {
     updateBounds() {
         const bounds = this.map.getBounds();
         updateVisibleMapBounds(bounds);
-        ensureRacesForBounds(bounds);
     }
 
     handleMove() {

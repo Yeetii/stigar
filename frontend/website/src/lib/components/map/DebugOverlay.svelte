@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
-    import { get } from 'svelte/store';
+    import { get, writable } from 'svelte/store';
     import { map } from '$lib/components/map/map';
     import { basemapDebugInfo } from '$lib/components/map/style';
     import {
@@ -15,27 +15,22 @@
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
     import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
     import {
-        debugRacesTiles,
-        setDebugRacesUpdatesEnabled,
-    } from '$lib/components/map/races/races-store';
-    import {
         ADMIN_BOUNDARIES_TILE_ZOOM,
         PROTECTED_AREAS_TILE_ZOOM,
         PATHS_TILE_ZOOM,
         PEAKS_TILE_ZOOM,
-        RACES_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
     import type maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
     type TileStatus = 'loaded' | 'pending' | 'unknown';
-    type DebugTile = { x: number; y: number; status: TileStatus };
+    type DebugTile = { z?: number; x: number; y: number; status: TileStatus };
 
     interface DebugSourceConfig {
         label: string;
-        zoom: number;
+        zoom?: number;
         /** Get current tiles (non-reactive snapshot via get()) */
-        getTiles: () => { x: number; y: number; status: 'loaded' | 'pending' }[];
+        getTiles: () => { z?: number; x: number; y: number; status: 'loaded' | 'pending' }[];
         /** Optional boundary fill data shown when this source is active */
         getBoundaryData?: () => GeoJSON.FeatureCollection;
         /** Optional custom label for loaded tiles. Return null for default [x,y] label. */
@@ -72,7 +67,13 @@
     }
 
     // To add a new debug source: add entry here + add reactive case in activeStoreTiles below
-    type DebugSource = 'admin' | 'admin-regions' | 'protected' | 'paths' | 'peaks' | 'races';
+    type DebugSource =
+        | 'admin'
+        | 'admin-regions'
+        | 'protected'
+        | 'paths'
+        | 'peaks'
+        | 'races-vector';
 
     let visible = $state(false);
     let zoom = $state(0);
@@ -91,6 +92,44 @@
     let frameCount = 0;
     let lastFpsTick = performance.now();
     let rafId = 0;
+    const racesVectorTiles = writable<Array<{ z: number; x: number; y: number; status: 'loaded' | 'pending' }>>([]);
+    const racesVectorTileState = new Map<string, 'loaded' | 'pending'>();
+    let racesVectorListenersAttached = false;
+
+    function racesVectorTileFromEvent(e: any): { z: number; x: number; y: number } | null {
+        const c = e?.coord;
+        if (!c) return null;
+        const z = c?.canonical?.z ?? c?.overscaledZ ?? c?.z;
+        const x = c?.canonical?.x ?? c?.x;
+        const y = c?.canonical?.y ?? c?.y;
+        if (typeof z !== 'number' || typeof x !== 'number' || typeof y !== 'number') return null;
+        return { z, x, y };
+    }
+
+    function syncRacesVectorTilesStore() {
+        racesVectorTiles.set(
+            Array.from(racesVectorTileState.entries()).map(([key, status]) => {
+                const [z, x, y] = key.split('/').map(Number);
+                return { z, x, y, status };
+            })
+        );
+    }
+
+    function handleSourceDataLoading(e: any) {
+        if (e?.sourceId !== 'races') return;
+        const tile = racesVectorTileFromEvent(e);
+        if (!tile) return;
+        racesVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'pending');
+        syncRacesVectorTilesStore();
+    }
+
+    function handleSourceData(e: any) {
+        if (e?.sourceId !== 'races') return;
+        const tile = racesVectorTileFromEvent(e);
+        if (!tile) return;
+        racesVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'loaded');
+        syncRacesVectorTilesStore();
+    }
 
     // Force-refresh state
     let refreshingTile = $state<string | null>(null);
@@ -180,10 +219,9 @@
             zoom: PEAKS_TILE_ZOOM,
             getTiles: () => get(debugPeaksTiles),
         },
-        races: {
-            label: 'Races z8',
-            zoom: RACES_TILE_ZOOM,
-            getTiles: () => get(debugRacesTiles),
+        'races-vector': {
+            label: 'Races vector',
+            getTiles: () => get(racesVectorTiles),
         },
     };
 
@@ -201,8 +239,8 @@
                 return $debugPathsTiles;
             case 'peaks':
                 return $debugPeaksTiles;
-            case 'races':
-                return $debugRacesTiles;
+            case 'races-vector':
+                return $racesVectorTiles;
         }
     });
 
@@ -278,6 +316,11 @@
             mapInstance.off('mouseout', onMouseOut);
             mapInstance.off('style.load', onStyleLoad);
             mapInstance.off('click', onDebugTileClick);
+            if (racesVectorListenersAttached) {
+                mapInstance.off('sourcedataloading', handleSourceDataLoading);
+                mapInstance.off('sourcedata', handleSourceData);
+                racesVectorListenersAttached = false;
+            }
         }
         mapInstance = m;
         if (m) {
@@ -305,6 +348,11 @@
             mapInstance.off('mouseout', onMouseOut);
             mapInstance.off('style.load', onStyleLoad);
             mapInstance.off('click', onDebugTileClick);
+            if (racesVectorListenersAttached) {
+                mapInstance.off('sourcedataloading', handleSourceDataLoading);
+                mapInstance.off('sourcedata', handleSourceData);
+                racesVectorListenersAttached = false;
+            }
             removeDebugLayers(mapInstance);
         }
     });
@@ -327,21 +375,32 @@
     }
 
     function getActiveTiles(): DebugTile[] {
+        const tileZoom = DEBUG_SOURCES[activeSource].zoom;
         return activeStoreTiles.map((tile) => ({
+            z: tile.z ?? tileZoom,
             x: tile.x,
             y: tile.y,
             status: tile.status,
         }));
     }
 
+    function applyTileCap(tiles: DebugTile[]): DebugTile[] {
+        if (activeSource === 'races-vector' && tiles.length > 200) {
+            return tiles.slice(0, 200);
+        }
+        return tiles;
+    }
+
     function buildTileGridGeoJSON(tiles: DebugTile[], tileZoom: number): GeoJSON.FeatureCollection {
         const features: GeoJSON.Feature[] = tiles.map((t) => {
-            const [w, n] = tileToLngLat(t.x, t.y, tileZoom);
-            const [e, s] = tileToLngLat(t.x + 1, t.y + 1, tileZoom);
+            const z = t.z ?? tileZoom;
+            const [w, n] = tileToLngLat(t.x, t.y, z);
+            const [e, s] = tileToLngLat(t.x + 1, t.y + 1, z);
             return {
                 type: 'Feature',
                 properties: {
                     key: `${t.x},${t.y}`,
+                    z,
                     status: t.status,
                 },
                 geometry: {
@@ -367,18 +426,19 @@
     ): GeoJSON.FeatureCollection {
         const config = DEBUG_SOURCES[activeSource];
         const features: GeoJSON.Feature[] = tiles.map((t) => {
-            const [w, n] = tileToLngLat(t.x, t.y, tileZoom);
-            const [e, s] = tileToLngLat(t.x + 1, t.y + 1, tileZoom);
+            const z = t.z ?? tileZoom;
+            const [w, n] = tileToLngLat(t.x, t.y, z);
+            const [e, s] = tileToLngLat(t.x + 1, t.y + 1, z);
             const cLng = (w + e) / 2;
             const cLat = (n + s) / 2;
 
             let label: string;
             if (t.status === 'pending') {
-                label = `[${t.x},${t.y}] ⏳`;
+                label = `[${z}/${t.x}/${t.y}] ⏳`;
             } else if (t.status === 'unknown') {
-                label = `[${t.x},${t.y}]`;
+                label = `[${z}/${t.x}/${t.y}]`;
             } else {
-                label = config.formatTileLabel?.(t, zoom) ?? `[${t.x},${t.y}]`;
+                label = config.formatTileLabel?.(t, zoom) ?? `[${z}/${t.x}/${t.y}]`;
             }
             return {
                 type: 'Feature',
@@ -495,13 +555,14 @@
     let lastDebugSource = '';
 
     function buildDebugTileKey(tiles: DebugTile[]) {
-        return tiles.map((t) => `${t.x},${t.y},${t.status}`).join(';');
+        return tiles.map((t) => `${t.z ?? ''},${t.x},${t.y},${t.status}`).join(';');
     }
 
     function updateDebugTileData(m: maplibregl.Map, tiles: DebugTile[]) {
         const tileZoom = DEBUG_SOURCES[activeSource].zoom;
         const labelEnabled = zoom >= 5.5;
-        const currentKey = `${activeSource}|${tileZoom}|${labelEnabled ? 1 : 0}|${buildDebugTileKey(tiles)}`;
+        const cappedTiles = applyTileCap(tiles);
+        const currentKey = `${activeSource}|${tileZoom}|${labelEnabled ? 1 : 0}|${buildDebugTileKey(cappedTiles)}`;
 
         if (
             currentKey === lastDebugTileKey &&
@@ -519,12 +580,14 @@
         const labelSource = m.getSource(DEBUG_LABEL_SOURCE) as GeoJSONSource | undefined;
         const boundarySource = m.getSource(DEBUG_BOUNDARY_FILL_SOURCE) as GeoJSONSource | undefined;
 
-        if (gridSource) gridSource.setData(buildTileGridGeoJSON(tiles, tileZoom));
+        if (gridSource) gridSource.setData(buildTileGridGeoJSON(cappedTiles, tileZoom ?? 0));
         if (labelSource) {
             if (!labelEnabled) {
                 labelSource.setData(emptyFc);
             } else {
-                labelSource.setData(buildTileLabelGeoJSON(tiles, tileZoom));
+                labelSource.setData(
+                    buildTileLabelGeoJSON(cappedTiles, tileZoom ?? 0)
+                );
             }
         }
         if (boundarySource)
@@ -558,7 +621,18 @@
     });
 
     $effect(() => {
-        setDebugRacesUpdatesEnabled(visible);
+        if (!mapInstance) return;
+        if (visible && activeSource === 'races-vector' && !racesVectorListenersAttached) {
+            mapInstance.on('sourcedataloading', handleSourceDataLoading);
+            mapInstance.on('sourcedata', handleSourceData);
+            racesVectorListenersAttached = true;
+        } else if (racesVectorListenersAttached && (!visible || activeSource !== 'races-vector')) {
+            mapInstance.off('sourcedataloading', handleSourceDataLoading);
+            mapInstance.off('sourcedata', handleSourceData);
+            racesVectorListenersAttached = false;
+            racesVectorTileState.clear();
+            syncRacesVectorTilesStore();
+        }
     });
 
     let restoreVisitedFill = false;
