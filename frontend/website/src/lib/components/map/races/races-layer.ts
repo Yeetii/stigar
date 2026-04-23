@@ -1,20 +1,21 @@
 import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import maplibregl, { type PropertyValueSpecification, type VectorTileSource } from 'maplibre-gl';
+import maplibregl, { type VectorTileSource } from 'maplibre-gl';
 import { MapPopup } from '$lib/components/map/map-popup';
 import { raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';
 import { settings } from '$lib/logic/settings';
 import type { RaceFilters } from '$lib/logic/settings';
 import { buildStartFeeConversionExpression } from '$lib/logic/currency';
+import { raceRouteFillColorExpression } from './race-route-colors';
 
 const SOURCE_ID = 'races';
 const LAYER_IDS = {
     lines: 'races-lines',
     hover: 'races-hover',
     highlight: 'races-highlight',
-    /** Names along LineString routes (`symbol-placement: line`, spaced). */
+    /** Names on LineString features (`line-center` + shared text style). */
     lineNameLabels: 'races-line-name-labels',
     points: 'races-points',
     pointLabels: 'races-point-labels',
@@ -23,7 +24,6 @@ const LAYER_IDS = {
 /** Removed in favor of `lineNameLabels`; strip if still present from an older session. */
 const LEGACY_RACE_LINE_LABEL_LAYER_ID = 'races-labels';
 
-const RACE_LINE_COLOR = '#e11d48';
 const RACE_LINE_WIDTH = 3;
 const RACE_LINE_OPACITY = 0.7;
 const HIGHLIGHT_LINE_COLOR = '#f43f5e';
@@ -33,8 +33,12 @@ const HIGHLIGHT_LINE_OPACITY = 1;
 const RACE_LABEL_TEXT_COLOR = '#0f172a';
 const RACE_LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
 const RACE_LABEL_TEXT_FONT = ['Noto Sans Regular', 'Arial Unicode MS Regular'] as const;
-// Style spec expects mutable expression tuples; plain literals infer `readonly [...]`.
-const RACE_LABEL_TEXT_FIELD = ['get', 'name'] as PropertyValueSpecification<string>;
+
+/** Symbol `layout` slice from the style spec (avoids `readonly` tuple vs mutable expression mismatch). */
+type RaceSymbolLayout = NonNullable<Extract<maplibregl.LayerSpecification, { type: 'symbol' }>['layout']>;
+
+// Literals infer `readonly [...]`; MapLibre expects mutable expression tuples.
+const RACE_LABEL_TEXT_FIELD = ['get', 'name'] as unknown as NonNullable<RaceSymbolLayout['text-field']>;
 /** Zoom-scaled size for both point labels and repeating line labels. */
 const RACE_LABEL_TEXT_SIZE = [
     'interpolate',
@@ -44,7 +48,7 @@ const RACE_LABEL_TEXT_SIZE = [
     8,
     14,
     14,
-] as PropertyValueSpecification<number>;
+] as unknown as NonNullable<RaceSymbolLayout['text-size']>;
 const RACE_LABEL_SYMBOL_PAINT = {
     'text-color': RACE_LABEL_TEXT_COLOR,
     'text-halo-color': RACE_LABEL_HALO_COLOR,
@@ -56,11 +60,8 @@ const RACE_LABEL_VIEWPORT_TEXT_LAYOUT = {
     'text-pitch-alignment': 'viewport' as const,
     'text-rotation-alignment': 'viewport' as const,
 };
-/** Pixels between anchors for `symbol-placement: 'line'` (sparse repeats on long routes). */
-const RACE_LINE_LABEL_SYMBOL_SPACING = 1000;
 const POINT_CIRCLE_MAX_RADIUS = 7;
 const POINT_CIRCLE_MIN_RADIUS = 1.5;
-const POINT_CIRCLE_COLOR = '#e11d48';
 const POINT_CIRCLE_STROKE_COLOR = '#ffffff';
 const POINT_CIRCLE_MAX_STROKE_WIDTH = 1;
 const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
@@ -200,6 +201,7 @@ export class RacesLayer {
             this.setPointLabelLayer();
             this.setLineNameLabelLayer();
             this.applyRaceFilters(filters);
+            this.syncRaceGeometryColors();
             this.setVisibility(showRaces);
         } catch {
             // Map not ready
@@ -231,7 +233,7 @@ export class RacesLayer {
                         'line-join': 'round',
                     },
                     paint: {
-                        'line-color': RACE_LINE_COLOR,
+                        'line-color': raceRouteFillColorExpression(),
                         'line-width': RACE_LINE_WIDTH,
                         'line-opacity': RACE_LINE_OPACITY,
                     },
@@ -259,7 +261,7 @@ export class RacesLayer {
                         'line-join': 'round',
                     },
                     paint: {
-                        'line-color': RACE_LINE_COLOR,
+                        'line-color': raceRouteFillColorExpression(),
                         'line-width': RACE_LINE_WIDTH + 4,
                         'line-opacity': RACE_LINE_OPACITY,
                     },
@@ -347,6 +349,20 @@ export class RacesLayer {
         }
     }
 
+    /** Keep category colors in sync when the style or this code changes (layers may already exist). */
+    syncRaceGeometryColors() {
+        const color = raceRouteFillColorExpression();
+        if (this.map.getLayer(LAYER_IDS.lines)) {
+            this.map.setPaintProperty(LAYER_IDS.lines, 'line-color', color);
+        }
+        if (this.map.getLayer(LAYER_IDS.points)) {
+            this.map.setPaintProperty(LAYER_IDS.points, 'circle-color', color);
+        }
+        if (this.map.getLayer(LAYER_IDS.hover)) {
+            this.map.setPaintProperty(LAYER_IDS.hover, 'line-color', color);
+        }
+    }
+
     setPointLayer() {
         if (!this.map.getLayer(LAYER_IDS.points)) {
             this.map.addLayer(
@@ -367,7 +383,7 @@ export class RacesLayer {
                             12,
                             POINT_CIRCLE_MAX_RADIUS,
                         ],
-                        'circle-color': POINT_CIRCLE_COLOR,
+                        'circle-color': raceRouteFillColorExpression(),
                         'circle-stroke-color': POINT_CIRCLE_STROKE_COLOR,
                         // Stroke width scales with radius, keeping the same ratio as at max zoom
                         'circle-stroke-width': [

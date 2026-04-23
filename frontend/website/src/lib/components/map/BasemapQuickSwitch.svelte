@@ -26,11 +26,24 @@
         zoom = mapInstance.getZoom();
     }
 
+    function basemapKeyFromKeyboard(event: KeyboardEvent): BasemapQuickSwitchKey | null {
+        const fromCode =
+            event.code.match(/^Digit([1-9])$/)?.[1] ?? event.code.match(/^Numpad([1-9])$/)?.[1];
+        if (fromCode && QUICK_SWITCH_KEYS.includes(fromCode as BasemapQuickSwitchKey)) {
+            return fromCode as BasemapQuickSwitchKey;
+        }
+        if (QUICK_SWITCH_KEYS.includes(event.key as BasemapQuickSwitchKey)) {
+            return event.key as BasemapQuickSwitchKey;
+        }
+        return null;
+    }
+
     function onKeyDown(event: KeyboardEvent) {
         if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
-        if (!QUICK_SWITCH_KEYS.includes(event.key as BasemapQuickSwitchKey)) return;
+        const digit = basemapKeyFromKeyboard(event);
+        if (!digit) return;
 
-        const basemapKey = $basemapQuickSwitches[event.key as BasemapQuickSwitchKey];
+        const basemapKey = $basemapQuickSwitches[digit];
         if (!basemapKey) return;
 
         switchToBasemap(basemapKey);

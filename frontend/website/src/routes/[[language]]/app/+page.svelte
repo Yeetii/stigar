@@ -38,6 +38,7 @@
     import { db } from '$lib/db';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { map } from '$lib/components/map/map';
+    import { initOverlaySync } from '$lib/components/map/overlay-quick-switch';
     import type maplibregl from 'maplibre-gl';
 
     const {
@@ -55,6 +56,7 @@
     let touchStartY = $state<number | null>(null);
     let touchGestureArmed = $state(false);
     let mapWasDragged = $state(false);
+    let unsubOverlaySync: (() => void) | undefined;
     const SWIPE_EDGE_PX = 32;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
@@ -68,6 +70,7 @@
 
     onMount(async () => {
         settings.connectToDatabase(db);
+        unsubOverlaySync = initOverlaySync();
         fileStateCollection.connectToDatabase(db).then(() => {
             let files: string[] = JSON.parse(page.url.searchParams.get('files') || '[]');
             let ids: string[] = JSON.parse(page.url.searchParams.get('ids') || '[]');
@@ -91,6 +94,7 @@
     });
 
     onDestroy(() => {
+        unsubOverlaySync?.();
         settings.disconnectFromDatabase();
         fileStateCollection.disconnectFromDatabase();
     });

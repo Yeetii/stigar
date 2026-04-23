@@ -6,7 +6,6 @@
         OVERLAY_PACKAGE_LABELS,
         getBoundOverlayEntries,
         toggleOverlayPackage,
-        initOverlaySync,
         type OverlayPackageId,
         type OverlayQuickSwitchKey,
     } from '$lib/components/map/overlay-quick-switch';
@@ -26,28 +25,41 @@
         statshunters: LayoutGrid,
     };
 
+    const OVERLAY_CODE_TO_KEY: Partial<Record<string, OverlayQuickSwitchKey>> = {
+        KeyQ: 'q',
+        KeyW: 'w',
+        KeyE: 'e',
+        KeyR: 'r',
+        KeyT: 't',
+        KeyY: 'y',
+    };
+
+    function overlayKeyFromKeyboard(event: KeyboardEvent): OverlayQuickSwitchKey | null {
+        const fromCode = OVERLAY_CODE_TO_KEY[event.code];
+        if (fromCode && OVERLAY_QUICK_SWITCH_KEYS.includes(fromCode)) return fromCode;
+        const k = event.key.toLowerCase();
+        if (OVERLAY_QUICK_SWITCH_KEYS.includes(k as OverlayQuickSwitchKey)) return k as OverlayQuickSwitchKey;
+        return null;
+    }
+
     function onKeyDown(event: KeyboardEvent) {
         if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
-        const key = event.key.toLowerCase();
-        if (!OVERLAY_QUICK_SWITCH_KEYS.includes(key as OverlayQuickSwitchKey)) return;
+        const key = overlayKeyFromKeyboard(event);
+        if (!key) return;
 
-        const packageId = $overlayQuickSwitches[key as OverlayQuickSwitchKey];
+        const packageId = $overlayQuickSwitches[key];
         if (!packageId) return;
 
         toggleOverlayPackage(packageId, event.shiftKey);
         event.preventDefault();
     }
 
-    let unsubSync: (() => void) | undefined;
-
     onMount(() => {
-        unsubSync = initOverlaySync();
         bumpRaceDateFromIfStale();
         window.addEventListener('keydown', onKeyDown);
     });
 
     onDestroy(() => {
-        unsubSync?.();
         window.removeEventListener('keydown', onKeyDown);
     });
 

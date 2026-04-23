@@ -120,12 +120,50 @@ function deactivatePackage(id: OverlayPackageId) {
 
 let previousActive: Set<OverlayPackageId> = new Set();
 
+/** Raster overlay ids from `layers.ts` that belong to the trails quick-switch package. */
+function rasterOverlayPackage(overlayId: string): OverlayPackageId | null {
+    if (
+        overlayId.startsWith('waymarkedTrails') ||
+        [
+            'bikerouterGravel',
+            'cyclOSMlite',
+            'openRailwayMap',
+            'mapterhornHillshade',
+            'trailforksHeatmap',
+        ].includes(overlayId)
+    ) {
+        return 'trails';
+    }
+    if (overlayId.startsWith('swisstopo') || overlayId.startsWith('ign')) {
+        return 'peaks-parks';
+    }
+    return null;
+}
+
+/**
+ * Whether a map raster overlay should render: layer tree on *and* its owning overlay package active.
+ * Custom/extension overlay keys render only when at least one overlay package is active.
+ */
+export function isRasterOverlayEnabledOnMap(
+    overlayId: string,
+    treeEnabled: boolean,
+    packages: OverlayPackageId[] | null | undefined
+): boolean {
+    if (!treeEnabled) return false;
+    const pk = packages ?? [];
+    if (pk.length === 0) return false;
+    const owner = rasterOverlayPackage(overlayId);
+    if (owner !== null) return pk.includes(owner);
+    if (overlayId.startsWith('custom-') || overlayId.startsWith('extension-')) return true;
+    return false;
+}
+
 /**
  * Subscribe to activeOverlayPackages and reactively apply overlay state.
  * Returns an unsubscribe function. Call once on app mount.
  */
 export function initOverlaySync(): () => void {
-    return settings.activeOverlayPackages.subscribe((packages) => {
+    const unsub = settings.activeOverlayPackages.subscribe((packages) => {
         const current = new Set(packages ?? []);
 
         for (const pkg of previousActive) {
@@ -142,6 +180,14 @@ export function initOverlaySync(): () => void {
 
         previousActive = current;
     });
+    return () => {
+        unsub();
+        resetOverlaySyncState();
+    };
+}
+
+function resetOverlaySyncState() {
+    previousActive = new Set();
 }
 
 /**

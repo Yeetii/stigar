@@ -460,7 +460,7 @@ export const settings = {
     ),
     activeOverlayPackages: new Setting<OverlayPackageId[]>(
         'activeOverlayPackages',
-        ['visited'],
+        [],
         getArrayValidator<OverlayPackageId>([
             'visited',
             'peaks-parks',

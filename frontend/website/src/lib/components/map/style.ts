@@ -19,8 +19,16 @@ import {
     getCountryCodeAtLocation,
     resolveBasemapKeyForView,
 } from '$lib/components/map/basemap-quick-switch';
+import { isRasterOverlayEnabledOnMap } from '$lib/components/map/overlay-quick-switch';
 
-const { currentBasemap, currentOverlays, customLayers, opacities, terrainSource } = settings;
+const {
+    currentBasemap,
+    currentOverlays,
+    customLayers,
+    opacities,
+    terrainSource,
+    activeOverlayPackages,
+} = settings;
 
 const emptySource: maplibregl.GeoJSONSourceSpecification = {
     type: 'geojson',
@@ -89,6 +97,7 @@ export class StyleManager {
             this.loadCompositeBasemapBoundaries();
         });
         currentOverlays.subscribe(() => this.updateOverlays());
+        activeOverlayPackages.subscribe(() => this.updateOverlays());
         opacities.subscribe(() => this.updateOverlays());
         terrainSource.subscribe(() => this.updateTerrain());
         customLayers.subscribe(() => {
@@ -163,10 +172,16 @@ export class StyleManager {
 
         const custom = get(customLayers);
         const overlayOpacities = get(opacities);
+        const overlayPackages = get(activeOverlayPackages) ?? [];
         try {
             const layers = getLayers(get(currentOverlays) ?? {});
             for (let overlay in layers) {
-                if (!layers[overlay]) {
+                const enabled = isRasterOverlayEnabledOnMap(
+                    overlay,
+                    layers[overlay],
+                    overlayPackages
+                );
+                if (!enabled) {
                     if (this._pastOverlays.has(overlay)) {
                         const overlayInfo = custom[overlay]?.value ?? overlays[overlay];
                         const overlayStyle = await this.get(overlayInfo);
