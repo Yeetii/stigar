@@ -3,7 +3,7 @@ import type { ExpressionSpecification } from 'maplibre-gl';
 /** Default route / point fill (no stones and no ITRA points). */
 export const RACE_COLOR_DEFAULT = '#e11d48';
 /** Has UTMB Running Stones only. */
-export const RACE_COLOR_UTMB_STONES = '#000d44';
+export const RACE_COLOR_UTMB_STONES = '#03dbff';
 /** Has ITRA points only. */
 export const RACE_COLOR_ITRA_POINTS = '#8bd03c';
 

@@ -320,7 +320,7 @@
         {#each RACE_ROUTE_COLOR_LEDGER as entry (entry.key)}
             <div class="flex items-center gap-0.5">
                 <span
-                    class="size-2 shrink-0 rounded-sm border border-foreground/15 shadow-sm"
+                    class="size-2 shrink-0 rounded-sm border border-black shadow-sm dark:border-white"
                     style:background-color={entry.color}
                     title={entry.label}
                 ></span>

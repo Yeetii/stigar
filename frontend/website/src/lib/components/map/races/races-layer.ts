@@ -10,36 +10,100 @@ import type { RaceFilters } from '$lib/logic/settings';
 import { buildStartFeeConversionExpression } from '$lib/logic/currency';
 import { raceRouteFillColorExpression } from './race-route-colors';
 
+// =============================================================================
+// Source & layer ids
+// =============================================================================
+
 const SOURCE_ID = 'races';
 const LAYER_IDS = {
+    /** Black casing drawn under `lines` for contrast on varied basemaps. */
+    linesOutline: 'races-lines-outline',
     lines: 'races-lines',
+    /** Invisible wide line for pointer / click targets (see `RACE_LINE_HIT_EXTRA_AT_MAX_ZOOM`). */
+    linesHit: 'races-lines-hit',
     hover: 'races-hover',
     highlight: 'races-highlight',
     /** Names on LineString features (`line-center` + shared text style). */
     lineNameLabels: 'races-line-name-labels',
     points: 'races-points',
+    /** Invisible larger circles for pointer / click targets (see `POINT_HIT_RADIUS_PAD_AT_MAX`). */
+    pointsHit: 'races-points-hit',
     pointLabels: 'races-point-labels',
 } as const;
 
 /** Removed in favor of `lineNameLabels`; strip if still present from an older session. */
 const LEGACY_RACE_LINE_LABEL_LAYER_ID = 'races-labels';
 
-const RACE_LINE_WIDTH = 3;
+const RACE_SOURCE_LAYER = 'trails';
+const RACES_PM_TILES_URL =
+    'https://cosmoslocalstorage.blob.core.windows.net/race-tiles/production/trails.pmtiles';
+
+// =============================================================================
+// Line & point paint constants
+// =============================================================================
+
+/** Line width at zoom `RACE_GEOMETRY_ZOOM_HI` (matches point sizing at that zoom). */
+const RACE_LINE_WIDTH = 5;
+/** Extra width on the outline layer at high zoom (~1 px stroke per side vs `RACE_LINE_WIDTH`). */
+const RACE_LINE_OUTLINE_EXTRA = 2;
+/** Hover hit line is this many px wider than `RACE_LINE_WIDTH` at high zoom. */
+const RACE_LINE_HOVER_WIDTH_EXTRA = 8;
+/** Extra line width at zoom `RACE_GEOMETRY_ZOOM_HI` for invisible `linesHit` (pointer target). */
+const RACE_LINE_HIT_EXTRA_AT_MAX_ZOOM = 10;
+const RACE_LINE_OUTLINE_COLOR = '#000000';
 const RACE_LINE_OPACITY = 0.7;
+
 const HIGHLIGHT_LINE_COLOR = '#f43f5e';
 const HIGHLIGHT_LINE_WIDTH = 6;
 const HIGHLIGHT_LINE_OPACITY = 1;
-/** Shared typography / paint for race point + line name symbol layers. */
+
+const RACE_LINE_LAYOUT = {
+    'line-cap': 'round' as const,
+    'line-join': 'round' as const,
+};
+
+const POINT_CIRCLE_MAX_RADIUS = 7;
+const POINT_CIRCLE_MIN_RADIUS = 1.5;
+const POINT_CIRCLE_STROKE_COLOR = '#000000';
+const POINT_CIRCLE_MAX_STROKE_WIDTH = 1;
+const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
+/** Extra circle radius at high zoom for invisible `pointsHit` (pointer target). */
+const POINT_HIT_RADIUS_PAD_AT_MAX = 6;
+
+/** Same zoom stops as point `circle-radius` / `circle-stroke-width`. */
+const RACE_GEOMETRY_ZOOM_LO = 4;
+const RACE_GEOMETRY_ZOOM_HI = 12;
+/** Thinner at low zoom, thicker at high zoom — same relative range as race points. */
+const RACE_LINE_WIDTH_MIN_SCALE = POINT_CIRCLE_MIN_RADIUS / POINT_CIRCLE_MAX_RADIUS;
+
+function raceLineWidthByZoom(maxWidth: number): maplibregl.ExpressionSpecification {
+    const minWidth = maxWidth * RACE_LINE_WIDTH_MIN_SCALE;
+    return [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        RACE_GEOMETRY_ZOOM_LO,
+        minWidth,
+        RACE_GEOMETRY_ZOOM_HI,
+        maxWidth,
+    ] as maplibregl.ExpressionSpecification;
+}
+
+// =============================================================================
+// Label typography (symbol layers)
+// =============================================================================
+
 const RACE_LABEL_TEXT_COLOR = '#0f172a';
 const RACE_LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
 const RACE_LABEL_TEXT_FONT = ['Noto Sans Regular', 'Arial Unicode MS Regular'] as const;
 
-/** Symbol `layout` slice from the style spec (avoids `readonly` tuple vs mutable expression mismatch). */
-type RaceSymbolLayout = NonNullable<Extract<maplibregl.LayerSpecification, { type: 'symbol' }>['layout']>;
+type RaceSymbolLayout = NonNullable<
+    Extract<maplibregl.LayerSpecification, { type: 'symbol' }>['layout']
+>;
 
-// Literals infer `readonly [...]`; MapLibre expects mutable expression tuples.
-const RACE_LABEL_TEXT_FIELD = ['get', 'name'] as unknown as NonNullable<RaceSymbolLayout['text-field']>;
-/** Zoom-scaled size for both point labels and repeating line labels. */
+const RACE_LABEL_TEXT_FIELD = ['get', 'name'] as unknown as NonNullable<
+    RaceSymbolLayout['text-field']
+>;
 const RACE_LABEL_TEXT_SIZE = [
     'interpolate',
     ['linear'],
@@ -49,29 +113,25 @@ const RACE_LABEL_TEXT_SIZE = [
     14,
     14,
 ] as unknown as NonNullable<RaceSymbolLayout['text-size']>;
+
 const RACE_LABEL_SYMBOL_PAINT = {
     'text-color': RACE_LABEL_TEXT_COLOR,
     'text-halo-color': RACE_LABEL_HALO_COLOR,
     'text-halo-width': 1.25,
     'text-halo-blur': 0.35,
 } satisfies NonNullable<maplibregl.SymbolLayerSpecification['paint']>;
-/** Screen-aligned text for globe + pitch. */
+
 const RACE_LABEL_VIEWPORT_TEXT_LAYOUT = {
     'text-pitch-alignment': 'viewport' as const,
     'text-rotation-alignment': 'viewport' as const,
 };
-const POINT_CIRCLE_MAX_RADIUS = 7;
-const POINT_CIRCLE_MIN_RADIUS = 1.5;
-const POINT_CIRCLE_STROKE_COLOR = '#ffffff';
-const POINT_CIRCLE_MAX_STROKE_WIDTH = 1;
-const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
 
-const RACES_PM_TILES_URL =
-    'https://cosmoslocalstorage.blob.core.windows.net/race-tiles/production/trails.pmtiles';
-const RACE_SOURCE_LAYER = 'trails';
+// =============================================================================
+// Filter helpers (vector tiles)
+// =============================================================================
 
 function buildRaceFilterExpression(filters: RaceFilters) {
-    const expression: any[] = ['all'];
+    const expression: unknown[] = ['all'];
     if (filters.raceTypes.length > 0) {
         expression.push([
             'any',
@@ -110,19 +170,99 @@ function buildRaceFilterExpression(filters: RaceFilters) {
     return expression;
 }
 
+function lineStringGeometryExpr(): maplibregl.ExpressionSpecification {
+    return ['==', ['geometry-type'], 'LineString'];
+}
+
+function pointGeometryExpr(): maplibregl.ExpressionSpecification {
+    return ['==', ['geometry-type'], 'Point'];
+}
+
+/** Base + geometry + optional `name` match (empty string = no row / hidden interaction layer). */
+function filteredLineStringFilter(
+    baseFilter: maplibregl.FilterSpecification,
+    name: string
+): maplibregl.FilterSpecification {
+    return ['all', baseFilter, lineStringGeometryExpr(), ['==', ['get', 'name'], name]] as maplibregl.FilterSpecification;
+}
+
+/** Initial filter for hover/highlight before `applyRaceFilters` runs (no catalog constraints yet). */
+function emptyNameLineSeedFilter(): maplibregl.FilterSpecification {
+    return ['all', lineStringGeometryExpr(), ['==', ['get', 'name'], '']];
+}
+
+function filteredLineStringWithDataFilter(
+    baseFilter: maplibregl.FilterSpecification
+): maplibregl.FilterSpecification {
+    return ['all', baseFilter, lineStringGeometryExpr()] as maplibregl.FilterSpecification;
+}
+
+function filteredPointFilter(
+    baseFilter: maplibregl.FilterSpecification
+): maplibregl.FilterSpecification {
+    return ['all', baseFilter, pointGeometryExpr()] as maplibregl.FilterSpecification;
+}
+
+// =============================================================================
+// MapLibre layer helpers
+// =============================================================================
+
+type RaceLinePaint = NonNullable<maplibregl.LineLayerSpecification['paint']>;
+
+function addRaceLineLayerIfMissing(
+    map: maplibregl.Map,
+    options: {
+        id: string;
+        beforeId: string;
+        filter: maplibregl.FilterSpecification;
+        paint: RaceLinePaint;
+    }
+) {
+    const { id, beforeId, filter, paint } = options;
+    if (map.getLayer(id)) return;
+    map.addLayer(
+        {
+            id,
+            type: 'line',
+            source: SOURCE_ID,
+            'source-layer': RACE_SOURCE_LAYER,
+            filter,
+            layout: RACE_LINE_LAYOUT,
+            paint,
+        },
+        beforeId
+    );
+}
+
+function setLayerFilterIfPresent(
+    map: maplibregl.Map,
+    layerId: string,
+    filter: maplibregl.FilterSpecification
+) {
+    if (map.getLayer(layerId)) {
+        map.setFilter(layerId, filter);
+    }
+}
+
+/** Pointer events use hit layers so targets are wider than visible geometry. */
+const INTERACTIVE_LAYER_IDS = [LAYER_IDS.linesHit, LAYER_IDS.pointsHit] as const;
+
+// =============================================================================
+// RacesLayer
+// =============================================================================
+
 export class RacesLayer {
     map: maplibregl.Map;
     layerEventManager: MapLayerEventManager;
     popup: MapPopup;
-    selectedRaceId: string | null = null;
 
     unsubscribes: (() => void)[] = [];
     updateBinded = this.update.bind(this);
-    handleMoveBinded = this.handleMove.bind(this);
     handleClickBinded = this.handleClick.bind(this);
     handleMouseEnterBinded = this.handleMouseEnter.bind(this);
     handleMouseLeaveBinded = this.handleMouseLeave.bind(this);
     handlePopupCloseBinded = this.handlePopupClose.bind(this);
+    private readonly handleMoveEndBound = () => this.updateBounds();
 
     constructor(map: maplibregl.Map, layerEventManager: MapLayerEventManager) {
         this.map = map;
@@ -136,23 +276,20 @@ export class RacesLayer {
         });
     }
 
+    // --- Lifecycle ----------------------------------------------------------------
+
     add() {
-        this.map.on('moveend', () => {
-            this.updateBounds();
-        });
-        // Set initial bounds and prefetch visible race tiles
+        this.map.on('moveend', this.handleMoveEndBound);
         this.updateBounds();
         this.map.on('style.load', this.updateBinded);
         this.unsubscribes.push(settings.showRaces.subscribe(this.updateBinded));
         this.unsubscribes.push(raceFilters.subscribe(this.updateBinded));
 
-        this.layerEventManager.on('click', LAYER_IDS.lines, this.handleClickBinded);
-        this.layerEventManager.on('mouseenter', LAYER_IDS.lines, this.handleMouseEnterBinded);
-        this.layerEventManager.on('mouseleave', LAYER_IDS.lines, this.handleMouseLeaveBinded);
-
-        this.layerEventManager.on('click', LAYER_IDS.points, this.handleClickBinded);
-        this.layerEventManager.on('mouseenter', LAYER_IDS.points, this.handleMouseEnterBinded);
-        this.layerEventManager.on('mouseleave', LAYER_IDS.points, this.handleMouseLeaveBinded);
+        for (const layerId of INTERACTIVE_LAYER_IDS) {
+            this.layerEventManager.on('click', layerId, this.handleClickBinded);
+            this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded);
+            this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded);
+        }
 
         this.popup.popup.on('close', this.handlePopupCloseBinded);
 
@@ -160,19 +297,17 @@ export class RacesLayer {
     }
 
     remove() {
-        this.map.off('move', this.handleMoveBinded);
+        this.map.off('moveend', this.handleMoveEndBound);
         this.map.off('style.load', this.updateBinded);
         this.popup.popup.off('close', this.handlePopupCloseBinded);
         this.unsubscribes.forEach((u) => u());
         this.unsubscribes = [];
 
-        this.layerEventManager.off('click', LAYER_IDS.lines, this.handleClickBinded);
-        this.layerEventManager.off('mouseenter', LAYER_IDS.lines, this.handleMouseEnterBinded);
-        this.layerEventManager.off('mouseleave', LAYER_IDS.lines, this.handleMouseLeaveBinded);
-
-        this.layerEventManager.off('click', LAYER_IDS.points, this.handleClickBinded);
-        this.layerEventManager.off('mouseenter', LAYER_IDS.points, this.handleMouseEnterBinded);
-        this.layerEventManager.off('mouseleave', LAYER_IDS.points, this.handleMouseLeaveBinded);
+        for (const layerId of INTERACTIVE_LAYER_IDS) {
+            this.layerEventManager.off('click', layerId, this.handleClickBinded);
+            this.layerEventManager.off('mouseenter', layerId, this.handleMouseEnterBinded);
+            this.layerEventManager.off('mouseleave', layerId, this.handleMouseLeaveBinded);
+        }
 
         try {
             if (this.map.getLayer(LEGACY_RACE_LINE_LABEL_LAYER_ID)) {
@@ -193,12 +328,10 @@ export class RacesLayer {
 
         try {
             this.setSource();
-            this.setLineLayers();
-            this.setHoverLayer();
-            this.setHighlightLayer();
-            // Point layers must exist first so line labels can sit above circles but under point text.
+            this.ensureLineStackLayers();
             this.setPointLayer();
             this.setPointLabelLayer();
+            this.setPointHitLayer();
             this.setLineNameLabelLayer();
             this.applyRaceFilters(filters);
             this.syncRaceGeometryColors();
@@ -207,6 +340,8 @@ export class RacesLayer {
             // Map not ready
         }
     }
+
+    // --- Vector source ------------------------------------------------------------
 
     setSource() {
         const source = this.map.getSource(SOURCE_ID) as VectorTileSource | undefined;
@@ -219,134 +354,87 @@ export class RacesLayer {
         }
     }
 
-    setLineLayers() {
-        if (!this.map.getLayer(LAYER_IDS.lines)) {
-            this.map.addLayer(
-                {
-                    id: LAYER_IDS.lines,
-                    type: 'line',
-                    source: SOURCE_ID,
-                    'source-layer': RACE_SOURCE_LAYER,
-                    filter: ['all', ['==', ['geometry-type'], 'LineString']],
-                    layout: {
-                        'line-cap': 'round',
-                        'line-join': 'round',
-                    },
-                    paint: {
-                        'line-color': raceRouteFillColorExpression(),
-                        'line-width': RACE_LINE_WIDTH,
-                        'line-opacity': RACE_LINE_OPACITY,
-                    },
-                },
-                ANCHOR_LAYER_KEY.overpass
-            );
-        }
+    // --- Line stack (outline, data, hover, highlight) ---------------------------
+
+    private ensureLineStackLayers() {
+        const lineStringFilter: maplibregl.FilterSpecification = ['all', lineStringGeometryExpr()];
+
+        addRaceLineLayerIfMissing(this.map, {
+            id: LAYER_IDS.linesOutline,
+            beforeId: ANCHOR_LAYER_KEY.overpass,
+            filter: lineStringFilter,
+            paint: {
+                'line-color': RACE_LINE_OUTLINE_COLOR,
+                'line-width': raceLineWidthByZoom(RACE_LINE_WIDTH + RACE_LINE_OUTLINE_EXTRA),
+                'line-opacity': RACE_LINE_OPACITY,
+            },
+        });
+
+        addRaceLineLayerIfMissing(this.map, {
+            id: LAYER_IDS.lines,
+            beforeId: ANCHOR_LAYER_KEY.overpass,
+            filter: lineStringFilter,
+            paint: {
+                'line-color': raceRouteFillColorExpression(),
+                'line-width': raceLineWidthByZoom(RACE_LINE_WIDTH),
+                'line-opacity': RACE_LINE_OPACITY,
+            },
+        });
+
+        addRaceLineLayerIfMissing(this.map, {
+            id: LAYER_IDS.hover,
+            beforeId: LAYER_IDS.lines,
+            filter: emptyNameLineSeedFilter(),
+            paint: {
+                'line-color': raceRouteFillColorExpression(),
+                'line-width': raceLineWidthByZoom(RACE_LINE_WIDTH + RACE_LINE_HOVER_WIDTH_EXTRA),
+                'line-opacity': RACE_LINE_OPACITY,
+            },
+        });
+
+        addRaceLineLayerIfMissing(this.map, {
+            id: LAYER_IDS.highlight,
+            beforeId: ANCHOR_LAYER_KEY.overpass,
+            filter: emptyNameLineSeedFilter(),
+            paint: {
+                'line-color': HIGHLIGHT_LINE_COLOR,
+                'line-width': raceLineWidthByZoom(HIGHLIGHT_LINE_WIDTH),
+                'line-opacity': HIGHLIGHT_LINE_OPACITY,
+            },
+        });
+
+        // Wider than `lines` but fully transparent — MapLayerEventManager queries this layer for hits.
+        addRaceLineLayerIfMissing(this.map, {
+            id: LAYER_IDS.linesHit,
+            beforeId: LAYER_IDS.highlight,
+            filter: lineStringFilter,
+            paint: {
+                'line-color': '#000000',
+                'line-width': raceLineWidthByZoom(RACE_LINE_WIDTH + RACE_LINE_HIT_EXTRA_AT_MAX_ZOOM),
+                'line-opacity': 0,
+            },
+        });
     }
 
-    setHoverLayer() {
-        if (!this.map.getLayer(LAYER_IDS.hover)) {
-            this.map.addLayer(
-                {
-                    id: LAYER_IDS.hover,
-                    type: 'line',
-                    source: SOURCE_ID,
-                    'source-layer': RACE_SOURCE_LAYER,
-                    filter: [
-                        'all',
-                        ['==', ['geometry-type'], 'LineString'],
-                        ['==', ['get', 'name'], ''],
-                    ],
-                    layout: {
-                        'line-cap': 'round',
-                        'line-join': 'round',
-                    },
-                    paint: {
-                        'line-color': raceRouteFillColorExpression(),
-                        'line-width': RACE_LINE_WIDTH + 4,
-                        'line-opacity': RACE_LINE_OPACITY,
-                    },
-                },
-                LAYER_IDS.lines
-            );
-        }
-    }
-
-    setHighlightLayer() {
-        if (!this.map.getLayer(LAYER_IDS.highlight)) {
-            this.map.addLayer(
-                {
-                    id: LAYER_IDS.highlight,
-                    type: 'line',
-                    source: SOURCE_ID,
-                    'source-layer': RACE_SOURCE_LAYER,
-                    filter: [
-                        'all',
-                        ['==', ['geometry-type'], 'LineString'],
-                        ['==', ['get', 'name'], ''],
-                    ],
-                    layout: {
-                        'line-cap': 'round',
-                        'line-join': 'round',
-                    },
-                    paint: {
-                        'line-color': HIGHLIGHT_LINE_COLOR,
-                        'line-width': HIGHLIGHT_LINE_WIDTH,
-                        'line-opacity': HIGHLIGHT_LINE_OPACITY,
-                    },
-                },
-                ANCHOR_LAYER_KEY.overpass
-            );
-        }
+    private setLineInteractionFilter(layerId: string, name: string) {
+        const base = buildRaceFilterExpression(get(raceFilters)) as maplibregl.FilterSpecification;
+        setLayerFilterIfPresent(this.map, layerId, filteredLineStringFilter(base, name));
     }
 
     setHover(name: string) {
-        if (this.map.getLayer(LAYER_IDS.hover)) {
-            const baseFilter = buildRaceFilterExpression(get(raceFilters));
-            this.map.setFilter(LAYER_IDS.hover, [
-                'all',
-                baseFilter,
-                ['==', ['geometry-type'], 'LineString'],
-                ['==', ['get', 'name'], name],
-            ] as any);
-        }
+        this.setLineInteractionFilter(LAYER_IDS.hover, name);
     }
 
     clearHover() {
-        if (this.map.getLayer(LAYER_IDS.hover)) {
-            const baseFilter = buildRaceFilterExpression(get(raceFilters));
-            this.map.setFilter(LAYER_IDS.hover, [
-                'all',
-                baseFilter,
-                ['==', ['geometry-type'], 'LineString'],
-                ['==', ['get', 'name'], ''],
-            ] as any);
-        }
+        this.setLineInteractionFilter(LAYER_IDS.hover, '');
     }
 
     setHighlight(name: string) {
-        this.selectedRaceId = name;
-        if (this.map.getLayer(LAYER_IDS.highlight)) {
-            const baseFilter = buildRaceFilterExpression(get(raceFilters));
-            this.map.setFilter(LAYER_IDS.highlight, [
-                'all',
-                baseFilter,
-                ['==', ['geometry-type'], 'LineString'],
-                ['==', ['get', 'name'], name],
-            ] as any);
-        }
+        this.setLineInteractionFilter(LAYER_IDS.highlight, name);
     }
 
     clearHighlight() {
-        this.selectedRaceId = null;
-        if (this.map.getLayer(LAYER_IDS.highlight)) {
-            const baseFilter = buildRaceFilterExpression(get(raceFilters));
-            this.map.setFilter(LAYER_IDS.highlight, [
-                'all',
-                baseFilter,
-                ['==', ['geometry-type'], 'LineString'],
-                ['==', ['get', 'name'], ''],
-            ] as any);
-        }
+        this.setLineInteractionFilter(LAYER_IDS.highlight, '');
     }
 
     /** Keep category colors in sync when the style or this code changes (layers may already exist). */
@@ -358,10 +446,18 @@ export class RacesLayer {
         if (this.map.getLayer(LAYER_IDS.points)) {
             this.map.setPaintProperty(LAYER_IDS.points, 'circle-color', color);
         }
+        if (this.map.getLayer(LAYER_IDS.pointsHit)) {
+            this.map.setPaintProperty(LAYER_IDS.pointsHit, 'circle-color', color);
+        }
         if (this.map.getLayer(LAYER_IDS.hover)) {
             this.map.setPaintProperty(LAYER_IDS.hover, 'line-color', color);
         }
+        if (this.map.getLayer(LAYER_IDS.linesHit)) {
+            this.map.setPaintProperty(LAYER_IDS.linesHit, 'line-color', color);
+        }
     }
+
+    // --- Points & labels ----------------------------------------------------------
 
     setPointLayer() {
         if (!this.map.getLayer(LAYER_IDS.points)) {
@@ -371,34 +467,62 @@ export class RacesLayer {
                     type: 'circle',
                     source: SOURCE_ID,
                     'source-layer': RACE_SOURCE_LAYER,
-                    filter: ['==', ['geometry-type'], 'Point'],
+                    filter: pointGeometryExpr(),
                     paint: {
-                        // Dots shrink as you zoom out: radius 5 at zoom 12+, 3 at zoom 8, 1.5 at zoom 4
                         'circle-radius': [
                             'interpolate',
                             ['linear'],
                             ['zoom'],
-                            4,
+                            RACE_GEOMETRY_ZOOM_LO,
                             POINT_CIRCLE_MIN_RADIUS,
-                            12,
+                            RACE_GEOMETRY_ZOOM_HI,
                             POINT_CIRCLE_MAX_RADIUS,
                         ],
                         'circle-color': raceRouteFillColorExpression(),
                         'circle-stroke-color': POINT_CIRCLE_STROKE_COLOR,
-                        // Stroke width scales with radius, keeping the same ratio as at max zoom
                         'circle-stroke-width': [
                             'interpolate',
                             ['linear'],
                             ['zoom'],
-                            4,
+                            RACE_GEOMETRY_ZOOM_LO,
                             POINT_CIRCLE_MIN_STROKE_WIDTH,
-                            12,
+                            RACE_GEOMETRY_ZOOM_HI,
                             POINT_CIRCLE_MAX_STROKE_WIDTH,
                         ],
                         'circle-opacity': 0.85,
                     },
                 },
                 ANCHOR_LAYER_KEY.overpass
+            );
+        }
+    }
+
+    setPointHitLayer() {
+        if (!this.map.getLayer(LAYER_IDS.pointsHit)) {
+            const padMin = POINT_HIT_RADIUS_PAD_AT_MAX * RACE_LINE_WIDTH_MIN_SCALE;
+            this.map.addLayer(
+                {
+                    id: LAYER_IDS.pointsHit,
+                    type: 'circle',
+                    source: SOURCE_ID,
+                    'source-layer': RACE_SOURCE_LAYER,
+                    filter: pointGeometryExpr(),
+                    paint: {
+                        'circle-radius': [
+                            'interpolate',
+                            ['linear'],
+                            ['zoom'],
+                            RACE_GEOMETRY_ZOOM_LO,
+                            POINT_CIRCLE_MIN_RADIUS + padMin,
+                            RACE_GEOMETRY_ZOOM_HI,
+                            POINT_CIRCLE_MAX_RADIUS + POINT_HIT_RADIUS_PAD_AT_MAX,
+                        ],
+                        'circle-color': raceRouteFillColorExpression(),
+                        'circle-opacity': 0,
+                        'circle-stroke-width': 0,
+                    },
+                },
+                LAYER_IDS.pointLabels
             );
         }
     }
@@ -412,7 +536,7 @@ export class RacesLayer {
                     source: SOURCE_ID,
                     'source-layer': RACE_SOURCE_LAYER,
                     minzoom: 6,
-                    filter: ['==', ['geometry-type'], 'Point'],
+                    filter: pointGeometryExpr(),
                     layout: {
                         'text-field': RACE_LABEL_TEXT_FIELD,
                         'text-size': RACE_LABEL_TEXT_SIZE,
@@ -448,7 +572,6 @@ export class RacesLayer {
             'text-ignore-placement': true,
             'text-optional': true,
             ...RACE_LABEL_VIEWPORT_TEXT_LAYOUT,
-            // Globe: dense tile subdivision can fail the default angle window; keep labels placeable.
             'text-max-angle': 360,
         } satisfies NonNullable<maplibregl.SymbolLayerSpecification['layout']>;
 
@@ -457,7 +580,7 @@ export class RacesLayer {
             type: 'symbol',
             source: SOURCE_ID,
             'source-layer': RACE_SOURCE_LAYER,
-            filter: ['==', ['geometry-type'], 'LineString'],
+            filter: lineStringGeometryExpr(),
             layout: lineNameLayout,
             paint: RACE_LABEL_SYMBOL_PAINT,
         };
@@ -482,48 +605,28 @@ export class RacesLayer {
         this.map.addLayer(spec, beforeId);
     }
 
-    applyRaceFilters(filters: RaceFilters) {
-        const baseFilter: any = buildRaceFilterExpression(filters);
-        const lineFilter: any = ['all', baseFilter, ['==', ['geometry-type'], 'LineString']];
-        const pointFilter: any = ['all', baseFilter, ['==', ['geometry-type'], 'Point']];
+    // --- Filters & visibility -----------------------------------------------------
 
-        if (this.map.getLayer(LAYER_IDS.lines)) {
-            this.map.setFilter(LAYER_IDS.lines, lineFilter as any);
-        }
-        if (this.map.getLayer(LAYER_IDS.lineNameLabels)) {
-            this.map.setFilter(LAYER_IDS.lineNameLabels, lineFilter as any);
-        }
-        if (this.map.getLayer(LAYER_IDS.points)) {
-            this.map.setFilter(LAYER_IDS.points, pointFilter as any);
-        }
-        if (this.map.getLayer(LAYER_IDS.pointLabels)) {
-            this.map.setFilter(LAYER_IDS.pointLabels, pointFilter as any);
-        }
-        if (this.map.getLayer(LAYER_IDS.hover)) {
-            this.map.setFilter(LAYER_IDS.hover, [
-                'all',
-                baseFilter,
-                ['==', ['geometry-type'], 'LineString'],
-                ['==', ['get', 'name'], ''],
-            ] as any);
-        }
-        if (this.map.getLayer(LAYER_IDS.highlight)) {
-            this.map.setFilter(LAYER_IDS.highlight, [
-                'all',
-                baseFilter,
-                ['==', ['geometry-type'], 'LineString'],
-                ['==', ['get', 'name'], ''],
-            ] as any);
-        }
+    applyRaceFilters(filters: RaceFilters) {
+        const baseFilter = buildRaceFilterExpression(filters) as maplibregl.FilterSpecification;
+        const lineFilter = filteredLineStringWithDataFilter(baseFilter);
+        const pointFilter = filteredPointFilter(baseFilter);
+        const hiddenInteraction = filteredLineStringFilter(baseFilter, '');
+
+        setLayerFilterIfPresent(this.map, LAYER_IDS.linesOutline, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.lines, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.linesHit, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.lineNameLabels, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.points, pointFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.pointsHit, pointFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.pointLabels, pointFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.hover, hiddenInteraction);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.highlight, hiddenInteraction);
     }
 
     updateBounds() {
         const bounds = this.map.getBounds();
         updateVisibleMapBounds(bounds);
-    }
-
-    handleMove() {
-        // No-op: race count / bounds updates are only processed on moveend.
     }
 
     setVisibility(visible: boolean) {
@@ -533,6 +636,8 @@ export class RacesLayer {
             }
         }
     }
+
+    // --- Pointer & popup ----------------------------------------------------------
 
     handleClick(e: maplibregl.MapLayerMouseEvent) {
         const features = e.features ?? [];
