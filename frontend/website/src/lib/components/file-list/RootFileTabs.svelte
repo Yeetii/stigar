@@ -41,12 +41,18 @@
     <div class="px-0.5">
         <OverlayControls />
     </div>
-    <div class="pointer-events-auto flex h-10 items-start gap-2">
-        <BasemapQuickSwitch />
-        <OverlayQuickSwitch />
+    <div
+        class="bottom-toolbar pointer-events-auto flex h-10 w-full max-w-full items-start gap-2 overflow-x-auto"
+    >
+        <div class="shrink-0">
+            <BasemapQuickSwitch />
+        </div>
+        <div class="shrink-0">
+            <OverlayQuickSwitch />
+        </div>
 
         {#if !$treeFileView}
-            <div class="horizontal flex min-w-0 flex-1 flex-row gap-1 overflow-x-auto">
+            <div class="horizontal flex shrink-0 flex-row gap-1">
                 {#each rootFiles as entry (entry.fileId)}
                     {#if entry.file}
                         <div class="tab-item shrink-0">
@@ -85,9 +91,23 @@
     .horizontal :global([data-slot='button']) {
         width: auto;
         max-width: 18rem;
+        height: 2.5rem;
     }
 
     .horizontal :global([data-slot='button'] > span) {
         width: auto;
+    }
+
+    .bottom-toolbar {
+        overflow-y: hidden;
+        white-space: nowrap;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .bottom-toolbar::-webkit-scrollbar {
+        display: none;
     }
 </style>

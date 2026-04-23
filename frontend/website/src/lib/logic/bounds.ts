@@ -75,6 +75,10 @@ export class BoundsManager {
         this._unsubscribes.push(
             map.subscribe((map_) => {
                 if (!map_) return;
+                if (!this.boundsAreFinite(this._bounds)) {
+                    this.reset();
+                    return;
+                }
                 map_.fitBounds(this._bounds, { padding: 80, linear: true, easing: () => 1 });
                 this.reset();
             })
@@ -122,11 +126,42 @@ export class BoundsManager {
     }
 
     validBounds(bounds: { southWest: Coordinates; northEast: Coordinates }) {
+        if (
+            !this.isValidCoordinate(bounds.southWest.lat, bounds.southWest.lon) ||
+            !this.isValidCoordinate(bounds.northEast.lat, bounds.northEast.lon)
+        ) {
+            return false;
+        }
+
         return (
             bounds.southWest.lat !== 90 ||
             bounds.southWest.lon !== 180 ||
             bounds.northEast.lat !== -90 ||
             bounds.northEast.lon !== -180
+        );
+    }
+
+    private isValidCoordinate(lat: number, lon: number) {
+        return (
+            Number.isFinite(lat) &&
+            Number.isFinite(lon) &&
+            lat >= -90 &&
+            lat <= 90 &&
+            lon >= -180 &&
+            lon <= 180
+        );
+    }
+
+    private boundsAreFinite(bounds: maplibregl.LngLatBounds) {
+        const south = bounds.getSouth();
+        const north = bounds.getNorth();
+        const west = bounds.getWest();
+        const east = bounds.getEast();
+        return (
+            Number.isFinite(south) &&
+            Number.isFinite(north) &&
+            Number.isFinite(west) &&
+            Number.isFinite(east)
         );
     }
 }

@@ -140,6 +140,8 @@ export class MapPopup {
 
     hideIfEmptyClick(e: maplibregl.MapMouseEvent) {
         if (!(e.originalEvent as any).__mapLayerHandled) {
+            // Consume this map click so other global click listeners don't react.
+            (e.originalEvent as any).__mapPopupHandled = true;
             this.hide();
         }
     }

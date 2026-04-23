@@ -37,6 +37,8 @@
     import { getURLForGoogleDriveFile } from '$lib/components/embedding/embedding';
     import { db } from '$lib/db';
     import { fileStateCollection } from '$lib/logic/file-state';
+    import { map } from '$lib/components/map/map';
+    import type maplibregl from 'maplibre-gl';
 
     const {
         treeFileView,
@@ -48,6 +50,14 @@
     } = settings;
 
     let bottomPanelWidth: number | undefined = $state();
+    let mapInstance: maplibregl.Map | null = $state(null);
+    let touchStartX = $state<number | null>(null);
+    let touchStartY = $state<number | null>(null);
+    let touchGestureArmed = $state(false);
+    let mapWasDragged = $state(false);
+    const SWIPE_EDGE_PX = 32;
+    const SWIPE_THRESHOLD_PX = 64;
+    const SWIPE_DIRECTION_RATIO = 1.2;
     let hasSelectedFileOrRoute = $derived(
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
     );
@@ -84,6 +94,93 @@
         settings.disconnectFromDatabase();
         fileStateCollection.disconnectFromDatabase();
     });
+
+    const onMapDragStart = () => {
+        mapWasDragged = true;
+    };
+
+    const onMapDragEnd = () => {
+        window.setTimeout(() => {
+            mapWasDragged = false;
+        }, 0);
+    };
+
+    const onMapClick = (e: maplibregl.MapMouseEvent) => {
+        const originalEvent = e.originalEvent as {
+            __mapLayerHandled?: boolean;
+            __mapPopupHandled?: boolean;
+        };
+        window.setTimeout(() => {
+            if (!$treeFileView || mapWasDragged) return;
+            if (originalEvent.__mapLayerHandled || originalEvent.__mapPopupHandled) return;
+            treeFileView.set(false);
+        }, 0);
+    };
+
+    $effect(() => {
+        const unsubscribe = map.subscribe((nextMap) => {
+            if (mapInstance === nextMap) return;
+            if (mapInstance) {
+                mapInstance.off('dragstart', onMapDragStart);
+                mapInstance.off('dragend', onMapDragEnd);
+                mapInstance.off('click', onMapClick);
+            }
+            mapInstance = nextMap;
+            if (nextMap) {
+                nextMap.on('dragstart', onMapDragStart);
+                nextMap.on('dragend', onMapDragEnd);
+                nextMap.on('click', onMapClick);
+            }
+        });
+
+        return () => {
+            unsubscribe();
+            if (mapInstance) {
+                mapInstance.off('dragstart', onMapDragStart);
+                mapInstance.off('dragend', onMapDragEnd);
+                mapInstance.off('click', onMapClick);
+                mapInstance = null;
+            }
+        };
+    });
+
+    function handleTouchStart(event: TouchEvent) {
+        if (event.touches.length !== 1) return;
+        const touch = event.touches[0];
+        touchStartX = touch.clientX;
+        touchStartY = touch.clientY;
+        const viewportWidth = window.innerWidth;
+        const panelLeftEdge = viewportWidth - $rightPanelSize;
+        const canOpenFromEdge = !$treeFileView && touch.clientX >= viewportWidth - SWIPE_EDGE_PX;
+        const canCloseFromPanel = $treeFileView && touch.clientX >= panelLeftEdge;
+        touchGestureArmed = canOpenFromEdge || canCloseFromPanel;
+    }
+
+    function handleTouchEnd(event: TouchEvent) {
+        if (!touchGestureArmed || touchStartX === null || touchStartY === null) {
+            touchGestureArmed = false;
+            touchStartX = null;
+            touchStartY = null;
+            return;
+        }
+        if (event.changedTouches.length === 0) return;
+        const touch = event.changedTouches[0];
+        const dx = touch.clientX - touchStartX;
+        const dy = touch.clientY - touchStartY;
+        const mostlyHorizontal = Math.abs(dx) > Math.abs(dy) * SWIPE_DIRECTION_RATIO;
+
+        if (mostlyHorizontal) {
+            if (!$treeFileView && dx <= -SWIPE_THRESHOLD_PX) {
+                treeFileView.set(true);
+            } else if ($treeFileView && dx >= SWIPE_THRESHOLD_PX) {
+                treeFileView.set(false);
+            }
+        }
+
+        touchGestureArmed = false;
+        touchStartX = null;
+        touchStartY = null;
+    }
 </script>
 
 <div class="fixed mt-[100%] -z-10 text-transparent">
@@ -122,6 +219,16 @@
         )}
     </h2>
 </div>
+
+<svelte:window
+    ontouchstart={handleTouchStart}
+    ontouchend={handleTouchEnd}
+    ontouchcancel={() => {
+        touchGestureArmed = false;
+        touchStartX = null;
+        touchStartY = null;
+    }}
+/>
 
 <div class="fixed flex flex-row w-dvw h-dvh">
     <div class="flex flex-col grow h-full min-w-0">
@@ -206,8 +313,7 @@
         {/if}
     </button>
     {#if $treeFileView}
-        <Resizer orientation="col" bind:after={$rightPanelSize} minAfter={100} maxAfter={400} />
-        <LibraryTree style="width: {$rightPanelSize}px" />
+        <LibraryTree class="h-full w-full bg-background/95 pointer-events-auto" style="width: {$rightPanelSize}px;" />
     {/if}
 </div>
 

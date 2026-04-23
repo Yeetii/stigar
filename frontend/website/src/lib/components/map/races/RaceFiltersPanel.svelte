@@ -309,25 +309,20 @@
     </div>
 
     {#if raceFiltersCollapsed}
-        <div class="rounded-md border bg-background/95 p-2 text-[11px] text-muted-foreground">
+        <div class="rounded-md border bg-background/95 px-2 py-1 text-[10px] text-muted-foreground">
             {#if hasActiveRaceFilters}
-                <div
-                    class="font-semibold text-[10px] uppercase tracking-[0.2em] text-muted-foreground"
-                >
-                    Active filters
-                </div>
-                <div class="mt-2 flex flex-wrap gap-1">
+                <div class="flex flex-wrap items-center gap-1">
                     {#each activeRaceFilterSummary as label}
                         <span
-                            class="rounded-full bg-accent/20 px-2 py-1 text-[10px] text-foreground"
+                            class="rounded-full bg-accent/20 px-1.5 py-0.5 text-[9px] leading-none text-foreground"
                         >
                             {label}
                         </span>
                     {/each}
                 </div>
             {:else}
-                <div class="text-[11px] text-muted-foreground">
-                    No active filters. Expand to edit race filter options.
+                <div class="text-[10px] text-muted-foreground">
+                    No filters. Expand to edit.
                 </div>
             {/if}
         </div>
