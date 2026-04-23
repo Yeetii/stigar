@@ -10,7 +10,6 @@ import {
     getSyncMetadata,
     isUserSyncSettingKey,
     SYNC_METADATA_KEY,
-    type SyncMetadata,
     updateSyncMetadata,
     withSyncMetadataSuppressed,
 } from '$lib/logic/sync-metadata';

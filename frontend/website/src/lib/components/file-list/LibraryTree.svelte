@@ -16,7 +16,6 @@
         libraryDragRefs,
         libraryDropTarget,
     } from '$lib/components/file-list/library-dnd';
-    import { i18n } from '$lib/i18n.svelte';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { selection } from '$lib/logic/selection';
     import {

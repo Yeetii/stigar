@@ -228,14 +228,9 @@ export class MapLayerEventManager {
                 );
                 listener.contextmenus.forEach((l) => l(event));
             } else if (type === 'mousedown' && listener.mousedowns.length > 0) {
-                const event = new maplibregl.MapMouseEvent(
-                    'mousedown',
-                    e.target,
-                    e.originalEvent,
-                    {
-                        features: features,
-                    }
-                );
+                const event = new maplibregl.MapMouseEvent('mousedown', e.target, e.originalEvent, {
+                    features: features,
+                });
                 listener.mousedowns.forEach((l) => l(event));
             }
         }

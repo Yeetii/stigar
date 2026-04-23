@@ -256,7 +256,7 @@ export class ElevationProfile {
                             enabled: true,
                         },
                         mode: 'x',
-                        onZoomStart: ({ chart, event }: { chart: Chart; event: any }) => {
+                        onZoomStart: ({ event }: { event: any }) => {
                             if (!this._chart) {
                                 return false;
                             }

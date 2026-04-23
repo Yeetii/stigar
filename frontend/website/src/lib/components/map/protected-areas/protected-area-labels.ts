@@ -245,7 +245,11 @@ function getRingArea(ring: Position[]) {
     return area / 2;
 }
 
-function findBestRectangleByGrowAndRotate(polygon: LocalPolygon, centroid: LocalPoint, name: string) {
+function findBestRectangleByGrowAndRotate(
+    polygon: LocalPolygon,
+    centroid: LocalPoint,
+    name: string
+) {
     const chars = Math.max(1, name.trim().length);
     const aspect = getTextAspect(chars);
 
@@ -255,7 +259,11 @@ function findBestRectangleByGrowAndRotate(polygon: LocalPolygon, centroid: Local
     return optimizeAnchorForAngle(polygon, initial, aspect);
 }
 
-function sweepAngles(polygon: LocalPolygon, anchor: LocalPoint, aspect: number): RectangleState | null {
+function sweepAngles(
+    polygon: LocalPolygon,
+    anchor: LocalPoint,
+    aspect: number
+): RectangleState | null {
     let best: RectangleState | null = null;
     for (let angle = -90; angle <= 90; angle += ROTATION_STEP_DEGREES) {
         const normalizedAngle = normalizeTextAngle(angle);
@@ -371,10 +379,22 @@ function rectangleFitsByFont(
     const halfHeight = fontSizeMeters / 2;
     const halfWidth = (fontSizeMeters * aspect) / 2;
     const corners: LocalPoint[] = [
-        { x: anchor.x + widthDirection.x * halfWidth + heightDirection.x * halfHeight, y: anchor.y + widthDirection.y * halfWidth + heightDirection.y * halfHeight },
-        { x: anchor.x + widthDirection.x * halfWidth - heightDirection.x * halfHeight, y: anchor.y + widthDirection.y * halfWidth - heightDirection.y * halfHeight },
-        { x: anchor.x - widthDirection.x * halfWidth + heightDirection.x * halfHeight, y: anchor.y - widthDirection.y * halfWidth + heightDirection.y * halfHeight },
-        { x: anchor.x - widthDirection.x * halfWidth - heightDirection.x * halfHeight, y: anchor.y - widthDirection.y * halfWidth - heightDirection.y * halfHeight },
+        {
+            x: anchor.x + widthDirection.x * halfWidth + heightDirection.x * halfHeight,
+            y: anchor.y + widthDirection.y * halfWidth + heightDirection.y * halfHeight,
+        },
+        {
+            x: anchor.x + widthDirection.x * halfWidth - heightDirection.x * halfHeight,
+            y: anchor.y + widthDirection.y * halfWidth - heightDirection.y * halfHeight,
+        },
+        {
+            x: anchor.x - widthDirection.x * halfWidth + heightDirection.x * halfHeight,
+            y: anchor.y - widthDirection.y * halfWidth + heightDirection.y * halfHeight,
+        },
+        {
+            x: anchor.x - widthDirection.x * halfWidth - heightDirection.x * halfHeight,
+            y: anchor.y - widthDirection.y * halfWidth - heightDirection.y * halfHeight,
+        },
     ];
     return corners.every((corner) => isPointInsidePolygon(corner, polygon));
 }

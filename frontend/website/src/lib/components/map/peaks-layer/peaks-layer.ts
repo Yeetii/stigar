@@ -21,7 +21,6 @@ import {
     getPeakOsmPath,
     getPeakTags,
     type PeakFeatureProperties,
-    type PeakPopupItem,
 } from './peak-poi-details';
 import { focusPeakFeature } from '$lib/components/map/map-focus';
 import { PEAKS_TILE_ZOOM, PEAKS_MIN_FETCH_ZOOM } from '$lib/components/map/zoom-constants';

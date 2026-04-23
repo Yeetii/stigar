@@ -25,8 +25,7 @@ function getFeatureBbox(feature: GeoJSON.Feature): [number, number, number, numb
     if (geom.type === 'Polygon') {
         for (const ring of geom.coordinates) scanRing(ring);
     } else if (geom.type === 'MultiPolygon') {
-        for (const polygon of geom.coordinates)
-            for (const ring of polygon) scanRing(ring);
+        for (const polygon of geom.coordinates) for (const ring of polygon) scanRing(ring);
     } else {
         bboxCache.set(feature, null);
         return null;

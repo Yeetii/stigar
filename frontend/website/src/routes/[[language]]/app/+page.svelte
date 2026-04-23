@@ -20,7 +20,6 @@
     import ProtectedAreasLayer from '$lib/components/map/protected-areas/ProtectedAreasLayer.svelte';
     import AdminBoundariesLayer from '$lib/components/map/admin-boundaries/AdminBoundariesLayer.svelte';
     import CurrentAreaStats from '$lib/components/map/admin-boundaries/CurrentAreaStats.svelte';
-    import DebugOverlay from '$lib/components/map/DebugOverlay.svelte';
     import StatsPanel from '$lib/components/map/StatsPanel.svelte';
     import StravaAttribution from '$lib/components/map/StravaAttribution.svelte';
     import StravaAuth from '$lib/components/map/peaks-layer/StravaAuth.svelte';
@@ -315,7 +314,10 @@
         {/if}
     </button>
     {#if $treeFileView}
-        <LibraryTree class="h-full w-full bg-background/95 pointer-events-auto" style="width: {$rightPanelSize}px;" />
+        <LibraryTree
+            class="h-full w-full bg-background/95 pointer-events-auto"
+            style="width: {$rightPanelSize}px;"
+        />
     {/if}
 </div>
 

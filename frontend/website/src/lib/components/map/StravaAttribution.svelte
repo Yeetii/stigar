@@ -16,7 +16,9 @@
     let themeObserver: MutationObserver | null = null;
 
     function getLogoSrc() {
-        return document.documentElement.classList.contains('dark') ? WHITE_LOGO_SRC : ORANGE_LOGO_SRC;
+        return document.documentElement.classList.contains('dark')
+            ? WHITE_LOGO_SRC
+            : ORANGE_LOGO_SRC;
     }
 
     function removeAttribution(targetMap: maplibregl.Map | null = mapInstance) {

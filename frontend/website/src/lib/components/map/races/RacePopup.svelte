@@ -113,10 +113,7 @@
                     ? ['Elevation gain', `${Math.round(Number(race.item.elevationGain))} m`]
                     : null,
                 race.item.startFee
-                    ? [
-                          'Start fee',
-                          formatStartFee(race.item.startFee, race.item.currency),
-                      ]
+                    ? ['Start fee', formatStartFee(race.item.startFee, race.item.currency)]
                     : null,
                 race.item.itraPoints != null ? ['ITRA Points', String(race.item.itraPoints)] : null,
                 race.item.itraNationalLeague ? ['ITRA National League', 'Yes'] : null,

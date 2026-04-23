@@ -321,9 +321,7 @@
                     {/each}
                 </div>
             {:else}
-                <div class="text-[10px] text-muted-foreground">
-                    No filters. Expand to edit.
-                </div>
+                <div class="text-[10px] text-muted-foreground">No filters. Expand to edit.</div>
             {/if}
         </div>
     {:else}
