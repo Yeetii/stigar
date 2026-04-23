@@ -1,0 +1,130 @@
+<script lang="ts">
+    import { onDestroy, onMount } from 'svelte';
+    import { map } from '$lib/components/map/map';
+    import { activeSession } from '$lib/stores/session-store';
+    import type maplibregl from 'maplibre-gl';
+
+    const ATTRIBUTION_CLASS = 'strava-api-attribution';
+    const STRAVA_URL = 'https://www.strava.com';
+    const ORANGE_LOGO_SRC = '/strava/api_logo_pwrdBy_strava_horiz_orange.svg';
+    const WHITE_LOGO_SRC = '/strava/api_logo_pwrdBy_strava_horiz_white.svg';
+
+    let mapInstance: maplibregl.Map | null = null;
+    let hasSession = false;
+    let unsubscribeMap: (() => void) | null = null;
+    let unsubscribeSession: (() => void) | null = null;
+    let themeObserver: MutationObserver | null = null;
+
+    function getLogoSrc() {
+        return document.documentElement.classList.contains('dark') ? WHITE_LOGO_SRC : ORANGE_LOGO_SRC;
+    }
+
+    function removeAttribution(targetMap: maplibregl.Map | null = mapInstance) {
+        if (!targetMap) {
+            return;
+        }
+        const container = targetMap.getContainer();
+        const element = container.querySelector(`.${ATTRIBUTION_CLASS}`);
+        element?.remove();
+    }
+
+    function ensureAttribution() {
+        if (!mapInstance) {
+            return;
+        }
+
+        if (!hasSession) {
+            removeAttribution();
+            return;
+        }
+
+        const container = mapInstance.getContainer();
+        const attribInner = container.querySelector('.maplibregl-ctrl-attrib-inner');
+        if (!attribInner) {
+            return;
+        }
+
+        const existingLogo = attribInner.querySelector(
+            `.${ATTRIBUTION_CLASS} .strava-api-attribution-logo`
+        ) as HTMLImageElement | null;
+        if (existingLogo) {
+            existingLogo.src = getLogoSrc();
+            return;
+        }
+
+        const wrapper = document.createElement('span');
+        wrapper.className = ATTRIBUTION_CLASS;
+        wrapper.appendChild(document.createTextNode(' | '));
+
+        const link = document.createElement('a');
+        link.href = STRAVA_URL;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.className = 'strava-api-attribution-link';
+        link.setAttribute('aria-label', 'Powered by Strava');
+
+        const logo = document.createElement('img');
+        logo.src = getLogoSrc();
+        logo.alt = 'Powered by Strava';
+        logo.className = 'strava-api-attribution-logo';
+
+        link.appendChild(logo);
+        wrapper.appendChild(link);
+        attribInner.appendChild(wrapper);
+    }
+
+    function attachMap(nextMap: maplibregl.Map | null) {
+        if (mapInstance === nextMap) {
+            return;
+        }
+        if (mapInstance) {
+            mapInstance.off('styledata', ensureAttribution);
+            removeAttribution(mapInstance);
+        }
+        mapInstance = nextMap;
+        if (mapInstance) {
+            mapInstance.on('styledata', ensureAttribution);
+            ensureAttribution();
+        }
+    }
+
+    onMount(() => {
+        unsubscribeMap = map.subscribe((nextMap) => {
+            attachMap(nextMap);
+        });
+        unsubscribeSession = activeSession.subscribe((active) => {
+            hasSession = active;
+            ensureAttribution();
+        });
+        themeObserver = new MutationObserver(() => {
+            ensureAttribution();
+        });
+        themeObserver.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ['class'],
+        });
+    });
+
+    onDestroy(() => {
+        unsubscribeMap?.();
+        unsubscribeSession?.();
+        themeObserver?.disconnect();
+        if (mapInstance) {
+            mapInstance.off('styledata', ensureAttribution);
+        }
+        removeAttribution();
+        mapInstance = null;
+    });
+</script>
+
+<style lang="postcss">
+    :global(.strava-api-attribution-link) {
+        @apply inline-flex items-center align-middle;
+    }
+
+    :global(.strava-api-attribution-logo) {
+        height: 11px;
+        width: auto;
+        vertical-align: middle;
+    }
+</style>

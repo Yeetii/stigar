@@ -1,7 +1,7 @@
 <script lang="ts">
     import CustomControl from './custom-control';
     import { map } from '$lib/components/map/map';
-    import { onMount, type Snippet } from 'svelte';
+    import { onDestroy, onMount, type Snippet } from 'svelte';
 
     let {
         position = 'top-right',
@@ -15,17 +15,25 @@
 
     let container: HTMLDivElement;
     let control: CustomControl | null = null;
+    let mapInstance: maplibregl.Map | null = null;
 
     onMount(() => {
-        map.onLoad((map: maplibregl.Map) => {
+        map.onLoad((loadedMap: maplibregl.Map) => {
             if (position.includes('right')) container.classList.add('float-right');
             else container.classList.add('float-left');
             container.classList.remove('hidden');
             if (control === null) {
                 control = new CustomControl(container);
             }
-            map.addControl(control, position);
+            loadedMap.addControl(control, position);
+            mapInstance = loadedMap;
         });
+    });
+
+    onDestroy(() => {
+        if (control && mapInstance) {
+            mapInstance.removeControl(control);
+        }
     });
 </script>
 

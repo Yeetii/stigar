@@ -231,17 +231,19 @@
     }
 </script>
 
-<CustomControl class="w-[29px] h-[29px] shrink-0">
-    <ButtonWithTooltip
-        variant="ghost"
-        class="w-full h-full"
-        side="left"
-        label="Stats"
-        onclick={() => (open = true)}
-    >
-        <BarChart2 size="18" />
-    </ButtonWithTooltip>
-</CustomControl>
+{#if $activeSession}
+    <CustomControl class="w-[29px] h-[29px] shrink-0">
+        <ButtonWithTooltip
+            variant="ghost"
+            class="w-full h-full"
+            side="left"
+            label="Stats"
+            onclick={() => (open = true)}
+        >
+            <BarChart2 size="18" />
+        </ButtonWithTooltip>
+    </CustomControl>
+{/if}
 
 <Dialog.Root bind:open>
     <Dialog.Trigger class="hidden" />

@@ -22,7 +22,8 @@
     import CurrentAreaStats from '$lib/components/map/admin-boundaries/CurrentAreaStats.svelte';
     import DebugOverlay from '$lib/components/map/DebugOverlay.svelte';
     import StatsPanel from '$lib/components/map/StatsPanel.svelte';
-    import PeaksAuth from '$lib/components/map/peaks-layer/PeaksAuth.svelte';
+    import StravaAttribution from '$lib/components/map/StravaAttribution.svelte';
+    import StravaAuth from '$lib/components/map/peaks-layer/StravaAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
@@ -252,8 +253,9 @@
             <CurrentAreaStats />
             <PeaksLayer />
             <RacesLayer />
-            <PeaksAuth />
+            <StravaAuth />
             <StatsPanel />
+            <StravaAttribution />
             <PeaksPanel />
             <CoordinatesPopup />
             <Toaster richColors />
