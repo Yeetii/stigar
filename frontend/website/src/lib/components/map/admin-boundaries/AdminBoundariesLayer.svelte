@@ -10,7 +10,6 @@
         loadAdminBoundariesForBounds,
         loadAdminBoundariesForPoint,
         resetAdminBoundaries,
-        visitedFillEnabled,
     } from './admin-boundaries';
     import { pointInFeature } from '$lib/components/map/geo';
     import { summitedPeaksData } from '$lib/components/map/peaks-layer/peaks-store';
@@ -33,8 +32,6 @@
     const VISITED_COUNTRY_SOURCE_ID = 'admin-boundaries-visited-countries';
     const VISITED_REGION_SOURCE_ID = 'admin-boundaries-visited-regions';
     const REGION_LINE_LAYER_ID = 'admin-boundaries-regions-line';
-    const VISITED_COUNTRY_FILL_LAYER_ID = 'admin-boundaries-visited-countries-fill';
-    const VISITED_REGION_FILL_LAYER_ID = 'admin-boundaries-visited-regions-fill';
 
     // Regions: invisible when zoomed out, fade in between 4 → 6, then stay.
     const regionOpacityExpression: ExpressionSpecification = [
@@ -57,32 +54,6 @@
         1.2,
         12,
         1.6,
-    ];
-
-    // Visited-country fill: visible at low zoom, fades out by zoom 5.
-    const visitedFillOpacityExpression: ExpressionSpecification = [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        4,
-        0.25,
-        5,
-        0,
-    ];
-
-    // Visited-region fill: fades in zoom 4→5, holds through 6, fades out by 7.
-    const visitedRegionFillOpacityExpression: ExpressionSpecification = [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        4,
-        0,
-        5,
-        0.25,
-        6,
-        0.25,
-        7,
-        0,
     ];
 
     // --- Incremental visited-country computation (debounced) ---
@@ -353,36 +324,6 @@
             });
         }
 
-        if (!mapInstance.getLayer(VISITED_COUNTRY_FILL_LAYER_ID)) {
-            mapInstance.addLayer(
-                {
-                    id: VISITED_COUNTRY_FILL_LAYER_ID,
-                    type: 'fill',
-                    source: VISITED_COUNTRY_SOURCE_ID,
-                    paint: {
-                        'fill-color': '#22c55e',
-                        'fill-opacity': visitedFillOpacityExpression,
-                    },
-                },
-                ANCHOR_LAYER_KEY.overlays
-            );
-        }
-
-        if (!mapInstance.getLayer(VISITED_REGION_FILL_LAYER_ID)) {
-            mapInstance.addLayer(
-                {
-                    id: VISITED_REGION_FILL_LAYER_ID,
-                    type: 'fill',
-                    source: VISITED_REGION_SOURCE_ID,
-                    paint: {
-                        'fill-color': '#22c55e',
-                        'fill-opacity': visitedRegionFillOpacityExpression,
-                    },
-                },
-                ANCHOR_LAYER_KEY.overlays
-            );
-        }
-
         if (!mapInstance.getLayer(REGION_LINE_LAYER_ID)) {
             mapInstance.addLayer(
                 {
@@ -456,18 +397,6 @@
         scheduleVisitedRegionUpdate();
     });
 
-    $effect(() => {
-        const mapInst = $map;
-        if (!mapInst) return;
-        const vis = $visitedFillEnabled ? 'visible' : 'none';
-        if (mapInst.getLayer(VISITED_COUNTRY_FILL_LAYER_ID)) {
-            mapInst.setLayoutProperty(VISITED_COUNTRY_FILL_LAYER_ID, 'visibility', vis);
-        }
-        if (mapInst.getLayer(VISITED_REGION_FILL_LAYER_ID)) {
-            mapInst.setLayoutProperty(VISITED_REGION_FILL_LAYER_ID, 'visibility', vis);
-        }
-    });
-
     onDestroy(() => {
         if (debounceTimer != null) clearTimeout(debounceTimer);
         if (regionDebounceTimer != null) clearTimeout(regionDebounceTimer);
@@ -476,11 +405,7 @@
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', loadForCurrentViewport);
-            [
-                VISITED_COUNTRY_FILL_LAYER_ID,
-                VISITED_REGION_FILL_LAYER_ID,
-                REGION_LINE_LAYER_ID,
-            ].forEach((id) => {
+            [REGION_LINE_LAYER_ID].forEach((id) => {
                 if (mapInstance.getLayer(id)) mapInstance.removeLayer(id);
             });
             [

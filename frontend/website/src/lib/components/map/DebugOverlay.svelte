@@ -9,7 +9,6 @@
         countryBoundariesData,
         regionBoundariesData,
         forceRefreshTile,
-        visitedFillEnabled,
     } from '$lib/components/map/admin-boundaries/admin-boundaries';
     import { debugPathsTiles } from '$lib/components/map/paths-overlay/paths-overlay';
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
@@ -20,6 +19,7 @@
         PATHS_TILE_ZOOM,
         PEAKS_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
+    import { settings } from '$lib/logic/settings';
     import type maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
@@ -635,19 +635,24 @@
         }
     });
 
-    let restoreVisitedFill = false;
+    const { showVisitedCountryRegionFills } = settings;
 
-    // Disable visited fill layers when debug overlay is active, but don't enable them
-    // when the overlay is hidden unless we previously disabled them ourselves.
+    let previousDebugVisible = false;
+    /** Value of `showVisitedCountryRegionFills` before opening the debug overlay (session only). */
+    let showVisitedFillsBeforeDebug = false;
+
+    // While debug is open, hide visited fills via the same persisted setting as the rest of the app.
     $effect(() => {
-        if (visible) {
-            restoreVisitedFill = $visitedFillEnabled;
-            if ($visitedFillEnabled) {
-                visitedFillEnabled.set(false);
+        const wasVisible = previousDebugVisible;
+        previousDebugVisible = visible;
+
+        if (visible && !wasVisible) {
+            showVisitedFillsBeforeDebug = get(showVisitedCountryRegionFills);
+            if (showVisitedFillsBeforeDebug) {
+                showVisitedCountryRegionFills.set(false);
             }
-        } else if (restoreVisitedFill) {
-            visitedFillEnabled.set(true);
-            restoreVisitedFill = false;
+        } else if (!visible && wasVisible) {
+            showVisitedCountryRegionFills.set(showVisitedFillsBeforeDebug);
         }
     });
 

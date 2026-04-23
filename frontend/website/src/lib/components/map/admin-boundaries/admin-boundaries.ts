@@ -89,9 +89,6 @@ export type DebugTileInfo = {
 export const debugCountryTiles = writable<DebugTileInfo[]>([]);
 export const debugRegionTiles = writable<DebugTileInfo[]>([]);
 
-/** Controls whether visited-country/region fill layers are shown on the map. */
-export const visitedFillEnabled = writable(false);
-
 function refreshDebugTiles(level?: AdminLevel) {
     const levels: AdminLevel[] = level ? [level] : [2, 4];
     for (const l of levels) {

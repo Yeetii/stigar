@@ -1,6 +1,5 @@
 import { get } from 'svelte/store';
 import { settings, type OverlayPackageId, type OverlayQuickSwitchKey } from '$lib/logic/settings';
-import { visitedFillEnabled } from '$lib/components/map/admin-boundaries/admin-boundaries';
 import { overpassTree, type LayerTreeType } from '$lib/assets/layers';
 
 export { type OverlayPackageId, type OverlayQuickSwitchKey };
@@ -32,7 +31,7 @@ function setAllLeaves(tree: LayerTreeType, value: boolean): LayerTreeType {
 function activatePackage(id: OverlayPackageId) {
     switch (id) {
         case 'visited':
-            visitedFillEnabled.set(true);
+            settings.showVisitedCountryRegionFills.set(true);
             break;
         case 'peaks-parks':
             settings.showPeaks.set(true);
@@ -49,15 +48,20 @@ function activatePackage(id: OverlayPackageId) {
             settings.showExploredTrails.set(true);
             settings.currentOverlays.update((overlays) => {
                 if (!overlays) return overlays;
-                const world = overlays?.overlays?.world;
-                const wt = world?.waymarked_trails;
+                const inner = overlays.overlays;
+                const innerTree: LayerTreeType =
+                    typeof inner === 'object' && inner !== null ? inner : {};
+                const world = innerTree.world;
+                const worldTree: LayerTreeType =
+                    typeof world === 'object' && world !== null ? world : {};
+                const wt = worldTree.waymarked_trails;
                 if (!wt || typeof wt === 'boolean') return overlays;
                 return {
                     ...overlays,
                     overlays: {
-                        ...overlays.overlays,
+                        ...innerTree,
                         world: {
-                            ...(overlays.overlays as LayerTreeType).world,
+                            ...worldTree,
                             waymarked_trails: {
                                 ...(wt as LayerTreeType),
                                 waymarkedTrailsHiking: true,
@@ -76,7 +80,7 @@ function activatePackage(id: OverlayPackageId) {
 function deactivatePackage(id: OverlayPackageId) {
     switch (id) {
         case 'visited':
-            visitedFillEnabled.set(false);
+            settings.showVisitedCountryRegionFills.set(false);
             break;
         case 'peaks-parks':
             settings.showPeaks.set(false);
@@ -93,8 +97,13 @@ function deactivatePackage(id: OverlayPackageId) {
             settings.showExploredTrails.set(false);
             settings.currentOverlays.update((overlays) => {
                 if (!overlays) return overlays;
-                const world = overlays?.overlays?.world;
-                const wt = world?.waymarked_trails;
+                const inner = overlays.overlays;
+                const innerTree: LayerTreeType =
+                    typeof inner === 'object' && inner !== null ? inner : {};
+                const world = innerTree.world;
+                const worldTree: LayerTreeType =
+                    typeof world === 'object' && world !== null ? world : {};
+                const wt = worldTree.waymarked_trails;
                 if (!wt || typeof wt === 'boolean') return overlays;
                 const disabledWt: LayerTreeType = {};
                 for (const key of Object.keys(wt)) {
@@ -103,9 +112,9 @@ function deactivatePackage(id: OverlayPackageId) {
                 return {
                     ...overlays,
                     overlays: {
-                        ...overlays.overlays,
+                        ...innerTree,
                         world: {
-                            ...(overlays.overlays as LayerTreeType).world,
+                            ...worldTree,
                             waymarked_trails: disabledWt,
                         },
                     },

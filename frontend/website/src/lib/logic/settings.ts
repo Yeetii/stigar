@@ -521,6 +521,7 @@ export const settings = {
     showPathsOverlay: new Setting('showPathsOverlay', false),
     showProtectedAreas: new Setting('showProtectedAreas', false),
     showRaces: new Setting('showRaces', false),
+    showVisitedCountryRegionFills: new Setting('showVisitedCountryRegionFills', false),
     showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
     statshuntersApiKey: new Setting('statshuntersApiKey', ''),
     libraryData: new Setting<any>('libraryData', {

@@ -19,6 +19,7 @@
     import RacesLayer from '$lib/components/map/races/RacesLayer.svelte';
     import ProtectedAreasLayer from '$lib/components/map/protected-areas/ProtectedAreasLayer.svelte';
     import AdminBoundariesLayer from '$lib/components/map/admin-boundaries/AdminBoundariesLayer.svelte';
+    import VisitedCountryRegionFillsLayer from '$lib/components/map/admin-boundaries/VisitedCountryRegionFillsLayer.svelte';
     import CurrentAreaStats from '$lib/components/map/admin-boundaries/CurrentAreaStats.svelte';
     import StatsPanel from '$lib/components/map/StatsPanel.svelte';
     import StravaAttribution from '$lib/components/map/StravaAttribution.svelte';
@@ -253,6 +254,7 @@
             <TrailsLayer />
             <ProtectedAreasLayer />
             <AdminBoundariesLayer />
+            <VisitedCountryRegionFillsLayer />
             <CurrentAreaStats />
             <PeaksLayer />
             <RacesLayer />
