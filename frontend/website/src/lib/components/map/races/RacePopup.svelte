@@ -436,16 +436,23 @@
     </Card.Header>
     <Card.Content class="flex flex-col gap-1 p-0 text-sm">
         {#if race.item.image}
-            <div class="w-full rounded-md overflow-clip my-2 max-w-96 mx-auto">
+            <div
+                class="relative mx-auto my-2 h-44 w-78 max-w-full shrink-0 rounded-md overflow-hidden bg-muted"
+            >
                 {#if imageLoading}
-                    <div class="flex items-center justify-center py-4">
+                    <div
+                        class="absolute inset-0 z-10 flex items-center justify-center bg-muted"
+                        aria-hidden="true"
+                    >
                         <LoaderCircle size="24" class="animate-spin text-muted-foreground" />
                     </div>
                 {/if}
                 <img
                     src={race.item.image}
                     alt={race.item.name ?? 'Race'}
-                    class={imageLoading ? 'hidden' : ''}
+                    class="block h-full w-full object-cover {imageLoading
+                        ? 'opacity-0'
+                        : 'opacity-100'}"
                     onload={() => (imageLoadedUrl = race.item.image)}
                     onerror={() => (imageLoadedUrl = race.item.image)}
                 />
