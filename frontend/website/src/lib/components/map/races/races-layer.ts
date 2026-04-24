@@ -3,7 +3,7 @@ import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 import maplibregl, { type VectorTileSource } from 'maplibre-gl';
 import { MapPopup } from '$lib/components/map/map-popup';
-import { raceFilters } from './races-filters';
+import { raceDistanceMatchesFilters, raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';
 import { settings } from '$lib/logic/settings';
 import type { RaceFilters } from '$lib/logic/settings';
@@ -130,7 +130,10 @@ const RACE_LABEL_VIEWPORT_TEXT_LAYOUT = {
 // Filter helpers (vector tiles)
 // =============================================================================
 
-function buildRaceFilterExpression(filters: RaceFilters) {
+function buildRaceFilterExpression(
+    filters: RaceFilters,
+    opts?: { distanceAllowIds?: string[] }
+) {
     const expression: unknown[] = ['all'];
     if (filters.raceTypes.length > 0) {
         expression.push([
@@ -144,11 +147,19 @@ function buildRaceFilterExpression(filters: RaceFilters) {
     if (filters.dateTo) {
         expression.push(['<=', ['get', 'date'], filters.dateTo]);
     }
-    if (filters.distanceMin != null) {
-        expression.push(['>=', ['to-number', ['get', 'distance']], filters.distanceMin]);
-    }
-    if (filters.distanceMax != null) {
-        expression.push(['<=', ['to-number', ['get', 'distance']], filters.distanceMax]);
+    if (filters.distanceMin != null || filters.distanceMax != null) {
+        const ids = opts?.distanceAllowIds ?? [];
+        if (ids.length > 0) {
+            // Style-spec $id equality is type-strict; keep string keys aligned with collection.
+            const keys = [...new Set(ids)].sort();
+            expression.push([
+                'in',
+                ['to-string', ['coalesce', ['get', 'featureId'], ['id']]],
+                ['literal', keys],
+            ] as maplibregl.ExpressionSpecification);
+        } else {
+            expression.push(['==', 1, 0]);
+        }
     }
     if (filters.elevationMin != null) {
         expression.push(['>=', ['to-number', ['get', 'elevationGain']], filters.elevationMin]);
@@ -263,6 +274,25 @@ export class RacesLayer {
     handleMouseLeaveBinded = this.handleMouseLeave.bind(this);
     handlePopupCloseBinded = this.handlePopupClose.bind(this);
     private readonly handleMoveEndBound = () => this.updateBounds();
+    private readonly onRacesSourceDataBound = (e: maplibregl.MapSourceDataEvent) => {
+        if (e.sourceId !== SOURCE_ID || !e.isSourceLoaded) return;
+        const filters = get(raceFilters);
+        if (filters.distanceMin == null && filters.distanceMax == null) return;
+        try {
+            this.applyRaceFilters(filters);
+        } catch {
+            // Map not ready
+        }
+    };
+    private readonly onMapIdleBound = () => {
+        const filters = get(raceFilters);
+        if (filters.distanceMin == null && filters.distanceMax == null) return;
+        try {
+            this.applyRaceFilters(filters);
+        } catch {
+            // Map not ready
+        }
+    };
 
     constructor(map: maplibregl.Map, layerEventManager: MapLayerEventManager) {
         this.map = map;
@@ -280,6 +310,8 @@ export class RacesLayer {
 
     add() {
         this.map.on('moveend', this.handleMoveEndBound);
+        this.map.on('sourcedata', this.onRacesSourceDataBound);
+        this.map.on('idle', this.onMapIdleBound);
         this.updateBounds();
         this.map.on('style.load', this.updateBinded);
         this.unsubscribes.push(settings.showRaces.subscribe(this.updateBinded));
@@ -298,6 +330,8 @@ export class RacesLayer {
 
     remove() {
         this.map.off('moveend', this.handleMoveEndBound);
+        this.map.off('sourcedata', this.onRacesSourceDataBound);
+        this.map.off('idle', this.onMapIdleBound);
         this.map.off('style.load', this.updateBinded);
         this.popup.popup.off('close', this.handlePopupCloseBinded);
         this.unsubscribes.forEach((u) => u());
@@ -417,7 +451,12 @@ export class RacesLayer {
     }
 
     private setLineInteractionFilter(layerId: string, name: string) {
-        const base = buildRaceFilterExpression(get(raceFilters)) as maplibregl.FilterSpecification;
+        const filters = get(raceFilters);
+        const distanceAllowIds =
+            filters.distanceMin != null || filters.distanceMax != null
+                ? this.collectDistanceMatchingIds(filters)
+                : undefined;
+        const base = buildRaceFilterExpression(filters, { distanceAllowIds }) as maplibregl.FilterSpecification;
         setLayerFilterIfPresent(this.map, layerId, filteredLineStringFilter(base, name));
     }
 
@@ -607,8 +646,30 @@ export class RacesLayer {
 
     // --- Filters & visibility -----------------------------------------------------
 
+    private collectDistanceMatchingIds(filters: RaceFilters): string[] {
+        const ids = new Set<string>();
+        if (!this.map.getSource(SOURCE_ID)) return [];
+        try {
+            for (const f of this.map.querySourceFeatures(SOURCE_ID, {
+                sourceLayer: RACE_SOURCE_LAYER,
+            })) {
+                const raw = f.properties?.featureId ?? f.id;
+                if (raw === undefined || raw === null) continue;
+                if (!raceDistanceMatchesFilters(f.properties?.distance, filters)) continue;
+                ids.add(String(raw));
+            }
+        } catch {
+            return [];
+        }
+        return Array.from(ids);
+    }
+
     applyRaceFilters(filters: RaceFilters) {
-        const baseFilter = buildRaceFilterExpression(filters) as maplibregl.FilterSpecification;
+        const distanceAllowIds =
+            filters.distanceMin != null || filters.distanceMax != null
+                ? this.collectDistanceMatchingIds(filters)
+                : undefined;
+        const baseFilter = buildRaceFilterExpression(filters, { distanceAllowIds }) as maplibregl.FilterSpecification;
         const lineFilter = filteredLineStringWithDataFilter(baseFilter);
         const pointFilter = filteredPointFilter(baseFilter);
         const hiddenInteraction = filteredLineStringFilter(baseFilter, '');

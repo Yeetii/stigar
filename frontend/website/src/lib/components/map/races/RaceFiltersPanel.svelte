@@ -9,7 +9,11 @@
     } from '$lib/logic/currency';
     import { settings } from '$lib/logic/settings';
     import { get } from 'svelte/store';
-    import { raceFilters, type RaceFilters } from './races-filters';
+    import {
+        raceDistanceMatchesFilters,
+        raceFilters,
+        type RaceFilters,
+    } from './races-filters';
     import { RACE_ROUTE_COLOR_LEDGER } from './race-route-colors';
     import { ensureRacesMetadataLoaded, racesSourceFeatureCount } from './races-store';
     import { visibleMapBounds } from './visible-bounds-store';
@@ -73,17 +77,7 @@
         if (filters.dateFrom && date < filters.dateFrom) return false;
         if (filters.dateTo && date > filters.dateTo) return false;
 
-        const distance = Number(props.distance);
-        if (
-            filters.distanceMin != null &&
-            (Number.isNaN(distance) || distance < filters.distanceMin)
-        )
-            return false;
-        if (
-            filters.distanceMax != null &&
-            (Number.isNaN(distance) || distance > filters.distanceMax)
-        )
-            return false;
+        if (!raceDistanceMatchesFilters(props.distance, filters)) return false;
 
         const elevationGain = Number(props.elevationGain);
         if (

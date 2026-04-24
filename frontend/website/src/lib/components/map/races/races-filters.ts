@@ -1,4 +1,5 @@
 import { settings } from '$lib/logic/settings';
+import type { RaceFilters } from '$lib/logic/settings';
 
 export type { RaceFilters } from '$lib/logic/settings';
 
@@ -31,23 +32,47 @@ export function bumpRaceDateFromIfStale(): void {
 export function parseDistanceKm(value: string | number | undefined | null): number | null {
     if (value == null) return null;
     if (typeof value === 'number') return isNaN(value) ? null : value;
-    const str = String(value);
-    // Handle comma-separated distances (e.g. "50 km, 100 km, 170 km") — return first value
-    const parts = str.split(',');
-    for (const part of parts) {
-        const match = part.trim().match(/^(\d+(?:[.,]\d+)?)\s*km?$/i);
-        if (match) return parseFloat(match[1].replace(',', '.'));
-    }
-    return null;
+    const first = parseAllDistancesKm(String(value))[0];
+    return first ?? null;
 }
 
-export function parseAllDistancesKm(value: string | undefined | null): number[] {
+/** Split on comma, keep only digits and `.`, then parse each segment (min/max via `raceDistanceKmBounds`). */
+export function parseAllDistancesKm(value: unknown): number[] {
     if (value == null) return [];
+    if (typeof value === 'number') {
+        return Number.isFinite(value) ? [value] : [];
+    }
     return String(value)
         .split(',')
         .map((part) => {
-            const match = part.trim().match(/^(\d+(?:[.,]\d+)?)\s*km?$/i);
-            return match ? parseFloat(match[1].replace(',', '.')) : null;
+            const cleaned = part.replace(/[^\d.]/g, '');
+            if (cleaned === '' || cleaned === '.') return null;
+            const n = parseFloat(cleaned);
+            return Number.isFinite(n) ? n : null;
         })
         .filter((n): n is number => n !== null);
+}
+
+/** Parsed km range from a `distance` property (e.g. `"12 km"`, `"12 km, 34 km"`). */
+export function raceDistanceKmBounds(distance: unknown): { min: number; max: number } | null {
+    const parts = parseAllDistancesKm(distance);
+    if (parts.length === 0) return null;
+    return { min: Math.min(...parts), max: Math.max(...parts) };
+}
+
+/**
+ * Distance filters compare against all listed race distances:
+ * - min filter: the longest option must be ≥ `distanceMin` (race offers something long enough).
+ * - max filter: the shortest option must be ≤ `distanceMax` (race offers something short enough).
+ */
+export function raceDistanceMatchesFilters(
+    distance: unknown,
+    filters: Pick<RaceFilters, 'distanceMin' | 'distanceMax'>
+): boolean {
+    if (filters.distanceMin == null && filters.distanceMax == null) return true;
+    const bounds = raceDistanceKmBounds(distance);
+    if (!bounds) return false;
+    if (filters.distanceMin != null && bounds.max < filters.distanceMin) return false;
+    if (filters.distanceMax != null && bounds.min > filters.distanceMax) return false;
+    return true;
 }
