@@ -20,7 +20,7 @@
     let toolbarElement: HTMLDivElement | undefined = $state();
     let canScrollLeft = $state(false);
     let canScrollRight = $state(false);
-    let showScrollControls = $derived(canScrollLeft || canScrollRight);
+    let hasOverflow = $state(false);
 
     const rootFiles = $derived.by(() =>
         getChildren($library, null)
@@ -35,10 +35,12 @@
         if (!toolbarElement) {
             canScrollLeft = false;
             canScrollRight = false;
+            hasOverflow = false;
             return;
         }
 
-        const maxScrollLeft = toolbarElement.scrollWidth - toolbarElement.clientWidth;
+        const maxScrollLeft = Math.max(0, toolbarElement.scrollWidth - toolbarElement.clientWidth);
+        hasOverflow = maxScrollLeft > 1;
         canScrollLeft = toolbarElement.scrollLeft > 1;
         canScrollRight = toolbarElement.scrollLeft < maxScrollLeft - 1;
     }
@@ -46,8 +48,15 @@
     function scrollToolbar(direction: -1 | 1) {
         if (!toolbarElement) return;
 
-        toolbarElement.scrollBy({
-            left: direction * toolbarElement.clientWidth * 0.8,
+        const maxScrollLeft = Math.max(0, toolbarElement.scrollWidth - toolbarElement.clientWidth);
+        const scrollStep = toolbarElement.clientWidth * 0.8;
+        const nextScrollLeft =
+            direction > 0
+                ? Math.min(toolbarElement.scrollLeft + scrollStep, maxScrollLeft)
+                : Math.max(toolbarElement.scrollLeft - scrollStep, 0);
+
+        toolbarElement.scrollTo({
+            left: nextScrollLeft,
             behavior: 'smooth',
         });
     }
@@ -116,9 +125,9 @@
                 </div>
             {/if}
         </div>
-        {#if showScrollControls}
+        {#if hasOverflow}
             <div
-                class="pointer-events-auto flex h-10 shrink-0 items-start gap-1 bg-linear-to-l from-background via-background to-background/0 pl-2"
+                class="pointer-events-auto flex h-10 w-[5.25rem] shrink-0 items-start justify-end gap-1 bg-linear-to-l from-background via-background to-background/0 pl-2"
             >
                 {#if canScrollLeft}
                     <Button
@@ -131,6 +140,8 @@
                     >
                         <ChevronLeft size="18" />
                     </Button>
+                {:else}
+                    <div class="size-10" aria-hidden="true"></div>
                 {/if}
                 {#if canScrollRight}
                     <Button
