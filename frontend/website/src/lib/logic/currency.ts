@@ -99,6 +99,29 @@ export const convertToUserCurrency = (
     return sourceRate == null || targetRate == null ? null : amount * (sourceRate / targetRate);
 };
 
+/**
+ * Round `x` to the nearest point on the grid **5 × 10^k** (one rung per 0.5 order of magnitude).
+ * `k = ⌊log₁₀(x/5)⌋`, `step = 5·10^k`, then **n = ⌊x/step⌋**, **r = x − n·step** (remainder), pick **n·step** or **(n+1)·step** by whether **r ≥ step/2**.
+ */
+function roundToNearest5Times10Pow(x: number): number {
+    if (!Number.isFinite(x) || x <= 0) return 10;
+    const k = Math.floor(Math.log10(x / 5));
+    const step = 5 * 10 ** k;
+    const n = Math.floor(x / step);
+    const r = x - n * step; // remainder in [0, step) — same idea as `x % step` for positive x
+    return r >= step / 2 ? (n + 1) * step : n * step;
+}
+
+/**
+ * `type="number"` step for the race max entry-fee filter: convert **10 EUR**, then round to the
+ * nearest **5 × 10^k** (`k = ⌊log₁₀(x/5)⌋`) using **⌊x/step⌋** and the remainder **x mod step**.
+ */
+export function entryFeeMaxFilterStep(targetCurrency: CurrencyCode): number {
+    const raw = convertToUserCurrency(10, 'EUR', targetCurrency);
+    if (raw == null || !Number.isFinite(raw) || raw <= 0) return 10;
+    return Math.max(5, roundToNearest5Times10Pow(raw));
+}
+
 export const getDefaultCurrency = (): CurrencyCode => {
     if (!browser) return 'USD';
     const region = String(navigator.language ?? 'en-US')

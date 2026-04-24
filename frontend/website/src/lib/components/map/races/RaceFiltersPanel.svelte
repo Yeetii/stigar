@@ -19,9 +19,16 @@
     import { visibleMapBounds } from './visible-bounds-store';
     import { map } from '$lib/components/map/map';
     import { i18n } from '$lib/i18n.svelte';
-    import { parseFeeAmount, convertToUserCurrency } from '$lib/logic/currency';
+    import { parseFeeAmount, convertToUserCurrency, entryFeeMaxFilterStep } from '$lib/logic/currency';
 
     const { currency } = settings;
+    /** `Setting` is not a raw `Writable`; drive step from an explicit subscription so it is never left at the browser default of 1. */
+    let maxFeeStep = $state(entryFeeMaxFilterStep(get(currency)));
+    $effect(() => {
+        return currency.subscribe((c) => {
+            maxFeeStep = entryFeeMaxFilterStep(c);
+        });
+    });
     const MAX_VISIBLE_TYPES = 6;
     let raceTypesExpanded = $state(false);
     let raceFiltersCollapsed = $state(true);
@@ -553,7 +560,7 @@
                     <input
                         type="number"
                         min="0"
-                        step="1"
+                        step={String(maxFeeStep)}
                         placeholder="max"
                         value={$raceFilters.maxFee ?? ''}
                         oninput={(e) =>
