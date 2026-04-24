@@ -1,0 +1,21 @@
+meta {
+  name: DiscoverBetrailRaces
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{backendUrl}}/admin/functions/DiscoverBetrailRaces
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "input": ""
+  }
+}
