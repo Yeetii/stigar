@@ -9,10 +9,6 @@
     let working = $state(true);
     let error = $state('');
 
-    const stravaAuthUrl = $derived(
-        `https://www.strava.com/oauth/authorize?client_id=${config.stravaClientId}&response_type=code&redirect_uri=${encodeURIComponent(config.callBackUri)}&scope=activity:read`
-    );
-
     onMount(async () => {
         const code = new URLSearchParams(window.location.search).get('code');
 
@@ -53,7 +49,7 @@
             <p class="mt-2 text-sm text-destructive">{error}</p>
             <div class="mt-4 flex gap-2">
                 <Button href="/app" variant="outline">Back to map</Button>
-                <Button href={stravaAuthUrl}>Try again</Button>
+                <Button href={config.stravaAuthUrl}>Try again</Button>
             </div>
         {/if}
     </div>

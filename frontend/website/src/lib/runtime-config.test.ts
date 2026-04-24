@@ -38,6 +38,8 @@ describe('resolveRuntimeConfig', () => {
             apiUrl: 'https://geo-api.erikmagnusson.com/api/',
             callBackUri: 'https://gentle-hill-42.azurestaticapps.net/',
             callBackUriAuth: 'https://gentle-hill-42.azurestaticapps.net/authenticate',
+            stravaAuthUrl:
+                'https://www.strava.com/oauth/authorize?client_id=99999&response_type=code&redirect_uri=https%3A%2F%2Fgentle-hill-42.azurestaticapps.net%2Fauthenticate&scope=activity:read',
             stravaClientId: '99999',
         });
     });

@@ -8,10 +8,6 @@
 
     let minimized = $state(false);
 
-    const stravaAuthUrl = $derived(
-        `https://www.strava.com/oauth/authorize?client_id=${config.stravaClientId}&response_type=code&redirect_uri=${encodeURIComponent(config.callBackUri)}&scope=activity:read`
-    );
-
     onMount(() => {
         refreshActiveSession();
     });
@@ -77,7 +73,7 @@
                             peaks, protected areas, and paths.
                         </p>
                         <a
-                            href={stravaAuthUrl}
+                            href={config.stravaAuthUrl}
                             class="inline-flex h-12 shrink-0 overflow-hidden rounded-md"
                             aria-label="Connect with Strava"
                         >

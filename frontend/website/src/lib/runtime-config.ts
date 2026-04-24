@@ -12,6 +12,7 @@ export type RuntimeConfig = {
     callBackUri: string;
     callBackUriAuth: string;
     stravaClientId: string;
+    stravaAuthUrl: string;
 };
 
 const defaultProductionApiUrl = 'https://geo-api.erikmagnusson.com/api/';
@@ -57,12 +58,15 @@ export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
     const apiUrl = input.dev
         ? configuredApiUrl || localApiUrl
         : configuredApiUrl || defaultProductionApiUrl;
+    const callBackUriAuth = `${siteUrl}/authenticate`;
+    const stravaClientId = input.publicStravaClientId || defaultStravaClientId;
 
     return {
         apiUrl,
         callBackUri: toUrlWithTrailingSlash(siteUrl),
-        callBackUriAuth: `${siteUrl}/authenticate`,
-        stravaClientId: input.publicStravaClientId || defaultStravaClientId,
+        callBackUriAuth,
+        stravaClientId,
+        stravaAuthUrl: `https://www.strava.com/oauth/authorize?client_id=${stravaClientId}&response_type=code&redirect_uri=${encodeURIComponent(callBackUriAuth)}&scope=activity:read`,
     };
 }
 
