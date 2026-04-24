@@ -50,10 +50,15 @@
 
         const maxScrollLeft = Math.max(0, toolbarElement.scrollWidth - toolbarElement.clientWidth);
         const scrollStep = toolbarElement.clientWidth * 0.8;
+        const targetScrollLeft = toolbarElement.scrollLeft + direction * scrollStep;
+        const scrollTargets = Array.from(toolbarElement.querySelectorAll<HTMLElement>('.tab-item'))
+            .map((element) => element.offsetLeft)
+            .filter((offsetLeft) => offsetLeft >= 0 && offsetLeft <= maxScrollLeft);
         const nextScrollLeft =
             direction > 0
-                ? Math.min(toolbarElement.scrollLeft + scrollStep, maxScrollLeft)
-                : Math.max(toolbarElement.scrollLeft - scrollStep, 0);
+                ? (scrollTargets.find((offsetLeft) => offsetLeft >= targetScrollLeft) ??
+                  maxScrollLeft)
+                : (scrollTargets.findLast((offsetLeft) => offsetLeft <= targetScrollLeft) ?? 0);
 
         toolbarElement.scrollTo({
             left: nextScrollLeft,
@@ -127,7 +132,7 @@
         </div>
         {#if hasOverflow}
             <div
-                class="pointer-events-auto ml-2 flex h-10 w-[5.25rem] shrink-0 items-start justify-end gap-1"
+                class="pointer-events-auto ml-4 flex h-10 w-[5.75rem] shrink-0 items-start justify-end gap-1 border-l border-border/70 bg-background/95 pl-3"
             >
                 {#if canScrollLeft}
                     <Button
