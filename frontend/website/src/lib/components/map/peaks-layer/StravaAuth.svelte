@@ -69,7 +69,7 @@
                                 aria-label="Minimize connect popup"
                                 onclick={() => (minimized = true)}
                             >
-                                <X class="h-5 w-5 sm:h-4 sm:w-4" />
+                                <X size={20} />
                             </button>
                         </div>
                     </div>
