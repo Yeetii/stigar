@@ -1,9 +1,11 @@
 <script lang="ts">
-    import { onMount, setContext } from 'svelte';
+    import { onMount, setContext, tick } from 'svelte';
+    import { ChevronLeft, ChevronRight } from '@lucide/svelte';
     import BasemapQuickSwitch from '$lib/components/map/BasemapQuickSwitch.svelte';
     import OverlayQuickSwitch from '$lib/components/map/OverlayQuickSwitch.svelte';
     import OverlayControls from '$lib/components/map/OverlayControls.svelte';
     import FileListNodeStore from '$lib/components/file-list/FileListNodeStore.svelte';
+    import { Button } from '$lib/components/ui/button';
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { library, getChildren, getFileIdFromRef, isFileRef } from '$lib/logic/library';
     import { fileStateCollection } from '$lib/logic/file-state';
@@ -15,6 +17,11 @@
 
     const { treeFileView } = settings;
 
+    let toolbarElement: HTMLDivElement | undefined = $state();
+    let canScrollLeft = $state(false);
+    let canScrollRight = $state(false);
+    let showScrollControls = $derived(canScrollLeft || canScrollRight);
+
     const rootFiles = $derived.by(() =>
         getChildren($library, null)
             .filter((refId): refId is `file:${string}` => isFileRef(refId))
@@ -23,6 +30,27 @@
             .map((fileId) => ({ fileId, file: $fileStateCollection.get(fileId) }))
             .filter((entry) => entry.file !== undefined)
     );
+
+    function updateScrollControls() {
+        if (!toolbarElement) {
+            canScrollLeft = false;
+            canScrollRight = false;
+            return;
+        }
+
+        const maxScrollLeft = toolbarElement.scrollWidth - toolbarElement.clientWidth;
+        canScrollLeft = toolbarElement.scrollLeft > 1;
+        canScrollRight = toolbarElement.scrollLeft < maxScrollLeft - 1;
+    }
+
+    function scrollToolbar(direction: -1 | 1) {
+        if (!toolbarElement) return;
+
+        toolbarElement.scrollBy({
+            left: direction * toolbarElement.clientWidth * 0.8,
+            behavior: 'smooth',
+        });
+    }
 
     onMount(() => {
         selection.update(($selection) => {
@@ -34,6 +62,28 @@
             });
             return $selection;
         });
+
+        const resizeObserver = new ResizeObserver(updateScrollControls);
+        if (toolbarElement) {
+            resizeObserver.observe(toolbarElement);
+            for (const child of toolbarElement.children) {
+                resizeObserver.observe(child);
+            }
+            updateScrollControls();
+        }
+
+        window.addEventListener('resize', updateScrollControls);
+
+        return () => {
+            resizeObserver.disconnect();
+            window.removeEventListener('resize', updateScrollControls);
+        };
+    });
+
+    $effect(() => {
+        rootFiles.length;
+        $treeFileView;
+        tick().then(updateScrollControls);
     });
 </script>
 
@@ -41,25 +91,61 @@
     <div class="px-0.5">
         <OverlayControls />
     </div>
-    <div
-        class="bottom-toolbar pointer-events-auto flex h-10 w-full max-w-full items-start gap-2 overflow-x-auto"
-    >
-        <div class="shrink-0">
-            <BasemapQuickSwitch />
-        </div>
-        <div class="shrink-0">
-            <OverlayQuickSwitch />
-        </div>
+    <div class="relative w-full max-w-full">
+        <div
+            bind:this={toolbarElement}
+            class="bottom-toolbar pointer-events-auto flex h-10 w-full max-w-full items-start gap-2 overflow-x-auto {showScrollControls
+                ? 'pr-20'
+                : ''}"
+            onscroll={updateScrollControls}
+        >
+            <div class="shrink-0">
+                <BasemapQuickSwitch />
+            </div>
+            <div class="shrink-0">
+                <OverlayQuickSwitch />
+            </div>
 
-        {#if !$treeFileView}
-            <div class="horizontal flex shrink-0 flex-row gap-1">
-                {#each rootFiles as entry (entry.fileId)}
-                    {#if entry.file}
-                        <div class="tab-item shrink-0">
-                            <FileListNodeStore file={entry.file} />
-                        </div>
-                    {/if}
-                {/each}
+            {#if !$treeFileView}
+                <div class="horizontal flex shrink-0 flex-row gap-1">
+                    {#each rootFiles as entry (entry.fileId)}
+                        {#if entry.file}
+                            <div class="tab-item shrink-0">
+                                <FileListNodeStore file={entry.file} />
+                            </div>
+                        {/if}
+                    {/each}
+                </div>
+            {/if}
+        </div>
+        {#if showScrollControls}
+            <div
+                class="pointer-events-auto absolute right-1 top-0 flex h-10 items-start gap-1 bg-linear-to-l from-background via-background to-background/0 pl-5"
+            >
+                {#if canScrollLeft}
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        class="size-10 bg-background/95 shadow-sm"
+                        aria-label="Scroll toolbar left"
+                        title="Scroll toolbar left"
+                        onclick={() => scrollToolbar(-1)}
+                    >
+                        <ChevronLeft size="18" />
+                    </Button>
+                {/if}
+                {#if canScrollRight}
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        class="size-10 bg-background/95 shadow-sm"
+                        aria-label="Scroll toolbar right"
+                        title="Scroll toolbar right"
+                        onclick={() => scrollToolbar(1)}
+                    >
+                        <ChevronRight size="18" />
+                    </Button>
+                {/if}
             </div>
         {/if}
     </div>
