@@ -58,7 +58,6 @@
     let touchGestureArmed = $state(false);
     let mapWasDragged = $state(false);
     let unsubOverlaySync: (() => void) | undefined;
-    const SWIPE_EDGE_PX = 32;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
     let hasSelectedFileOrRoute = $derived(
@@ -156,9 +155,8 @@
         touchStartY = touch.clientY;
         const viewportWidth = window.innerWidth;
         const panelLeftEdge = viewportWidth - $rightPanelSize;
-        const canOpenFromEdge = !$treeFileView && touch.clientX >= viewportWidth - SWIPE_EDGE_PX;
         const canCloseFromPanel = $treeFileView && touch.clientX >= panelLeftEdge;
-        touchGestureArmed = canOpenFromEdge || canCloseFromPanel;
+        touchGestureArmed = canCloseFromPanel;
     }
 
     function handleTouchEnd(event: TouchEvent) {
@@ -175,9 +173,7 @@
         const mostlyHorizontal = Math.abs(dx) > Math.abs(dy) * SWIPE_DIRECTION_RATIO;
 
         if (mostlyHorizontal) {
-            if (!$treeFileView && dx <= -SWIPE_THRESHOLD_PX) {
-                treeFileView.set(true);
-            } else if ($treeFileView && dx >= SWIPE_THRESHOLD_PX) {
+            if ($treeFileView && dx >= SWIPE_THRESHOLD_PX) {
                 treeFileView.set(false);
             }
         }
