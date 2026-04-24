@@ -127,7 +127,7 @@
         </div>
         {#if hasOverflow}
             <div
-                class="pointer-events-auto flex h-10 w-[5.25rem] shrink-0 items-start justify-end gap-1 bg-linear-to-l from-background via-background to-background/0 pl-2"
+                class="pointer-events-auto ml-2 flex h-10 w-[5.25rem] shrink-0 items-start justify-end gap-1"
             >
                 {#if canScrollLeft}
                     <Button
