@@ -91,12 +91,10 @@
     <div class="px-0.5">
         <OverlayControls />
     </div>
-    <div class="relative w-full max-w-full">
+    <div class="flex w-full max-w-full items-start">
         <div
             bind:this={toolbarElement}
-            class="bottom-toolbar pointer-events-auto flex h-10 w-full max-w-full items-start gap-2 overflow-x-auto {showScrollControls
-                ? 'pr-20'
-                : ''}"
+            class="bottom-toolbar pointer-events-auto flex h-10 min-w-0 flex-1 items-start gap-2 overflow-x-auto"
             onscroll={updateScrollControls}
         >
             <div class="shrink-0">
@@ -120,7 +118,7 @@
         </div>
         {#if showScrollControls}
             <div
-                class="pointer-events-auto absolute right-1 top-0 flex h-10 items-start gap-1 bg-linear-to-l from-background via-background to-background/0 pl-5"
+                class="pointer-events-auto flex h-10 shrink-0 items-start gap-1 bg-linear-to-l from-background via-background to-background/0 pl-2"
             >
                 {#if canScrollLeft}
                     <Button
