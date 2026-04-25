@@ -20,7 +20,6 @@
     let toolbarElement: HTMLDivElement | undefined = $state();
     let canScrollLeft = $state(false);
     let canScrollRight = $state(false);
-    let hasOverflow = $state(false);
 
     const rootFiles = $derived.by(() =>
         getChildren($library, null)
@@ -35,12 +34,10 @@
         if (!toolbarElement) {
             canScrollLeft = false;
             canScrollRight = false;
-            hasOverflow = false;
             return;
         }
 
         const maxScrollLeft = Math.max(0, toolbarElement.scrollWidth - toolbarElement.clientWidth);
-        hasOverflow = maxScrollLeft > 1;
         canScrollLeft = toolbarElement.scrollLeft > 1;
         canScrollRight = toolbarElement.scrollLeft < maxScrollLeft - 1;
     }
@@ -106,6 +103,22 @@
         <OverlayControls />
     </div>
     <div class="flex w-full max-w-full items-start">
+        {#if canScrollLeft}
+            <div
+                class="pointer-events-auto mr-2 flex h-10 shrink-0 items-start border-r border-border/70 bg-background/95 pr-2"
+            >
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    class="size-10 bg-background/95 shadow-sm"
+                    aria-label="Scroll toolbar left"
+                    title="Scroll toolbar left"
+                    onclick={() => scrollToolbar(-1)}
+                >
+                    <ChevronLeft size="18" />
+                </Button>
+            </div>
+        {/if}
         <div
             bind:this={toolbarElement}
             class="bottom-toolbar pointer-events-auto flex h-10 min-w-0 flex-1 items-start gap-2 overflow-x-auto"
@@ -130,36 +143,20 @@
                 </div>
             {/if}
         </div>
-        {#if hasOverflow}
+        {#if canScrollRight}
             <div
-                class="pointer-events-auto ml-4 flex h-10 w-[5.75rem] shrink-0 items-start justify-end gap-1 border-l border-border/70 bg-background/95 pl-3"
+                class="pointer-events-auto ml-2 flex h-10 shrink-0 items-start border-l border-border/70 bg-background/95 pl-2"
             >
-                {#if canScrollLeft}
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
-                        class="size-10 bg-background/95 shadow-sm"
-                        aria-label="Scroll toolbar left"
-                        title="Scroll toolbar left"
-                        onclick={() => scrollToolbar(-1)}
-                    >
-                        <ChevronLeft size="18" />
-                    </Button>
-                {:else}
-                    <div class="size-10" aria-hidden="true"></div>
-                {/if}
-                {#if canScrollRight}
-                    <Button
-                        variant="outline"
-                        size="icon-sm"
-                        class="size-10 bg-background/95 shadow-sm"
-                        aria-label="Scroll toolbar right"
-                        title="Scroll toolbar right"
-                        onclick={() => scrollToolbar(1)}
-                    >
-                        <ChevronRight size="18" />
-                    </Button>
-                {/if}
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    class="size-10 bg-background/95 shadow-sm"
+                    aria-label="Scroll toolbar right"
+                    title="Scroll toolbar right"
+                    onclick={() => scrollToolbar(1)}
+                >
+                    <ChevronRight size="18" />
+                </Button>
             </div>
         {/if}
     </div>
