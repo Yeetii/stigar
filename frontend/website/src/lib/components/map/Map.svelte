@@ -12,12 +12,15 @@
         geolocate = true,
         geocoder = true,
         hash = true,
+        globeIntro = true,
         class: className = '',
     }: {
         maptilerKey?: string;
         geolocate?: boolean;
         geocoder?: boolean;
         hash?: boolean;
+        /** Slow globe rotation until the user zooms or taps the map */
+        globeIntro?: boolean;
         class?: string;
     } = $props();
 
@@ -44,7 +47,7 @@
             language = 'en';
         }
 
-        map.init(maptilerKey, language, hash, geocoder, geolocate);
+        map.init(maptilerKey, language, hash, geocoder, geolocate, globeIntro);
     });
 
     onDestroy(() => {

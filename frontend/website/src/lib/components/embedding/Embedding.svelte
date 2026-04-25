@@ -106,6 +106,7 @@
             geocoder={false}
             geolocate={true}
             hash={useHash}
+            globeIntro={false}
         />
         <OpenIn files={options.files} ids={options.ids} />
         <OverpassLayerInit />

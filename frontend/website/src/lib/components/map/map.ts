@@ -18,6 +18,30 @@ let fitBoundsOptions: maplibregl.MapOptions['fitBoundsOptions'] = {
     easing: () => 1,
 };
 
+function hasUrlHashMapPosition(hashOption: boolean | string): boolean {
+    if (!hashOption) return false;
+    const raw = window.location.hash.replace(/^#/, '');
+    if (!raw) return false;
+    const firstSegment = raw.split('&')[0];
+    let parts: string[];
+    if (typeof hashOption === 'string') {
+        const match = raw
+            .split('&')
+            .find((p) => p.startsWith(`${encodeURIComponent(hashOption)}=`));
+        if (!match) return false;
+        parts = (match.split('=')[1] ?? '').split('/');
+    } else {
+        parts = firstSegment.split('/');
+    }
+    if (parts.length < 3) return false;
+    const zoom = +parts[0];
+    const lat = +parts[1];
+    const lng = +parts[2];
+    if ([zoom, lat, lng].some((n) => Number.isNaN(n))) return false;
+    if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+    return true;
+}
+
 export class MapLibreGLMap {
     private _maptilerKey: string = '';
     private _map: maplibregl.Map | null = null;
@@ -31,6 +55,15 @@ export class MapLibreGLMap {
     private callOnLoadBinded: () => void = this.callOnLoad.bind(this);
     public layerEventManager: MapLayerEventManager | null = null;
 
+    private _globeIntroEnabled = false;
+    private _globeIntroStarted = false;
+    private _globeSpinRaf: number | null = null;
+    private _globeSpinActive = false;
+    private _globeSpinLastTs = 0;
+    private _stopGlobeSpinBinded = (): void => this.stopOpeningGlobeSpin();
+    private _globeSpinFrameBinded = (ts: number): void => this.runGlobeSpinFrame(ts);
+    private _tryStartGlobeIntroBinded: ((map_: maplibregl.Map) => void) | null = null;
+
     subscribe(run: (value: maplibregl.Map | null) => void, invalidate?: () => void) {
         return this._mapStore.subscribe(run, invalidate);
     }
@@ -40,8 +73,14 @@ export class MapLibreGLMap {
         language: string,
         hash: boolean,
         geocoder: boolean,
-        geolocate: boolean
+        geolocate: boolean,
+        globeIntro = true
     ) {
+        this._globeIntroEnabled =
+            globeIntro &&
+            !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+            !hasUrlHashMapPosition(hash);
+        this._globeIntroStarted = false;
         this._maptilerKey = maptilerKey;
         this._styleManager = new StyleManager(this._mapStore, this._maptilerKey);
         const maplibreglAny = maplibregl as any;
@@ -60,11 +99,13 @@ export class MapLibreGLMap {
                 sources: {},
                 layers: [],
             },
+            center: [0, 20],
             zoom: 0,
             hash,
             boxZoom: false,
             maxPitch: 90,
         });
+        (window as Window & { _map?: maplibregl.Map })._map = map;
         this.layerEventManager = new MapLayerEventManager(map);
         map.addControl(
             new maplibregl.NavigationControl({
@@ -123,13 +164,31 @@ export class MapLibreGLMap {
         map.on('load', () => {
             this._map = map;
             this._mapStore.set(map);
-            (window as Window & { _map?: maplibregl.Map })._map = map;
             this._lastContainerRect = map.getContainer().getBoundingClientRect();
             this._containerResizeObserver?.disconnect();
             this._containerResizeObserver = new ResizeObserver(() => this.resize());
             this._containerResizeObserver.observe(map.getContainer());
             this.resize();
             scaleControl.setUnit(get(distanceUnits));
+
+            if (this._globeIntroEnabled) {
+                map.fitBounds(
+                    [
+                        [-180, -85],
+                        [180, 85],
+                    ],
+                    { duration: 0, padding: 8, maxZoom: 1.25 }
+                );
+                this._tryStartGlobeIntroBinded = () => {
+                    if (!this._globeIntroEnabled || this._globeIntroStarted) return;
+                    if (!map.getLayer(ANCHOR_LAYER_KEY.overlays)) return;
+                    this._globeIntroStarted = true;
+                    map.off('idle', this._tryStartGlobeIntroBinded!);
+                    this._tryStartGlobeIntroBinded = null;
+                    this.startOpeningGlobeSpin(map);
+                };
+                map.on('idle', this._tryStartGlobeIntroBinded);
+            }
         });
         map.on('style.load', () => this.resize());
         map.on('style.load', this.callOnLoadBinded);
@@ -146,6 +205,9 @@ export class MapLibreGLMap {
     }
 
     destroy() {
+        this.stopOpeningGlobeSpin();
+        this._globeIntroEnabled = false;
+
         if (this._resizeFrame !== null) {
             cancelAnimationFrame(this._resizeFrame);
             this._resizeFrame = null;
@@ -155,10 +217,13 @@ export class MapLibreGLMap {
         this._containerResizeObserver = null;
         this._lastContainerRect = null;
 
-        if (this._map) {
-            this._map.remove();
-            this._mapStore.set(null);
+        const win = window as Window & { _map?: maplibregl.Map };
+        const mapInstance = this._map ?? win._map;
+        if (mapInstance) {
+            mapInstance.remove();
         }
+        this._mapStore.set(null);
+        delete win._map;
         this._unsubscribes.forEach((unsubscribe) => unsubscribe());
         this._unsubscribes = [];
     }
@@ -253,6 +318,58 @@ export class MapLibreGLMap {
             this._onLoadCallbacks = [];
             this._map.off('style.load', this.callOnLoadBinded);
         }
+    }
+
+    private startOpeningGlobeSpin(map: maplibregl.Map) {
+        if (this._globeSpinActive) return;
+        this._globeSpinActive = true;
+        this._globeSpinLastTs = 0;
+        map.easeTo({ pitch: 55, duration: 1200, easing: (t) => 1 - Math.pow(1 - t, 2) });
+        map.on('zoomstart', this._stopGlobeSpinBinded);
+        map.on('dragstart', this._stopGlobeSpinBinded);
+        map.on('click', this._stopGlobeSpinBinded);
+        map.on('touchend', this._stopGlobeSpinBinded);
+        this._globeSpinRaf = requestAnimationFrame(this._globeSpinFrameBinded);
+    }
+
+    private runGlobeSpinFrame(ts: number) {
+        const map = this._map;
+        if (!map || !this._globeSpinActive) {
+            this._globeSpinRaf = null;
+            return;
+        }
+        if (this._globeSpinLastTs === 0) {
+            this._globeSpinLastTs = ts;
+        }
+        const dt = Math.min(ts - this._globeSpinLastTs, 64);
+        this._globeSpinLastTs = ts;
+        const bearing = map.getBearing();
+        map.setBearing(bearing + (dt / 1000) * 12);
+        this._globeSpinRaf = requestAnimationFrame(this._globeSpinFrameBinded);
+    }
+
+    private stopOpeningGlobeSpin() {
+        if (!this._globeSpinActive && !this._tryStartGlobeIntroBinded) {
+            return;
+        }
+        const map = this._map;
+        if (map) {
+            map.off('zoomstart', this._stopGlobeSpinBinded);
+            map.off('dragstart', this._stopGlobeSpinBinded);
+            map.off('click', this._stopGlobeSpinBinded);
+            map.off('touchend', this._stopGlobeSpinBinded);
+            if (this._tryStartGlobeIntroBinded) {
+                map.off('idle', this._tryStartGlobeIntroBinded);
+                this._tryStartGlobeIntroBinded = null;
+            }
+        }
+        if (this._globeSpinRaf !== null) {
+            cancelAnimationFrame(this._globeSpinRaf);
+            this._globeSpinRaf = null;
+        }
+        this._globeSpinActive = false;
+        this._globeIntroStarted = false;
+        this._globeSpinLastTs = 0;
     }
 }
 
