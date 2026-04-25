@@ -32,7 +32,9 @@
             </ButtonWithTooltip>
         </CustomControl>
     {:else}
-        <CustomControl class="order-2 w-[22rem] !mr-10 !bg-transparent !shadow-none !rounded-none">
+        <CustomControl
+            class="order-2 w-[calc(100vw-1.25rem)] max-w-[22rem] !mr-2.5 !bg-transparent !shadow-none !rounded-none sm:!mr-10"
+        >
             <div
                 class="rounded-xl border border-border/70 bg-background/95 p-4 shadow-lg backdrop-blur-sm"
             >
@@ -59,11 +61,11 @@
                             </div>
                             <button
                                 type="button"
-                                class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border/70 bg-background/80 text-foreground shadow-sm transition-colors hover:bg-accent sm:h-9 sm:w-9"
                                 aria-label="Minimize connect popup"
                                 onclick={() => (minimized = true)}
                             >
-                                <X size={14} />
+                                <X size={20} />
                             </button>
                         </div>
                     </div>
