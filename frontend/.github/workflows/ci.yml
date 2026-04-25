@@ -76,7 +76,9 @@ jobs:
 
     deploy:
         needs: validate_and_build
-        if: github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
+        # PR preview deploy to Azure Static Web Apps disabled; re-enable by restoring:
+        # github.event_name == 'push' || (github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository)
+        if: github.event_name == 'push'
         runs-on: ubuntu-latest
 
         steps:
@@ -133,7 +135,8 @@ jobs:
                   skip_app_build: true
 
     close_preview:
-        if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+        # Disabled with PR previews; restore: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+        if: false
         runs-on: ubuntu-latest
 
         steps:
