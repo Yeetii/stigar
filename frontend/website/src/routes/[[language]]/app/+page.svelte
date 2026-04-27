@@ -25,6 +25,7 @@
     import StravaAttribution from '$lib/components/map/StravaAttribution.svelte';
     import StravaAuth from '$lib/components/map/peaks-layer/StravaAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
+    import FeatureSearch from '$lib/components/map/FeatureSearch.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
     import { ListRootItem } from '$lib/components/file-list/file-list';
@@ -241,6 +242,7 @@
                 <Toolbar />
             </div>
             <Map class="h-full {$treeFileView ? 'tree-view' : 'horizontal'}" />
+            <FeatureSearch />
             <StreetViewControl />
             <OverpassLayerInit />
             <GPXLayers />

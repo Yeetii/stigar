@@ -39,6 +39,7 @@
         FileX,
         ChartArea,
         Maximize,
+        Search,
     } from '@lucide/svelte';
     import { map } from '$lib/components/map/map';
     import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
@@ -371,6 +372,12 @@
                         <Shortcut key="L" ctrl={true} />
                     </Menubar.CheckboxItem>
                     <Menubar.Separator />
+                    <Menubar.Item
+                        inset
+                        onclick={() => window.dispatchEvent(new CustomEvent('open-feature-search'))}
+                    >
+                        <Search size="16" />{i18n._('menu.search_features')}<Shortcut key="F" />
+                    </Menubar.Item>
                     <Menubar.Item inset onclick={switchBasemaps}>
                         <Map size="16" />{i18n._('menu.switch_basemap')}<Shortcut key="F1" />
                     </Menubar.Item>
