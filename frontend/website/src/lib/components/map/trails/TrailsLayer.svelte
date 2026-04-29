@@ -11,30 +11,75 @@
     const sourceId = 'trails';
     const lineLayerId = 'trails-line';
     const casingLayerId = 'trails-casing';
+    const emptyData: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
     const { showPathsOverlay, showExploredTrails } = settings;
 
+    let cachedData: GeoJSON.FeatureCollection = emptyData;
+    let cachedPathsData: GeoJSON.FeatureCollection | null = null;
+    let cachedVisitedPathIds: Set<string> | null = null;
+    let cachedShowPathsOverlay: boolean | null = null;
+    let cachedShowExploredTrails: boolean | null = null;
+    let cachedVisible = false;
+    let lastAppliedData: GeoJSON.FeatureCollection | null = null;
+
     function getVisibleData(): GeoJSON.FeatureCollection {
         const mapInstance = $map;
-        if (!$showPathsOverlay || !mapInstance || mapInstance.getZoom() < TRAILS_MIN_FETCH_ZOOM) {
-            return { type: 'FeatureCollection', features: [] };
+        const visible = !!(
+            $showPathsOverlay &&
+            mapInstance &&
+            mapInstance.getZoom() >= TRAILS_MIN_FETCH_ZOOM
+        );
+        if (
+            cachedPathsData === $pathsData &&
+            cachedVisitedPathIds === $visitedPathIds &&
+            cachedShowPathsOverlay === $showPathsOverlay &&
+            cachedShowExploredTrails === $showExploredTrails &&
+            cachedVisible === visible
+        ) {
+            return cachedData;
+        }
+
+        cachedPathsData = $pathsData;
+        cachedVisitedPathIds = $visitedPathIds;
+        cachedShowPathsOverlay = $showPathsOverlay;
+        cachedShowExploredTrails = $showExploredTrails;
+        cachedVisible = visible;
+
+        if (!visible) {
+            cachedData = emptyData;
+            return cachedData;
         }
 
         const fc = $pathsData;
         const visited = $visitedPathIds;
         const showVisited = $showExploredTrails && visited.size > 0;
 
-        for (const feature of fc.features) {
-            if (!feature.properties) continue;
-            if (showVisited) {
-                const id = String(feature.id ?? feature.properties.osmId ?? '');
-                feature.properties.visited = id !== '' && visited.has(id);
-            } else {
-                feature.properties.visited = false;
-            }
+        if (!showVisited) {
+            cachedData = fc;
+            return cachedData;
         }
 
-        return fc;
+        cachedData = {
+            ...fc,
+            features: fc.features.map((feature) => {
+                const id = String(feature.id ?? feature.properties?.osmId ?? '');
+                const isVisited = id !== '' && visited.has(id);
+                const properties = feature.properties ?? {};
+                if (properties.visited === isVisited) {
+                    return feature;
+                }
+                return {
+                    ...feature,
+                    properties: {
+                        ...properties,
+                        visited: isVisited,
+                    },
+                };
+            }),
+        };
+
+        return cachedData;
     }
 
     function ensureLayers() {
@@ -46,12 +91,16 @@
         const data = getVisibleData();
         const source = mapInstance.getSource(sourceId) as GeoJSONSource | undefined;
         if (source) {
-            source.setData(data);
+            if (lastAppliedData !== data) {
+                source.setData(data);
+                lastAppliedData = data;
+            }
         } else {
             mapInstance.addSource(sourceId, {
                 type: 'geojson',
                 data,
             });
+            lastAppliedData = data;
         }
 
         if (!mapInstance.getLayer(casingLayerId)) {
@@ -122,6 +171,8 @@
         if (mapInstance.getSource(sourceId)) {
             mapInstance.removeSource(sourceId);
         }
+
+        lastAppliedData = null;
     }
 
     function loadForCurrentViewport() {
