@@ -297,7 +297,7 @@ type RoutingProfile =
     | 'gravel_bike'
     | 'mountain_bike'
     | 'foot'
-    | 'motorcycle'
+    | 'motorbike'
     | 'water'
     | 'railway';
 type TerrainSource = 'maptiler-dem' | 'mapterhorn';
@@ -417,7 +417,7 @@ export const settings = {
                 'gravel_bike',
                 'mountain_bike',
                 'foot',
-                'motorcycle',
+                'motorbike',
                 'water',
                 'railway',
             ],

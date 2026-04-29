@@ -19,7 +19,7 @@ export const routingProfiles: { [key: string]: RoutingProfile } = {
     gravel_bike: { engine: 'graphhopper', profile: 'gravelbike' },
     mountain_bike: { engine: 'graphhopper', profile: 'mtb' },
     foot: { engine: 'graphhopper', profile: 'foot' },
-    motorcycle: { engine: 'graphhopper', profile: 'motorcycle' },
+    motorbike: { engine: 'graphhopper', profile: 'motorbike' },
     water: { engine: 'brouter', profile: 'river' },
     railway: { engine: 'brouter', profile: 'rail' },
 };
@@ -97,7 +97,7 @@ const graphhopperPrivateAccessConditions: { [key: string]: string } = {
     gravelbike: 'bike_road_access == PRIVATE',
     mtb: 'bike_road_access == PRIVATE',
     foot: 'foot_road_access == PRIVATE',
-    motorcycle: 'road_access == PRIVATE',
+    motorbike: 'road_access == PRIVATE',
 };
 
 const preferTrailsPriority: GraphHopperStatement[] = [

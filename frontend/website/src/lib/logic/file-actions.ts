@@ -145,9 +145,9 @@ function normalizeRouteActivity(value: string | undefined): string | undefined {
     if (
         normalized.includes('motor') ||
         normalized.includes('moto') ||
-        normalized.includes('motorcycle')
+        normalized.includes('nmotorbike')
     ) {
-        return 'motorcycle';
+        return 'motorbike';
     }
 
     if (

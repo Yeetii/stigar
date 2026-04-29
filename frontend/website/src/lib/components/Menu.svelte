@@ -141,7 +141,7 @@
                     <Menubar.Item onclick={createFile}>
                         <Plus size="16" />
                         {i18n._('menu.new')}
-                        <Shortcut key="+" ctrl={true} />
+                            <Shortcut key="N" />
                     </Menubar.Item>
                     <Menubar.Separator />
                     <Menubar.Item onclick={triggerFileInput}>
@@ -556,9 +556,11 @@
                 e.target.role === 'menuitemradio' ||
                 e.target.role === 'menuitemcheckbox');
 
-        if (e.key === '+' && (e.metaKey || e.ctrlKey)) {
-            createFile();
-            e.preventDefault();
+        if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            if (!targetInput) {
+                createFile();
+                e.preventDefault();
+            }
         } else if (e.key === 'o' && (e.metaKey || e.ctrlKey)) {
             triggerFileInput();
             e.preventDefault();

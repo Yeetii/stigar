@@ -280,7 +280,7 @@
                 <div class="flex flex-col gap-3" in:slide>
                     <Label class="justify-between">
                         <span class="shrink-0 flex flex-row items-center gap-1">
-                            {#if $routingProfile.includes('bike') || $routingProfile.includes('motorcycle')}
+                            {#if $routingProfile.includes('bike') || $routingProfile.includes('motorbike')}
                                 <Bike size="16" />
                             {:else if $routingProfile.includes('foot')}
                                 <Footprints size="16" />

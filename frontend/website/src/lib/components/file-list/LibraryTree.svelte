@@ -152,7 +152,7 @@
                 <ContextMenu.Item onclick={createFile}>
                     <Plus size="16" />
                     New route
-                    <Shortcut key="+" ctrl={true} />
+                    <Shortcut key="N" />
                 </ContextMenu.Item>
                 <ContextMenu.Item onclick={() => (createFolderOpen = true)}>
                     <FolderPlus size="16" />
