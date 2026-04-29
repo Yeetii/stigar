@@ -101,9 +101,18 @@ type RaceSymbolLayout = NonNullable<
     Extract<maplibregl.LayerSpecification, { type: 'symbol' }>['layout']
 >;
 
-const RACE_LABEL_TEXT_FIELD = ['get', 'name'] as unknown as NonNullable<
-    RaceSymbolLayout['text-field']
->;
+const RACE_LABEL_MAX_CHARS = 24;
+const RACE_LABEL_TEXT_FIELD = [
+    'let',
+    'raceName',
+    ['coalesce', ['get', 'name'], ''],
+    [
+        'case',
+        ['>', ['length', ['var', 'raceName']], RACE_LABEL_MAX_CHARS],
+        ['concat', ['slice', ['var', 'raceName'], 0, RACE_LABEL_MAX_CHARS - 3], '...'],
+        ['var', 'raceName'],
+    ],
+] as unknown as NonNullable<RaceSymbolLayout['text-field']>;
 const RACE_LABEL_TEXT_SIZE = [
     'interpolate',
     ['linear'],
@@ -113,6 +122,7 @@ const RACE_LABEL_TEXT_SIZE = [
     14,
     14,
 ] as unknown as NonNullable<RaceSymbolLayout['text-size']>;
+const RACE_LABEL_TEXT_MAX_WIDTH = 100 as NonNullable<RaceSymbolLayout['text-max-width']>;
 
 const RACE_LABEL_SYMBOL_PAINT = {
     'text-color': RACE_LABEL_TEXT_COLOR,
@@ -585,6 +595,7 @@ export class RacesLayer {
                     layout: {
                         'text-field': RACE_LABEL_TEXT_FIELD,
                         'text-size': RACE_LABEL_TEXT_SIZE,
+                        'text-max-width': RACE_LABEL_TEXT_MAX_WIDTH,
                         'text-font': [...RACE_LABEL_TEXT_FONT],
                         'text-offset': [0, 1.2],
                         'text-anchor': 'top',
@@ -612,6 +623,7 @@ export class RacesLayer {
             'symbol-placement': 'line-center' as const,
             'text-field': RACE_LABEL_TEXT_FIELD,
             'text-size': RACE_LABEL_TEXT_SIZE,
+            'text-max-width': RACE_LABEL_TEXT_MAX_WIDTH,
             'text-font': [...RACE_LABEL_TEXT_FONT],
             'text-allow-overlap': false,
             'text-ignore-placement': true,
