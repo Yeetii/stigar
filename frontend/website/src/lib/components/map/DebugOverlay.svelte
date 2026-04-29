@@ -67,13 +67,7 @@
     }
 
     // To add a new debug source: add entry here + add reactive case in activeStoreTiles below
-    type DebugSource =
-        | 'admin'
-        | 'admin-regions'
-        | 'protected'
-        | 'paths'
-        | 'peaks'
-        | 'races-vector';
+    type DebugSource = 'admin' | 'admin-regions' | 'protected' | 'paths' | 'peaks' | 'races-vector';
 
     let visible = $state(false);
     let zoom = $state(0);
@@ -92,7 +86,9 @@
     let frameCount = 0;
     let lastFpsTick = performance.now();
     let rafId = 0;
-    const racesVectorTiles = writable<Array<{ z: number; x: number; y: number; status: 'loaded' | 'pending' }>>([]);
+    const racesVectorTiles = writable<
+        Array<{ z: number; x: number; y: number; status: 'loaded' | 'pending' }>
+    >([]);
     const racesVectorTileState = new Map<string, 'loaded' | 'pending'>();
     let racesVectorListenersAttached = false;
 
@@ -524,7 +520,7 @@
                 layout: {
                     'text-field': ['get', 'label'],
                     'text-size': 11,
-                    'text-font': ['Noto Sans Regular', 'Arial Unicode MS Regular'],
+                    'text-font': ['Noto Sans Regular'],
                     'text-max-width': 18,
                 },
                 paint: {
@@ -585,9 +581,7 @@
             if (!labelEnabled) {
                 labelSource.setData(emptyFc);
             } else {
-                labelSource.setData(
-                    buildTileLabelGeoJSON(cappedTiles, tileZoom ?? 0)
-                );
+                labelSource.setData(buildTileLabelGeoJSON(cappedTiles, tileZoom ?? 0));
             }
         }
         if (boundarySource)

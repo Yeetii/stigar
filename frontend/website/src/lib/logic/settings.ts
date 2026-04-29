@@ -68,7 +68,11 @@ export class Setting<V> {
     }
 
     set(value: V) {
+        if (this._validator) {
+            value = this._validator(value);
+        }
         if (typeof value === 'object' || value !== get(this._value)) {
+            this._value.set(value);
             if (this._db) {
                 const db = this._db;
                 void db.transaction('rw', db.settings, async () => {
@@ -77,8 +81,6 @@ export class Setting<V> {
                         await markSettingsUpdated(db, [this._key]);
                     }
                 });
-            } else {
-                this._value.set(value);
             }
         }
     }
@@ -140,7 +142,11 @@ export class SettingInitOnFirstRead<V> {
     }
 
     set(value: V) {
+        if (this._validator) {
+            value = this._validator(value);
+        }
         if (typeof value === 'object' || value !== get(this._value)) {
+            this._value.set(value);
             if (this._db) {
                 const db = this._db;
                 void db.transaction('rw', db.settings, async () => {
@@ -149,8 +155,6 @@ export class SettingInitOnFirstRead<V> {
                         await markSettingsUpdated(db, [this._key]);
                     }
                 });
-            } else {
-                this._value.set(value);
             }
         }
     }
@@ -440,7 +444,7 @@ export const settings = {
     basemapQuickSwitches: new Setting<BasemapQuickSwitchBindings>(
         'basemapQuickSwitches',
         {
-            '1': 'openStreetMap',
+            '1': 'planetZ8',
             '2': 'nationalTopo',
             '3': 'nationalAerial',
         },

@@ -8,7 +8,7 @@ export const REGION_SWITCH_ZOOM = 6;
 export const WORLD_MAX_ZOOM = 4;
 
 // Basemap
-export const COMPOSITE_BASEMAP_MIN_ZOOM = 4;
+export const COMPOSITE_BASEMAP_MIN_ZOOM = 5;
 
 // Peaks
 export const PEAKS_TILE_ZOOM = 11;
@@ -25,4 +25,3 @@ export const PROTECTED_AREAS_UNVISITED_MIN_ZOOM = 7;
 
 // Statshunters
 export const STATSHUNTERS_TILE_ZOOM = 14;
-

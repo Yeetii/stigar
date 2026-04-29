@@ -8,22 +8,19 @@
     import { Label } from '$lib/components/ui/label';
     import * as Select from '$lib/components/ui/select';
     import { Slider } from '$lib/components/ui/slider';
-    import {
-        basemapTree,
-        defaultBasemap,
-        overlays,
-        overlayTree,
-        overpassTree,
-        terrainSources,
-    } from '$lib/assets/layers';
-    import { getLayers, isSelected, toggle } from '$lib/components/map/layer-control/utils';
+    import { basemapTree, defaultBasemap, overlays, terrainSources } from '$lib/assets/layers';
+    import { isSelected, toggle } from '$lib/components/map/layer-control/utils';
     import { i18n } from '$lib/i18n.svelte';
     import { map } from '$lib/components/map/map';
     import CustomLayers from './CustomLayers.svelte';
     import { settings } from '$lib/logic/settings';
     import type { BasemapQuickSwitchKey } from '$lib/logic/settings';
-    import { untrack } from 'svelte';
     import { extensionAPI } from '$lib/components/map/layer-control/extension-api';
+    import {
+        OVERLAY_PACKAGE_LABELS,
+        OVERLAY_QUICK_SWITCH_KEYS,
+        type OverlayPackageId,
+    } from '$lib/components/map/overlay-quick-switch';
     import {
         statsHuntersError,
         statsHuntersLoading,
@@ -32,12 +29,10 @@
 
     const {
         selectedBasemapTree,
-        selectedOverlayTree,
-        selectedOverpassTree,
         currentBasemap,
         basemapQuickSwitches,
+        overlayQuickSwitches,
         currentOverlays,
-        currentOverpassQueries,
         customLayers,
         opacities,
         terrainSource,
@@ -116,26 +111,48 @@
         listeningBasemapKeybindId = null;
     }
 
-    function handleQuickSwitchKeydown(event: KeyboardEvent) {
-        if (!open || !listeningBasemapKeybindId) return;
-
+    function applyQuickSwitchKey(id: string, event: KeyboardEvent) {
         if (event.key === 'Escape') {
             cancelListeningForQuickSwitch();
             event.preventDefault();
+            event.stopPropagation();
             return;
         }
 
         if (event.key === 'Backspace' || event.key === 'Delete') {
-            clearQuickSwitch(listeningBasemapKeybindId);
+            clearQuickSwitch(id);
             event.preventDefault();
+            event.stopPropagation();
             return;
         }
 
         if (!/^[1-9]$/.test(event.key)) return;
 
-        setBoundQuickSwitch(listeningBasemapKeybindId, event.key as BasemapQuickSwitchKey);
+        if (getBoundQuickSwitch(id) === event.key) {
+            clearQuickSwitch(id);
+            event.preventDefault();
+            event.stopPropagation();
+            return;
+        }
+
+        setBoundQuickSwitch(id, event.key as BasemapQuickSwitchKey);
         listeningBasemapKeybindId = null;
         event.preventDefault();
+        event.stopPropagation();
+    }
+
+    function handleQuickSwitchKeydown(event: KeyboardEvent) {
+        if (!open || !listeningBasemapKeybindId) return;
+
+        applyQuickSwitchKey(listeningBasemapKeybindId, event);
+    }
+
+    function isCurrentOverlaySelected(id: string) {
+        return $currentOverlays ? isSelected($currentOverlays, id) : false;
+    }
+
+    function getOverlayPackageLabel(packageId: OverlayPackageId | undefined) {
+        return packageId ? OVERLAY_PACKAGE_LABELS[packageId] : 'Unassigned';
     }
 
     $effect(() => {
@@ -146,48 +163,6 @@
                 }
                 $currentBasemap = defaultBasemap;
             }
-        }
-    });
-
-    $effect(() => {
-        if (open && $selectedOverlayTree) {
-            untrack(() => {
-                if ($currentOverlays) {
-                    let overlayLayers = getLayers($currentOverlays);
-                    let toRemove = Object.entries(overlayLayers).filter(
-                        ([id, checked]) => checked && !isSelected($selectedOverlayTree, id)
-                    );
-                    if (toRemove.length > 0) {
-                        currentOverlays.update((tree) => {
-                            toRemove.forEach(([id]) => {
-                                toggle(tree, id);
-                            });
-                            return tree;
-                        });
-                    }
-                }
-            });
-        }
-    });
-
-    $effect(() => {
-        if (open && $selectedOverpassTree) {
-            untrack(() => {
-                if ($currentOverpassQueries) {
-                    let overlayLayers = getLayers($currentOverpassQueries);
-                    let toRemove = Object.entries(overlayLayers).filter(
-                        ([id, checked]) => checked && !isSelected($selectedOverpassTree, id)
-                    );
-                    if (toRemove.length > 0) {
-                        currentOverpassQueries.update((tree) => {
-                            toRemove.forEach(([id]) => {
-                                toggle(tree, id);
-                            });
-                            return tree;
-                        });
-                    }
-                }
-            });
         }
     });
 </script>
@@ -210,27 +185,34 @@
                                     layerTree={basemapTree}
                                     name="basemapSettings"
                                     multiple={true}
+                                    showSelectionControls={false}
                                     rowAction={basemapQuickSwitchAction}
                                     bind:checked={$selectedBasemapTree}
                                 />
                             </div>
                             <Separator />
                             <div class="py-2 pl-3 pr-2">
-                                <LayerTree
-                                    layerTree={overlayTree}
-                                    name="overlaySettings"
-                                    multiple={true}
-                                    bind:checked={$selectedOverlayTree}
-                                />
-                            </div>
-                            <Separator />
-                            <div class="py-2 pl-3 pr-2">
-                                <LayerTree
-                                    layerTree={overpassTree}
-                                    name="overpassSettings"
-                                    multiple={true}
-                                    bind:checked={$selectedOverpassTree}
-                                />
+                                <div class="flex flex-col gap-2">
+                                    <Label>{i18n._('layers.custom_layers.overlay')}</Label>
+                                    {#each OVERLAY_QUICK_SWITCH_KEYS as key, index}
+                                        {@const packageId = $overlayQuickSwitches?.[key]}
+                                        <div
+                                            class="flex items-center justify-between gap-3 min-h-6 text-sm"
+                                        >
+                                            <span class="text-muted-foreground">
+                                                {index + 1}.
+                                            </span>
+                                            <span class="flex-1">
+                                                {getOverlayPackageLabel(packageId)}
+                                            </span>
+                                            <span
+                                                class="rounded border px-2 py-0.5 font-mono text-xs uppercase text-muted-foreground"
+                                            >
+                                                {key}
+                                            </span>
+                                        </div>
+                                    {/each}
+                                </div>
                             </div>
                         </Accordion.Content>
                     </Accordion.Item>
@@ -248,7 +230,7 @@
                                 >
                                     <Select.Trigger class="mr-1 w-full" size="sm">
                                         {#if selectedOverlay}
-                                            {#if isSelected($selectedOverlayTree, selectedOverlay)}
+                                            {#if isCurrentOverlaySelected(selectedOverlay)}
                                                 {#if $isLayerFromExtension(selectedOverlay)}
                                                     {$getLayerName(selectedOverlay)}
                                                 {:else if $customLayers.hasOwnProperty(selectedOverlay)}
@@ -261,7 +243,7 @@
                                     </Select.Trigger>
                                     <Select.Content class="h-fit max-h-[40dvh] overflow-y-auto">
                                         {#each Object.keys(overlays) as id}
-                                            {#if isSelected($selectedOverlayTree, id)}
+                                            {#if isCurrentOverlaySelected(id)}
                                                 <Select.Item value={id}>
                                                     {#if $isLayerFromExtension(id)}
                                                         {$getLayerName(id)}
@@ -401,6 +383,11 @@
             event.preventDefault();
             event.stopPropagation();
             startListeningForQuickSwitch(id);
+            (event.currentTarget as HTMLButtonElement | null)?.focus();
+        }}
+        onkeydown={(event) => {
+            if (listeningBasemapKeybindId !== id) return;
+            applyQuickSwitchKey(id, event);
         }}
     >
         {#if listeningBasemapKeybindId === id}

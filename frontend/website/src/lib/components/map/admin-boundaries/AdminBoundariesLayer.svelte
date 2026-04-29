@@ -1,9 +1,8 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
-    import type { ExpressionSpecification, GeoJSONSource } from 'maplibre-gl';
+    import type { GeoJSONSource } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import {
         countryBoundariesData,
         regionBoundariesData,
@@ -31,30 +30,6 @@
     const REGION_SOURCE_ID = 'admin-boundaries-regions';
     const VISITED_COUNTRY_SOURCE_ID = 'admin-boundaries-visited-countries';
     const VISITED_REGION_SOURCE_ID = 'admin-boundaries-visited-regions';
-    const REGION_LINE_LAYER_ID = 'admin-boundaries-regions-line';
-
-    // Regions: invisible when zoomed out, fade in between 4 → 6, then stay.
-    const regionOpacityExpression: ExpressionSpecification = [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        4,
-        0,
-        6,
-        0.85,
-    ];
-
-    const regionLineWidthExpression: ExpressionSpecification = [
-        'interpolate',
-        ['linear'],
-        ['zoom'],
-        4,
-        0.4,
-        8,
-        1.2,
-        12,
-        1.6,
-    ];
 
     // --- Incremental visited-country computation (debounced) ---
 
@@ -323,23 +298,6 @@
                 data: visitedRegionData,
             });
         }
-
-        if (!mapInstance.getLayer(REGION_LINE_LAYER_ID)) {
-            mapInstance.addLayer(
-                {
-                    id: REGION_LINE_LAYER_ID,
-                    type: 'line',
-                    source: REGION_SOURCE_ID,
-                    paint: {
-                        'line-color': '#78716c',
-                        'line-width': regionLineWidthExpression,
-                        'line-opacity': regionOpacityExpression,
-                        'line-dasharray': [2, 2],
-                    },
-                },
-                ANCHOR_LAYER_KEY.overlays
-            );
-        }
     }
 
     function loadForCurrentViewport() {
@@ -405,9 +363,6 @@
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', loadForCurrentViewport);
-            [REGION_LINE_LAYER_ID].forEach((id) => {
-                if (mapInstance.getLayer(id)) mapInstance.removeLayer(id);
-            });
             [
                 COUNTRY_SOURCE_ID,
                 REGION_SOURCE_ID,

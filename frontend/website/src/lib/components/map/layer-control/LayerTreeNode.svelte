@@ -16,7 +16,8 @@
         selected = '',
         onselect = () => {},
         multiple = false,
-        checked = $bindable({}),
+        showSelectionControls = true,
+        checked = $bindable(),
         rowAction,
     }: {
         name: string;
@@ -24,29 +25,36 @@
         selected?: string;
         onselect?: (value: string) => void;
         multiple: boolean;
-        checked: Record<string, any>;
+        showSelectionControls?: boolean;
+        checked?: Record<string, any>;
         rowAction?: Snippet<[string]>;
     } = $props();
 
     const { customLayers } = settings;
     const { isLayerFromExtension, getLayerName } = extensionAPI;
 
-    $effect.pre(() => {
-        if (checked !== undefined) {
-            Object.keys(node).forEach((id) => {
-                if (!checked.hasOwnProperty(id)) {
-                    if (typeof node[id] == 'boolean') {
-                        checked[id] = false;
-                    } else {
-                        checked[id] = {};
-                    }
-                }
-            });
-        }
-    });
-
     function getChildNode(id: string) {
         return node[id] as LayerTreeType;
+    }
+
+    function ensureCheckedObject() {
+        if (checked === undefined) {
+            checked = {};
+        }
+
+        return checked;
+    }
+
+    function getCheckedBranch(id: string) {
+        const checkedObject = ensureCheckedObject();
+        const branch = checkedObject[id];
+        if (branch && typeof branch === 'object') {
+            return branch as Record<string, any>;
+        }
+
+        const nextBranch: Record<string, any> = {};
+        checkedObject[id] = nextBranch;
+        return nextBranch;
     }
 </script>
 
@@ -55,16 +63,18 @@
         {#if typeof node[id] == 'boolean'}
             {#if node[id]}
                 <div class="flex flex-row items-center gap-2 first:mt-0.5 min-h-6">
-                    {#if multiple}
+                    {#if showSelectionControls && multiple}
                         <Checkbox
                             id="{name}-{id}"
                             {name}
                             value={id}
-                            bind:checked={checked[id]}
+                            checked={Boolean(checked?.[id])}
+                            onCheckedChange={(value) =>
+                                (ensureCheckedObject()[id] = Boolean(value))}
                             class="scale-90"
                             aria-label={i18n._(`layers.label.${id}`)}
                         />
-                    {:else}
+                    {:else if showSelectionControls}
                         <input
                             id="{name}-{id}"
                             type="radio"
@@ -107,8 +117,9 @@
                             {selected}
                             {onselect}
                             {multiple}
+                            {showSelectionControls}
                             {rowAction}
-                            bind:checked={checked[id]}
+                            checked={getCheckedBranch(id)}
                         />
                     </div>
                 {/snippet}

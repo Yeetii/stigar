@@ -2,6 +2,8 @@ type Dictionary = {
     [key: string]: string | Dictionary;
 };
 
+const localeModules = import.meta.glob('../locales/*.json');
+
 function getDateFormatter(locale: string) {
     return new Intl.DateTimeFormat(locale, {
         dateStyle: 'medium',
@@ -36,7 +38,17 @@ class Locale {
             if (!this._isLoading) {
                 this._isLoading = true;
             }
-            import(`../locales/${this._lang}.json`).then((module) => {
+            const localeModule = localeModules[`../locales/${this._lang}.json`];
+            if (!localeModule) {
+                if (this._isLoadingInitial) {
+                    this._isLoadingInitial = false;
+                }
+                if (this._isLoading) {
+                    this._isLoading = false;
+                }
+                return;
+            }
+            localeModule().then((module) => {
                 this.dictionary = module.default;
                 if (this._isLoadingInitial) {
                     this._isLoadingInitial = false;

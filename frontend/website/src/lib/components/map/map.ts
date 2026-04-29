@@ -358,8 +358,9 @@ export class MapLibreGLMap {
         }
         const dt = Math.min(ts - this._globeSpinLastTs, 64);
         this._globeSpinLastTs = ts;
-        const bearing = map.getBearing();
-        map.setBearing(bearing + (dt / 1000) * 12);
+        const center = map.getCenter();
+        const nextLng = ((((center.lng + (dt / 1000) * 12 + 180) % 360) + 360) % 360) - 180;
+        map.setCenter([nextLng, center.lat]);
         this._globeSpinRaf = requestAnimationFrame(this._globeSpinFrameBinded);
     }
 

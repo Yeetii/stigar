@@ -30,6 +30,9 @@ import bikerouterGravel from './custom/bikerouter-gravel.json';
 
 export const maptilerKeyPlaceHolder = 'MAPTILER_KEY';
 
+const ST_BASEMAP_TILES_BLOB_BASE_URL = 'https://stbasemaptiles.blob.core.windows.net';
+const PLANET_Z8_STYLE_URL = `${ST_BASEMAP_TILES_BLOB_BASE_URL}/basemap-tiles/planet_z8.json`;
+
 export type CompositeBasemapDefinition = {
     type: 'country-switcher';
     defaultBasemap: string;
@@ -48,6 +51,7 @@ export const basemaps: { [key: string]: string | StyleSpecification | CompositeB
         maptilerTopo: `https://api.maptiler.com/maps/topo-v4/style.json?key=${maptilerKeyPlaceHolder}`,
         maptilerOutdoors: `https://api.maptiler.com/maps/outdoor-v4/style.json?key=${maptilerKeyPlaceHolder}`,
         maptilerSatellite: `https://api.maptiler.com/maps/hybrid-v4/style.json?key=${maptilerKeyPlaceHolder}`,
+        planetZ8: PLANET_Z8_STYLE_URL,
         openStreetMap: {
             version: 8,
             sources: {
@@ -974,6 +978,7 @@ export type LayerTreeType = { [key: string]: LayerTreeType | boolean };
 export const basemapTree: LayerTreeType = {
     basemaps: {
         world: {
+            planetZ8: true,
             maptilerStreets: true,
             maptilerTopo: true,
             maptilerOutdoors: true,
@@ -990,11 +995,6 @@ export const basemapTree: LayerTreeType = {
             nationalTopo: true,
         },
         countries: {
-            belgium: {},
-            bulgaria: {
-                bgMountains: true,
-            },
-            finland: {},
             france: {
                 ignFrPlan: true,
                 ignFrScan25: true,
@@ -1005,18 +1005,12 @@ export const basemapTree: LayerTreeType = {
             nordic: {
                 skridskoNetNorden: true,
             },
-            norway: {},
-            spain: {},
             sweden: {
                 lantmaterietFjallkarta: true,
                 hittaFrilufts: true,
             },
             switzerland: {
                 swisstopoRaster: true,
-            },
-            united_kingdom: {},
-            united_states: {
-                usgs: true,
             },
         },
     },
@@ -1197,6 +1191,7 @@ export const defaultOverpassQueries: LayerTreeType = {
 export const defaultBasemapTree: LayerTreeType = {
     basemaps: {
         world: {
+            planetZ8: true,
             maptilerStreets: true,
             maptilerTopo: true,
             maptilerOutdoors: true,
@@ -1213,11 +1208,6 @@ export const defaultBasemapTree: LayerTreeType = {
             nationalTopo: true,
         },
         countries: {
-            belgium: {},
-            bulgaria: {
-                bgMountains: false,
-            },
-            finland: {},
             france: {
                 ignFrPlan: false,
                 ignFrScan25: false,
@@ -1228,18 +1218,12 @@ export const defaultBasemapTree: LayerTreeType = {
             nordic: {
                 skridskoNetNorden: false,
             },
-            norway: {},
-            spain: {},
             sweden: {
                 lantmaterietFjallkarta: false,
                 hittaFrilufts: false,
             },
             switzerland: {
                 swisstopoRaster: false,
-            },
-            united_kingdom: {},
-            united_states: {
-                usgs: false,
             },
         },
     },

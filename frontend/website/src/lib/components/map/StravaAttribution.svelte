@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
+    import type maplibregl from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { activeSession } from '$lib/stores/session-store';
-    import type maplibregl from 'maplibre-gl';
 
     const ATTRIBUTION_CLASS = 'strava-api-attribution';
     const STRAVA_URL = 'https://www.strava.com';
@@ -14,6 +14,7 @@
     let unsubscribeMap: (() => void) | null = null;
     let unsubscribeSession: (() => void) | null = null;
     let themeObserver: MutationObserver | null = null;
+    let containerObserver: MutationObserver | null = null;
 
     function getLogoSrc() {
         return document.documentElement.classList.contains('dark')
@@ -21,27 +22,26 @@
             : ORANGE_LOGO_SRC;
     }
 
+    function getAttributionInner(targetMap: maplibregl.Map | null = mapInstance) {
+        if (!targetMap) return null;
+        return targetMap
+            .getContainer()
+            .querySelector('.maplibregl-ctrl-attrib-inner') as HTMLElement | null;
+    }
+
     function removeAttribution(targetMap: maplibregl.Map | null = mapInstance) {
-        if (!targetMap) {
-            return;
-        }
-        const container = targetMap.getContainer();
-        const element = container.querySelector(`.${ATTRIBUTION_CLASS}`);
+        const attribInner = getAttributionInner(targetMap);
+        const element = attribInner?.querySelector(`.${ATTRIBUTION_CLASS}`);
         element?.remove();
     }
 
     function ensureAttribution() {
-        if (!mapInstance) {
-            return;
-        }
-
         if (!hasSession) {
             removeAttribution();
             return;
         }
 
-        const container = mapInstance.getContainer();
-        const attribInner = container.querySelector('.maplibregl-ctrl-attrib-inner');
+        const attribInner = getAttributionInner();
         if (!attribInner) {
             return;
         }
@@ -75,15 +75,33 @@
         attribInner.appendChild(wrapper);
     }
 
+    function startContainerObserver(targetMap: maplibregl.Map | null) {
+        containerObserver?.disconnect();
+        containerObserver = null;
+        if (!targetMap) return;
+
+        containerObserver = new MutationObserver(() => {
+            ensureAttribution();
+        });
+        containerObserver.observe(targetMap.getContainer(), {
+            childList: true,
+            subtree: true,
+        });
+    }
+
     function attachMap(nextMap: maplibregl.Map | null) {
         if (mapInstance === nextMap) {
             return;
         }
+
         if (mapInstance) {
             mapInstance.off('styledata', ensureAttribution);
             removeAttribution(mapInstance);
         }
+
         mapInstance = nextMap;
+        startContainerObserver(mapInstance);
+
         if (mapInstance) {
             mapInstance.on('styledata', ensureAttribution);
             ensureAttribution();
@@ -111,6 +129,7 @@
         unsubscribeMap?.();
         unsubscribeSession?.();
         themeObserver?.disconnect();
+        containerObserver?.disconnect();
         if (mapInstance) {
             mapInstance.off('styledata', ensureAttribution);
         }

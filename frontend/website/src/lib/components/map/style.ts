@@ -58,6 +58,28 @@ const anchorLayers: maplibregl.LayerSpecification[] = Object.values(ANCHOR_LAYER
 
 type ResolvedBasemapStyleInfo = string | maplibregl.StyleSpecification;
 
+function normalizeGlyphFontStack(textFont: unknown): unknown {
+    if (
+        Array.isArray(textFont) &&
+        textFont.length > 1 &&
+        textFont.every((font) => typeof font === 'string')
+    ) {
+        return [textFont[0]];
+    }
+    return textFont;
+}
+
+function normalizeStyleGlyphFontStacks(style: maplibregl.StyleSpecification) {
+    for (const layer of style.layers ?? []) {
+        if (layer.type !== 'symbol' || !layer.layout || !('text-font' in layer.layout)) continue;
+        layer.layout['text-font'] = normalizeGlyphFontStack(
+            layer.layout['text-font']
+        ) as NonNullable<maplibregl.SymbolLayerSpecification['layout']>['text-font'];
+    }
+
+    return style;
+}
+
 export const basemapDebugInfo = writable<{
     selectedBasemap: string;
     activeBasemap: string;
@@ -137,12 +159,14 @@ export class StyleManager {
         };
 
         const basemapInfo = this.getCurrentBasemapInfo(custom);
-        const resolvedStyleInfo = this.resolveBasemapStyleInfo(basemapInfo, custom);
+        const { resolvedBasemapKey, resolvedStyleInfo } = this.resolveBasemapStyleInfo(
+            basemapInfo,
+            custom
+        );
         const basemapStyle = await this.get(resolvedStyleInfo);
 
-        const basemapKey = typeof resolvedStyleInfo === 'string' ? resolvedStyleInfo : 'inline';
         const terrain = this._maptilerKey !== '' ? this.getCurrentTerrain() : null;
-        const styleKey = `${basemapKey}|terrain:${terrain?.source ?? 'none'},${terrain?.exaggeration ?? 0}`;
+        const styleKey = `${resolvedBasemapKey}|terrain:${terrain?.source ?? 'none'},${terrain?.exaggeration ?? 0}`;
 
         this.merge(style, basemapStyle);
 
@@ -261,17 +285,22 @@ export class StyleManager {
             if (!response.ok) {
                 throw new Error(`Style fetch failed: ${response.status} ${styleUrl}`);
             }
-            const style = await response.json();
+            const style = normalizeStyleGlyphFontStacks(await response.json());
             this._styleCache.set(styleUrl, style);
             return structuredClone(style);
         } else {
-            return styleInfo;
+            return normalizeStyleGlyphFontStacks(styleInfo);
         }
     }
 
     merge(style: maplibregl.StyleSpecification, other: maplibregl.StyleSpecification) {
         style.sources = { ...style.sources, ...other.sources };
         for (let layer of other.layers ?? []) {
+            if (layer.type === 'symbol' && layer.layout && 'text-font' in layer.layout) {
+                layer.layout['text-font'] = normalizeGlyphFontStack(
+                    layer.layout['text-font']
+                ) as NonNullable<maplibregl.SymbolLayerSpecification['layout']>['text-font'];
+            }
             if (layer.type === 'symbol' && layer.layout && layer.layout['text-field']) {
                 const textField = layer.layout['text-field'];
                 if (
@@ -354,11 +383,14 @@ export class StyleManager {
     private resolveBasemapStyleInfo(
         basemapInfo: (typeof basemaps)[string],
         custom = get(customLayers)
-    ): ResolvedBasemapStyleInfo {
+    ): { resolvedBasemapKey: string; resolvedStyleInfo: ResolvedBasemapStyleInfo } {
         if (!isCompositeBasemapDefinition(basemapInfo)) {
             this._resolvedCompositeBasemap = null;
             this.updateBasemapDebugInfo();
-            return basemapInfo;
+            return {
+                resolvedBasemapKey: get(currentBasemap),
+                resolvedStyleInfo: basemapInfo,
+            };
         }
 
         const resolvedBasemapKey = this.resolveCompositeBasemapKey(basemapInfo);
@@ -376,10 +408,13 @@ export class StyleManager {
                     `Composite basemap ${resolvedBasemapKey} resolved to another composite`
                 );
             }
-            return fallbackBasemap;
+            return {
+                resolvedBasemapKey: basemapInfo.defaultBasemap,
+                resolvedStyleInfo: fallbackBasemap,
+            };
         }
 
-        return resolvedBasemapInfo;
+        return { resolvedBasemapKey, resolvedStyleInfo: resolvedBasemapInfo };
     }
 
     private resolveCompositeBasemapKey(

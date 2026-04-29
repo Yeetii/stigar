@@ -10,6 +10,7 @@
         selected = '',
         onselect = () => {},
         multiple = false,
+        showSelectionControls = true,
         checked = $bindable({}),
         rowAction,
     }: {
@@ -18,6 +19,7 @@
         selected?: string;
         onselect?: (value: string) => void;
         multiple?: boolean;
+        showSelectionControls?: boolean;
         checked?: LayerTreeType;
         rowAction?: Snippet<[string]>;
     } = $props();
@@ -32,6 +34,7 @@
                 {selected}
                 {onselect}
                 {multiple}
+                {showSelectionControls}
                 {rowAction}
                 bind:checked
             />

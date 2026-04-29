@@ -95,7 +95,7 @@ function raceLineWidthByZoom(maxWidth: number): maplibregl.ExpressionSpecificati
 
 const RACE_LABEL_TEXT_COLOR = '#0f172a';
 const RACE_LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
-const RACE_LABEL_TEXT_FONT = ['Noto Sans Regular', 'Arial Unicode MS Regular'] as const;
+const RACE_LABEL_TEXT_FONT = ['Noto Sans Regular'] as const;
 
 type RaceSymbolLayout = NonNullable<
     Extract<maplibregl.LayerSpecification, { type: 'symbol' }>['layout']
@@ -130,10 +130,7 @@ const RACE_LABEL_VIEWPORT_TEXT_LAYOUT = {
 // Filter helpers (vector tiles)
 // =============================================================================
 
-function buildRaceFilterExpression(
-    filters: RaceFilters,
-    opts?: { distanceAllowIds?: string[] }
-) {
+function buildRaceFilterExpression(filters: RaceFilters, opts?: { distanceAllowIds?: string[] }) {
     const expression: unknown[] = ['all'];
     if (filters.raceTypes.length > 0) {
         expression.push([
@@ -194,7 +191,12 @@ function filteredLineStringFilter(
     baseFilter: maplibregl.FilterSpecification,
     name: string
 ): maplibregl.FilterSpecification {
-    return ['all', baseFilter, lineStringGeometryExpr(), ['==', ['get', 'name'], name]] as maplibregl.FilterSpecification;
+    return [
+        'all',
+        baseFilter,
+        lineStringGeometryExpr(),
+        ['==', ['get', 'name'], name],
+    ] as maplibregl.FilterSpecification;
 }
 
 /** Initial filter for hover/highlight before `applyRaceFilters` runs (no catalog constraints yet). */
@@ -444,7 +446,9 @@ export class RacesLayer {
             filter: lineStringFilter,
             paint: {
                 'line-color': '#000000',
-                'line-width': raceLineWidthByZoom(RACE_LINE_WIDTH + RACE_LINE_HIT_EXTRA_AT_MAX_ZOOM),
+                'line-width': raceLineWidthByZoom(
+                    RACE_LINE_WIDTH + RACE_LINE_HIT_EXTRA_AT_MAX_ZOOM
+                ),
                 'line-opacity': 0,
             },
         });
@@ -456,7 +460,9 @@ export class RacesLayer {
             filters.distanceMin != null || filters.distanceMax != null
                 ? this.collectDistanceMatchingIds(filters)
                 : undefined;
-        const base = buildRaceFilterExpression(filters, { distanceAllowIds }) as maplibregl.FilterSpecification;
+        const base = buildRaceFilterExpression(filters, {
+            distanceAllowIds,
+        }) as maplibregl.FilterSpecification;
         setLayerFilterIfPresent(this.map, layerId, filteredLineStringFilter(base, name));
     }
 
@@ -669,7 +675,9 @@ export class RacesLayer {
             filters.distanceMin != null || filters.distanceMax != null
                 ? this.collectDistanceMatchingIds(filters)
                 : undefined;
-        const baseFilter = buildRaceFilterExpression(filters, { distanceAllowIds }) as maplibregl.FilterSpecification;
+        const baseFilter = buildRaceFilterExpression(filters, {
+            distanceAllowIds,
+        }) as maplibregl.FilterSpecification;
         const lineFilter = filteredLineStringWithDataFilter(baseFilter);
         const pointFilter = filteredPointFilter(baseFilter);
         const hiddenInteraction = filteredLineStringFilter(baseFilter, '');
