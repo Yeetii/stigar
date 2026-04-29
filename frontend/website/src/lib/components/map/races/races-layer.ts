@@ -35,8 +35,8 @@ const LAYER_IDS = {
 const LEGACY_RACE_LINE_LABEL_LAYER_ID = 'races-labels';
 
 const RACE_SOURCE_LAYER = 'trails';
-const RACES_PM_TILES_URL =
-    'https://cosmoslocalstorage.blob.core.windows.net/race-tiles/production/trails.pmtiles';
+export const RACES_PM_TILES_URL =
+    'https://stbasemaptiles.blob.core.windows.net/race-tiles/production/trails.pmtiles';
 
 // =============================================================================
 // Line & point paint constants
@@ -270,19 +270,6 @@ function setLayerFilterIfPresent(
     }
 }
 
-function stableStringify(value: unknown): string {
-    if (Array.isArray(value)) {
-        return `[${value.map((item) => stableStringify(item)).join(',')}]`;
-    }
-    if (value && typeof value === 'object') {
-        return `{${Object.entries(value as Record<string, unknown>)
-            .sort(([left], [right]) => left.localeCompare(right))
-            .map(([key, nestedValue]) => `${JSON.stringify(key)}:${stableStringify(nestedValue)}`)
-            .join(',')}}`;
-    }
-    return JSON.stringify(value);
-}
-
 /** Pointer events use hit layers so targets are wider than visible geometry. */
 const INTERACTIVE_LAYER_IDS = [LAYER_IDS.linesHit, LAYER_IDS.pointsHit] as const;
 
@@ -302,17 +289,8 @@ export class RacesLayer {
     handleMouseLeaveBinded = this.handleMouseLeave.bind(this);
     handlePopupCloseBinded = this.handlePopupClose.bind(this);
     private readonly handleMoveEndBound = () => this.updateBounds();
-    private sourceRevision = 0;
-    private lastAppliedRaceFilterKey: string | null = null;
-    private lastAppliedRaceFilterSourceRevision = -1;
-    private readonly lastAppliedLayerFilters = new Map<string, string>();
-    private readonly lastAppliedPaintProperties = new Map<string, string>();
-    private readonly lastAppliedLayoutProperties = new Map<string, string>();
-    private lastVisibility: 'visible' | 'none' | null = null;
-    private lastRaceColorKey: string | null = null;
     private readonly onRacesSourceDataBound = (e: maplibregl.MapSourceDataEvent) => {
         if (e.sourceId !== SOURCE_ID || !e.isSourceLoaded) return;
-        this.sourceRevision += 1;
         const filters = get(raceFilters);
         if (filters.distanceMin == null && filters.distanceMax == null) return;
         try {
@@ -410,32 +388,6 @@ export class RacesLayer {
         } catch {
             // Map not ready
         }
-    }
-
-    private setLayerFilterIfChanged(layerId: string, filter: maplibregl.FilterSpecification) {
-        if (!this.map.getLayer(layerId)) return;
-        const filterKey = stableStringify(filter);
-        if (this.lastAppliedLayerFilters.get(layerId) === filterKey) return;
-        setLayerFilterIfPresent(this.map, layerId, filter);
-        this.lastAppliedLayerFilters.set(layerId, filterKey);
-    }
-
-    private setPaintPropertyIfChanged(layerId: string, property: string, value: unknown) {
-        if (!this.map.getLayer(layerId)) return;
-        const cacheKey = `${layerId}:${property}`;
-        const serializedValue = stableStringify(value);
-        if (this.lastAppliedPaintProperties.get(cacheKey) === serializedValue) return;
-        this.map.setPaintProperty(layerId, property, value as any);
-        this.lastAppliedPaintProperties.set(cacheKey, serializedValue);
-    }
-
-    private setLayoutPropertyIfChanged(layerId: string, property: string, value: unknown) {
-        if (!this.map.getLayer(layerId)) return;
-        const cacheKey = `${layerId}:${property}`;
-        const serializedValue = stableStringify(value);
-        if (this.lastAppliedLayoutProperties.get(cacheKey) === serializedValue) return;
-        this.map.setLayoutProperty(layerId, property, value as any);
-        this.lastAppliedLayoutProperties.set(cacheKey, serializedValue);
     }
 
     // --- Vector source ------------------------------------------------------------
@@ -546,14 +498,21 @@ export class RacesLayer {
     /** Keep category colors in sync when the style or this code changes (layers may already exist). */
     syncRaceGeometryColors() {
         const color = raceRouteFillColorExpression();
-        const colorKey = stableStringify(color);
-        if (this.lastRaceColorKey === colorKey) return;
-        this.lastRaceColorKey = colorKey;
-        this.setPaintPropertyIfChanged(LAYER_IDS.lines, 'line-color', color);
-        this.setPaintPropertyIfChanged(LAYER_IDS.points, 'circle-color', color);
-        this.setPaintPropertyIfChanged(LAYER_IDS.pointsHit, 'circle-color', color);
-        this.setPaintPropertyIfChanged(LAYER_IDS.hover, 'line-color', color);
-        this.setPaintPropertyIfChanged(LAYER_IDS.linesHit, 'line-color', color);
+        if (this.map.getLayer(LAYER_IDS.lines)) {
+            this.map.setPaintProperty(LAYER_IDS.lines, 'line-color', color);
+        }
+        if (this.map.getLayer(LAYER_IDS.points)) {
+            this.map.setPaintProperty(LAYER_IDS.points, 'circle-color', color);
+        }
+        if (this.map.getLayer(LAYER_IDS.pointsHit)) {
+            this.map.setPaintProperty(LAYER_IDS.pointsHit, 'circle-color', color);
+        }
+        if (this.map.getLayer(LAYER_IDS.hover)) {
+            this.map.setPaintProperty(LAYER_IDS.hover, 'line-color', color);
+        }
+        if (this.map.getLayer(LAYER_IDS.linesHit)) {
+            this.map.setPaintProperty(LAYER_IDS.linesHit, 'line-color', color);
+        }
     }
 
     // --- Points & labels ----------------------------------------------------------
@@ -691,12 +650,12 @@ export class RacesLayer {
         if (this.map.getLayer(LAYER_IDS.lineNameLabels)) {
             this.map.moveLayer(LAYER_IDS.lineNameLabels, beforeId);
             for (const key of Object.keys(lineNameLayout) as (keyof typeof lineNameLayout)[]) {
-                this.setLayoutPropertyIfChanged(LAYER_IDS.lineNameLabels, key, lineNameLayout[key]);
+                this.map.setLayoutProperty(LAYER_IDS.lineNameLabels, key, lineNameLayout[key]);
             }
             for (const key of Object.keys(
                 RACE_LABEL_SYMBOL_PAINT
             ) as (keyof typeof RACE_LABEL_SYMBOL_PAINT)[]) {
-                this.setPaintPropertyIfChanged(
+                this.map.setPaintProperty(
                     LAYER_IDS.lineNameLabels,
                     key,
                     RACE_LABEL_SYMBOL_PAINT[key]
@@ -729,14 +688,6 @@ export class RacesLayer {
     }
 
     applyRaceFilters(filters: RaceFilters) {
-        const filterKey = stableStringify(filters);
-        if (
-            this.lastAppliedRaceFilterKey === filterKey &&
-            this.lastAppliedRaceFilterSourceRevision === this.sourceRevision
-        ) {
-            return;
-        }
-
         const distanceAllowIds =
             filters.distanceMin != null || filters.distanceMax != null
                 ? this.collectDistanceMatchingIds(filters)
@@ -748,18 +699,15 @@ export class RacesLayer {
         const pointFilter = filteredPointFilter(baseFilter);
         const hiddenInteraction = filteredLineStringFilter(baseFilter, '');
 
-        this.setLayerFilterIfChanged(LAYER_IDS.linesOutline, lineFilter);
-        this.setLayerFilterIfChanged(LAYER_IDS.lines, lineFilter);
-        this.setLayerFilterIfChanged(LAYER_IDS.linesHit, lineFilter);
-        this.setLayerFilterIfChanged(LAYER_IDS.lineNameLabels, lineFilter);
-        this.setLayerFilterIfChanged(LAYER_IDS.points, pointFilter);
-        this.setLayerFilterIfChanged(LAYER_IDS.pointsHit, pointFilter);
-        this.setLayerFilterIfChanged(LAYER_IDS.pointLabels, pointFilter);
-        this.setLayerFilterIfChanged(LAYER_IDS.hover, hiddenInteraction);
-        this.setLayerFilterIfChanged(LAYER_IDS.highlight, hiddenInteraction);
-
-        this.lastAppliedRaceFilterKey = filterKey;
-        this.lastAppliedRaceFilterSourceRevision = this.sourceRevision;
+        setLayerFilterIfPresent(this.map, LAYER_IDS.linesOutline, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.lines, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.linesHit, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.lineNameLabels, lineFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.points, pointFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.pointsHit, pointFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.pointLabels, pointFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.hover, hiddenInteraction);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.highlight, hiddenInteraction);
     }
 
     updateBounds() {
@@ -768,12 +716,9 @@ export class RacesLayer {
     }
 
     setVisibility(visible: boolean) {
-        const nextVisibility = visible ? 'visible' : 'none';
-        if (this.lastVisibility === nextVisibility) return;
-        this.lastVisibility = nextVisibility;
         for (const layerId of Object.values(LAYER_IDS)) {
             if (this.map.getLayer(layerId)) {
-                this.setLayoutPropertyIfChanged(layerId, 'visibility', nextVisibility);
+                this.map.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
             }
         }
     }
