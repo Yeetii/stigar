@@ -76,7 +76,18 @@ export class MapLibreGLMap {
         geolocate: boolean,
         globeIntro = true
     ) {
+        const deviceMemory =
+            'deviceMemory' in navigator
+                ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
+                : undefined;
+        const isLowPowerDevice =
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+            (deviceMemory !== undefined && deviceMemory <= 2) ||
+            (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
+        const projectionType: 'globe' | 'mercator' = isLowPowerDevice ? 'mercator' : 'globe';
+
         this._globeIntroEnabled =
+            !isLowPowerDevice &&
             globeIntro &&
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
             !hasUrlHashMapPosition(hash);
@@ -89,12 +100,12 @@ export class MapLibreGLMap {
             maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile.bind(pmtilesProtocol));
             maplibreglAny.__pmtilesProtocolRegistered = true;
         }
-        const map = new maplibregl.Map({
+        const mapOptions = {
             container: 'map',
             style: {
                 version: 8,
                 projection: {
-                    type: 'globe',
+                    type: projectionType,
                 },
                 sources: {},
                 layers: [],
@@ -104,7 +115,11 @@ export class MapLibreGLMap {
             hash,
             boxZoom: false,
             maxPitch: 90,
-        });
+            renderWorldCopies: false,
+            trackResize: false,
+            antialias: false,
+        } as maplibregl.MapOptions & { antialias?: boolean };
+        const map = new maplibregl.Map(mapOptions);
         (window as Window & { _map?: maplibregl.Map })._map = map;
         this.layerEventManager = new MapLayerEventManager(map);
         map.addControl(
