@@ -62,7 +62,7 @@
                     <ContextMenu.Item onclick={createFile}>
                         <Plus size="16" />
                         {i18n._('menu.new_file')}
-                            <Shortcut key="N" />
+                        <Shortcut key="N" />
                     </ContextMenu.Item>
                     <ContextMenu.Separator />
                     <ContextMenu.Item

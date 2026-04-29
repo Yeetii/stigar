@@ -141,7 +141,7 @@
                     <Menubar.Item onclick={createFile}>
                         <Plus size="16" />
                         {i18n._('menu.new')}
-                            <Shortcut key="N" />
+                        <Shortcut key="N" />
                     </Menubar.Item>
                     <Menubar.Separator />
                     <Menubar.Item onclick={triggerFileInput}>
