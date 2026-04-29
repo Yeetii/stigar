@@ -37,6 +37,7 @@ const emptySource: maplibregl.GeoJSONSourceSpecification = {
         features: [],
     },
 };
+const TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY = 'trailscope:basemap-managed';
 export const ANCHOR_LAYER_KEY = {
     overlays: 'overlays-end',
     mapillary: 'mapillary-end',
@@ -50,11 +51,34 @@ export const ANCHOR_LAYER_KEY = {
     waypoints: 'waypoints-end',
     routingControls: 'routing-controls-end',
 };
-const anchorLayers: maplibregl.LayerSpecification[] = Object.values(ANCHOR_LAYER_KEY).map((id) => ({
-    id: id,
-    type: 'symbol',
-    source: 'empty-source',
-}));
+
+function markLayerAsBasemapManaged(
+    layer: maplibregl.LayerSpecification
+): maplibregl.LayerSpecification {
+    return {
+        ...layer,
+        metadata: {
+            ...(layer.metadata ?? {}),
+            [TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY]: true,
+        },
+    };
+}
+
+function isBasemapManagedLayer(layer: maplibregl.LayerSpecification): boolean {
+    return (
+        (layer.metadata as Record<string, unknown> | undefined)?.[
+            TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY
+        ] === true
+    );
+}
+
+const anchorLayers: maplibregl.LayerSpecification[] = Object.values(ANCHOR_LAYER_KEY).map((id) =>
+    markLayerAsBasemapManaged({
+        id: id,
+        type: 'symbol',
+        source: 'empty-source',
+    })
+);
 
 type ResolvedBasemapStyleInfo = string | maplibregl.StyleSpecification;
 
@@ -140,7 +164,11 @@ export class StyleManager {
         if (!map_) return;
 
         if (styleKey === this._appliedStyleKey) return;
-        map_.setStyle(style);
+        map_.setStyle(style, {
+            diff: true,
+            transformStyle: (previousStyle, nextStyle) =>
+                this.preserveRuntimeStyle(previousStyle, nextStyle),
+        });
         this._appliedStyleKey = styleKey;
     }
 
@@ -175,9 +203,14 @@ export class StyleManager {
             style.terrain = terrain.exaggeration > 0 ? terrain : undefined;
         }
 
+        await this.mergeEnabledOverlaysIntoStyle(style, custom);
+
         style.layers.unshift({
             id: 'trailscope-space-background',
             type: 'background',
+            metadata: {
+                [TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY]: true,
+            },
             paint: {
                 'background-color': '#000',
                 'background-opacity': 1,
@@ -187,6 +220,94 @@ export class StyleManager {
         style.layers.push(...anchorLayers);
 
         return { style, styleKey };
+    }
+
+    private applyOverlayOpacity(layer: maplibregl.LayerSpecification, opacity: number | undefined) {
+        if (opacity === undefined) return;
+
+        if (layer.type === 'raster') {
+            layer.paint = layer.paint ?? {};
+            layer.paint['raster-opacity'] = opacity;
+        } else if (layer.type === 'hillshade') {
+            layer.paint = layer.paint ?? {};
+            layer.paint['hillshade-exaggeration'] = opacity / 2;
+        }
+    }
+
+    private async mergeEnabledOverlaysIntoStyle(
+        style: maplibregl.StyleSpecification,
+        custom = get(customLayers)
+    ) {
+        const overlayOpacities = get(opacities);
+        const overlayPackages = get(activeOverlayPackages) ?? [];
+        const layers = getLayers(get(currentOverlays) ?? {});
+
+        for (const overlay in layers) {
+            if (!isRasterOverlayEnabledOnMap(overlay, layers[overlay], overlayPackages)) continue;
+
+            const overlayInfo = custom[overlay]?.value ?? overlays[overlay];
+            if (!overlayInfo) continue;
+
+            const overlayStyle = await this.get(overlayInfo);
+            const opacity = overlayOpacities[overlay];
+
+            for (const layer of overlayStyle.layers ?? []) {
+                this.applyOverlayOpacity(layer, opacity);
+            }
+
+            this.merge(style, overlayStyle);
+        }
+    }
+
+    private preserveRuntimeStyle(
+        previousStyle: maplibregl.StyleSpecification | undefined,
+        nextStyle: maplibregl.StyleSpecification
+    ): maplibregl.StyleSpecification {
+        if (!previousStyle) {
+            return nextStyle;
+        }
+
+        const previousLayers = previousStyle.layers ?? [];
+        const nextLayers = [...(nextStyle.layers ?? [])];
+        const nextLayerIds = new Set(nextLayers.map((layer) => layer.id));
+        const nextSources = { ...(nextStyle.sources ?? {}) };
+
+        for (const [index, layer] of previousLayers.entries()) {
+            if (isBasemapManagedLayer(layer) || nextLayerIds.has(layer.id)) {
+                continue;
+            }
+
+            if ('source' in layer && typeof layer.source === 'string') {
+                const sourceId = layer.source;
+                const previousSource = previousStyle.sources?.[sourceId];
+                if (previousSource && !(sourceId in nextSources)) {
+                    nextSources[sourceId] = previousSource;
+                }
+            }
+
+            const insertBeforeId = previousLayers
+                .slice(index + 1)
+                .find(
+                    (candidate) =>
+                        isBasemapManagedLayer(candidate) && nextLayerIds.has(candidate.id)
+                )?.id;
+            const insertIndex = insertBeforeId
+                ? nextLayers.findIndex((candidate) => candidate.id === insertBeforeId)
+                : -1;
+
+            if (insertIndex >= 0) {
+                nextLayers.splice(insertIndex, 0, layer);
+            } else {
+                nextLayers.push(layer);
+            }
+            nextLayerIds.add(layer.id);
+        }
+
+        return {
+            ...nextStyle,
+            sources: nextSources,
+            layers: nextLayers,
+        };
     }
 
     async updateOverlays() {
@@ -229,19 +350,7 @@ export class StyleManager {
 
                     for (let layer of overlayStyle.layers ?? []) {
                         if (!map_.getLayer(layer.id)) {
-                            if (opacity !== undefined) {
-                                if (layer.type === 'raster') {
-                                    if (!layer.paint) {
-                                        layer.paint = {};
-                                    }
-                                    layer.paint['raster-opacity'] = opacity;
-                                } else if (layer.type === 'hillshade') {
-                                    if (!layer.paint) {
-                                        layer.paint = {};
-                                    }
-                                    layer.paint['hillshade-exaggeration'] = opacity / 2;
-                                }
-                            }
+                            this.applyOverlayOpacity(layer, opacity);
                             map_.addLayer(layer, ANCHOR_LAYER_KEY.overlays);
                         }
                     }
@@ -319,7 +428,7 @@ export class StyleManager {
                     ];
                 }
             }
-            style.layers.push(layer);
+            style.layers.push(markLayerAsBasemapManaged(layer));
         }
         if (other.sprite && !style.sprite) {
             style.sprite = other.sprite;
