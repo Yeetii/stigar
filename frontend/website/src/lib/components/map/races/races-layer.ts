@@ -64,6 +64,7 @@ const RACE_LINE_LAYOUT = {
 
 const POINT_CIRCLE_MAX_RADIUS = 7;
 const POINT_CIRCLE_MIN_RADIUS = 1.5;
+const POINT_CIRCLE_LOW_ZOOM_SCALE = 1 / 2;
 const POINT_CIRCLE_STROKE_COLOR = '#000000';
 const POINT_CIRCLE_MAX_STROKE_WIDTH = 1;
 const POINT_CIRCLE_MIN_STROKE_WIDTH = 0.21;
@@ -96,6 +97,8 @@ function raceLineWidthByZoom(maxWidth: number): maplibregl.ExpressionSpecificati
 const RACE_LABEL_TEXT_COLOR = '#0f172a';
 const RACE_LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
 const RACE_LABEL_TEXT_FONT = ['Noto Sans Regular'] as const;
+const RACE_LABEL_MIN_ZOOM = 6.7;
+const RACE_POINT_HIT_MIN_ZOOM = 6;
 
 type RaceSymbolLayout = NonNullable<
     Extract<maplibregl.LayerSpecification, { type: 'symbol' }>['layout']
@@ -570,7 +573,7 @@ export class RacesLayer {
                             ['linear'],
                             ['zoom'],
                             RACE_GEOMETRY_ZOOM_LO,
-                            POINT_CIRCLE_MIN_RADIUS,
+                            POINT_CIRCLE_MIN_RADIUS * POINT_CIRCLE_LOW_ZOOM_SCALE,
                             RACE_GEOMETRY_ZOOM_HI,
                             POINT_CIRCLE_MAX_RADIUS,
                         ],
@@ -602,6 +605,7 @@ export class RacesLayer {
                     type: 'circle',
                     source: SOURCE_ID,
                     'source-layer': RACE_SOURCE_LAYER,
+                    minzoom: RACE_POINT_HIT_MIN_ZOOM,
                     filter: pointGeometryExpr(),
                     paint: {
                         'circle-radius': [
@@ -631,7 +635,7 @@ export class RacesLayer {
                     type: 'symbol',
                     source: SOURCE_ID,
                     'source-layer': RACE_SOURCE_LAYER,
-                    minzoom: 6,
+                    minzoom: RACE_LABEL_MIN_ZOOM,
                     filter: pointGeometryExpr(),
                     layout: {
                         'text-field': RACE_LABEL_TEXT_FIELD,
@@ -678,6 +682,7 @@ export class RacesLayer {
             type: 'symbol',
             source: SOURCE_ID,
             'source-layer': RACE_SOURCE_LAYER,
+            minzoom: RACE_LABEL_MIN_ZOOM,
             filter: lineStringGeometryExpr(),
             layout: lineNameLayout,
             paint: RACE_LABEL_SYMBOL_PAINT,
