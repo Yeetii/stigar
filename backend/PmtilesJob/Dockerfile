@@ -2,17 +2,19 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 COPY Shared/Shared.csproj ./Shared/Shared.csproj
-COPY RaceTileJob/RaceTileJob.csproj ./RaceTileJob.csproj
+COPY PmtilesJob/PmtilesJob.csproj ./PmtilesJob.csproj
 COPY Shared/Constants ./Shared/Constants
 COPY Shared/Models ./Shared/Models
 COPY Shared/Services ./Shared/Services
 COPY Shared/Geo ./Shared/Geo
 COPY Shared/Serialization ./Shared/Serialization
 COPY Shared/Properties ./Shared/Properties
-COPY RaceTileJob/Program.cs ./Program.cs
-COPY RaceTileJob/RaceTileBuildService.cs ./RaceTileBuildService.cs
+COPY PmtilesJob/Program.cs ./Program.cs
+COPY PmtilesJob/PmtilesUtilityService.cs ./PmtilesUtilityService.cs
+COPY PmtilesJob/RacePmtilesBuildService.cs ./RacePmtilesBuildService.cs
+COPY PmtilesJob/appsettings.json ./appsettings.json
 
-RUN dotnet publish RaceTileJob.csproj -c Release -o /app/publish
+RUN dotnet publish PmtilesJob.csproj -c Release -o /app/publish
 
 FROM mcr.microsoft.com/dotnet/runtime:8.0
 
@@ -30,4 +32,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 COPY --from=build /app/publish .
 
-ENTRYPOINT ["dotnet", "RaceTileJob.dll"]
+ENTRYPOINT ["dotnet", "PmtilesJob.dll"]

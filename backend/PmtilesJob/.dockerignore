@@ -1,4 +1,4 @@
-# RaceTileJob-specific ignore for Docker builds using RaceTileJob as context
+# PmtilesJob-specific ignore for Docker builds using PmtilesJob as context
 **/bin
 **/bin/**
 **/obj
