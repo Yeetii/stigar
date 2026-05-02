@@ -68,6 +68,9 @@
     let bottomPanelOrientation = $derived(
         bottomPanelWidth && bottomPanelWidth >= 540 && showBottomPanel ? 'horizontal' : 'vertical'
     );
+    let bottomPanelStyle = $derived(
+        `height: ${$bottomPanelSize}px; padding-bottom: max(${bottomPanelOrientation === 'horizontal' ? '0.5rem' : '0px'}, env(safe-area-inset-bottom))`
+    );
 
     onMount(async () => {
         settings.connectToDatabase(db);
@@ -262,7 +265,10 @@
             <PeaksPanel />
             <CoordinatesPopup />
             <Toaster richColors />
-            <div class="pointer-events-none absolute bottom-[3px] left-0 z-30 w-full">
+            <div
+                class="pointer-events-none absolute left-0 z-30 w-full"
+                style="bottom: max(3px, env(safe-area-inset-bottom))"
+            >
                 <RootFileTabs />
             </div>
         </div>
@@ -279,8 +285,8 @@
                 bind:offsetWidth={bottomPanelWidth}
                 class="flex {bottomPanelOrientation == 'vertical'
                     ? 'flex-col'
-                    : 'flex-row py-2'} gap-1 px-4"
-                style={`height: ${$bottomPanelSize}px`}
+                    : 'flex-row pt-2'} gap-1 px-4"
+                style={bottomPanelStyle}
             >
                 <GPXStatistics
                     {gpxStatistics}
