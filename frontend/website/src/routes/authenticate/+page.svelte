@@ -4,7 +4,7 @@
     import { onMount } from 'svelte';
     import { Button } from '$lib/components/ui/button';
     import { config } from '$lib/config';
-    import { activeSession } from '$lib/stores/session-store';
+    import { activeSession, userProfile } from '$lib/stores/session-store';
 
     let working = $state(true);
     let error = $state('');
@@ -28,6 +28,17 @@
                 throw new Error('Failed to authenticate with the legacy backend.');
             }
 
+            try {
+                const data = await response.json();
+                userProfile.set({
+                    username: data.username ?? null,
+                    firstName: data.firstName ?? null,
+                    lastName: data.lastName ?? null,
+                });
+            } catch {
+                // Profile data unavailable — login still succeeded
+            }
+
             activeSession.set(true);
             goto(`${base}/app`);
         } catch {
@@ -42,9 +53,7 @@
     <div class="w-full max-w-md rounded-xl border bg-background p-6 shadow-sm">
         <h1 class="text-xl font-semibold">Connecting Strava</h1>
         {#if working}
-            <p class="mt-2 text-sm text-muted-foreground">
-                Finishing authentication with the existing peaks backend.
-            </p>
+            <p class="mt-2 text-sm text-muted-foreground">Finishing up authentication...</p>
         {:else}
             <p class="mt-2 text-sm text-destructive">{error}</p>
             <div class="mt-4 flex gap-2">

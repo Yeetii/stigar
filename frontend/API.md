@@ -20,12 +20,45 @@ Exchange a Strava OAuth authorization code for a session.
 |---|---|---|
 | `authCode` | string | OAuth code from Strava callback |
 
-**Response** `200 OK`
-Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days). No response body.
+**Response** `200 OK` `application/json`
+
+Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days).
+
+```ts
+{
+    username: string | null;
+    firstName: string | null;
+    lastName: string | null;
+}
+```
 
 **Errors**
 
 - `400` — token exchange failed
+
+---
+
+### `POST /logout`
+
+🔒 Authenticated
+
+Invalidates the current session cookie server-side.
+
+**Response** `200 OK` — no body. The `session` cookie is cleared.
+
+---
+
+### `DELETE /account`
+
+🔒 Authenticated
+
+Signs the user out and permanently deletes all their data from the database.
+
+**Response** `200 OK` — no body.
+
+**Errors**
+
+- `401` — not authenticated
 
 ---
 

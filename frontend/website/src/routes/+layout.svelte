@@ -13,7 +13,7 @@
     import { goto } from '$app/navigation';
     import { getURLForLanguage } from '$lib/utils';
     import { config, initializeConfig } from '$lib/config';
-    import { activeSession, refreshActiveSession } from '$lib/stores/session-store';
+    import { refreshActiveSession } from '$lib/stores/session-store';
     import { db } from '$lib/db';
     import { cosmosSyncManager } from '$lib/logic/cosmos-sync';
 
@@ -24,30 +24,6 @@
     onMount(async () => {
         await initializeConfig();
         cosmosSyncManager.start(db);
-        const code = page.url.searchParams.get('code');
-        if (code) {
-            try {
-                const response = await fetch(`${config.apiUrl}${code}/login`, {
-                    method: 'POST',
-                    credentials: 'include',
-                });
-
-                if (response.ok) {
-                    activeSession.set(true);
-                    let lang = page.params.language?.replace('/', '') || 'en';
-                    if (!languages.hasOwnProperty(lang)) {
-                        lang = 'en';
-                    }
-                    goto(getURLForLanguage(lang, '/app'), {
-                        replaceState: true,
-                        invalidateAll: true,
-                    });
-                    return;
-                }
-            } catch {
-                activeSession.set(false);
-            }
-        }
 
         await refreshActiveSession();
 
