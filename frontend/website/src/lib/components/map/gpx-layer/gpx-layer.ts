@@ -167,6 +167,7 @@ export class GPXLayer {
         this.waypointLayerOnMouseMove.bind(this);
     waypointLayerOnMouseUpBinded: (e: MapLayerMouseEvent | MapLayerTouchEvent) => void =
         this.waypointLayerOnMouseUp.bind(this);
+    waypointLayerOnTouchCancelBinded: () => void = this.waypointLayerOnTouchCancel.bind(this);
 
     constructor(fileId: string, file: Readable<GPXFileWithStatistics | undefined>) {
         this.fileId = fileId;
@@ -681,6 +682,9 @@ export class GPXLayer {
 
         _map.on('touchmove', this.waypointLayerOnMouseMoveBinded);
         _map.once('touchend', this.waypointLayerOnMouseUpBinded);
+        _map.getCanvas().addEventListener('touchcancel', this.waypointLayerOnTouchCancelBinded, {
+            once: true,
+        });
     }
 
     waypointLayerOnMouseMove(e: MapLayerMouseEvent | MapLayerTouchEvent) {
@@ -724,6 +728,7 @@ export class GPXLayer {
 
         _map.off('mousemove', this.waypointLayerOnMouseMoveBinded);
         _map.off('touchmove', this.waypointLayerOnMouseMoveBinded);
+        _map.getCanvas().removeEventListener('touchcancel', this.waypointLayerOnTouchCancelBinded);
 
         if (this.draggedWaypointIndex === null) {
             return;
@@ -752,6 +757,20 @@ export class GPXLayer {
             });
             this.draggedWaypointIndex = null;
         });
+    }
+
+    waypointLayerOnTouchCancel() {
+        mapCursor.notify(MapCursorState.WAYPOINT_DRAGGING, false);
+
+        const _map = get(map);
+        if (!_map) {
+            return;
+        }
+
+        _map.dragPan.enable();
+        _map.off('touchmove', this.waypointLayerOnMouseMoveBinded);
+        _map.getCanvas().removeEventListener('touchcancel', this.waypointLayerOnTouchCancelBinded);
+        this.draggedWaypointIndex = null;
     }
 
     getGeoJSON(): GeoJSON.FeatureCollection {

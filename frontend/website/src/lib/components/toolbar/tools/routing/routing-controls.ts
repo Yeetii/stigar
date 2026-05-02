@@ -69,6 +69,7 @@ export class RoutingControls {
         this.onMouseMove.bind(this);
     onMouseUpBinded: (e: MapLayerMouseEvent | MapLayerTouchEvent) => void =
         this.onMouseUp.bind(this);
+    onTouchCancelBinded: () => void = this.onTouchCancel.bind(this);
 
     temporaryAnchor: GeoJSON.Feature<GeoJSON.Point, AnchorProperties> | null = null;
     showTemporaryAnchorBinded: (e: MapLayerMouseEvent) => void =
@@ -900,6 +901,7 @@ export class RoutingControls {
 
         _map.on('touchmove', this.onMouseMoveBinded);
         _map.once('touchend', this.onMouseUpBinded);
+        _map.getCanvas().addEventListener('touchcancel', this.onTouchCancelBinded, { once: true });
     }
 
     onMouseMove(e: MapLayerMouseEvent | MapLayerTouchEvent) {
@@ -927,6 +929,7 @@ export class RoutingControls {
 
         _map.off('mousemove', this.onMouseMoveBinded);
         _map.off('touchmove', this.onMouseMoveBinded);
+        _map.getCanvas().removeEventListener('touchcancel', this.onTouchCancelBinded);
 
         if (this.draggedAnchorIndex === null) {
             return;
@@ -950,6 +953,20 @@ export class RoutingControls {
             });
         }
 
+        this.draggedAnchorIndex = null;
+    }
+
+    onTouchCancel() {
+        mapCursor.notify(MapCursorState.ANCHOR_DRAGGING, false);
+
+        const _map = get(map);
+        if (!_map) {
+            return;
+        }
+
+        _map.dragPan.enable();
+        _map.off('touchmove', this.onMouseMoveBinded);
+        _map.getCanvas().removeEventListener('touchcancel', this.onTouchCancelBinded);
         this.draggedAnchorIndex = null;
     }
 

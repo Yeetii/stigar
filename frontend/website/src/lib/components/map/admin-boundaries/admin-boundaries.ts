@@ -44,6 +44,8 @@ type LevelState = {
     activeTileRequests: Map<string, { requestId: number; controller: AbortController }>;
     pendingTiles: Array<{ x: number; y: number }>;
     desiredTiles: Set<string>;
+    /** Tiles scheduled via followPointers — never cancelled by loadAdminBoundariesForBounds. */
+    pointerFollowedTiles: Set<string>;
     activeRequestCount: number;
     data: ReturnType<typeof writable<GeoJSON.FeatureCollection>>;
     pendingMerge: GeoJSON.FeatureCollection[];
@@ -61,6 +63,7 @@ function createLevelState(): LevelState {
         activeTileRequests: new Map(),
         pendingTiles: [],
         desiredTiles: new Set(),
+        pointerFollowedTiles: new Set(),
         activeRequestCount: 0,
         data: writable<GeoJSON.FeatureCollection>(emptyFeatureCollection()),
         pendingMerge: [],
@@ -142,6 +145,7 @@ export function resetAdminBoundaries(level?: AdminLevel) {
         s.loadedTiles.clear();
         s.scheduledTiles.clear();
         s.desiredTiles.clear();
+        s.pointerFollowedTiles.clear();
         s.data.set(emptyFeatureCollection());
     }
 }
@@ -181,14 +185,14 @@ export function loadAdminBoundariesForBounds(
     }
 
     for (const [key, request] of s.activeTileRequests) {
-        if (s.desiredTiles.has(key)) continue;
+        if (s.desiredTiles.has(key) || s.pointerFollowedTiles.has(key)) continue;
         s.scheduledTiles.delete(key);
         request.controller.abort();
     }
 
     for (let index = s.pendingTiles.length - 1; index >= 0; index--) {
         const key = `${s.pendingTiles[index].x},${s.pendingTiles[index].y}`;
-        if (s.desiredTiles.has(key)) continue;
+        if (s.desiredTiles.has(key) || s.pointerFollowedTiles.has(key)) continue;
         s.scheduledTiles.delete(key);
         s.pendingTiles.splice(index, 1);
     }
@@ -341,6 +345,7 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         s.loadedTiles.delete(key);
     } finally {
         s.scheduledTiles.delete(key);
+        s.pointerFollowedTiles.delete(key);
         if (s.activeTileRequests.get(key)?.requestId === requestId) {
             s.activeTileRequests.delete(key);
             s.activeRequestCount--;
@@ -363,11 +368,14 @@ function isPointerFeature(f: GeoJSON.Feature): boolean {
 }
 
 function followPointers(level: AdminLevel, fc: GeoJSON.FeatureCollection) {
+    const s = states[level];
     for (const f of fc.features) {
         if (!isPointerFeature(f)) continue;
         if (f.geometry?.type !== 'Point') continue;
         const [lng, lat] = f.geometry.coordinates;
         const tile = lngLatToTileIndices(lng, lat, ADMIN_BOUNDARIES_TILE_ZOOM);
+        const key = `${tile.x},${tile.y}`;
+        s.pointerFollowedTiles.add(key);
         scheduleTile(level, tile.x, tile.y);
     }
 }
