@@ -186,6 +186,9 @@
         }
 
         if (isSingleSelected) {
+            if (event.detail >= 2) {
+                return; // double-click: keep selected so ondblclick can center
+            }
             librarySelection.clear();
             selection.clear();
             return;
@@ -251,6 +254,7 @@
                     : 'bg-background'
                 : ''}"
             onclick={handleSelectClick}
+            ondblclick={() => boundsManager.centerMapOnSelection()}
             oncontextmenu={handleContextMenu}
         >
             {#if item instanceof ListFileItem || item instanceof ListTrackItem}

@@ -1,6 +1,8 @@
 import { browser, dev } from '$app/environment';
-import { PUBLIC_API_URL, PUBLIC_SITE_URL, PUBLIC_STRAVA_CLIENT_ID } from '$env/static/public';
+import { env } from '$env/dynamic/public';
 import { resolveRuntimeConfig, getApiUrl } from './runtime-config';
+
+const { PUBLIC_API_URL, PUBLIC_SITE_URL, PUBLIC_STRAVA_CLIENT_ID } = env;
 
 let initialConfig = resolveRuntimeConfig({
     browser,

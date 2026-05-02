@@ -32,6 +32,7 @@ import { settings } from '$lib/logic/settings';
 import { getClosestLinePoint, getClosestTrackSegments, getElevation } from '$lib/utils';
 import { gpxStatistics } from '$lib/logic/statistics';
 import { boundsManager } from './bounds';
+import { library } from './library';
 
 // Generate unique file ids, different from the ones in the database
 export function getFileIds(n: number) {
@@ -813,6 +814,10 @@ export const fileActions = {
                     });
                 let wpt = new Waypoint(waypoint);
                 wpt.ele = elevation[0];
+                if (fileIds.size === 0) {
+                    library.createLocation(wpt.toWaypointType());
+                    return;
+                }
                 fileActionManager.applyToFiles(Array.from(fileIds), (file) =>
                     file.replaceWaypoints(file.wpt.length, file.wpt.length, [wpt])
                 );

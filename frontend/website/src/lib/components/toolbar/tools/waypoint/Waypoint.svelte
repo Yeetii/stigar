@@ -30,7 +30,7 @@
     let symbolKey = $derived(getSymbolKey(sym));
     let resolvedSymbol = $derived(resolveWaypointSymbol(sym));
 
-    let canCreate = $derived($selection.size > 0);
+    const canCreate = true;
 
     let sortedSymbols = $derived(
         Object.entries(symbols).sort((a, b) => {

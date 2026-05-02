@@ -1,11 +1,9 @@
 <script lang="ts">
     import { onMount, setContext, tick } from 'svelte';
-    import { ChevronLeft, ChevronRight } from '@lucide/svelte';
     import BasemapQuickSwitch from '$lib/components/map/BasemapQuickSwitch.svelte';
     import OverlayQuickSwitch from '$lib/components/map/OverlayQuickSwitch.svelte';
     import OverlayControls from '$lib/components/map/OverlayControls.svelte';
     import FileListNodeStore from '$lib/components/file-list/FileListNodeStore.svelte';
-    import { Button } from '$lib/components/ui/button';
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { library, getChildren, getFileIdFromRef, isFileRef } from '$lib/logic/library';
     import { fileStateCollection } from '$lib/logic/file-state';
@@ -21,47 +19,26 @@
     let canScrollLeft = $state(false);
     let canScrollRight = $state(false);
 
-    const rootFiles = $derived.by(() =>
-        getChildren($library, null)
-            .filter((refId): refId is `file:${string}` => isFileRef(refId))
-            .map((refId) => getFileIdFromRef(refId))
-            .filter((fileId) => ($fileStateCollection.get(fileId)?.file?.trk.length ?? 0) > 0)
-            .map((fileId) => ({ fileId, file: $fileStateCollection.get(fileId) }))
-            .filter((entry) => entry.file !== undefined)
-    );
-
     function updateScrollControls() {
         if (!toolbarElement) {
             canScrollLeft = false;
             canScrollRight = false;
             return;
         }
-
         const maxScrollLeft = Math.max(0, toolbarElement.scrollWidth - toolbarElement.clientWidth);
         canScrollLeft = toolbarElement.scrollLeft > 1;
         canScrollRight = toolbarElement.scrollLeft < maxScrollLeft - 1;
     }
 
-    function scrollToolbar(direction: -1 | 1) {
-        if (!toolbarElement) return;
-
-        const maxScrollLeft = Math.max(0, toolbarElement.scrollWidth - toolbarElement.clientWidth);
-        const scrollStep = toolbarElement.clientWidth * 0.8;
-        const targetScrollLeft = toolbarElement.scrollLeft + direction * scrollStep;
-        const scrollTargets = Array.from(toolbarElement.querySelectorAll<HTMLElement>('.tab-item'))
-            .map((element) => element.offsetLeft)
-            .filter((offsetLeft) => offsetLeft >= 0 && offsetLeft <= maxScrollLeft);
-        const nextScrollLeft =
-            direction > 0
-                ? (scrollTargets.find((offsetLeft) => offsetLeft >= targetScrollLeft) ??
-                  maxScrollLeft)
-                : (scrollTargets.findLast((offsetLeft) => offsetLeft <= targetScrollLeft) ?? 0);
-
-        toolbarElement.scrollTo({
-            left: nextScrollLeft,
-            behavior: 'smooth',
-        });
-    }
+    const rootFiles = $derived.by(() =>
+        getChildren($library, null)
+            .filter((refId): refId is `file:${string}` => isFileRef(refId))
+            .map((refId) => getFileIdFromRef(refId))
+            .filter((fileId) => ($fileStateCollection.get(fileId)?.file?.trk.length ?? 0) > 0)
+            .filter((fileId) => $fileStateCollection.get(fileId)?.file?._data.hidden !== true)
+            .map((fileId) => ({ fileId, file: $fileStateCollection.get(fileId) }))
+            .filter((entry) => entry.file !== undefined)
+    );
 
     onMount(() => {
         selection.update(($selection) => {
@@ -82,9 +59,7 @@
             }
             updateScrollControls();
         }
-
         window.addEventListener('resize', updateScrollControls);
-
         return () => {
             resizeObserver.disconnect();
             window.removeEventListener('resize', updateScrollControls);
@@ -103,25 +78,12 @@
         <OverlayControls />
     </div>
     <div class="flex w-full max-w-full items-start">
-        {#if canScrollLeft}
-            <div
-                class="pointer-events-auto mr-2 flex h-10 shrink-0 items-start border-r border-border/70 bg-background/95 pr-2"
-            >
-                <Button
-                    variant="outline"
-                    size="icon-sm"
-                    class="size-10 bg-background/95 shadow-sm"
-                    aria-label="Scroll toolbar left"
-                    title="Scroll toolbar left"
-                    onclick={() => scrollToolbar(-1)}
-                >
-                    <ChevronLeft size="18" />
-                </Button>
-            </div>
-        {/if}
         <div
             bind:this={toolbarElement}
             class="bottom-toolbar pointer-events-auto flex h-10 min-w-0 flex-1 items-start gap-2 overflow-x-auto"
+            style="--fade-left: {canScrollLeft ? '1.5rem' : '0px'}; --fade-right: {canScrollRight
+                ? '1.5rem'
+                : '0px'}"
             onscroll={updateScrollControls}
         >
             <div class="shrink-0">
@@ -143,22 +105,6 @@
                 </div>
             {/if}
         </div>
-        {#if canScrollRight}
-            <div
-                class="pointer-events-auto ml-2 flex h-10 shrink-0 items-start border-l border-border/70 bg-background/95 pl-2"
-            >
-                <Button
-                    variant="outline"
-                    size="icon-sm"
-                    class="size-10 bg-background/95 shadow-sm"
-                    aria-label="Scroll toolbar right"
-                    title="Scroll toolbar right"
-                    onclick={() => scrollToolbar(1)}
-                >
-                    <ChevronRight size="18" />
-                </Button>
-            </div>
-        {/if}
     </div>
 </div>
 
@@ -202,6 +148,20 @@
         overscroll-behavior-x: contain;
         scrollbar-width: none;
         -ms-overflow-style: none;
+        mask-image: linear-gradient(
+            to right,
+            transparent 0,
+            black var(--fade-left, 0px),
+            black calc(100% - var(--fade-right, 0px)),
+            transparent 100%
+        );
+        -webkit-mask-image: linear-gradient(
+            to right,
+            transparent 0,
+            black var(--fade-left, 0px),
+            black calc(100% - var(--fade-right, 0px)),
+            transparent 100%
+        );
     }
 
     .bottom-toolbar::-webkit-scrollbar {

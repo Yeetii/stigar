@@ -28,6 +28,7 @@
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { map } from '$lib/components/map/map';
     import { selection } from '$lib/logic/selection';
+    import { boundsManager } from '$lib/logic/bounds';
     import {
         Folder,
         FolderOpen,
@@ -223,6 +224,9 @@
                 selection.clear();
             }
         } else if (isSingleSelected) {
+            if (event.detail >= 2) {
+                return; // double-click: keep selected so ondblclick can center
+            }
             event.preventDefault();
             event.stopPropagation();
             librarySelection.clear();
@@ -371,6 +375,7 @@
                 : ''} {isSelected ? 'bg-[var(--selection)]' : ''}"
             draggable="true"
             onclickcapture={handleSelect}
+            ondblclick={() => fileId && boundsManager.centerMapOnSelection()}
             ondragstart={handleDragStart}
             ondragend={handleDragEnd}
             ondragover={handleDragOver}
