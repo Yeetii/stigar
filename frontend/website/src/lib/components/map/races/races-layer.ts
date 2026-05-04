@@ -209,9 +209,10 @@ function filteredLineStringFilter(
     baseFilter: maplibregl.FilterSpecification,
     name: string
 ): maplibregl.FilterSpecification {
+    const conditions = (baseFilter as unknown[]).slice(1);
     return [
         'all',
-        baseFilter,
+        ...conditions,
         lineStringGeometryExpr(),
         ['==', ['get', 'name'], name],
     ] as maplibregl.FilterSpecification;
@@ -225,13 +226,15 @@ function emptyNameLineSeedFilter(): maplibregl.FilterSpecification {
 function filteredLineStringWithDataFilter(
     baseFilter: maplibregl.FilterSpecification
 ): maplibregl.FilterSpecification {
-    return ['all', baseFilter, lineStringGeometryExpr()] as maplibregl.FilterSpecification;
+    const conditions = (baseFilter as unknown[]).slice(1);
+    return ['all', ...conditions, lineStringGeometryExpr()] as maplibregl.FilterSpecification;
 }
 
 function filteredPointFilter(
     baseFilter: maplibregl.FilterSpecification
 ): maplibregl.FilterSpecification {
-    return ['all', baseFilter, pointGeometryExpr()] as maplibregl.FilterSpecification;
+    const conditions = (baseFilter as unknown[]).slice(1);
+    return ['all', ...conditions, pointGeometryExpr()] as maplibregl.FilterSpecification;
 }
 
 // =============================================================================

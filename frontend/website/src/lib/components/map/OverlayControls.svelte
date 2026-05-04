@@ -1,23 +1,22 @@
 <script lang="ts">
-    import { onDestroy, onMount } from 'svelte';
+    import { onMount, onDestroy } from 'svelte';
     import { SlidersHorizontal } from '@lucide/svelte';
     import { settings } from '$lib/logic/settings';
     import { peakFiltersOpen } from '$lib/components/map/peaks-layer/peaks-store';
     import { i18n } from '$lib/i18n.svelte';
-    import { currentRadarFrameTime } from '$lib/components/map/weather/weather-store';
-    import { isTypingTarget } from '$lib/components/map/keyboard';
-    import type { OverlayPackageId } from '$lib/logic/settings';
-    import type { LayerTreeType } from '$lib/assets/layers';
-    import RaceFiltersPanel from './races/RaceFiltersPanel.svelte';
-
-    const {
-        activeOverlayPackages,
-        currentOverlays,
-        currentOverpassQueries,
+    import {
+        currentRadarFrameTime,
         showWeatherStations,
         showWebcams,
         showWeatherRadar,
-    } = settings;
+    } from '$lib/components/map/weather/weather-store';
+    import { isTypingTarget } from '$lib/components/map/keyboard';
+    import SubToggleButton from '$lib/components/map/SubToggleButton.svelte';
+    import type { OverlayPackageId } from '$lib/components/map/overlay-quick-switch-config';
+    import type { LayerTreeType } from '$lib/assets/layers';
+    import RaceFiltersPanel from './races/RaceFiltersPanel.svelte';
+
+    const { activeOverlayPackages, currentOverlays, currentOverpassQueries } = settings;
 
     const activePackages = $derived<OverlayPackageId[]>($activeOverlayPackages ?? []);
 
@@ -109,20 +108,63 @@
         $currentRadarFrameTime ? i18n.df.format(new Date($currentRadarFrameTime)) : null
     );
 
+    // Weather sub-toggle items. Letters avoid overlay quick-switch keys (q w e r t y u)
+    // and trail keys (h c m k o i).
+    const WEATHER_ITEMS = [
+        { key: 's', label: 'Stations' },
+        { key: 'b', label: 'Webcams' },
+        { key: 'a', label: 'Radar' },
+    ] as const;
+
+    type WeatherKey = (typeof WEATHER_ITEMS)[number]['key'];
+
+    function isWeatherItemActive(key: WeatherKey): boolean {
+        if (key === 's') return $showWeatherStations;
+        if (key === 'b') return $showWebcams;
+        return $showWeatherRadar;
+    }
+
+    function toggleWeatherItem(key: WeatherKey) {
+        if (key === 's') showWeatherStations.set(!$showWeatherStations);
+        else if (key === 'b') showWebcams.set(!$showWebcams);
+        else showWeatherRadar.set(!$showWeatherRadar);
+    }
+
+    // Hotkey assignments for trail sub-toggles. Letters avoid overlay quick-switch
+    // keys (q w e r t y u) and weather keys (s b a).
+    const TRAIL_HOTKEYS: Record<string, string> = {
+        waymarkedTrailsHiking: 'h',
+        waymarkedTrailsCycling: 'c',
+        waymarkedTrailsMTB: 'm',
+        waymarkedTrailsSkating: 'k', // s(k)ating — s is taken
+        waymarkedTrailsHorseRiding: 'o', // h(o)rse   — h is taken
+        waymarkedTrailsWinter: 'i', // w(i)nter   — w is taken
+    };
+
+    type SubHotkey = { code: string; packageId: OverlayPackageId; action: () => void };
+
+    const SUB_HOTKEYS: SubHotkey[] = [
+        ...WEATHER_ITEMS.map(({ key }) => ({
+            code: `Key${key.toUpperCase()}`,
+            packageId: 'weather' as OverlayPackageId,
+            action: () => toggleWeatherItem(key),
+        })),
+        ...Object.entries(TRAIL_HOTKEYS).map(([trailId, key]) => ({
+            code: `Key${key.toUpperCase()}`,
+            packageId: 'trails' as OverlayPackageId,
+            action: () => toggleTrailType(trailId),
+        })),
+    ];
+
     function onKeyDown(event: KeyboardEvent) {
         if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
         if (isTypingTarget(event.target)) return;
-        if (!activePackages.includes('weather')) return;
-        if (event.code === 'KeyS') {
-            showWeatherStations.set(!$showWeatherStations);
-            event.preventDefault();
-        } else if (event.code === 'KeyB') {
-            showWebcams.set(!$showWebcams);
-            event.preventDefault();
-        } else if (event.code === 'KeyA') {
-            showWeatherRadar.set(!$showWeatherRadar);
-            event.preventDefault();
-        }
+        const hotkey = SUB_HOTKEYS.find(
+            (h) => h.code === event.code && activePackages.includes(h.packageId)
+        );
+        if (!hotkey) return;
+        hotkey.action();
+        event.preventDefault();
     }
 
     onMount(() => window.addEventListener('keydown', onKeyDown));
@@ -154,30 +196,25 @@
             <div class="flex flex-row flex-wrap items-center gap-1">
                 {#if activePackages.includes('trails')}
                     {#each TRAIL_TYPES as trailId (trailId)}
-                        {@const enabled = isTrailEnabled(trailId)}
-                        <button
-                            type="button"
-                            class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {enabled
-                                ? 'bg-primary border-primary text-primary-foreground'
-                                : 'bg-background/95 text-foreground hover:bg-accent'}"
+                        {@const key = TRAIL_HOTKEYS[trailId]}
+                        <SubToggleButton
+                            active={isTrailEnabled(trailId)}
                             onclick={() => toggleTrailType(trailId)}
                         >
+                            {#if key}<span class="opacity-50">({key})</span>{/if}
                             {i18n._(`layers.label.${trailId}`, trailId)}
-                        </button>
+                        </SubToggleButton>
                     {/each}
                 {/if}
 
                 {#if activePackages.includes('poi')}
                     {#each poiCategories as cat (cat.id)}
-                        <button
-                            type="button"
-                            class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {cat.enabled
-                                ? 'bg-primary border-primary text-primary-foreground'
-                                : 'bg-background/95 text-foreground hover:bg-accent'}"
+                        <SubToggleButton
+                            active={cat.enabled}
                             onclick={() => togglePoiCategory(cat.id)}
                         >
                             {i18n._(`layers.label.${cat.id}`, cat.id)}
-                        </button>
+                        </SubToggleButton>
                     {/each}
                 {/if}
             </div>
@@ -196,33 +233,14 @@
                     {/if}
                 </div>
                 <div class="flex flex-row flex-wrap items-center gap-1">
-                    <button
-                        type="button"
-                        class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {$showWeatherStations
-                            ? 'bg-primary border-primary text-primary-foreground'
-                            : 'bg-background/95 text-foreground hover:bg-accent'}"
-                        onclick={() => showWeatherStations.set(!$showWeatherStations)}
-                    >
-                        <span class="opacity-50">(S)</span>tations
-                    </button>
-                    <button
-                        type="button"
-                        class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {$showWebcams
-                            ? 'bg-primary border-primary text-primary-foreground'
-                            : 'bg-background/95 text-foreground hover:bg-accent'}"
-                        onclick={() => showWebcams.set(!$showWebcams)}
-                    >
-                        We<span class="opacity-50">(b)</span>cams
-                    </button>
-                    <button
-                        type="button"
-                        class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {$showWeatherRadar
-                            ? 'bg-primary border-primary text-primary-foreground'
-                            : 'bg-background/95 text-foreground hover:bg-accent'}"
-                        onclick={() => showWeatherRadar.set(!$showWeatherRadar)}
-                    >
-                        R<span class="opacity-50">(a)</span>dar
-                    </button>
+                    {#each WEATHER_ITEMS as item (item.key)}
+                        <SubToggleButton
+                            active={isWeatherItemActive(item.key)}
+                            onclick={() => toggleWeatherItem(item.key)}
+                        >
+                            <span class="opacity-50">({item.key})</span>{item.label}
+                        </SubToggleButton>
+                    {/each}
                 </div>
             </div>
         {/if}
