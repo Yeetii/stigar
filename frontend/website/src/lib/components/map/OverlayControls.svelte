@@ -1,13 +1,23 @@
 <script lang="ts">
+    import { onDestroy, onMount } from 'svelte';
     import { SlidersHorizontal } from '@lucide/svelte';
     import { settings } from '$lib/logic/settings';
     import { peakFiltersOpen } from '$lib/components/map/peaks-layer/peaks-store';
     import { i18n } from '$lib/i18n.svelte';
+    import { currentRadarFrameTime } from '$lib/components/map/weather/weather-store';
+    import { isTypingTarget } from '$lib/components/map/keyboard';
     import type { OverlayPackageId } from '$lib/logic/settings';
     import type { LayerTreeType } from '$lib/assets/layers';
     import RaceFiltersPanel from './races/RaceFiltersPanel.svelte';
 
-    const { activeOverlayPackages, currentOverlays, currentOverpassQueries } = settings;
+    const {
+        activeOverlayPackages,
+        currentOverlays,
+        currentOverpassQueries,
+        showWeatherStations,
+        showWebcams,
+        showWeatherRadar,
+    } = settings;
 
     const activePackages = $derived<OverlayPackageId[]>($activeOverlayPackages ?? []);
 
@@ -95,6 +105,28 @@
     }
 
     const poiCategories = $derived(getPoiCategories());
+    const radarTimestampLabel = $derived(
+        $currentRadarFrameTime ? i18n.df.format(new Date($currentRadarFrameTime)) : null
+    );
+
+    function onKeyDown(event: KeyboardEvent) {
+        if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        if (isTypingTarget(event.target)) return;
+        if (!activePackages.includes('weather')) return;
+        if (event.code === 'KeyS') {
+            showWeatherStations.set(!$showWeatherStations);
+            event.preventDefault();
+        } else if (event.code === 'KeyB') {
+            showWebcams.set(!$showWebcams);
+            event.preventDefault();
+        } else if (event.code === 'KeyA') {
+            showWeatherRadar.set(!$showWeatherRadar);
+            event.preventDefault();
+        }
+    }
+
+    onMount(() => window.addEventListener('keydown', onKeyDown));
+    onDestroy(() => window.removeEventListener('keydown', onKeyDown));
 </script>
 
 {#if activePackages.length > 0}
@@ -148,6 +180,50 @@
                         </button>
                     {/each}
                 {/if}
+            </div>
+        {/if}
+
+        {#if activePackages.includes('weather')}
+            <div class="flex flex-col items-start gap-1">
+                <div
+                    class="pointer-events-auto min-h-[30px] rounded-md border bg-background/95 px-2 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur {$showWeatherRadar &&
+                    radarTimestampLabel
+                        ? ''
+                        : 'invisible'}"
+                >
+                    {#if $showWeatherRadar && radarTimestampLabel}
+                        Radar: {radarTimestampLabel}
+                    {/if}
+                </div>
+                <div class="flex flex-row flex-wrap items-center gap-1">
+                    <button
+                        type="button"
+                        class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {$showWeatherStations
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : 'bg-background/95 text-foreground hover:bg-accent'}"
+                        onclick={() => showWeatherStations.set(!$showWeatherStations)}
+                    >
+                        <span class="opacity-50">(S)</span>tations
+                    </button>
+                    <button
+                        type="button"
+                        class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {$showWebcams
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : 'bg-background/95 text-foreground hover:bg-accent'}"
+                        onclick={() => showWebcams.set(!$showWebcams)}
+                    >
+                        We<span class="opacity-50">(b)</span>cams
+                    </button>
+                    <button
+                        type="button"
+                        class="pointer-events-auto flex items-center gap-1.5 rounded-md border px-2 py-1 text-xs shadow-sm backdrop-blur transition-colors {$showWeatherRadar
+                            ? 'bg-primary border-primary text-primary-foreground'
+                            : 'bg-background/95 text-foreground hover:bg-accent'}"
+                        onclick={() => showWeatherRadar.set(!$showWeatherRadar)}
+                    >
+                        R<span class="opacity-50">(a)</span>dar
+                    </button>
+                </div>
             </div>
         {/if}
     </div>

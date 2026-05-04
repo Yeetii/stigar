@@ -23,6 +23,13 @@ import {
 } from '$lib/logic/sync-metadata';
 import { getDefaultCurrency, supportedCurrencies } from '$lib/logic/currency';
 import type { CurrencyCode } from '$lib/logic/currency';
+import {
+    DEFAULT_OVERLAY_QUICK_SWITCHES,
+    normalizeOverlayQuickSwitchBindings,
+    OVERLAY_PACKAGE_IDS,
+    type OverlayPackageId,
+    type OverlayQuickSwitchBindings,
+} from '$lib/components/map/overlay-quick-switch-config';
 
 export class Setting<V> {
     private _db: Database | null = null;
@@ -204,24 +211,7 @@ function getBasemapQuickSwitchValidator(allowed: Record<string, any>) {
 }
 
 function getOverlayQuickSwitchValidator() {
-    const allowedKeys = new Set<string>(['q', 'w', 'e', 'r', 't', 'y']);
-    const allowedPackages = new Set<string>([
-        'visited',
-        'peaks-parks',
-        'races',
-        'poi',
-        'trails',
-        'statshunters',
-    ]);
-    return (value: Record<string, string>) => {
-        const filtered: Record<string, string> = {};
-        for (const [key, packageId] of Object.entries(value ?? {})) {
-            if (allowedKeys.has(key) && allowedPackages.has(packageId)) {
-                filtered[key] = packageId;
-            }
-        }
-        return filtered;
-    };
+    return normalizeOverlayQuickSwitchBindings;
 }
 
 function filterLayerTree(t: LayerTreeType, allowed: LayerTreeType | undefined): LayerTreeType {
@@ -304,16 +294,6 @@ type TerrainSource = 'maptiler-dem' | 'mapterhorn';
 type StreetViewSource = 'mapillary' | 'google';
 export type BasemapQuickSwitchKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 export type BasemapQuickSwitchBindings = Partial<Record<BasemapQuickSwitchKey, string>>;
-
-export type OverlayPackageId =
-    | 'visited'
-    | 'peaks-parks'
-    | 'races'
-    | 'poi'
-    | 'trails'
-    | 'statshunters';
-export type OverlayQuickSwitchKey = 'q' | 'w' | 'e' | 'r' | 't' | 'y';
-export type OverlayQuickSwitchBindings = Partial<Record<OverlayQuickSwitchKey, OverlayPackageId>>;
 
 export type RaceFilters = {
     raceTypes: string[];
@@ -452,27 +432,13 @@ export const settings = {
     ),
     overlayQuickSwitches: new Setting<OverlayQuickSwitchBindings>(
         'overlayQuickSwitches',
-        {
-            q: 'visited',
-            w: 'peaks-parks',
-            e: 'poi',
-            r: 'races',
-            t: 'trails',
-            y: 'statshunters',
-        },
+        DEFAULT_OVERLAY_QUICK_SWITCHES,
         getOverlayQuickSwitchValidator()
     ),
     activeOverlayPackages: new Setting<OverlayPackageId[]>(
         'activeOverlayPackages',
         [],
-        getArrayValidator<OverlayPackageId>([
-            'visited',
-            'peaks-parks',
-            'races',
-            'poi',
-            'trails',
-            'statshunters',
-        ])
+        getArrayValidator<OverlayPackageId>([...OVERLAY_PACKAGE_IDS])
     ),
     raceFilters: new Setting<RaceFilters>(
         'raceFilters',
@@ -527,6 +493,9 @@ export const settings = {
     showRaces: new Setting('showRaces', false),
     showVisitedCountryRegionFills: new Setting('showVisitedCountryRegionFills', false),
     showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
+    showWeatherStations: new Setting('showWeatherStations', true),
+    showWebcams: new Setting('showWebcams', true),
+    showWeatherRadar: new Setting('showWeatherRadar', false),
     statshuntersApiKey: new Setting('statshuntersApiKey', ''),
     libraryData: new Setting<any>('libraryData', {
         version: 2,

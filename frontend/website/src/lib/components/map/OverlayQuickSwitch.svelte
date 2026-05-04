@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
-    import { Globe, Mountain, Trophy, MapPin, Route, LayoutGrid } from '@lucide/svelte';
+    import { Globe, Mountain, Trophy, MapPin, Route, LayoutGrid, Cloud } from '@lucide/svelte';
+    import { OVERLAY_CODE_TO_KEY } from '$lib/components/map/overlay-quick-switch-config';
     import {
         OVERLAY_QUICK_SWITCH_KEYS,
         OVERLAY_PACKAGE_LABELS,
@@ -23,22 +24,15 @@
         poi: MapPin,
         trails: Route,
         statshunters: LayoutGrid,
-    };
-
-    const OVERLAY_CODE_TO_KEY: Partial<Record<string, OverlayQuickSwitchKey>> = {
-        KeyQ: 'q',
-        KeyW: 'w',
-        KeyE: 'e',
-        KeyR: 'r',
-        KeyT: 't',
-        KeyY: 'y',
+        weather: Cloud,
     };
 
     function overlayKeyFromKeyboard(event: KeyboardEvent): OverlayQuickSwitchKey | null {
         const fromCode = OVERLAY_CODE_TO_KEY[event.code];
         if (fromCode && OVERLAY_QUICK_SWITCH_KEYS.includes(fromCode)) return fromCode;
         const k = event.key.toLowerCase();
-        if (OVERLAY_QUICK_SWITCH_KEYS.includes(k as OverlayQuickSwitchKey)) return k as OverlayQuickSwitchKey;
+        if (OVERLAY_QUICK_SWITCH_KEYS.includes(k as OverlayQuickSwitchKey))
+            return k as OverlayQuickSwitchKey;
         return null;
     }
 

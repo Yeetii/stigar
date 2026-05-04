@@ -1,20 +1,17 @@
 import { get } from 'svelte/store';
-import { settings, type OverlayPackageId, type OverlayQuickSwitchKey } from '$lib/logic/settings';
+import { settings } from '$lib/logic/settings';
 import { overpassTree, type LayerTreeType } from '$lib/assets/layers';
+import {
+    OVERLAY_PACKAGE_LABELS,
+    OVERLAY_QUICK_SWITCH_KEYS,
+    type OverlayPackageId,
+    type OverlayQuickSwitchBindings,
+    type OverlayQuickSwitchKey,
+} from '$lib/components/map/overlay-quick-switch-config';
 
 export { type OverlayPackageId, type OverlayQuickSwitchKey };
-export type OverlayQuickSwitchBindings = Partial<Record<OverlayQuickSwitchKey, OverlayPackageId>>;
-
-export const OVERLAY_QUICK_SWITCH_KEYS: OverlayQuickSwitchKey[] = ['q', 'w', 'e', 'r', 't', 'y'];
-
-export const OVERLAY_PACKAGE_LABELS: Record<OverlayPackageId, string> = {
-    visited: 'Visited',
-    'peaks-parks': 'Peaks & Parks',
-    poi: 'POI',
-    races: 'Races',
-    trails: 'Trails',
-    statshunters: 'Stats Hunters',
-};
+export { OVERLAY_PACKAGE_LABELS, OVERLAY_QUICK_SWITCH_KEYS };
+export type { OverlayQuickSwitchBindings };
 
 function setAllLeaves(tree: LayerTreeType, value: boolean): LayerTreeType {
     const result: LayerTreeType = {};
@@ -74,6 +71,11 @@ function activatePackage(id: OverlayPackageId) {
         case 'statshunters':
             settings.showStatshuntersTiles.set(true);
             break;
+        case 'weather':
+            settings.showWeatherStations.set(true);
+            settings.showWebcams.set(true);
+            settings.showWeatherRadar.set(false);
+            break;
     }
 }
 
@@ -123,6 +125,11 @@ function deactivatePackage(id: OverlayPackageId) {
             break;
         case 'statshunters':
             settings.showStatshuntersTiles.set(false);
+            break;
+        case 'weather':
+            settings.showWeatherStations.set(false);
+            settings.showWebcams.set(false);
+            settings.showWeatherRadar.set(false);
             break;
     }
 }

@@ -26,6 +26,9 @@
     import StravaAuth from '$lib/components/map/peaks-layer/StravaAuth.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
     import FeatureSearch from '$lib/components/map/FeatureSearch.svelte';
+    import WeatherStationsLayer from '$lib/components/map/weather/WeatherStationsLayer.svelte';
+    import WebcamsLayer from '$lib/components/map/weather/WebcamsLayer.svelte';
+    import WeatherRadarLayer from '$lib/components/map/weather/WeatherRadarLayer.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
     import { ListRootItem } from '$lib/components/file-list/file-list';
@@ -263,6 +266,9 @@
             <StatsPanel />
             <StravaAttribution />
             <PeaksPanel />
+            <WeatherStationsLayer />
+            <WebcamsLayer />
+            <WeatherRadarLayer />
             <CoordinatesPopup />
             <Toaster richColors />
             <div

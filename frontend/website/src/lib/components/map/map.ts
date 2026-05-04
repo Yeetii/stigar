@@ -18,6 +18,8 @@ let fitBoundsOptions: maplibregl.MapOptions['fitBoundsOptions'] = {
     easing: () => 1,
 };
 
+const GLOBE_INTRO_MAX_ZOOM = 1.25;
+
 function hasUrlHashMapPosition(hashOption: boolean | string): boolean {
     if (!hashOption) return false;
     const raw = window.location.hash.replace(/^#/, '');
@@ -192,10 +194,14 @@ export class MapLibreGLMap {
                         [-180, -85],
                         [180, 85],
                     ],
-                    { duration: 0, padding: 8, maxZoom: 1.25 }
+                    { duration: 0, padding: 8, maxZoom: GLOBE_INTRO_MAX_ZOOM }
                 );
                 this._tryStartGlobeIntroBinded = () => {
                     if (!this._globeIntroEnabled || this._globeIntroStarted) return;
+                    if (map.getZoom() > GLOBE_INTRO_MAX_ZOOM) {
+                        this.stopOpeningGlobeSpin();
+                        return;
+                    }
                     if (!map.getLayer(ANCHOR_LAYER_KEY.overlays)) return;
                     this._globeIntroStarted = true;
                     map.off('idle', this._tryStartGlobeIntroBinded!);
@@ -351,6 +357,10 @@ export class MapLibreGLMap {
         const map = this._map;
         if (!map || !this._globeSpinActive) {
             this._globeSpinRaf = null;
+            return;
+        }
+        if (map.getZoom() > GLOBE_INTRO_MAX_ZOOM) {
+            this.stopOpeningGlobeSpin();
             return;
         }
         if (this._globeSpinLastTs === 0) {

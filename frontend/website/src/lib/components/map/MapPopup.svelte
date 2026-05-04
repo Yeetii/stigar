@@ -7,6 +7,8 @@
     import TrailMarkingPopup from '$lib/components/map/trail-marking/TrailMarkingPopup.svelte';
     import ProtectedAreaPopup from '$lib/components/map/protected-areas/ProtectedAreaPopup.svelte';
     import RacePopup from '$lib/components/map/races/RacePopup.svelte';
+    import WeatherStationPopup from '$lib/components/map/weather/WeatherStationPopup.svelte';
+    import WebcamPopup from '$lib/components/map/weather/WebcamPopup.svelte';
     import type { PopupItem } from '$lib/components/map/map-popup';
     import type { Writable } from 'svelte/store';
 
@@ -60,6 +62,10 @@
                 <ProtectedAreaPopup area={activePopup} />
             {:else if activePopup?.item?._type === 'race'}
                 <RacePopup race={activePopup} />
+            {:else if activePopup?.item?._type === 'weather-station'}
+                <WeatherStationPopup station={activePopup} />
+            {:else if activePopup?.item?._type === 'webcam'}
+                <WebcamPopup webcam={activePopup} />
             {:else if activePopup}
                 <OverpassPopup poi={activePopup} />
             {/if}

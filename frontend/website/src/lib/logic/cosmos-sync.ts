@@ -7,11 +7,9 @@ import type { GPXFile } from 'gpx';
 import { get } from 'svelte/store';
 import {
     getFileSyncKey,
-    getMaxMetadataTimestamp,
     getSyncMetadata,
     isUserSyncSettingKey,
     SYNC_METADATA_KEY,
-    updateSyncMetadata,
     withSyncMetadataSuppressed,
 } from '$lib/logic/sync-metadata';
 
@@ -37,11 +35,13 @@ type FileState = {
 class CosmosSyncManager {
     private static readonly InitialRetryDelayMs = 5000;
     private static readonly MaxRetryDelayMs = 60000;
+    private static readonly PollIntervalMs = 60_000;
 
     private _db: Database | null = null;
     private _metadataSubscription: { unsubscribe: () => void } | null = null;
     private _sessionUnsubscribe: (() => void) | null = null;
     private _debounceHandle: number | null = null;
+    private _pollHandle: number | null = null;
     private _syncInFlight = false;
     private _pendingSync = false;
     private _needsInitialPull = false;
@@ -67,19 +67,23 @@ class CosmosSyncManager {
                 this._hasLoadedRemoteSnapshot = false;
                 this._needsInitialPull = false;
                 this.clearScheduledSync();
+                this.stopPolling();
                 return;
             }
 
             this.scheduleSync(true);
+            this.startPolling();
         });
 
         if (get(activeSession)) {
             this.scheduleSync(true);
+            this.startPolling();
         }
     }
 
     stop() {
         this.clearScheduledSync();
+        this.stopPolling();
         this._metadataSubscription?.unsubscribe();
         this._metadataSubscription = null;
         this._sessionUnsubscribe?.();
@@ -96,6 +100,22 @@ class CosmosSyncManager {
         if (this._debounceHandle !== null) {
             window.clearTimeout(this._debounceHandle);
             this._debounceHandle = null;
+        }
+    }
+
+    private startPolling() {
+        this.stopPolling();
+        this._pollHandle = window.setInterval(() => {
+            if (get(activeSession)) {
+                this.scheduleSync(true);
+            }
+        }, CosmosSyncManager.PollIntervalMs);
+    }
+
+    private stopPolling() {
+        if (this._pollHandle !== null) {
+            window.clearInterval(this._pollHandle);
+            this._pollHandle = null;
         }
     }
 
@@ -148,7 +168,6 @@ class CosmosSyncManager {
 
                         await this.applyRemoteSnapshot(remoteSnapshot);
                         this._hasLoadedRemoteSnapshot = true;
-                        await this.refreshLastSyncedAt();
                         this._retryDelayMs = CosmosSyncManager.InitialRetryDelayMs;
                     }
 
@@ -164,7 +183,6 @@ class CosmosSyncManager {
                     }
 
                     await this.applyRemoteSnapshot(mergedSnapshot);
-                    await this.refreshLastSyncedAt();
                     this._retryDelayMs = CosmosSyncManager.InitialRetryDelayMs;
                 } while (this._pendingSync && get(activeSession));
             } catch (error) {
@@ -425,25 +443,15 @@ class CosmosSyncManager {
                         };
                     }
 
-                    metadata.lastSyncedAt = Math.max(
-                        metadata.lastSyncedAt,
-                        getMaxMetadataTimestamp(metadata)
+                    const maxPayloadTimestamp = [...payload.settings, ...payload.files].reduce(
+                        (max, entry) => Math.max(max, entry.updatedAt),
+                        metadata.lastSyncedAt
                     );
+                    metadata.lastSyncedAt = maxPayloadTimestamp;
                     await this._db!.settings.put(metadata, SYNC_METADATA_KEY);
                 }
             );
         });
-    }
-
-    private async refreshLastSyncedAt() {
-        if (!this._db) {
-            return;
-        }
-
-        await updateSyncMetadata(this._db, (metadata) => ({
-            ...metadata,
-            lastSyncedAt: getMaxMetadataTimestamp(metadata),
-        }));
     }
 }
 

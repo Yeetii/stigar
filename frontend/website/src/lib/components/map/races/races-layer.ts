@@ -168,7 +168,12 @@ function buildRaceFilterExpression(filters: RaceFilters, opts?: { distanceAllowI
                 ['literal', keys],
             ] as maplibregl.ExpressionSpecification);
         } else {
-            expression.push(['==', 1, 0]);
+            // Use an expression-mode "always false" to avoid legacy filter validation errors.
+            expression.push([
+                '==',
+                ['geometry-type'],
+                '__never__',
+            ] as maplibregl.ExpressionSpecification);
         }
     }
     if (filters.elevationMin != null) {
