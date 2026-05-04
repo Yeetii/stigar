@@ -16,13 +16,23 @@
         children: Snippet;
     } = $props();
 
-    let open = $state(new CollapsibleTreeState(defaultState));
+    const open = $derived(new CollapsibleTreeState(defaultState));
+
+    const treeConfig = {
+        get side() {
+            return side;
+        },
+        get nohover() {
+            return nohover;
+        },
+        get slotInsideTrigger() {
+            return slotInsideTrigger;
+        },
+    };
 
     setContext('collapsible-tree-state', open);
-    setContext('collapsible-tree-side', side);
-    setContext('collapsible-tree-nohover', nohover);
+    setContext('collapsible-tree-config', treeConfig);
     setContext('collapsible-tree-parent-id', 'root');
-    setContext('collapsible-tree-slot-inside-trigger', slotInsideTrigger);
 </script>
 
 {@render children()}

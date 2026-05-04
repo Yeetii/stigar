@@ -19,9 +19,11 @@
     } = $props();
 
     let state = getContext<CollapsibleTreeState>('collapsible-tree-state');
-    let side = getContext<'left' | 'right'>('collapsible-tree-side');
-    let nohover = getContext<boolean>('collapsible-tree-nohover');
-    let slotInsideTrigger = getContext<boolean>('collapsible-tree-slot-inside-trigger');
+    const treeConfig = getContext<{
+        side: 'left' | 'right';
+        nohover: boolean;
+        slotInsideTrigger: boolean;
+    }>('collapsible-tree-config');
     let parentId = getContext<string>('collapsible-tree-parent-id');
 
     const fullId = `${parentId}.${untrack(() => id)}`;
@@ -43,18 +45,18 @@
 </script>
 
 <Collapsible.Root bind:open={open.current} class={className}>
-    {#if slotInsideTrigger}
+    {#if treeConfig.slotInsideTrigger}
         <Collapsible.Trigger class="w-full" onclick={handleDisclosureClick}>
             <Button
                 variant="ghost"
                 size="icon"
-                class="w-full flex flex-row gap-1 {side === 'right'
+                class="w-full flex flex-row gap-1 {treeConfig.side === 'right'
                     ? 'justify-between'
-                    : 'justify-start pl-1'} h-fit {nohover
+                    : 'justify-start pl-1'} h-fit {treeConfig.nohover
                     ? 'hover:bg-background'
                     : ''} pointer-events-none"
             >
-                {#if side === 'left'}
+                {#if treeConfig.side === 'left'}
                     <span data-collapsible-disclosure="true" class="contents">
                         {#if open.current}
                             <ChevronDown size="16" class="shrink-0" />
@@ -64,7 +66,7 @@
                     </span>
                 {/if}
                 {@render trigger()}
-                {#if side === 'right'}
+                {#if treeConfig.side === 'right'}
                     <span data-collapsible-disclosure="true" class="contents">
                         {#if open.current}
                             <ChevronDown size="16" class="shrink-0" />
@@ -79,11 +81,11 @@
         <Button
             variant="ghost"
             size="icon"
-            class="w-full flex flex-row gap-1 {side === 'right'
+            class="w-full flex flex-row gap-1 {treeConfig.side === 'right'
                 ? 'justify-between'
-                : 'justify-start pl-1'} h-fit {nohover ? 'hover:bg-background' : ''}"
+                : 'justify-start pl-1'} h-fit {treeConfig.nohover ? 'hover:bg-background' : ''}"
         >
-            {#if side === 'left'}
+            {#if treeConfig.side === 'left'}
                 <Collapsible.Trigger onclick={handleDisclosureClick}>
                     <span data-collapsible-disclosure="true" class="contents">
                         {#if open.current}
@@ -95,7 +97,7 @@
                 </Collapsible.Trigger>
             {/if}
             {@render trigger()}
-            {#if side === 'right'}
+            {#if treeConfig.side === 'right'}
                 <Collapsible.Trigger onclick={handleDisclosureClick}>
                     <span data-collapsible-disclosure="true" class="contents">
                         {#if open.current}

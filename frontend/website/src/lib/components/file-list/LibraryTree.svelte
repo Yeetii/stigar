@@ -5,6 +5,7 @@
     import LibraryTreeNode from '$lib/components/file-list/LibraryTreeNode.svelte';
     import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
     import RouteTypeFilterButton from '$lib/components/file-list/RouteTypeFilterButton.svelte';
+    import SyncStatusButton from '$lib/components/file-list/SyncStatusButton.svelte';
     import { CollapsibleTree } from '$lib/components/collapsible-tree';
     import { createFile } from '$lib/logic/file-actions';
     import { library, getChildren } from '$lib/logic/library';
@@ -122,8 +123,9 @@
         saveLabel="Create"
         onSave={(name) => library.createFolder(null, name)}
     />
-    <div class="px-1 pt-1">
+    <div class="flex items-center justify-between gap-2 px-1 pt-1">
         <RouteTypeFilterButton />
+        <SyncStatusButton />
     </div>
     <CollapsibleTree side="left" defaultState="closed" slotInsideTrigger={false}>
         <ContextMenu.Root>

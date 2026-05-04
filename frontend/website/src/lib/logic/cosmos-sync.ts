@@ -1,5 +1,6 @@
 import { config } from '$lib/config';
 import type { Database } from '$lib/db';
+import { createSyncClientState, SYNC_CLIENT_STATE_KEY } from '$lib/logic/sync-client-state';
 import { activeSession } from '$lib/stores/session-store';
 import { liveQuery } from 'dexie';
 import type { GPXFile } from 'gpx';
@@ -313,7 +314,20 @@ class CosmosSyncManager {
             });
         }
 
-        return { settings, files };
+        const payload = { settings, files };
+
+        if (!hasChanges(payload)) {
+            return payload;
+        }
+
+        payload.settings.push({
+            key: SYNC_CLIENT_STATE_KEY,
+            updatedAt: Date.now(),
+            deleted: false,
+            value: await createSyncClientState(),
+        });
+
+        return payload;
     }
 
     private async applyRemoteSnapshot(payload: SyncPayload) {

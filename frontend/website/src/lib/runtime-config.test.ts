@@ -1,5 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
-import { getApiUrl, resolveRuntimeConfig, resolveSiteUrl } from './runtime-config';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    getApiUrl,
+    resetLocalApiAvailabilityCacheForTests,
+    resolveRuntimeConfig,
+    resolveSiteUrl,
+} from './runtime-config';
+
+beforeEach(() => {
+    resetLocalApiAvailabilityCacheForTests();
+    vi.restoreAllMocks();
+});
 
 describe('resolveSiteUrl', () => {
     it('uses the current browser origin for preview environments', () => {
@@ -39,12 +49,12 @@ describe('resolveRuntimeConfig', () => {
             callBackUri: 'https://gentle-hill-42.azurestaticapps.net/',
             callBackUriAuth: 'https://gentle-hill-42.azurestaticapps.net/authenticate',
             stravaAuthUrl:
-                'https://www.strava.com/oauth/authorize?client_id=99999&response_type=code&redirect_uri=https%3A%2F%2Fgentle-hill-42.azurestaticapps.net%2Fauthenticate&scope=activity:read',
+                'https://www.strava.com/oauth/authorize?client_id=99999&response_type=code&redirect_uri=https%3A%2F%2Fgentle-hill-42.azurestaticapps.net%2Fauthenticate&scope=read%2Cread_all%2Cactivity%3Aread%2Cactivity%3Aread_all',
             stravaClientId: '99999',
         });
     });
 
-    it('uses an explicit public API URL during local dev', () => {
+    it('defaults to the local API URL during local dev even when a public API URL is configured', () => {
         expect(
             resolveRuntimeConfig({
                 browser: true,
@@ -52,22 +62,23 @@ describe('resolveRuntimeConfig', () => {
                 publicApiUrl: 'http://localhost:8787/api',
             })
         ).toMatchObject({
-            apiUrl: 'http://localhost:8787/api/',
+            apiUrl: 'http://localhost:7071/api/',
         });
     });
 });
 
 describe('getApiUrl', () => {
     it('keeps an explicit dev API URL without probing localhost fallback', async () => {
-        const fetchSpy = vi.spyOn(globalThis, 'fetch');
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true } as Response);
 
         await expect(
             getApiUrl(true, 'http://localhost:7071/api/', 'http://localhost:7071/api')
         ).resolves.toBe('http://localhost:7071/api/');
 
-        expect(fetchSpy).not.toHaveBeenCalled();
-
-        fetchSpy.mockRestore();
+        expect(fetchSpy).toHaveBeenCalledWith('http://localhost:7071/api/peaksGroups', {
+            method: 'GET',
+            mode: 'cors',
+        });
     });
 
     it('keeps a non-default dev API URL without probing localhost fallback', async () => {
@@ -76,8 +87,31 @@ describe('getApiUrl', () => {
         await expect(getApiUrl(true, 'http://localhost:8787/api/')).resolves.toBe(
             'http://localhost:8787/api/'
         );
-        expect(fetchSpy).not.toHaveBeenCalled();
 
-        fetchSpy.mockRestore();
+        expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('keeps the local dev API URL when the probe endpoint responds', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+        await expect(
+            getApiUrl(true, 'http://localhost:7071/api/', 'http://localhost:8787/api')
+        ).resolves.toBe('http://localhost:7071/api/');
+    });
+
+    it('falls back to an explicit dev API URL when the local probe fails', async () => {
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+
+        await expect(
+            getApiUrl(true, 'http://localhost:7071/api/', 'http://localhost:8787/api')
+        ).resolves.toBe('http://localhost:8787/api/');
+    });
+
+    it('falls back to the default production API URL when the local probe fails and no public API URL is configured', async () => {
+        vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+
+        await expect(getApiUrl(true, 'http://localhost:7071/api/')).resolves.toBe(
+            'https://geo-api.erikmagnusson.com/api/'
+        );
     });
 });

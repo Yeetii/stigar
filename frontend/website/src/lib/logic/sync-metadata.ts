@@ -27,19 +27,7 @@ export function createEmptySyncMetadata(): SyncMetadata {
 }
 
 export async function getSyncMetadata(db: Database): Promise<SyncMetadata> {
-    const metadata = await db.settings.get(SYNC_METADATA_KEY);
-    if (!metadata || typeof metadata !== 'object') {
-        return createEmptySyncMetadata();
-    }
-
-    return {
-        lastSyncedAt:
-            typeof metadata.lastSyncedAt === 'number' && Number.isFinite(metadata.lastSyncedAt)
-                ? metadata.lastSyncedAt
-                : 0,
-        settings: normalizeSyncMetadataEntries(metadata.settings),
-        files: normalizeSyncMetadataEntries(metadata.files),
-    };
+    return normalizeSyncMetadata(await db.settings.get(SYNC_METADATA_KEY));
 }
 
 export async function updateSyncMetadata(
@@ -130,6 +118,21 @@ export async function withSyncMetadataSuppressed<T>(callback: () => Promise<T>):
     } finally {
         suppressedWrites -= 1;
     }
+}
+
+export function normalizeSyncMetadata(metadata: unknown): SyncMetadata {
+    if (!metadata || typeof metadata !== 'object') {
+        return createEmptySyncMetadata();
+    }
+
+    return {
+        lastSyncedAt:
+            typeof metadata.lastSyncedAt === 'number' && Number.isFinite(metadata.lastSyncedAt)
+                ? metadata.lastSyncedAt
+                : 0,
+        settings: normalizeSyncMetadataEntries(metadata.settings),
+        files: normalizeSyncMetadataEntries(metadata.files),
+    };
 }
 
 function normalizeSyncMetadataEntries(value: unknown): Record<string, SyncMetadataEntry> {

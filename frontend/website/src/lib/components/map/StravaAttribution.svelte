@@ -137,15 +137,3 @@
         mapInstance = null;
     });
 </script>
-
-<style lang="postcss">
-    :global(.strava-api-attribution-link) {
-        @apply inline-flex items-center align-middle;
-    }
-
-    :global(.strava-api-attribution-logo) {
-        height: 11px;
-        width: auto;
-        vertical-align: middle;
-    }
-</style>

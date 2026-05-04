@@ -26,6 +26,7 @@
         Footprints,
         Waves,
         TrainFront,
+        Upload,
     } from '@lucide/svelte';
     import {
         ListFileItem,
@@ -36,7 +37,14 @@
         type ListItem,
     } from './file-list';
     import { getContext } from 'svelte';
-    import { GPXTreeElement, Track, type AnyGPXTreeElement, Waypoint, GPXFile } from 'gpx';
+    import {
+        GPXTreeElement,
+        Track,
+        type AnyGPXTreeElement,
+        Waypoint,
+        GPXFile,
+        buildGPX,
+    } from 'gpx';
     import { i18n } from '$lib/i18n.svelte';
     import MetadataDialog from '$lib/components/file-list/metadata/MetadataDialog.svelte';
     import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
@@ -57,7 +65,12 @@
         getLinkedLocationsForFile,
         getLocationName,
         library,
+        buildFileForExport,
     } from '$lib/logic/library';
+    import { activeSession } from '$lib/stores/session-store';
+    import { config } from '$lib/config';
+    import { routeActivityToStravaType } from '$lib/logic/strava-routes';
+    import { toast } from 'svelte-sonner';
 
     let {
         node,
@@ -226,6 +239,48 @@
         }
 
         fileActions.deleteSelection();
+    }
+
+    async function syncToStrava() {
+        if (!(item instanceof ListFileItem)) {
+            return;
+        }
+
+        const fileId = item.getFileId();
+        const file = fileStateCollection.getFile(fileId);
+        if (!file) {
+            return;
+        }
+
+        const name = file.metadata.name ?? 'Route';
+        const exportFile = buildFileForExport(fileId, file);
+        const gpxString = buildGPX(exportFile, []);
+
+        const routeActivity = file._data?.routeActivity as string | undefined;
+        const { type, subType } = routeActivityToStravaType(routeActivity);
+
+        try {
+            const url = new URL(`${config.apiUrl}strava/routes`);
+            url.searchParams.set('name', name);
+            url.searchParams.set('type', String(type));
+            url.searchParams.set('subType', String(subType));
+
+            const response = await fetch(url.toString(), {
+                method: 'POST',
+                credentials: 'include',
+                headers: { 'Content-Type': 'application/gpx+xml' },
+                body: gpxString,
+            });
+
+            if (!response.ok) {
+                throw new Error(`Server returned ${response.status}`);
+            }
+
+            toast.success(`"${name}" synced to Strava`);
+        } catch (e) {
+            toast.error(`Failed to sync "${name}" to Strava`);
+            console.error('Failed to sync route to Strava:', e);
+        }
     }
 </script>
 
@@ -517,6 +572,12 @@
             <ContextMenu.Item onclick={() => library.createLocationFromWaypoint(item)}>
                 <MapPin size="16" />
                 Extract to library
+            </ContextMenu.Item>
+        {/if}
+        {#if item instanceof ListFileItem && $activeSession}
+            <ContextMenu.Item onclick={() => void syncToStrava()}>
+                <Upload size="16" />
+                Sync to Strava
             </ContextMenu.Item>
         {/if}
         {#if item.level !== ListLevel.WAYPOINTS}

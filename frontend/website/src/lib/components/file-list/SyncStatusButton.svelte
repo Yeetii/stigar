@@ -1,0 +1,114 @@
+<script lang="ts">
+    import { Button } from '$lib/components/ui/button';
+    import * as Popover from '$lib/components/ui/popover';
+    import SyncStateIcon from '$lib/components/file-list/SyncStateIcon.svelte';
+    import { formatSyncClientSource, isCurrentSyncClient } from '$lib/logic/sync-client-state';
+    import { fileStateCollection } from '$lib/logic/file-state';
+    import { library } from '$lib/logic/library';
+    import { getSyncOverview } from '$lib/logic/sync-status';
+    import { syncClientState } from '$lib/stores/sync-client-state-store';
+    import { activeSession } from '$lib/stores/session-store';
+    import { syncMetadata } from '$lib/stores/sync-metadata-store';
+
+    let files = $derived.by(() =>
+        Array.from($fileStateCollection.values()).flatMap((fileState) =>
+            fileState.file ? [fileState.file] : []
+        )
+    );
+    let poiCount = $derived(Object.keys($library.locations).length);
+    let overview = $derived(getSyncOverview(files, poiCount, $syncMetadata, $activeSession));
+    let buttonLabel = $derived.by(() => {
+        if (overview.state === 'offline') {
+            return 'Sync unavailable';
+        }
+
+        if (overview.state === 'pending') {
+            return 'Changes waiting to sync';
+        }
+
+        return 'All changes synced';
+    });
+    let lastSyncedLabel = $derived.by(() => {
+        const timestamp = $syncClientState?.syncedAt ?? overview.lastSyncedAt;
+
+        if (timestamp <= 0) {
+            return 'Not synced yet';
+        }
+
+        return new Date(timestamp).toLocaleString();
+    });
+    let lastSyncSource = $derived(formatSyncClientSource($syncClientState));
+    let lastSyncSourceCaption = $derived.by(() => {
+        if (!$syncClientState) {
+            return 'This appears after the first cloud sync.';
+        }
+
+        return isCurrentSyncClient($syncClientState)
+            ? 'This device performed the latest cloud sync.'
+            : 'Another device performed the latest cloud sync.';
+    });
+</script>
+
+<Popover.Root>
+    <Popover.Trigger>
+        <Button
+            variant="ghost"
+            class="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+            aria-label="Sync status"
+        >
+            <SyncStateIcon state={overview.state} label={buttonLabel} side="bottom" size={16} />
+        </Button>
+    </Popover.Trigger>
+    <Popover.Content side="bottom" align="end" class="w-64 p-3">
+        <div class="flex items-start gap-3">
+            <SyncStateIcon
+                state={overview.state}
+                label={buttonLabel}
+                side="bottom"
+                size={16}
+                showTooltip={false}
+            />
+            <div class="min-w-0 flex-1">
+                <p class="text-sm font-medium">Sync status</p>
+                <p class="text-xs text-muted-foreground">{buttonLabel}</p>
+            </div>
+        </div>
+        <div class="mt-3 space-y-2 text-sm">
+            <div class="flex items-center justify-between gap-4">
+                <span class="text-muted-foreground">Connection</span>
+                <span>{$activeSession ? 'Connected' : 'Disconnected'}</span>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+                <span class="text-muted-foreground">Routes</span>
+                <span>{overview.routes.synced}/{overview.routes.total} synced</span>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+                <span class="text-muted-foreground">Routes pending</span>
+                <span>{overview.routes.pending}</span>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+                <span class="text-muted-foreground">Points of interest</span>
+                <span>{overview.pois.synced}/{overview.pois.total} synced</span>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+                <span class="text-muted-foreground">POIs pending</span>
+                <span>{overview.pois.pending}</span>
+            </div>
+            <div class="flex items-center justify-between gap-4 border-t pt-2">
+                <span class="text-muted-foreground">Last cloud sync</span>
+                <span class="max-w-[9rem] text-right text-xs">{lastSyncedLabel}</span>
+            </div>
+            <div class="flex items-start justify-between gap-4">
+                <span class="text-muted-foreground">Last synced from</span>
+                <span class="max-w-[9rem] text-right text-xs">{lastSyncSource}</span>
+            </div>
+            <div class="flex items-center justify-between gap-4">
+                <span class="text-muted-foreground">IP address</span>
+                <span class="max-w-[9rem] text-right text-xs"
+                    >{$syncClientState?.ipAddress ?? 'Unavailable'}</span
+                >
+            </div>
+            <p class="border-t pt-2 text-xs text-muted-foreground">{lastSyncSourceCaption}</p>
+        </div>
+    </Popover.Content>
+</Popover.Root>

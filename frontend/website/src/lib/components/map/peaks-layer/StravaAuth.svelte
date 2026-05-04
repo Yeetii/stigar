@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { X, CheckCircle, LogOut, Trash2, User } from '@lucide/svelte';
+    import { X, CheckCircle, LogOut, Trash2, User, ArrowDownToLine } from '@lucide/svelte';
     import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
     import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
     import {
@@ -13,9 +13,11 @@
     import { config } from '$lib/config';
     import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
     import * as Tooltip from '$lib/components/ui/tooltip';
+    import StravaRoutesModal from '$lib/components/map/peaks-layer/StravaRoutesModal.svelte';
 
     let minimized = $state(false);
     let menuOpen = $state(false);
+    let routesModalOpen = $state(false);
 
     onMount(() => {
         refreshActiveSession();
@@ -23,6 +25,7 @@
 </script>
 
 {#if $activeSession}
+    <StravaRoutesModal bind:open={routesModalOpen} />
     <CustomControl class="order-2 w-[29px] h-[29px] shrink-0">
         <DropdownMenu.Root bind:open={menuOpen}>
             <Tooltip.Provider>
@@ -60,6 +63,17 @@
                         {$userProfile?.username ?? $userProfile?.firstName ?? 'Strava user'}
                     </span>
                 </DropdownMenu.Label>
+                <DropdownMenu.Separator />
+                <DropdownMenu.Item
+                    class="gap-2 cursor-pointer"
+                    onclick={() => {
+                        menuOpen = false;
+                        routesModalOpen = true;
+                    }}
+                >
+                    <ArrowDownToLine size={14} />
+                    Sync routes
+                </DropdownMenu.Item>
                 <DropdownMenu.Separator />
                 <DropdownMenu.Item
                     class="gap-2 cursor-pointer"

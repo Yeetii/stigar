@@ -124,3 +124,13 @@
         @apply bg-background text-foreground;
     }
 }
+
+.strava-api-attribution-link {
+    @apply inline-flex items-center align-middle;
+}
+
+.strava-api-attribution-logo {
+    height: 11px;
+    width: auto;
+    vertical-align: middle;
+}

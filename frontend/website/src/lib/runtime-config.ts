@@ -19,6 +19,8 @@ const defaultProductionApiUrl = 'https://geo-api.erikmagnusson.com/api/';
 const defaultProductionSiteUrl = 'https://adventureplanner.erikmagnusson.com';
 const defaultStravaClientId = '26280';
 const localApiUrl = 'http://localhost:7071/api/';
+const localApiProbePath = 'peaksGroups';
+const stravaOAuthScopes = ['read', 'read_all', 'activity:read', 'activity:read_all'].join(',');
 
 function trimTrailingSlash(value: string) {
     return value.replace(/\/+$/, '');
@@ -55,9 +57,7 @@ export function resolveSiteUrl({ browser, dev, origin, publicSiteUrl }: RuntimeC
 export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
     const siteUrl = resolveSiteUrl(input);
     const configuredApiUrl = resolveConfiguredApiUrl(input.publicApiUrl);
-    const apiUrl = input.dev
-        ? configuredApiUrl || localApiUrl
-        : configuredApiUrl || defaultProductionApiUrl;
+    const apiUrl = input.dev ? localApiUrl : configuredApiUrl || defaultProductionApiUrl;
     const callBackUriAuth = `${siteUrl}/authenticate`;
     const stravaClientId = input.publicStravaClientId || defaultStravaClientId;
 
@@ -66,11 +66,15 @@ export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
         callBackUri: toUrlWithTrailingSlash(siteUrl),
         callBackUriAuth,
         stravaClientId,
-        stravaAuthUrl: `https://www.strava.com/oauth/authorize?client_id=${stravaClientId}&response_type=code&redirect_uri=${encodeURIComponent(callBackUriAuth)}&scope=activity:read`,
+        stravaAuthUrl: `https://www.strava.com/oauth/authorize?client_id=${stravaClientId}&response_type=code&redirect_uri=${encodeURIComponent(callBackUriAuth)}&scope=${encodeURIComponent(stravaOAuthScopes)}`,
     };
 }
 
 let localApiAvailable: boolean | null = null;
+
+export function resetLocalApiAvailabilityCacheForTests() {
+    localApiAvailable = null;
+}
 
 export async function isLocalApiAvailable(): Promise<boolean> {
     if (localApiAvailable !== null) {
@@ -78,7 +82,10 @@ export async function isLocalApiAvailable(): Promise<boolean> {
     }
 
     try {
-        const response = await fetch(`${localApiUrl}health`, { method: 'HEAD', mode: 'cors' });
+        const response = await fetch(`${localApiUrl}${localApiProbePath}`, {
+            method: 'GET',
+            mode: 'cors',
+        });
         localApiAvailable = response.ok;
     } catch {
         localApiAvailable = false;
@@ -96,10 +103,6 @@ export async function getApiUrl(
         return initialApiUrl;
     }
 
-    if (publicApiUrl) {
-        return toUrlWithTrailingSlash(publicApiUrl);
-    }
-
     if (initialApiUrl !== localApiUrl) {
         return initialApiUrl;
     }
@@ -108,5 +111,5 @@ export async function getApiUrl(
         return localApiUrl;
     }
 
-    return defaultProductionApiUrl;
+    return publicApiUrl ? toUrlWithTrailingSlash(publicApiUrl) : defaultProductionApiUrl;
 }
