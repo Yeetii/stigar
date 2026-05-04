@@ -3,7 +3,6 @@
     import maplibregl from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { settings } from '$lib/logic/settings';
-    import { MapPopup } from '$lib/components/map/map-popup';
     import { webcamData, initWeatherStore, type Webcam } from './weather-store';
 
     const { showWebcams } = settings;
@@ -12,31 +11,13 @@
     const MIN_ZOOM = 6.5;
     const MAX_ZOOM = 14;
 
-    let popup: MapPopup | null = null;
+    let expandedElement: HTMLElement | null = null;
     let attachedMap: maplibregl.Map | null = null;
     let markers: { marker: maplibregl.Marker; frame: HTMLElement }[] = [];
 
     function getWebcamName(webcam: Webcam) {
         const filename = webcam.url.split('/').pop()?.split('?')[0] ?? '';
         return ((webcam.location.id as string | undefined) ?? filename ?? 'Webcam').trim();
-    }
-
-    function openWebcamPopup(webcam: Webcam) {
-        const [lon, lat] = webcam.location.geometry.coordinates;
-
-        popup?.setItem(
-            {
-                item: {
-                    _type: 'webcam',
-                    id: String(webcam.location.id ?? webcam.url),
-                    name: getWebcamName(webcam),
-                    lat,
-                    lon,
-                    url: webcam.url,
-                },
-            },
-            { pinned: true }
-        );
     }
 
     function createMarkerElement(webcam: Webcam) {
@@ -76,7 +57,13 @@
         element.append(frame, pointer);
         element.addEventListener('click', (event) => {
             event.stopPropagation();
-            openWebcamPopup(webcam);
+            if (expandedElement && expandedElement !== element) {
+                expandedElement.classList.remove('webcam-marker--expanded');
+            }
+            element.classList.toggle('webcam-marker--expanded');
+            expandedElement = element.classList.contains('webcam-marker--expanded')
+                ? element
+                : null;
         });
 
         return { element, frame };
@@ -87,6 +74,7 @@
             marker.remove();
         }
         markers = [];
+        expandedElement = null;
     }
 
     function updateMarkerScale() {
@@ -126,25 +114,26 @@
         updateMarkerScale();
     }
 
+    function collapseExpanded() {
+        if (expandedElement) {
+            expandedElement.classList.remove('webcam-marker--expanded');
+            expandedElement = null;
+        }
+    }
+
     const unsubscribe = map.subscribe((mapInstance) => {
         if (mapInstance) {
             if (attachedMap !== mapInstance) {
                 attachedMap?.off('zoom', updateMarkerScale);
+                attachedMap?.off('click', collapseExpanded);
                 mapInstance.on('zoom', updateMarkerScale);
+                mapInstance.on('click', collapseExpanded);
                 attachedMap = mapInstance;
-            }
-            if (!popup) {
-                popup = new MapPopup(mapInstance, {
-                    closeButton: false,
-                    focusAfterOpen: false,
-                    maxWidth: undefined,
-                    offset: 10,
-                    hideOnMouseMove: false,
-                });
             }
             renderMarkers();
         } else {
             attachedMap?.off('zoom', updateMarkerScale);
+            attachedMap?.off('click', collapseExpanded);
             attachedMap = null;
             clearMarkers();
         }
@@ -164,7 +153,7 @@
 
     onDestroy(() => {
         attachedMap?.off('zoom', updateMarkerScale);
-        popup?.remove();
+        attachedMap?.off('click', collapseExpanded);
         unsubscribe();
         clearMarkers();
     });
@@ -235,5 +224,15 @@
         border-top: 10px solid rgb(255 255 255 / 0.95);
         filter: drop-shadow(0 4px 6px rgb(15 23 42 / 0.18));
         transform: translateY(-1px);
+    }
+
+    :global(.webcam-marker--expanded) {
+        z-index: 9999 !important;
+    }
+
+    :global(.webcam-marker--expanded .webcam-marker__frame) {
+        transform: scale(4);
+        transform-origin: bottom center;
+        box-shadow: 0 16px 40px rgb(15 23 42 / 0.4);
     }
 </style>

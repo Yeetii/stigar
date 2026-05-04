@@ -1,9 +1,7 @@
 import { writable } from 'svelte/store';
 
-const FIRESTORE_BASE_URL =
-    'https://firestore.googleapis.com/v1/projects/live-weather-eefc5/databases/(default)/documents';
-
-const WEBCAMS_API_URL = 'https://api.weather.erikmagnusson.com/fetchWebcams';
+const WEATHER_API_BASE =
+    import.meta.env.PUBLIC_WEATHER_API_URL ?? 'https://func-weather-prod.azurewebsites.net/api';
 const RAINVIEWER_API_URL = 'https://api.rainviewer.com/public/weather-maps.json';
 
 const OBSERVATIONS_REFRESH_MS = 30 * 60 * 1000;
@@ -53,66 +51,18 @@ export const showWeatherStations = writable(true);
 export const showWebcams = writable(true);
 export const showWeatherRadar = writable(true);
 
-// ─── Firestore REST parsing ───────────────────────────────────────────────────
-
-function parseFirestoreValue(value: unknown): unknown {
-    if (typeof value !== 'object' || value === null) return null;
-    const v = value as Record<string, unknown>;
-    if ('stringValue' in v) return v.stringValue;
-    if ('integerValue' in v) return Number(v.integerValue);
-    if ('doubleValue' in v) return v.doubleValue;
-    if ('booleanValue' in v) return v.booleanValue;
-    if ('nullValue' in v) return null;
-    if ('mapValue' in v) {
-        const mapVal = v.mapValue as { fields?: Record<string, unknown> };
-        const result: Record<string, unknown> = {};
-        for (const [k, fv] of Object.entries(mapVal.fields ?? {})) {
-            result[k] = parseFirestoreValue(fv);
-        }
-        return result;
-    }
-    if ('arrayValue' in v) {
-        const arrayVal = v.arrayValue as { values?: unknown[] };
-        return (arrayVal.values ?? []).map(parseFirestoreValue);
-    }
-    return null;
-}
-
-function parseFirestoreDocument(doc: Record<string, unknown>): WeatherObservation | null {
-    const fields = doc.fields as Record<string, unknown> | undefined;
-    if (!fields) return null;
-
-    const name = (doc.name as string | undefined)?.split('/').pop() ?? '';
-    const geometry =
-        'geometry' in fields ? (parseFirestoreValue(fields.geometry) as GeoJSON.Point) : null;
-    const properties =
-        'properties' in fields
-            ? (parseFirestoreValue(fields.properties) as WeatherObservation['properties'])
-            : null;
-
-    if (!geometry || !properties) return null;
-
-    return {
-        type: 'Feature',
-        id: name,
-        geometry,
-        properties,
-    };
-}
-
 // ─── Fetch helpers ────────────────────────────────────────────────────────────
 
 async function fetchWeatherObservations(): Promise<void> {
     try {
-        const response = await fetch(`${FIRESTORE_BASE_URL}/weatherObservations?pageSize=300`);
+        const response = await fetch(`${WEATHER_API_BASE}/observations`);
         if (!response.ok) return;
 
-        const data = (await response.json()) as { documents?: Record<string, unknown>[] };
-        const features = (data.documents ?? [])
-            .map(parseFirestoreDocument)
-            .filter((f): f is WeatherObservation => f !== null);
-
-        weatherObservations.set(features);
+        const data = (await response.json()) as GeoJSON.FeatureCollection<
+            GeoJSON.Point,
+            WeatherObservation['properties']
+        >;
+        weatherObservations.set(data.features as WeatherObservation[]);
     } catch {
         // Silently ignore fetch errors
     }
@@ -120,11 +70,18 @@ async function fetchWeatherObservations(): Promise<void> {
 
 async function fetchWebcams(): Promise<void> {
     try {
-        const response = await fetch(WEBCAMS_API_URL);
+        const response = await fetch(`${WEATHER_API_BASE}/webcams`);
         if (!response.ok) return;
 
-        const data = (await response.json()) as Webcam[];
-        webcamData.set(data);
+        const data = (await response.json()) as GeoJSON.FeatureCollection<
+            GeoJSON.Point,
+            { imageUrl: string; name: string }
+        >;
+        const webcams: Webcam[] = data.features.map((f) => ({
+            url: f.properties.imageUrl,
+            location: { ...f, properties: {} },
+        }));
+        webcamData.set(webcams);
     } catch {
         // Silently ignore fetch errors
     }
