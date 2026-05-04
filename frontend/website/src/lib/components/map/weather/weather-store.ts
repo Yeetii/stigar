@@ -47,6 +47,8 @@ export const weatherObservations = writable<WeatherObservation[]>([]);
 export const webcamData = writable<Webcam[]>([]);
 export const radarData = writable<RadarData | null>(null);
 export const currentRadarFrameTime = writable<number | null>(null);
+// null = auto-animate; number = user-selected frame index (pauses animation)
+export const manualRadarFrameIndex = writable<number | null>(null);
 export const showWeatherStations = writable(true);
 export const showWebcams = writable(true);
 export const showWeatherRadar = writable(true);

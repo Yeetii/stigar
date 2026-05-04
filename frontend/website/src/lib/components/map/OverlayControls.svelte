@@ -6,9 +6,8 @@
     import { i18n } from '$lib/i18n.svelte';
     import {
         currentRadarFrameTime,
-        showWeatherStations,
-        showWebcams,
-        showWeatherRadar,
+        radarData,
+        manualRadarFrameIndex,
     } from '$lib/components/map/weather/weather-store';
     import { isTypingTarget } from '$lib/components/map/keyboard';
     import SubToggleButton from '$lib/components/map/SubToggleButton.svelte';
@@ -16,7 +15,14 @@
     import type { LayerTreeType } from '$lib/assets/layers';
     import RaceFiltersPanel from './races/RaceFiltersPanel.svelte';
 
-    const { activeOverlayPackages, currentOverlays, currentOverpassQueries } = settings;
+    const {
+        activeOverlayPackages,
+        currentOverlays,
+        currentOverpassQueries,
+        showWeatherStations,
+        showWebcams,
+        showWeatherRadar,
+    } = settings;
 
     const activePackages = $derived<OverlayPackageId[]>($activeOverlayPackages ?? []);
 
@@ -104,8 +110,20 @@
     }
 
     const poiCategories = $derived(getPoiCategories());
+
+    const radarFrames = $derived($radarData?.radar ?? []);
+    const radarSliderMax = $derived(Math.max(0, radarFrames.length - 1));
+    const radarSliderValue = $derived($manualRadarFrameIndex ?? radarSliderMax);
+
     const radarTimestampLabel = $derived(
-        $currentRadarFrameTime ? i18n.df.format(new Date($currentRadarFrameTime)) : null
+        $currentRadarFrameTime
+            ? new Date($currentRadarFrameTime).toLocaleTimeString(undefined, {
+                  weekday: 'short',
+                  hour: '2-digit',
+                  minute: '2-digit',
+                  hour12: false,
+              })
+            : null
     );
 
     // Weather sub-toggle items. Letters avoid overlay quick-switch keys (q w e r t y u)
@@ -222,16 +240,29 @@
 
         {#if activePackages.includes('weather')}
             <div class="flex flex-col items-start gap-1">
-                <div
-                    class="pointer-events-auto min-h-[30px] rounded-md border bg-background/95 px-2 py-1 text-xs text-muted-foreground shadow-sm backdrop-blur {$showWeatherRadar &&
-                    radarTimestampLabel
-                        ? ''
-                        : 'invisible'}"
-                >
-                    {#if $showWeatherRadar && radarTimestampLabel}
-                        Radar: {radarTimestampLabel}
-                    {/if}
-                </div>
+                {#if $showWeatherRadar && radarFrames.length > 0}
+                    <div
+                        class="pointer-events-auto flex w-48 flex-col gap-1 rounded-md border bg-background/95 px-2 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur"
+                    >
+                        <div class="flex items-center justify-between">
+                            <span>Radar</span>
+                            {#if radarTimestampLabel}
+                                <span class="font-mono">{radarTimestampLabel}</span>
+                            {/if}
+                        </div>
+                        <input
+                            type="range"
+                            min="0"
+                            max={radarSliderMax}
+                            value={radarSliderValue}
+                            class="w-full accent-primary"
+                            oninput={(e) => {
+                                const v = Number((e.target as HTMLInputElement).value);
+                                manualRadarFrameIndex.set(v === radarSliderMax ? null : v);
+                            }}
+                        />
+                    </div>
+                {/if}
                 <div class="flex flex-row flex-wrap items-center gap-1">
                     {#each WEATHER_ITEMS as item (item.key)}
                         <SubToggleButton
