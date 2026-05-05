@@ -17,6 +17,7 @@
         temperature: 'weather-stations-temperature',
         wind: 'weather-stations-wind',
         snow: 'weather-stations-snow',
+        visibility: 'weather-stations-visibility',
     } as const;
 
     const LABEL_HALO_COLOR = 'rgba(255,255,255,0.96)';
@@ -178,6 +179,64 @@
             );
         }
 
+        if (!mapInstance.getLayer(LAYER_IDS.visibility)) {
+            mapInstance.addLayer(
+                {
+                    id: LAYER_IDS.visibility,
+                    type: 'symbol',
+                    source: SOURCE_ID,
+                    minzoom: 8,
+                    filter: ['all', ['has', 'visibility_m'], ['<', ['get', 'visibility_m'], 20000]],
+                    layout: {
+                        'text-field': [
+                            'format',
+                            ['step', ['get', 'visibility_m'], 'FOG ', 5000, 'HZY ', 10000, 'VIS '],
+                            {
+                                'text-color': [
+                                    'step',
+                                    ['get', 'visibility_m'],
+                                    '#7c3aed',
+                                    5000,
+                                    '#92400e',
+                                    10000,
+                                    '#6b7280',
+                                ],
+                                'font-scale': 0.9,
+                            },
+                            [
+                                'concat',
+                                ['to-string', ['round', ['/', ['get', 'visibility_m'], 1000]]],
+                                ' km',
+                            ],
+                            {
+                                'text-color': [
+                                    'step',
+                                    ['get', 'visibility_m'],
+                                    '#7c3aed',
+                                    5000,
+                                    '#92400e',
+                                    10000,
+                                    '#6b7280',
+                                ],
+                            },
+                        ],
+                        'text-size': 10,
+                        'text-font': ['Noto Sans Regular'],
+                        'text-offset': [0, 2.8],
+                        'text-anchor': 'top',
+                        'text-allow-overlap': false,
+                        'text-optional': true,
+                    },
+                    paint: {
+                        'text-halo-color': LABEL_HALO_COLOR,
+                        'text-halo-width': 1.2,
+                        'text-halo-blur': 0.3,
+                    },
+                },
+                anchor
+            );
+        }
+
         setLayerVisibility($showWeatherStations);
     }
 
@@ -215,6 +274,7 @@
                     humidity_percent: props.humidity_percent ?? null,
                     snowDepth_cm: props.snowDepth_cm ?? null,
                     visibility_m: props.visibility_m ?? null,
+                    fetchedAt: props.fetchedAt ?? null,
                 },
             },
             { pinned: true }

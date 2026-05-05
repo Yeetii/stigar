@@ -70,6 +70,11 @@
     box-shadow: 0 16px 40px rgb(15 23 42 / 0.4);
 }
 
+.webcam-marker--expanded .webcam-marker__timestamp {
+    visibility: visible !important;
+    font-size: 0.7rem;
+}
+
 .webcam-cluster-badge {
     position: relative;
     display: flex;

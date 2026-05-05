@@ -19,6 +19,7 @@ export type WeatherObservation = GeoJSON.Feature<
         newSnow24h_cm: number | null;
         snowDepth_cm: number | null;
         visibility_m: number | null;
+        fetchedAt: string | null;
     }
 >;
 

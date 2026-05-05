@@ -176,6 +176,11 @@
         const mapInstance = $map;
         if (!mapInstance) return;
 
+        if (!$showWebcams) {
+            clearMarkers();
+            return;
+        }
+
         const zoom = mapInstance.getZoom();
         if (zoom < MIN_WEBCAM_ZOOM) {
             clearMarkers();

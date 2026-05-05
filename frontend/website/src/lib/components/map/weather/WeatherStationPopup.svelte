@@ -16,6 +16,7 @@
         humidity_percent: number | null;
         snowDepth_cm: number | null;
         visibility_m: number | null;
+        fetchedAt: string | null;
     };
 
     let { station }: { station: PopupItem<WeatherStationItem> } = $props();
@@ -38,6 +39,17 @@
         if (item.snowDepth_cm != null) result.push(['Snow depth', `${item.snowDepth_cm} cm`]);
         if (item.visibility_m != null)
             result.push(['Visibility', `${(item.visibility_m / 1000).toFixed(1)} km`]);
+        if (item.fetchedAt != null)
+            result.push([
+                'Updated',
+                new Date(item.fetchedAt).toLocaleString(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                    hour12: false,
+                }),
+            ]);
         return result;
     });
 </script>
