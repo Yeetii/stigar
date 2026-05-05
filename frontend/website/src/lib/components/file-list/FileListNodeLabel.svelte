@@ -67,6 +67,7 @@
         library,
     } from '$lib/logic/library';
     import { activeSession, userProfile } from '$lib/stores/session-store';
+    import WithUnits from '$lib/components/WithUnits.svelte';
 
     const GARMIN_ALLOWED_USER_ID = '11908635';
 
@@ -282,7 +283,7 @@
             {#if item.level === ListLevel.FILE || item.level === ListLevel.TRACK}
                 <div
                     class="absolute {orientation === 'vertical'
-                        ? 'top-0 bottom-0 right-1 w-1'
+                        ? 'top-0 bottom-0 right-0 w-1'
                         : 'top-0 h-1 left-0 right-0'}"
                     style="background:linear-gradient(to {orientation === 'vertical'
                         ? 'bottom'
@@ -374,6 +375,14 @@
                 >
                     {label}
                 </span>
+                {#if item instanceof ListFileItem && node instanceof GPXFile && node.trk.length > 0}
+                    {@const dist = node.getStatistics().global.distance.total}
+                    {#if dist > 0}
+                        <span class="shrink-0 text-xs text-muted-foreground mr-1 tabular-nums">
+                            <WithUnits value={dist} type="distance" decimals={0} />
+                        </span>
+                    {/if}
+                {/if}
                 {#if item instanceof ListFileItem && node instanceof GPXFile && node._data?.garminCourseId}
                     <img
                         src="/garmin/garmin_logo_icon.svg"
@@ -394,7 +403,7 @@
                         tabindex="0"
                         data-visibility-toggle="true"
                         class="shrink-0 ml-1 {orientation === 'vertical'
-                            ? 'mr-3'
+                            ? 'mr-2'
                             : 'mt-0.5'} hover:text-foreground cursor-pointer"
                         onclick={toggleHidden}
                         onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleHidden(e)}
@@ -407,7 +416,7 @@
                         role="button"
                         tabindex="0"
                         data-visibility-toggle="true"
-                        class="shrink-0 ml-1 mr-3 opacity-0 group-hover:opacity-100 hover:text-foreground cursor-pointer"
+                        class="shrink-0 ml-1 mr-2 opacity-0 group-hover:opacity-100 hover:text-foreground cursor-pointer"
                         onclick={toggleHidden}
                         onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleHidden(e)}
                     >

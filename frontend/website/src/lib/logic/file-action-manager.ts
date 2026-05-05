@@ -133,6 +133,7 @@ export class FileActionManager {
 
     apply(patch: Patch[]) {
         let newFiles = applyPatches(this._files, patch);
+        this._files = new Map(newFiles);
         return this.commitFileStateChange(newFiles, patch);
     }
 
@@ -185,6 +186,7 @@ export class FileActionManager {
 
     applyGlobal(callback: (files: Map<string, GPXFile>) => void) {
         const [newFileCollection, patch, inversePatch] = produceWithPatches(this._files, callback);
+        this._files = new Map(newFileCollection);
 
         this.storePatches(patch, inversePatch);
 
@@ -203,6 +205,7 @@ export class FileActionManager {
                 });
             }
         );
+        this._files = new Map(newFileCollection);
 
         this.storePatches(patch, inversePatch);
 
@@ -231,6 +234,7 @@ export class FileActionManager {
                 globalCallback(draft, context);
             }
         );
+        this._files = new Map(newFileCollection);
 
         this.storePatches(patch, inversePatch);
 

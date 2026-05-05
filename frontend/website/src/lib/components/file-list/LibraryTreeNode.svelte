@@ -562,7 +562,7 @@
             <Button
                 variant="ghost"
                 data-library-ref={currentRef}
-                class="group relative w-full h-fit justify-start px-2 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
+                class="group relative w-full h-fit justify-start pl-2 pr-0 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
                     ? 'bg-[var(--selection)]'
                     : ''} {activeDropPosition === 'before'
                     ? 'shadow-[inset_0_2px_0_0_var(--color-primary)]'
@@ -592,7 +592,7 @@
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <span
                         data-visibility-toggle="true"
-                        class="shrink-0 mr-1 text-muted-foreground hover:text-foreground {path.hidden
+                        class="shrink-0 mr-2 text-muted-foreground hover:text-foreground {path.hidden
                             ? ''
                             : 'opacity-0 group-hover:opacity-100'}"
                         onclick={(e) => {
@@ -712,7 +712,7 @@
             <Button
                 variant="ghost"
                 data-library-ref={currentRef}
-                class="group relative w-full h-fit justify-start px-2 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
+                class="group relative w-full h-fit justify-start pl-2 pr-0 py-1 overflow-hidden focus-visible:ring-0 focus-visible:ring-offset-0 {isSelected
                     ? 'bg-[var(--selection)]'
                     : ''} {activeDropPosition === 'before'
                     ? 'shadow-[inset_0_2px_0_0_var(--color-primary)]'
@@ -750,7 +750,7 @@
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <span
                         data-visibility-toggle="true"
-                        class="shrink-0 mr-1 text-muted-foreground hover:text-foreground {location.hidden
+                        class="shrink-0 mr-2 text-muted-foreground hover:text-foreground {location.hidden
                             ? ''
                             : 'opacity-0 group-hover:opacity-100'}"
                         onclick={(e) => {

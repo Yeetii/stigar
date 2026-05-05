@@ -690,7 +690,13 @@ class LibraryStore {
     createFolder(parentFolderId: string | null = null, name = 'New folder') {
         const folderId = crypto.randomUUID();
         this.update((state) => {
-            state.folders[folderId] = { id: folderId, name, hidden: false, color: undefined };
+            const inheritHidden = parentFolderId !== null && isFolderHidden(state, parentFolderId);
+            state.folders[folderId] = {
+                id: folderId,
+                name,
+                hidden: inheritHidden,
+                color: undefined,
+            };
             state.folderChildren[folderId] = [];
             insertRef(state, parentFolderId, folderRef(folderId));
             return state;
@@ -710,9 +716,10 @@ class LibraryStore {
 
         const locationId = crypto.randomUUID();
         this.update((state) => {
+            const inheritHidden = parentFolderId !== null && isFolderHidden(state, parentFolderId);
             state.locations[locationId] = {
                 id: locationId,
-                hidden: false,
+                hidden: inheritHidden,
                 waypoint: normalizedWaypoint,
                 linkedFileIds: Array.from(new Set(linkedFileIds)),
             };
@@ -804,6 +811,8 @@ class LibraryStore {
     }
 
     moveRefsToPosition(refIds: LibraryRef[], targetFolderId: string | null, index?: number) {
+        let movedRefs: LibraryRef[] = [];
+
         this.update((state) => {
             const movableRefs = normalizeMovableRefs(state, refIds).filter((refId) => {
                 if (isFolderRef(refId) && targetFolderId) {
@@ -833,8 +842,42 @@ class LibraryStore {
                 insertRef(state, targetFolderId, refId, targetIndex + refIndex);
             });
 
+            movedRefs = movableRefs;
             return state;
         });
+
+        if (movedRefs.length > 0) {
+            const currentState = normalizeLibraryState(get(settings.libraryData));
+            const targetHidden =
+                targetFolderId !== null && isFolderHidden(currentState, targetFolderId);
+
+            const folderIds = movedRefs.filter(isFolderRef).map(getFolderIdFromRef);
+            const fileIds = movedRefs.filter(isFileRef).map(getFileIdFromRef);
+            const pathIds = movedRefs.filter(isPathRef).map(getPathIdFromRef);
+            const locationIds = movedRefs.filter(isLocationRef).map(getLocationIdFromRef);
+
+            folderIds.forEach((folderId) => this.setFolderHidden(folderId, targetHidden));
+
+            if (fileIds.length > 0) {
+                fileActionManager.applyToFiles(fileIds, (file) => file.setHidden(targetHidden));
+            }
+
+            if (pathIds.length > 0 || locationIds.length > 0) {
+                this.update((current) => {
+                    pathIds.forEach((pathId) => {
+                        if (current.savedPaths[pathId]) {
+                            current.savedPaths[pathId].hidden = targetHidden;
+                        }
+                    });
+                    locationIds.forEach((locationId) => {
+                        if (current.locations[locationId]) {
+                            current.locations[locationId].hidden = targetHidden;
+                        }
+                    });
+                    return current;
+                });
+            }
+        }
     }
 
     moveRefToPosition(refId: LibraryRef, targetFolderId: string | null, index?: number) {
@@ -1059,11 +1102,12 @@ class LibraryStore {
 
         const pathId = crypto.randomUUID();
         this.update((state) => {
+            const inheritHidden = parentFolderId !== null && isFolderHidden(state, parentFolderId);
             state.savedPaths[pathId] = {
                 id: pathId,
                 name: getPathName(item, mode),
                 mode,
-                hidden: false,
+                hidden: inheritHidden,
                 geometry,
             };
             insertRef(state, parentFolderId, pathRef(pathId));
@@ -1107,9 +1151,11 @@ class LibraryStore {
                 }
 
                 const locationId = crypto.randomUUID();
+                const inheritHidden =
+                    parentFolderId != null && isFolderHidden(state, parentFolderId);
                 state.locations[locationId] = {
                     id: locationId,
-                    hidden: false,
+                    hidden: inheritHidden,
                     waypoint: createLocationWaypoint(waypoint),
                     linkedFileIds: [fileId],
                 };

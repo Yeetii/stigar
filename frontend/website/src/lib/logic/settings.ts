@@ -522,7 +522,14 @@ export const settings = {
     defaultOpacity: new Setting('defaultOpacity', 0.7),
     defaultWidth: new Setting('defaultWidth', browser && window.innerWidth < 600 ? 8 : 5),
     bottomPanelSize: new Setting('bottomPanelSize', 170),
-    rightPanelSize: new Setting('rightPanelSize', 240),
+    rightPanelSize: new Setting(
+        'rightPanelSize',
+        browser && window.innerWidth >= 1280
+            ? 300
+            : browser && window.innerWidth >= 1024
+              ? 270
+              : 240
+    ),
     connectToDatabase(db: Database) {
         for (const key in settings) {
             const setting = (settings as any)[key];

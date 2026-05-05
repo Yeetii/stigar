@@ -1,5 +1,6 @@
 <script lang="ts">
     import GPXLayers from '$lib/components/map/gpx-layer/GPXLayers.svelte';
+    import BoxSelect from '$lib/components/map/BoxSelect.svelte';
     import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
     import LibraryTree from '$lib/components/file-list/LibraryTree.svelte';
     import RootFileTabs from '$lib/components/file-list/RootFileTabs.svelte';
@@ -126,6 +127,7 @@
         window.setTimeout(() => {
             if (!$treeFileView || mapWasDragged) return;
             if (originalEvent.__mapLayerHandled || originalEvent.__mapPopupHandled) return;
+            if ($selection.size > 0) return;
             treeFileView.set(false);
         }, 0);
     };
@@ -253,6 +255,7 @@
             <FeatureSearch />
             <StreetViewControl />
             <GPXLayers />
+            <BoxSelect />
             <SavedPathsLayer />
             <LibraryLocationsLayer />
             <AdminBoundariesLayer />

@@ -116,7 +116,7 @@
     });
 </script>
 
-<ScrollArea class="shrink-0 p-0 pr-3 {className}" orientation="vertical" {style}>
+<ScrollArea class="shrink-0 p-0 {className}" orientation="vertical" {style}>
     <LibraryNameDialog
         bind:open={createFolderOpen}
         title="Create folder"
