@@ -16,13 +16,14 @@
     const MIN_WEBCAM_ZOOM = 5;
 
     type WebcamProps = { name?: string; imageUrl?: string; fetchedAt?: string };
+    type MarkerEntry = { marker: maplibregl.Marker; inner: HTMLElement; timestamp: HTMLElement };
 
     let attachedMap: maplibregl.Map | null = null;
-    let markers: maplibregl.Marker[] = [];
+    const markerMap = new Map<string, MarkerEntry>();
     let expandedElement: HTMLElement | null = null;
-    let updateHandler: (() => void) | null = null;
+    let moveEndHandler: (() => void) | null = null;
+    let zoomEndHandler: (() => void) | null = null;
     let mapClickHandler: (() => void) | null = null;
-    let abortController: AbortController | null = null;
 
     // Create tile fetcher for webcams
     const webcamFetcher = createTileFetcher({
@@ -40,7 +41,10 @@
         ts.style.visibility = zoom >= 9 ? 'visible' : 'hidden';
     }
 
-    function createSingletonElement(props: WebcamProps, zoom: number) {
+    function createMarkerElement(
+        props: WebcamProps,
+        zoom: number
+    ): { element: HTMLElement; inner: HTMLElement; timestamp: HTMLElement } {
         const element = document.createElement('button');
         element.type = 'button';
         element.className = 'webcam-marker';
@@ -102,105 +106,131 @@
                 : null;
         });
 
-        return element;
+        return { element, inner, timestamp };
     }
 
+    function getMarkerId(f: GeoJSON.Feature): string {
+        return String(f.id ?? (f.geometry as GeoJSON.Point).coordinates.join(','));
+    }
 
+    function isVegvesenOrTrafikverket(props: WebcamProps): boolean {
+        const url = props.imageUrl?.toLowerCase() ?? '';
+        return url.includes('vegvesen') || url.includes('trafikverket');
+    }
 
-    async function renderMarkers(mapInstance: maplibregl.Map, zoom: number, features: GeoJSON.Feature[]) {
-        for (const m of markers) m.remove();
-        markers = [];
-        expandedElement = null;
+    function renderMarkers(mapInstance: maplibregl.Map, zoom: number, features: GeoJSON.Feature[]) {
+        if (zoom < MIN_WEBCAM_ZOOM) {
+            clearMarkers();
+            return;
+        }
 
-        if (zoom < MIN_WEBCAM_ZOOM || features.length === 0) return;
-
-        // Use features from fetcher directly
-        // Filter: only show vegvesen/trafikverket images at zoom >= 8
-        const points: GeoJSON.Feature<GeoJSON.Point, WebcamProps>[] = [];
+        // Determine which features should be visible
+        const visibleIds = new Set<string>();
+        const visibleFeatures: GeoJSON.Feature[] = [];
         for (const f of features) {
             if (f.geometry?.type !== 'Point') continue;
-            const props = f.properties || {};
-            // Hide vegvesen and trafikverket images unless zoom >= 8
-            const url = props.imageUrl?.toLowerCase() || '';
-            if (url.includes('vegvesen') || url.includes('trafikverket')) {
-                if (zoom < 8) continue;
-            }
-            points.push(f as GeoJSON.Feature<GeoJSON.Point, WebcamProps>);
+            const props = (f.properties ?? {}) as WebcamProps;
+            if (isVegvesenOrTrafikverket(props) && zoom < 8) continue;
+            const id = getMarkerId(f);
+            visibleIds.add(id);
+            visibleFeatures.push(f);
         }
 
-        // Render points
-        for (const f of points) {
-            const [lng, lat] = f.geometry.coordinates;
-            const props = f.properties || {};
-            const element = createSingletonElement(props, zoom);
-            const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
-                .setLngLat([lng, lat])
-                .addTo(mapInstance);
-            markers.push(marker);
+        // Add new markers / update zoom scale on existing ones
+        for (const f of visibleFeatures) {
+            const id = getMarkerId(f);
+            const existing = markerMap.get(id);
+            if (existing) {
+                applyZoomScale(zoom, existing.inner, existing.timestamp);
+            } else {
+                const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
+                const props = (f.properties ?? {}) as WebcamProps;
+                const { element, inner, timestamp } = createMarkerElement(props, zoom);
+                const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+                    .setLngLat([lng, lat])
+                    .addTo(mapInstance);
+                markerMap.set(id, { marker, inner, timestamp });
+            }
+        }
+
+        // Remove markers that are no longer in the visible set
+        for (const [id, entry] of markerMap) {
+            if (!visibleIds.has(id)) {
+                if (entry.marker.getElement() === expandedElement) {
+                    expandedElement.classList.remove('webcam-marker--expanded');
+                    expandedElement = null;
+                }
+                entry.marker.remove();
+                markerMap.delete(id);
+            }
         }
     }
 
-    function addWebcamsLayer(mapInstance: maplibregl.Map) {
-        updateHandler = async () => {
-            const zoom = mapInstance.getZoom();
-            if (zoom < MIN_WEBCAM_ZOOM) {
-                renderMarkers(mapInstance, zoom, []);
-                return;
-            }
-
-            // Create abort controller for this update cycle
-            const localAbortController = new AbortController();
-            abortController = localAbortController;
-
-            const bounds = mapInstance.getBounds();
-
-            await webcamFetcher.ensureTilesForBoundingBox(
-                {
-                    west: bounds.getWest(),
-                    south: bounds.getSouth(),
-                    east: bounds.getEast(),
-                    north: bounds.getNorth(),
-                },
-                localAbortController.signal
-            );
-
-            if (localAbortController.signal.aborted) return;
-
-            const features = webcamFetcher.getFeatures();
-            await renderMarkers(mapInstance, zoom, features);
-        };
-
-        mapClickHandler = () => {
-            if (expandedElement) {
-                expandedElement.classList.remove('webcam-marker--expanded');
-                expandedElement = null;
-            }
-        };
-
-        mapInstance.on('moveend', updateHandler);
-        mapInstance.on('click', mapClickHandler);
-        updateHandler();
-    }
-
-    function removeWebcamsLayer(mapInstance: maplibregl.Map) {
-        if (updateHandler) mapInstance.off('moveend', updateHandler);
-        if (mapClickHandler) mapInstance.off('click', mapClickHandler);
-        // Don't abort controller - let background fetches complete
-        // Fetcher deduplicates, so stale responses are ignored
-        for (const m of markers) m.remove();
-        markers = [];
+    function clearMarkers() {
+        for (const { marker } of markerMap.values()) marker.remove();
+        markerMap.clear();
         expandedElement = null;
-        webcamFetcher.clear();
-        updateHandler = null;
-        mapClickHandler = null;
-        abortController = null;
     }
 
-    const unsubscribe = map.subscribe((m) => {
-        if (m) {
-            attachedMap = m;
-            if ($showWebcams) addWebcamsLayer(m);
-        } else attachedMap = null;
+    async function updateWebcams() {
+        const mapInstance = $map;
+        if (!mapInstance) return;
+
+        const zoom = mapInstance.getZoom();
+        if (zoom < MIN_WEBCAM_ZOOM) {
+            clearMarkers();
+            return;
+        }
+
+        const bounds = mapInstance.getBounds();
+        await webcamFetcher.ensureTilesForBoundingBox({
+            west: bounds.getWest(),
+            south: bounds.getSouth(),
+            east: bounds.getEast(),
+            north: bounds.getNorth(),
+        });
+
+        const west = bounds.getWest();
+        const east = bounds.getEast();
+        const south = bounds.getSouth();
+        const north = bounds.getNorth();
+        const viewportFeatures = webcamFetcher.getFeatures().filter((f) => {
+            if (f.geometry?.type !== 'Point') return false;
+            const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
+            return lng >= west && lng <= east && lat >= south && lat <= north;
+        });
+
+        renderMarkers(mapInstance, zoom, viewportFeatures);
+    }
+
+    const unsubscribe = map.subscribe((mapInstance) => {
+        if (mapInstance) {
+            attachedMap = mapInstance;
+
+            moveEndHandler = () => {
+                void updateWebcams();
+            };
+            zoomEndHandler = () => {
+                void updateWebcams();
+            };
+            mapClickHandler = () => {
+                if (expandedElement) {
+                    expandedElement.classList.remove('webcam-marker--expanded');
+                    expandedElement = null;
+                }
+            };
+
+            mapInstance.on('moveend', moveEndHandler);
+            mapInstance.on('zoomend', zoomEndHandler);
+            mapInstance.on('click', mapClickHandler);
+
+            if ($showWebcams) {
+                initWeatherStore();
+                void updateWebcams();
+            }
+        } else {
+            attachedMap = null;
+        }
     });
 
     $effect(() => {
@@ -208,14 +238,20 @@
         if (!m) return;
         if ($showWebcams) {
             initWeatherStore();
-            addWebcamsLayer(m);
+            void updateWebcams();
         } else {
-            removeWebcamsLayer(m);
+            clearMarkers();
         }
     });
 
     onDestroy(() => {
-        if (attachedMap) removeWebcamsLayer(attachedMap);
+        if (attachedMap) {
+            if (moveEndHandler) attachedMap.off('moveend', moveEndHandler);
+            if (zoomEndHandler) attachedMap.off('zoomend', zoomEndHandler);
+            if (mapClickHandler) attachedMap.off('click', mapClickHandler);
+        }
+        clearMarkers();
+        webcamFetcher.clear();
         unsubscribe();
     });
 </script>

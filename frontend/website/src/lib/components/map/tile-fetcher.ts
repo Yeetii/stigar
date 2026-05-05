@@ -8,9 +8,17 @@ export type TileFetcherConfig<T = any> = {
 };
 
 export type TileFetcher<T = any> = {
-    fetchTile: (x: number, y: number, mode: 'viewport' | 'preload', signal?: AbortSignal) => Promise<void>;
+    fetchTile: (
+        x: number,
+        y: number,
+        mode: 'viewport' | 'preload',
+        signal?: AbortSignal
+    ) => Promise<void>;
     ensureTilesNear: (center: { lng: number; lat: number }) => void;
-    ensureTilesForBoundingBox: (bounds: { west: number; south: number; east: number; north: number }, signal?: AbortSignal) => Promise<void>;
+    ensureTilesForBoundingBox: (
+        bounds: { west: number; south: number; east: number; north: number },
+        signal?: AbortSignal
+    ) => Promise<void>;
     getFeatures: () => GeoJSON.Feature[];
     clear: () => void;
 };
@@ -26,7 +34,12 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
     const ttl = config.ttlMs ?? 30 * 24 * 60 * 60 * 1000; // Default 30 days
 
     // Internal: fetch a single tile
-    async function fetchTileInternal(x: number, y: number, mode: 'viewport' | 'preload', signal?: AbortSignal): Promise<void> {
+    async function fetchTileInternal(
+        x: number,
+        y: number,
+        mode: 'viewport' | 'preload',
+        signal?: AbortSignal
+    ): Promise<void> {
         const key = `${x},${y}`;
         if (queriedTiles.has(key)) {
             return;
@@ -43,8 +56,10 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
         queriedTiles.add(key);
 
         const controller = mode === 'viewport' ? new AbortController() : null;
-        const combinedSignal = signal ? 
-            (controller ? AbortSignal.any([signal, controller.signal]) : signal) 
+        const combinedSignal = signal
+            ? controller
+                ? AbortSignal.any([signal, controller.signal])
+                : signal
             : controller?.signal;
 
         const request = (async () => {
@@ -56,6 +71,7 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
                 if (!response.ok) {
                     throw new Error(`Failed to fetch tile ${x},${y}`);
                 }
+                if (response.status === 204) return;
 
                 const data: GeoJSON.FeatureCollection = await response.json();
                 const normalizedFeatures = config.normalizeFeature
@@ -85,7 +101,12 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
 
     // Public API
     return {
-        async fetchTile(x: number, y: number, mode: 'viewport' | 'preload' = 'viewport', signal?: AbortSignal) {
+        async fetchTile(
+            x: number,
+            y: number,
+            mode: 'viewport' | 'preload' = 'viewport',
+            signal?: AbortSignal
+        ) {
             return fetchTileInternal(x, y, mode, signal);
         },
 
@@ -118,9 +139,20 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
             }
         },
 
-        async ensureTilesForBoundingBox(bounds: { west: number; south: number; east: number; north: number }, signal?: AbortSignal) {
-            const { x: x0, y: y0 } = lngLatToTileIndices(bounds.west, bounds.north, config.tileZoom);
-            const { x: x1, y: y1 } = lngLatToTileIndices(bounds.east, bounds.south, config.tileZoom);
+        async ensureTilesForBoundingBox(
+            bounds: { west: number; south: number; east: number; north: number },
+            signal?: AbortSignal
+        ) {
+            const { x: x0, y: y0 } = lngLatToTileIndices(
+                bounds.west,
+                bounds.north,
+                config.tileZoom
+            );
+            const { x: x1, y: y1 } = lngLatToTileIndices(
+                bounds.east,
+                bounds.south,
+                config.tileZoom
+            );
 
             const promises: Promise<void>[] = [];
             for (let x = x0; x <= x1; x++) {
