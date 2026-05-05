@@ -1,6 +1,6 @@
 import { lngLatToTileIndices } from './geo';
 
-export type TileFetcherConfig<T = any> = {
+export type TileFetcherConfig = {
     tileZoom: number;
     getApiUrl: (x: number, y: number) => string;
     normalizeFeature?: (f: GeoJSON.Feature) => GeoJSON.Feature;
@@ -8,7 +8,7 @@ export type TileFetcherConfig<T = any> = {
     onTileLoaded?: () => void;
 };
 
-export type TileFetcher<T = any> = {
+export type TileFetcher = {
     fetchTile: (
         x: number,
         y: number,
@@ -24,7 +24,9 @@ export type TileFetcher<T = any> = {
     clear: () => void;
 };
 
-export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFetcher<T> {
+const MAX_CONCURRENT_FETCHES = 5;
+
+export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
     const queriedTiles = new Set<string>();
     const activeTileRequests = new Map<
         string,
@@ -32,7 +34,15 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
     >();
     const features: GeoJSON.Feature[] = [];
     const featureIdSet = new Set<string>();
-    const ttl = config.ttlMs ?? 30 * 24 * 60 * 60 * 1000; // Default 30 days
+    let activeCount = 0;
+    const pendingQueue: Array<() => void> = [];
+
+    function drainQueue() {
+        while (activeCount < MAX_CONCURRENT_FETCHES && pendingQueue.length > 0) {
+            const next = pendingQueue.shift()!;
+            next();
+        }
+    }
 
     // Internal: fetch a single tile
     async function fetchTileInternal(
@@ -63,39 +73,64 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
                 : signal
             : controller?.signal;
 
-        const request = (async () => {
-            try {
-                if (combinedSignal?.aborted) return;
-                const url = config.getApiUrl(x, y);
-                const response = await fetch(url, { signal: combinedSignal });
-                if (combinedSignal?.aborted) return;
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch tile ${x},${y}`);
-                }
-                if (response.status === 204) return;
+        const request = new Promise<void>((resolve, reject) => {
+            const doFetch = () => {
+                activeCount++;
+                (async () => {
+                    try {
+                        if (combinedSignal?.aborted) {
+                            resolve();
+                            return;
+                        }
+                        const url = config.getApiUrl(x, y);
+                        const response = await fetch(url, { signal: combinedSignal });
+                        if (combinedSignal?.aborted) {
+                            resolve();
+                            return;
+                        }
+                        if (!response.ok) {
+                            throw new Error(`Failed to fetch tile ${x},${y}`);
+                        }
+                        if (response.status === 204) {
+                            resolve();
+                            return;
+                        }
 
-                const data: GeoJSON.FeatureCollection = await response.json();
-                const normalizedFeatures = config.normalizeFeature
-                    ? data.features.map(config.normalizeFeature)
-                    : data.features;
+                        const data: GeoJSON.FeatureCollection = await response.json();
+                        const normalizedFeatures = config.normalizeFeature
+                            ? data.features.map(config.normalizeFeature)
+                            : data.features;
 
-                for (const f of normalizedFeatures) {
-                    const featureId = String(f.id ?? '');
-                    if (!featureIdSet.has(featureId)) {
-                        featureIdSet.add(featureId);
-                        features.push(f);
+                        for (const f of normalizedFeatures) {
+                            const featureId = String(f.id ?? '');
+                            if (!featureIdSet.has(featureId)) {
+                                featureIdSet.add(featureId);
+                                features.push(f);
+                            }
+                        }
+                        config.onTileLoaded?.();
+                        resolve();
+                    } catch (err) {
+                        queriedTiles.delete(key);
+                        if (err instanceof DOMException && err.name === 'AbortError') {
+                            resolve();
+                        } else {
+                            reject(err);
+                        }
+                    } finally {
+                        activeCount--;
+                        activeTileRequests.delete(key);
+                        drainQueue();
                     }
-                }
-                config.onTileLoaded?.();
-            } catch (err) {
-                queriedTiles.delete(key);
-                if (!(err instanceof DOMException && err.name === 'AbortError')) {
-                    throw err;
-                }
-            } finally {
-                activeTileRequests.delete(key);
+                })();
+            };
+
+            if (activeCount < MAX_CONCURRENT_FETCHES) {
+                doFetch();
+            } else {
+                pendingQueue.push(doFetch);
             }
-        })();
+        });
 
         activeTileRequests.set(key, { mode, controller, promise: request });
         return request;
@@ -172,6 +207,8 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
         clear() {
             queriedTiles.clear();
             activeTileRequests.clear();
+            pendingQueue.length = 0;
+            activeCount = 0;
             features.length = 0;
             featureIdSet.clear();
         },

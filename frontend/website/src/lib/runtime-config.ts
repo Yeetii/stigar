@@ -20,7 +20,13 @@ const defaultProductionSiteUrl = 'https://adventureplanner.erikmagnusson.com';
 const defaultStravaClientId = '26280';
 const localApiUrl = 'http://localhost:7071/api/';
 const localApiProbePath = 'peaksGroups';
-const stravaOAuthScopes = ['read', 'read_all', 'activity:read', 'activity:read_all'].join(',');
+const stravaOAuthScopes = [
+    'read',
+    'read_all',
+    'activity:read',
+    'activity:read_all',
+    'activity:write',
+].join(',');
 
 function trimTrailingSlash(value: string) {
     return value.replace(/\/+$/, '');

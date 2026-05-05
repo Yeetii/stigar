@@ -14,6 +14,7 @@
     const TILE_ZOOM = 8;
 
     const MIN_WEBCAM_ZOOM = 5;
+    const MIN_FETCH_ZOOM = 5;
 
     type WebcamProps = { name?: string; imageUrl?: string; fetchedAt?: string };
     type MarkerEntry = { marker: maplibregl.Marker; inner: HTMLElement; timestamp: HTMLElement };
@@ -199,7 +200,7 @@
         }
 
         const zoom = mapInstance.getZoom();
-        if (zoom < MIN_WEBCAM_ZOOM) {
+        if (zoom < MIN_FETCH_ZOOM) {
             clearMarkers();
             return;
         }

@@ -19,7 +19,7 @@ import {
     getCountryCodeAtLocation,
     resolveBasemapKeyForView,
 } from '$lib/components/map/basemap-quick-switch';
-import { isRasterOverlayEnabledOnMap } from '$lib/components/map/overlay-quick-switch';
+import { isRasterOverlayEnabledOnMap } from '$lib/components/map/overlay-controller';
 
 const {
     currentBasemap,

@@ -49,7 +49,7 @@ describe('resolveRuntimeConfig', () => {
             callBackUri: 'https://gentle-hill-42.azurestaticapps.net/',
             callBackUriAuth: 'https://gentle-hill-42.azurestaticapps.net/authenticate',
             stravaAuthUrl:
-                'https://www.strava.com/oauth/authorize?client_id=99999&response_type=code&redirect_uri=https%3A%2F%2Fgentle-hill-42.azurestaticapps.net%2Fauthenticate&scope=read%2Cread_all%2Cactivity%3Aread%2Cactivity%3Aread_all',
+                'https://www.strava.com/oauth/authorize?client_id=99999&response_type=code&redirect_uri=https%3A%2F%2Fgentle-hill-42.azurestaticapps.net%2Fauthenticate&scope=read%2Cread_all%2Cactivity%3Aread%2Cactivity%3Aread_all%2Cactivity%3Awrite',
             stravaClientId: '99999',
         });
     });

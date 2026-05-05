@@ -43,7 +43,7 @@
     import { db } from '$lib/db';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { map } from '$lib/components/map/map';
-    import { initOverlaySync } from '$lib/components/map/overlay-quick-switch';
+    import { initOverlayController } from '$lib/components/map/overlay-controller';
     import type maplibregl from 'maplibre-gl';
 
     const {
@@ -53,6 +53,7 @@
         rightPanelSize,
         additionalDatasets,
         elevationFill,
+        activeOverlayPackages,
     } = settings;
 
     let bottomPanelWidth: number | undefined = $state();
@@ -61,7 +62,7 @@
     let touchStartY = $state<number | null>(null);
     let touchGestureArmed = $state(false);
     let mapWasDragged = $state(false);
-    let unsubOverlaySync: (() => void) | undefined;
+    let teardownOverlayController: (() => void) | undefined;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
     let hasSelectedFileOrRoute = $derived(
@@ -77,7 +78,7 @@
 
     onMount(async () => {
         settings.connectToDatabase(db);
-        unsubOverlaySync = initOverlaySync();
+        teardownOverlayController = initOverlayController();
         fileStateCollection.connectToDatabase(db).then(() => {
             let files: string[] = JSON.parse(page.url.searchParams.get('files') || '[]');
             let ids: string[] = JSON.parse(page.url.searchParams.get('ids') || '[]');
@@ -101,7 +102,7 @@
     });
 
     onDestroy(() => {
-        unsubOverlaySync?.();
+        teardownOverlayController?.();
         settings.disconnectFromDatabase();
         fileStateCollection.disconnectFromDatabase();
     });
@@ -250,25 +251,39 @@
             <Map class="h-full {$treeFileView ? 'tree-view' : 'horizontal'}" />
             <FeatureSearch />
             <StreetViewControl />
-            <OverpassLayerInit />
             <GPXLayers />
             <SavedPathsLayer />
             <LibraryLocationsLayer />
-            <StatsHuntersLayer />
-            <TrailsLayer />
-            <ProtectedAreasLayer />
             <AdminBoundariesLayer />
-            <VisitedCountryRegionFillsLayer />
             <CurrentAreaStats />
-            <PeaksLayer />
-            <RacesLayer />
             <StravaAuth />
             <StatsPanel />
             <StravaAttribution />
-            <PeaksPanel />
-            <WeatherStationsLayer />
-            <WebcamsLayer />
-            <WeatherRadarLayer />
+            {#if $activeOverlayPackages?.includes('statshunters')}
+                <StatsHuntersLayer />
+            {/if}
+            {#if $activeOverlayPackages?.includes('trails')}
+                <TrailsLayer />
+            {/if}
+            {#if $activeOverlayPackages?.includes('poi')}
+                <OverpassLayerInit />
+            {/if}
+            {#if $activeOverlayPackages?.includes('visited')}
+                <VisitedCountryRegionFillsLayer />
+            {/if}
+            {#if $activeOverlayPackages?.includes('peaks-parks')}
+                <PeaksLayer />
+                <ProtectedAreasLayer />
+                <PeaksPanel />
+            {/if}
+            {#if $activeOverlayPackages?.includes('races')}
+                <RacesLayer />
+            {/if}
+            {#if $activeOverlayPackages?.includes('weather')}
+                <WeatherStationsLayer />
+                <WebcamsLayer />
+                <WeatherRadarLayer />
+            {/if}
             <CoordinatesPopup />
             <Toaster richColors />
             <div

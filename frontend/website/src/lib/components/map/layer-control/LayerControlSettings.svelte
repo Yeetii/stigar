@@ -20,7 +20,7 @@
         OVERLAY_PACKAGE_LABELS,
         OVERLAY_QUICK_SWITCH_KEYS,
         type OverlayPackageId,
-    } from '$lib/components/map/overlay-quick-switch';
+    } from '$lib/components/map/overlay-controller';
     import {
         statsHuntersError,
         statsHuntersLoading,

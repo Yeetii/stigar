@@ -67,9 +67,9 @@
         library,
         buildFileForExport,
     } from '$lib/logic/library';
+    import { routeActivityToStravaType } from '$lib/logic/strava-routes';
     import { activeSession } from '$lib/stores/session-store';
     import { config } from '$lib/config';
-    import { routeActivityToStravaType } from '$lib/logic/strava-routes';
     import { toast } from 'svelte-sonner';
 
     let {
@@ -258,17 +258,19 @@
 
         const routeActivity = file._data?.routeActivity as string | undefined;
         const { type, subType } = routeActivityToStravaType(routeActivity);
+        const safeName = name.replace(/[/\\?%*:|"<>]/g, '-');
 
         try {
             const url = new URL(`${config.apiUrl}strava/routes`);
             url.searchParams.set('name', name);
             url.searchParams.set('type', String(type));
             url.searchParams.set('subType', String(subType));
+            url.searchParams.set('filename', `${safeName}.gpx`);
 
             const response = await fetch(url.toString(), {
                 method: 'POST',
                 credentials: 'include',
-                headers: { 'Content-Type': 'application/gpx+xml' },
+                headers: { 'Content-Type': 'application/octet-stream' },
                 body: gpxString,
             });
 

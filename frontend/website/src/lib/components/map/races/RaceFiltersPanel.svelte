@@ -9,17 +9,17 @@
     } from '$lib/logic/currency';
     import { settings } from '$lib/logic/settings';
     import { get } from 'svelte/store';
-    import {
-        raceDistanceMatchesFilters,
-        raceFilters,
-        type RaceFilters,
-    } from './races-filters';
+    import { raceDistanceMatchesFilters, raceFilters, type RaceFilters } from './races-filters';
     import { RACE_ROUTE_COLOR_LEDGER } from './race-route-colors';
     import { ensureRacesMetadataLoaded, racesSourceFeatureCount } from './races-store';
     import { visibleMapBounds } from './visible-bounds-store';
     import { map } from '$lib/components/map/map';
     import { i18n } from '$lib/i18n.svelte';
-    import { parseFeeAmount, convertToUserCurrency, entryFeeMaxFilterStep } from '$lib/logic/currency';
+    import {
+        parseFeeAmount,
+        convertToUserCurrency,
+        entryFeeMaxFilterStep,
+    } from '$lib/logic/currency';
 
     const { currency } = settings;
     /** `Setting` is not a raw `Writable`; drive step from an explicit subscription so it is never left at the browser default of 1. */

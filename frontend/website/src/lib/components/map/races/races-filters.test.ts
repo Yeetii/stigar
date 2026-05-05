@@ -62,8 +62,8 @@ describe('raceDistanceMatchesFilters', () => {
     });
 
     it('fails unparseable distance when a filter is set', () => {
-        expect(
-            raceDistanceMatchesFilters('unknown', { distanceMin: 1, distanceMax: null })
-        ).toBe(false);
+        expect(raceDistanceMatchesFilters('unknown', { distanceMin: 1, distanceMax: null })).toBe(
+            false
+        );
     });
 });

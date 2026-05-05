@@ -9,7 +9,7 @@
         toggleOverlayPackage,
         type OverlayPackageId,
         type OverlayQuickSwitchKey,
-    } from '$lib/components/map/overlay-quick-switch';
+    } from '$lib/components/map/overlay-controller';
     import { settings } from '$lib/logic/settings';
     import { bumpRaceDateFromIfStale } from '$lib/components/map/races/races-filters';
     import { isTypingTarget } from '$lib/components/map/keyboard';
