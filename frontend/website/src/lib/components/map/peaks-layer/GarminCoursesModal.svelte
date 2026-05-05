@@ -7,6 +7,19 @@
     import { parseGPX } from 'gpx';
     import { toast } from 'svelte-sonner';
 
+    function osmTileUrl(lat: number, lng: number, zoom: number): string {
+        const n = Math.pow(2, zoom);
+        const x = Math.floor(((lng + 180) / 360) * n);
+        const y = Math.floor(
+            ((1 -
+                Math.log(Math.tan((lat * Math.PI) / 180) + 1 / Math.cos((lat * Math.PI) / 180)) /
+                    Math.PI) /
+                2) *
+                n
+        );
+        return `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
+    }
+
     let { open = $bindable(false) }: { open?: boolean } = $props();
 
     type GarminCourseActivityType = {
@@ -23,6 +36,8 @@
         updatedDateFormatted: string | null;
         activityType: GarminCourseActivityType | null;
         favorite: boolean;
+        startLatitude: number | null;
+        startLongitude: number | null;
     };
 
     type GarminCoursesResponse = {
@@ -34,6 +49,7 @@
     let error = $state<string | null>(null);
     let downloading = $state<Set<number>>(new Set());
     let deleting = $state<Set<number>>(new Set());
+    let scrollContainer = $state<HTMLElement | null>(null);
 
     $effect(() => {
         if (open) {
@@ -123,6 +139,7 @@
     }
 
     async function deleteCourse(course: GarminCourseSummary) {
+        const savedScroll = scrollContainer?.scrollTop ?? 0;
         deleting = new Set([...deleting, course.courseId]);
         try {
             const response = await fetch(`${config.apiUrl}garmin/courses/${course.courseId}`, {
@@ -132,7 +149,8 @@
             if (!response.ok) {
                 throw new Error(`Failed to delete course: ${response.status}`);
             }
-            courses = courses.filter((c) => c.courseId !== course.courseId);
+            const idx = courses.findIndex((c) => c.courseId === course.courseId);
+            if (idx !== -1) courses.splice(idx, 1);
             toast.success(`"${course.courseName}" deleted from Garmin`);
         } catch (e) {
             toast.error(`Failed to delete "${course.courseName}"`);
@@ -141,6 +159,10 @@
             const next = new Set(deleting);
             next.delete(course.courseId);
             deleting = next;
+            // Restore scroll after DOM settles (focus loss on deleted button causes scroll reset)
+            requestAnimationFrame(() => {
+                if (scrollContainer) scrollContainer.scrollTop = savedScroll;
+            });
         }
     }
 
@@ -186,7 +208,7 @@
             <Dialog.Description>Fetch and manage your Garmin courses.</Dialog.Description>
         </Dialog.Header>
 
-        <div class="flex-1 overflow-y-auto min-h-0">
+        <div class="flex-1 overflow-y-auto min-h-0" bind:this={scrollContainer}>
             {#if loading}
                 <div class="flex items-center justify-center py-12 text-muted-foreground">
                     Loading courses…
@@ -204,9 +226,27 @@
                 <div class="divide-y">
                     {#each courses as course (course.courseId)}
                         <div class="flex items-center gap-3 py-3 px-1">
+                            {#if course.startLatitude != null && course.startLongitude != null}
+                                <img
+                                    class="w-14 h-14 rounded object-cover shrink-0 border border-border"
+                                    src={osmTileUrl(
+                                        course.startLatitude,
+                                        course.startLongitude,
+                                        14
+                                    )}
+                                    alt=""
+                                    loading="lazy"
+                                />
+                            {/if}
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="font-medium truncate">{course.courseName}</span>
+                                    <a
+                                        href="https://connect.garmin.com/modern/course/{course.courseId}"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="font-medium truncate hover:underline"
+                                        >{course.courseName}</a
+                                    >
                                     {#if course.favorite}
                                         <Star
                                             size="12"
