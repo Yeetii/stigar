@@ -237,43 +237,40 @@ class CosmosSyncManager {
         }
 
         const timestamp = Date.now();
-        await this._db.transaction(
-            'rw',
-            this._db.settings,
-            this._db.fileids,
-            this._db.files,
-            async () => {
-                const metadata = await getSyncMetadata(this._db!);
-                const fileState = await readFileState(this._db!);
-                let changed = false;
+        // Cast to avoid Dexie's deep key-path inference tripping on GPXFile's
+        // recursive `children` property (causes a TS circular reference error).
+        const db: any = this._db;
+        await db.transaction('rw', [db.settings, db.fileids, db.files], async () => {
+            const metadata = await getSyncMetadata(this._db!);
+            const fileState = await readFileState(this._db!);
+            let changed = false;
 
-                for (const [syncId, file] of fileState.fileBySyncId.entries()) {
-                    if (!metadata.files[syncId] || metadata.files[syncId].deleted) {
-                        metadata.files[syncId] = { updatedAt: timestamp, deleted: false };
-                        changed = true;
-                    }
-
-                    const data = getMutableFileData(file);
-                    if (typeof data.syncId !== 'string' || data.syncId.length === 0) {
-                        data.syncId = syncId;
-                        await this._db!.files.put(file, data.id as string);
-                        changed = true;
-                    }
+            for (const [syncId, file] of fileState.fileBySyncId.entries()) {
+                if (!metadata.files[syncId] || metadata.files[syncId].deleted) {
+                    metadata.files[syncId] = { updatedAt: timestamp, deleted: false };
+                    changed = true;
                 }
 
-                const settingsMap = await readSettingsMap(this._db!);
-                settingsMap.forEach((_value, key) => {
-                    if (isUserSyncSettingKey(key) && !metadata.settings[key]) {
-                        metadata.settings[key] = { updatedAt: timestamp, deleted: false };
-                        changed = true;
-                    }
-                });
-
-                if (changed) {
-                    await this._db!.settings.put(metadata, SYNC_METADATA_KEY);
+                const data = getMutableFileData(file);
+                if (typeof data.syncId !== 'string' || data.syncId.length === 0) {
+                    data.syncId = syncId;
+                    await this._db!.files.put(file, data.id as string);
+                    changed = true;
                 }
             }
-        );
+
+            const settingsMap = await readSettingsMap(this._db!);
+            settingsMap.forEach((_value, key) => {
+                if (isUserSyncSettingKey(key) && !metadata.settings[key]) {
+                    metadata.settings[key] = { updatedAt: timestamp, deleted: false };
+                    changed = true;
+                }
+            });
+
+            if (changed) {
+                await this._db!.settings.put(metadata, SYNC_METADATA_KEY);
+            }
+        });
     }
 
     private async buildDirtyPayload(): Promise<SyncPayload> {
@@ -354,103 +351,97 @@ class CosmosSyncManager {
         }
 
         await withSyncMetadataSuppressed(async () => {
-            await this._db!.transaction(
-                'rw',
-                this._db!.settings,
-                this._db!.fileids,
-                this._db!.files,
-                async () => {
-                    const metadata = await getSyncMetadata(this._db!);
-                    const fileState = await readFileState(this._db!);
+            const db: any = this._db!;
+            await db.transaction('rw', [db.settings, db.fileids, db.files], async () => {
+                const metadata = await getSyncMetadata(this._db!);
+                const fileState = await readFileState(this._db!);
 
-                    for (const entry of payload.files) {
-                        const currentEntry = metadata.files[entry.key];
-                        if (currentEntry && entry.updatedAt <= currentEntry.updatedAt) {
-                            continue;
-                        }
-
-                        if (entry.deleted) {
-                            const localId = fileState.localIdBySyncId.get(entry.key);
-                            if (localId) {
-                                await this._db!.fileids.delete(localId);
-                                await this._db!.files.delete(localId);
-                                fileState.localIds.delete(localId);
-                                fileState.localIdBySyncId.delete(entry.key);
-                                fileState.syncIdByLocalId.delete(localId);
-                                fileState.fileBySyncId.delete(entry.key);
-                            }
-
-                            metadata.files[entry.key] = {
-                                updatedAt: entry.updatedAt,
-                                deleted: true,
-                            };
-                            continue;
-                        }
-
-                        if (!entry.value || typeof entry.value !== 'object') {
-                            continue;
-                        }
-
-                        const incomingFile = structuredClone(entry.value) as GPXFile;
-                        const data = getMutableFileData(incomingFile);
-                        let localId = fileState.localIdBySyncId.get(entry.key);
-
-                        if (!localId) {
-                            const proposedLocalId = typeof data.id === 'string' ? data.id : '';
-                            localId =
-                                proposedLocalId.length > 0 &&
-                                !fileState.localIds.has(proposedLocalId)
-                                    ? proposedLocalId
-                                    : generateLocalFileId(fileState.localIds);
-                        }
-
-                        data.id = localId;
-                        data.syncId = entry.key;
-
-                        await this._db!.fileids.put(localId, localId);
-                        await this._db!.files.put(incomingFile, localId);
-
-                        fileState.localIds.add(localId);
-                        fileState.localIdBySyncId.set(entry.key, localId);
-                        fileState.syncIdByLocalId.set(localId, entry.key);
-                        fileState.fileBySyncId.set(entry.key, incomingFile);
-                        metadata.files[entry.key] = { updatedAt: entry.updatedAt, deleted: false };
+                for (const entry of payload.files) {
+                    const currentEntry = metadata.files[entry.key];
+                    if (currentEntry && entry.updatedAt <= currentEntry.updatedAt) {
+                        continue;
                     }
 
-                    for (const entry of payload.settings) {
-                        if (!isUserSyncSettingKey(entry.key)) {
-                            continue;
+                    if (entry.deleted) {
+                        const localId = fileState.localIdBySyncId.get(entry.key);
+                        if (localId) {
+                            await this._db!.fileids.delete(localId);
+                            await this._db!.files.delete(localId);
+                            fileState.localIds.delete(localId);
+                            fileState.localIdBySyncId.delete(entry.key);
+                            fileState.syncIdByLocalId.delete(localId);
+                            fileState.fileBySyncId.delete(entry.key);
                         }
 
-                        const currentEntry = metadata.settings[entry.key];
-                        if (currentEntry && entry.updatedAt <= currentEntry.updatedAt) {
-                            continue;
-                        }
-
-                        if (entry.deleted) {
-                            continue;
-                        }
-
-                        const importedValue = importSettingValue(
-                            entry.key,
-                            entry.value,
-                            fileState.localIdBySyncId
-                        );
-                        await this._db!.settings.put(importedValue, entry.key);
-                        metadata.settings[entry.key] = {
+                        metadata.files[entry.key] = {
                             updatedAt: entry.updatedAt,
-                            deleted: false,
+                            deleted: true,
                         };
+                        continue;
                     }
 
-                    const maxPayloadTimestamp = [...payload.settings, ...payload.files].reduce(
-                        (max, entry) => Math.max(max, entry.updatedAt),
-                        metadata.lastSyncedAt
-                    );
-                    metadata.lastSyncedAt = maxPayloadTimestamp;
-                    await this._db!.settings.put(metadata, SYNC_METADATA_KEY);
+                    if (!entry.value || typeof entry.value !== 'object') {
+                        continue;
+                    }
+
+                    const incomingFile = structuredClone(entry.value) as GPXFile;
+                    const data = getMutableFileData(incomingFile);
+                    let localId = fileState.localIdBySyncId.get(entry.key);
+
+                    if (!localId) {
+                        const proposedLocalId = typeof data.id === 'string' ? data.id : '';
+                        localId =
+                            proposedLocalId.length > 0 && !fileState.localIds.has(proposedLocalId)
+                                ? proposedLocalId
+                                : generateLocalFileId(fileState.localIds);
+                    }
+
+                    data.id = localId;
+                    data.syncId = entry.key;
+
+                    await this._db!.fileids.put(localId, localId);
+                    await this._db!.files.put(incomingFile, localId);
+
+                    fileState.localIds.add(localId);
+                    fileState.localIdBySyncId.set(entry.key, localId);
+                    fileState.syncIdByLocalId.set(localId, entry.key);
+                    fileState.fileBySyncId.set(entry.key, incomingFile);
+                    metadata.files[entry.key] = { updatedAt: entry.updatedAt, deleted: false };
                 }
-            );
+
+                for (const entry of payload.settings) {
+                    if (!isUserSyncSettingKey(entry.key)) {
+                        continue;
+                    }
+
+                    const currentEntry = metadata.settings[entry.key];
+                    if (currentEntry && entry.updatedAt <= currentEntry.updatedAt) {
+                        continue;
+                    }
+
+                    if (entry.deleted) {
+                        continue;
+                    }
+
+                    const importedValue = importSettingValue(
+                        entry.key,
+                        entry.value,
+                        fileState.localIdBySyncId
+                    );
+                    await this._db!.settings.put(importedValue, entry.key);
+                    metadata.settings[entry.key] = {
+                        updatedAt: entry.updatedAt,
+                        deleted: false,
+                    };
+                }
+
+                const maxPayloadTimestamp = [...payload.settings, ...payload.files].reduce(
+                    (max, entry) => Math.max(max, entry.updatedAt),
+                    metadata.lastSyncedAt
+                );
+                metadata.lastSyncedAt = maxPayloadTimestamp;
+                await this._db!.settings.put(metadata, SYNC_METADATA_KEY);
+            });
         });
     }
 }

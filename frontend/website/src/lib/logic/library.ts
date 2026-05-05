@@ -638,9 +638,6 @@ class LibraryStore {
 
     constructor() {
         fileStateCollection.subscribe((files) => {
-            const fileIds = Array.from(files.keys());
-            this.update((state) => syncFileRefs(state, fileIds));
-
             files.forEach((fileState, fileId) => {
                 if (!this.fileSubscriptions.has(fileId)) {
                     const unsubscribe = fileState.subscribe((value) => {

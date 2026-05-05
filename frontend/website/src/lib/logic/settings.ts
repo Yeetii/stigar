@@ -95,6 +95,19 @@ export class Setting<V> {
     update(callback: (value: any) => any) {
         this.set(callback(get(this._value)));
     }
+
+    /**
+     * Update only the in-memory value without writing to the database.
+     * Used by the sync engine after it has already written a value directly
+     * to the DB, so that reactive subscribers see the fresh value before the
+     * Dexie liveQuery notification arrives.
+     */
+    setInMemory(value: V) {
+        if (this._validator) {
+            value = this._validator(value);
+        }
+        this._value.set(value);
+    }
 }
 
 export class SettingInitOnFirstRead<V> {
