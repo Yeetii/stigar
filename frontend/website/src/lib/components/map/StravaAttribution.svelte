@@ -50,7 +50,10 @@
             `.${ATTRIBUTION_CLASS} .strava-api-attribution-logo`
         ) as HTMLImageElement | null;
         if (existingLogo) {
-            existingLogo.src = getLogoSrc();
+            const newSrc = getLogoSrc();
+            if (existingLogo.src !== new URL(newSrc, document.baseURI).href) {
+                existingLogo.src = newSrc;
+            }
             return;
         }
 
