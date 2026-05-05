@@ -5,11 +5,12 @@
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
     import { MapPopup } from '$lib/components/map/map-popup';
-    import {
-        weatherObservations,
-        initWeatherStore,
-        type WeatherObservation,
-    } from './weather-store';
+    import { type WeatherObservation } from './weather-store';
+    import { createTileFetcher } from '../tile-fetcher';
+
+    const WEATHER_API_BASE =
+        import.meta.env.PUBLIC_WEATHER_API_URL ?? 'https://func-weather-prod.azurewebsites.net/api';
+    const TILE_ZOOM = 8;
 
     const SOURCE_ID = 'weather-stations';
     const LAYER_IDS = {
@@ -22,13 +23,44 @@
 
     const { showWeatherStations } = settings;
 
+    const stationsFetcher = createTileFetcher({
+        tileZoom: TILE_ZOOM,
+        getApiUrl: (x, y) => `${WEATHER_API_BASE}/observations/${TILE_ZOOM}/${x}/${y}`,
+    });
+
+    let moveEndHandler: (() => void) | null = null;
+    let abortController: AbortController | null = null;
     let popup: MapPopup | null = null;
 
     function getVisibleData(): GeoJSON.FeatureCollection {
         if (!$showWeatherStations) {
             return { type: 'FeatureCollection', features: [] };
         }
-        return { type: 'FeatureCollection', features: $weatherObservations as GeoJSON.Feature[] };
+        return { type: 'FeatureCollection', features: stationsFetcher.getFeatures() };
+    }
+
+    async function updateStationsData() {
+        const mapInstance = $map;
+        if (!mapInstance) return;
+
+        const localAbort = new AbortController();
+        abortController = localAbort;
+
+        const bounds = mapInstance.getBounds();
+        await stationsFetcher.ensureTilesForBoundingBox(
+            {
+                west: bounds.getWest(),
+                south: bounds.getSouth(),
+                east: bounds.getEast(),
+                north: bounds.getNorth(),
+            },
+            localAbort.signal
+        );
+
+        if (localAbort.signal.aborted) return;
+
+        const source = mapInstance.getSource(SOURCE_ID) as GeoJSONSource | undefined;
+        source?.setData(getVisibleData());
     }
 
     function ensureLayers() {
@@ -226,20 +258,17 @@
                 map.layerEventManager?.on('mouseleave', id, handleMouseLeave);
             }
 
+            moveEndHandler = () => {
+                void updateStationsData();
+            };
+            mapInstance.on('moveend', moveEndHandler);
             mapInstance.on('style.load', ensureLayers);
             ensureLayers();
+            void updateStationsData();
         }
     });
 
     $effect(() => {
-        if ($showWeatherStations) {
-            initWeatherStore();
-        }
-        ensureLayers();
-    });
-
-    $effect(() => {
-        $weatherObservations;
         ensureLayers();
     });
 
@@ -247,7 +276,9 @@
         const mapInstance = $map;
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
+            if (moveEndHandler) mapInstance.off('moveend', moveEndHandler);
         }
+        abortController?.abort();
         for (const id of Object.values(LAYER_IDS)) {
             map.layerEventManager?.off('click', id, handleStationClick);
             map.layerEventManager?.off('mouseenter', id, handleMouseEnter);
@@ -256,5 +287,6 @@
         popup?.remove();
         unsubscribe();
         cleanup();
+        stationsFetcher.clear();
     });
 </script>

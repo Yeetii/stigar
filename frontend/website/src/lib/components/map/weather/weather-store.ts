@@ -1,10 +1,7 @@
 import { writable } from 'svelte/store';
 
-const WEATHER_API_BASE =
-    import.meta.env.PUBLIC_WEATHER_API_URL ?? 'https://func-weather-prod.azurewebsites.net/api';
 const RAINVIEWER_API_URL = 'https://api.rainviewer.com/public/weather-maps.json';
 
-const OBSERVATIONS_REFRESH_MS = 30 * 60 * 1000;
 const RADAR_REFRESH_MS = 5 * 60 * 1000;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -37,7 +34,6 @@ export type RadarData = {
 
 // ─── Stores ──────────────────────────────────────────────────────────────────
 
-export const weatherObservations = writable<WeatherObservation[]>([]);
 export const radarData = writable<RadarData | null>(null);
 export const currentRadarFrameTime = writable<number | null>(null);
 // null = auto-animate; number = user-selected frame index (pauses animation)
@@ -47,21 +43,6 @@ export const showWebcams = writable(true);
 export const showWeatherRadar = writable(true);
 
 // ─── Fetch helpers ────────────────────────────────────────────────────────────
-
-async function fetchWeatherObservations(): Promise<void> {
-    try {
-        const response = await fetch(`${WEATHER_API_BASE}/observations`);
-        if (!response.ok) return;
-
-        const data = (await response.json()) as GeoJSON.FeatureCollection<
-            GeoJSON.Point,
-            WeatherObservation['properties']
-        >;
-        weatherObservations.set(data.features as WeatherObservation[]);
-    } catch {
-        // Silently ignore fetch errors
-    }
-}
 
 async function fetchRadarData(): Promise<void> {
     try {
@@ -83,7 +64,6 @@ async function fetchRadarData(): Promise<void> {
 
 // ─── Polling setup ────────────────────────────────────────────────────────────
 
-let observationsInterval: ReturnType<typeof setInterval> | null = null;
 let radarInterval: ReturnType<typeof setInterval> | null = null;
 let initialized = false;
 
@@ -91,23 +71,15 @@ export function initWeatherStore() {
     if (initialized) return;
     initialized = true;
 
-    void fetchWeatherObservations();
     void fetchRadarData();
 
-    observationsInterval = setInterval(
-        () => void fetchWeatherObservations(),
-        OBSERVATIONS_REFRESH_MS
-    );
     radarInterval = setInterval(() => void fetchRadarData(), RADAR_REFRESH_MS);
 }
 
 export function destroyWeatherStore() {
     initialized = false;
-    if (observationsInterval !== null) clearInterval(observationsInterval);
     if (radarInterval !== null) clearInterval(radarInterval);
-    observationsInterval = null;
     radarInterval = null;
-    weatherObservations.set([]);
     radarData.set(null);
     currentRadarFrameTime.set(null);
 }
