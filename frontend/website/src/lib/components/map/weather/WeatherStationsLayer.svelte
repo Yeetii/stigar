@@ -27,6 +27,10 @@
     const stationsFetcher = createTileFetcher({
         tileZoom: TILE_ZOOM,
         getApiUrl: (x, y) => `${WEATHER_API_BASE}/observations/${TILE_ZOOM}/${x}/${y}`,
+        onTileLoaded: () => {
+            const source = $map?.getSource(SOURCE_ID) as GeoJSONSource | undefined;
+            source?.setData(getVisibleData());
+        },
     });
 
     let moveEndHandler: (() => void) | null = null;

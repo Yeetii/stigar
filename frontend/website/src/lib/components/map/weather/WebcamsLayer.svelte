@@ -34,6 +34,23 @@
             id: String(f.id),
             properties: { ...f.properties, id: String(f.id) },
         }),
+        onTileLoaded: () => {
+            const mapInstance = $map;
+            if (!mapInstance || !$showWebcams) return;
+            const zoom = mapInstance.getZoom();
+            if (zoom < MIN_WEBCAM_ZOOM) return;
+            const bounds = mapInstance.getBounds();
+            const west = bounds.getWest(),
+                east = bounds.getEast();
+            const south = bounds.getSouth(),
+                north = bounds.getNorth();
+            const viewportFeatures = webcamFetcher.getFeatures().filter((f) => {
+                if (f.geometry?.type !== 'Point') return false;
+                const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
+                return lng >= west && lng <= east && lat >= south && lat <= north;
+            });
+            renderMarkers(mapInstance, zoom, viewportFeatures);
+        },
     });
 
     function applyZoomScale(zoom: number, inner: HTMLElement, ts: HTMLElement) {

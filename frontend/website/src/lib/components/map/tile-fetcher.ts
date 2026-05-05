@@ -5,6 +5,7 @@ export type TileFetcherConfig<T = any> = {
     getApiUrl: (x: number, y: number) => string;
     normalizeFeature?: (f: GeoJSON.Feature) => GeoJSON.Feature;
     ttlMs?: number;
+    onTileLoaded?: () => void;
 };
 
 export type TileFetcher<T = any> = {
@@ -85,6 +86,7 @@ export function createTileFetcher<T = any>(config: TileFetcherConfig<T>): TileFe
                         features.push(f);
                     }
                 }
+                config.onTileLoaded?.();
             } catch (err) {
                 queriedTiles.delete(key);
                 if (!(err instanceof DOMException && err.name === 'AbortError')) {
