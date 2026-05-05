@@ -53,9 +53,9 @@
     <Card.Content class="flex flex-col p-0 text-xs gap-1">
         <div class="flex flex-row items-center gap-1">
             <Compass size="14" />
-            {trackpoint.item.getLatitude().toFixed(6)}&deg; {trackpoint.item
+            {trackpoint.item.getLatitude().toFixed(3)}&deg; {trackpoint.item
                 .getLongitude()
-                .toFixed(6)}&deg;
+                .toFixed(3)}&deg;
         </div>
         {#if trackpoint.item.ele !== undefined}
             <div class="flex flex-row items-center gap-1">

@@ -108,6 +108,8 @@ export class MapPopup {
         }
         this.popup.setLngLat(this.getCoordinates()).addTo(this.map);
         if (this.pinned) {
+            // Remove any leftover mousemove handler from a previous non-pinned show
+            this.map.off('mousemove', this.maybeHideBinded);
             // Hide when user clicks on empty map area (non-layer click)
             tick().then(() => {
                 if (this.pinned) {
@@ -125,7 +127,7 @@ export class MapPopup {
             this.hide();
             return;
         }
-        if (this.hoveringPopup) {
+        if (this.hoveringPopup || this.pinned) {
             return;
         }
         if (

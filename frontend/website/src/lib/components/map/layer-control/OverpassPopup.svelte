@@ -123,7 +123,7 @@
             <div class="flex flex-col">
                 <p>{name}</p>
                 <div class="text-muted-foreground text-xs font-normal">
-                    {poi.item.lat.toFixed(6)}&deg; {poi.item.lon.toFixed(6)}&deg;
+                    {poi.item.lat.toFixed(3)}&deg; {poi.item.lon.toFixed(3)}&deg;
                 </div>
             </div>
 

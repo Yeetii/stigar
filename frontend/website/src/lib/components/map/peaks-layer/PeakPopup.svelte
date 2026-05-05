@@ -99,7 +99,7 @@
             <div class="flex min-w-0 flex-col">
                 <p class="truncate">{peak.item.name ?? 'Unknown peak'}</p>
                 <div class="text-muted-foreground text-xs font-normal">
-                    {peak.item.lat.toFixed(6)}&deg; {peak.item.lon.toFixed(6)}&deg;
+                    {peak.item.lat.toFixed(3)}&deg; {peak.item.lon.toFixed(3)}&deg;
                 </div>
             </div>
 

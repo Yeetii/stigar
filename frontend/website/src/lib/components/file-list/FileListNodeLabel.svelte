@@ -52,7 +52,7 @@
     import { editStyle } from '$lib/components/file-list/style/utils.svelte';
     import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
     import { selection, copied, cut } from '$lib/logic/selection';
-    import { fileActions, pasteSelection } from '$lib/logic/file-actions';
+    import { fileActions, pasteSelection, syncFileToGarmin } from '$lib/logic/file-actions';
     import { allHidden } from '$lib/logic/hidden';
     import { boundsManager } from '$lib/logic/bounds';
     import { gpxColors, gpxLayers } from '$lib/components/map/gpx-layer/gpx-layers';
@@ -65,12 +65,10 @@
         getLinkedLocationsForFile,
         getLocationName,
         library,
-        buildFileForExport,
     } from '$lib/logic/library';
-    import { routeActivityToStravaType } from '$lib/logic/strava-routes';
-    import { activeSession } from '$lib/stores/session-store';
-    import { config } from '$lib/config';
-    import { toast } from 'svelte-sonner';
+    import { activeSession, userProfile } from '$lib/stores/session-store';
+
+    const GARMIN_ALLOWED_USER_ID = '11908635';
 
     let {
         node,
@@ -241,48 +239,11 @@
         fileActions.deleteSelection();
     }
 
-    async function syncToStrava() {
+    async function syncToGarmin() {
         if (!(item instanceof ListFileItem)) {
             return;
         }
-
-        const fileId = item.getFileId();
-        const file = fileStateCollection.getFile(fileId);
-        if (!file) {
-            return;
-        }
-
-        const name = file.metadata.name ?? 'Route';
-        const exportFile = buildFileForExport(fileId, file);
-        const gpxString = buildGPX(exportFile, []);
-
-        const routeActivity = file._data?.routeActivity as string | undefined;
-        const { type, subType } = routeActivityToStravaType(routeActivity);
-        const safeName = name.replace(/[/\\?%*:|"<>]/g, '-');
-
-        try {
-            const url = new URL(`${config.apiUrl}strava/routes`);
-            url.searchParams.set('name', name);
-            url.searchParams.set('type', String(type));
-            url.searchParams.set('subType', String(subType));
-            url.searchParams.set('filename', `${safeName}.gpx`);
-
-            const response = await fetch(url.toString(), {
-                method: 'POST',
-                credentials: 'include',
-                headers: { 'Content-Type': 'application/octet-stream' },
-                body: gpxString,
-            });
-
-            if (!response.ok) {
-                throw new Error(`Server returned ${response.status}`);
-            }
-
-            toast.success(`"${name}" synced to Strava`);
-        } catch (e) {
-            toast.error(`Failed to sync "${name}" to Strava`);
-            console.error('Failed to sync route to Strava:', e);
-        }
+        await syncFileToGarmin(item.getFileId());
     }
 </script>
 
@@ -413,6 +374,13 @@
                 >
                     {label}
                 </span>
+                {#if item instanceof ListFileItem && node instanceof GPXFile && node._data?.garminCourseId}
+                    <img
+                        src="/garmin/garmin_logo_icon.svg"
+                        alt="Garmin"
+                        class="size-3.5 shrink-0 mr-1 opacity-60"
+                    />
+                {/if}
                 {#if item instanceof ListFileItem && linkedLocationsCount > 0}
                     <span class="inline-flex items-center gap-1 text-xs text-muted-foreground mr-1">
                         <Link2 size="12" class="shrink-0" />
@@ -576,10 +544,11 @@
                 Extract to library
             </ContextMenu.Item>
         {/if}
-        {#if item instanceof ListFileItem && $activeSession}
-            <ContextMenu.Item onclick={() => void syncToStrava()}>
+        {#if item instanceof ListFileItem && $activeSession && $userProfile?.userId === GARMIN_ALLOWED_USER_ID}
+            <ContextMenu.Item onclick={() => void syncToGarmin()}>
                 <Upload size="16" />
-                Sync to Strava
+                Sync to Garmin
+                <Shortcut key="G" ctrl={true} />
             </ContextMenu.Item>
         {/if}
         {#if item.level !== ListLevel.WAYPOINTS}

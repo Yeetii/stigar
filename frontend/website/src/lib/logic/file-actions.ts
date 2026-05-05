@@ -32,7 +32,67 @@ import { settings } from '$lib/logic/settings';
 import { getClosestLinePoint, getClosestTrackSegments, getElevation } from '$lib/utils';
 import { gpxStatistics } from '$lib/logic/statistics';
 import { boundsManager } from './bounds';
-import { library } from './library';
+import { library, buildFileForExport } from './library';
+import { config } from '$lib/config';
+import { buildGPX } from 'gpx';
+import { toast } from 'svelte-sonner';
+
+function deleteGarminCoursesForFiles(fileIds: string[]) {
+    for (const fileId of fileIds) {
+        const file = fileStateCollection.getFile(fileId);
+        const courseId = file?._data?.garminCourseId;
+        if (courseId) {
+            fetch(`${config.apiUrl}garmin/courses/${courseId}`, {
+                method: 'DELETE',
+                credentials: 'include',
+            }).catch(() => {});
+        }
+    }
+}
+
+export async function syncFileToGarmin(fileId: string): Promise<void> {
+    const file = fileStateCollection.getFile(fileId);
+    if (!file) return;
+
+    const name = file.metadata.name ?? 'Route';
+    const exportFile = buildFileForExport(fileId, file);
+    const gpxString = buildGPX(exportFile, []);
+    const safeName = name.replace(/[/\\?%*:|"<>]/g, '-');
+
+    try {
+        const existingCourseId = file._data?.garminCourseId;
+        const url = existingCourseId
+            ? new URL(`${config.apiUrl}garmin/courses/${existingCourseId}`)
+            : new URL(`${config.apiUrl}garmin/courses`);
+        url.searchParams.set('filename', `${safeName}.gpx`);
+
+        const response = await fetch(url.toString(), {
+            method: existingCourseId ? 'PUT' : 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/gpx+xml' },
+            body: gpxString,
+        });
+
+        if (!response.ok) {
+            throw new Error(`Server returned ${response.status}`);
+        }
+
+        if (!existingCourseId) {
+            const responseData = await response.json().catch(() => null);
+            const courseId = responseData?.courseId ?? responseData?.course?.courseId ?? null;
+            if (courseId !== null && courseId !== undefined) {
+                await fileActionManager.applyToFile(fileId, (f) => {
+                    f._data.garminCourseId = courseId;
+                });
+            }
+        }
+
+        toast.success(`"${name}" synced to Garmin`);
+    } catch (e) {
+        toast.error(`Failed to sync "${name}" to Garmin`);
+        console.error('Failed to sync route to Garmin:', e);
+    }
+}
 
 // Generate unique file ids, different from the ones in the database
 export function getFileIds(n: number) {
@@ -911,6 +971,11 @@ export const fileActions = {
         if (get(selection).size === 0) {
             return;
         }
+        const fileIdsToDelete: string[] = [];
+        selection.applyToOrderedSelectedItemsFromFile((fileId, level) => {
+            if (level === ListLevel.FILE) fileIdsToDelete.push(fileId);
+        });
+        deleteGarminCoursesForFiles(fileIdsToDelete);
         fileActionManager.applyGlobal((draft) => {
             selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
                 if (level === ListLevel.FILE) {
@@ -1019,6 +1084,9 @@ export const fileActions = {
         if (get(selection).size === 0) {
             return;
         }
+        const fileIdsToDelete: string[] = [];
+        selection.applyToOrderedSelectedItemsFromFile((fileId) => fileIdsToDelete.push(fileId));
+        deleteGarminCoursesForFiles(fileIdsToDelete);
         fileActionManager.applyGlobal((draft) => {
             selection.applyToOrderedSelectedItemsFromFile((fileId, _level, _items) => {
                 draft.delete(fileId);
@@ -1026,6 +1094,8 @@ export const fileActions = {
         });
     },
     deleteAllFiles: () => {
+        const allFileIds = Array.from(get(fileStateCollection).keys());
+        deleteGarminCoursesForFiles(allFileIds);
         fileActionManager.applyGlobal((draft) => {
             draft.clear();
         });

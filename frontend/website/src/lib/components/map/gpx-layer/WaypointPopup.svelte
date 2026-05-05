@@ -2,10 +2,10 @@
     import * as Card from '$lib/components/ui/card';
     import { Button } from '$lib/components/ui/button';
     import Shortcut from '$lib/components/Shortcut.svelte';
-    import CopyCoordinates from '$lib/components/map/gpx-layer/CopyCoordinates.svelte';
     import WithUnits from '$lib/components/WithUnits.svelte';
-    import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
-    import { Dot, ExternalLink, Pencil, Trash2 } from '@lucide/svelte';
+    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
+    import * as Tooltip from '$lib/components/ui/tooltip';
+    import { Dot, ExternalLink, Pencil, Trash2, LoaderCircle } from '@lucide/svelte';
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
     import { i18n } from '$lib/i18n.svelte';
@@ -28,7 +28,25 @@
         waypoint.fileId ? $selection.hasAnyChildren(new ListFileItem(waypoint.fileId)) : false
     );
     let resolvedSymbol = $derived(waypoint ? resolveWaypointSymbol(waypoint.item.sym) : undefined);
-    let renameOpen = $state(false);
+    let editOpen = $state(false);
+    let coordsCopied = $state(false);
+    let copyTimeout: ReturnType<typeof setTimeout> | undefined;
+    let imageLoadedUrl = $state<string | undefined>(undefined);
+    let locationImage = $derived(getLocationForEdit()?.image);
+    let imageLoading = $derived(!!locationImage && locationImage !== imageLoadedUrl);
+
+    function copyCoordinates() {
+        const lat = waypoint.item.getLatitude().toFixed(6);
+        const lon = waypoint.item.getLongitude().toFixed(6);
+        navigator.clipboard.writeText(`${lat}, ${lon}`);
+        coordsCopied = true;
+        clearTimeout(copyTimeout);
+        copyTimeout = setTimeout(() => (coordsCopied = false), 1500);
+    }
+
+    function getLocationForEdit() {
+        return waypoint.locationId ? $library.locations[waypoint.locationId] : undefined;
+    }
 
     function sanitize(text: string | undefined): string {
         if (text === undefined) {
@@ -42,20 +60,31 @@
             },
         }).trim();
     }
-
-    function getLocationForEdit() {
-        return waypoint.locationId ? $library.locations[waypoint.locationId] : undefined;
-    }
 </script>
 
 {#if waypoint.locationId}
     {@const loc = getLocationForEdit()}
     {#if loc}
-        <LibraryNameDialog
-            bind:open={renameOpen}
-            title="Rename point of interest"
-            value={getLocationName(loc)}
-            onSave={(name) => library.renameLocation(waypoint.locationId!, name)}
+        <LocationEditDialog
+            bind:open={editOpen}
+            title="Edit point of interest"
+            initialName={getLocationName(loc)}
+            initialDesc={loc.waypoint.desc ?? ''}
+            initialSym={loc.waypoint.sym ?? ''}
+            initialLink={loc.waypoint.link?.attributes?.href ?? ''}
+            initialImage={loc.image ?? ''}
+            onSave={(values) =>
+                library.updateLocationDetails(waypoint.locationId!, {
+                    name: values.name,
+                    desc: values.desc,
+                    sym: values.sym,
+                    link: values.link,
+                    image: values.image,
+                })}
+            onDelete={() => {
+                library.deleteLocation(waypoint.locationId!);
+                waypoint.hide?.();
+            }}
         />
     {/if}
 {/if}
@@ -93,15 +122,54 @@
                 </span>
                 <Dot size="16" />
             {/if}
-            {waypoint.item.getLatitude().toFixed(6)}&deg; {waypoint.item
-                .getLongitude()
-                .toFixed(6)}&deg;
+            <Tooltip.Provider>
+                <Tooltip.Root>
+                    <Tooltip.Trigger
+                        class="cursor-pointer hover:text-foreground transition-colors"
+                        onclick={copyCoordinates}
+                    >
+                        {#if coordsCopied}
+                            <span class="text-green-600">Copied!</span>
+                        {:else}
+                            {waypoint.item.getLatitude().toFixed(3)}&deg; {waypoint.item
+                                .getLongitude()
+                                .toFixed(3)}&deg;
+                        {/if}
+                    </Tooltip.Trigger>
+                    <Tooltip.Content>
+                        <p>Copy coordinates</p>
+                    </Tooltip.Content>
+                </Tooltip.Root>
+            </Tooltip.Provider>
             {#if waypoint.item.ele !== undefined}
                 <Dot size="16" />
                 <WithUnits value={waypoint.item.ele} type="elevation" />
             {/if}
         </div>
         <ScrollArea class="flex flex-col max-h-[30dvh]">
+            {#if locationImage}
+                <div
+                    class="relative mx-auto my-2 h-44 w-full max-w-full shrink-0 rounded-md overflow-hidden bg-muted"
+                >
+                    {#if imageLoading}
+                        <div
+                            class="absolute inset-0 z-10 flex items-center justify-center bg-muted"
+                            aria-hidden="true"
+                        >
+                            <LoaderCircle size="24" class="animate-spin text-muted-foreground" />
+                        </div>
+                    {/if}
+                    <img
+                        src={locationImage}
+                        alt={waypoint.item.name ?? 'Point of interest'}
+                        class="block h-full w-full object-cover {imageLoading
+                            ? 'opacity-0'
+                            : 'opacity-100'}"
+                        onload={() => (imageLoadedUrl = locationImage)}
+                        onerror={() => (imageLoadedUrl = locationImage)}
+                    />
+                </div>
+            {/if}
             {#if waypoint.item.desc}
                 <span class="whitespace-pre-wrap">{@html sanitize(waypoint.item.desc)}</span>
             {/if}
@@ -110,15 +178,14 @@
             {/if}
         </ScrollArea>
         <div class="mt-2 flex flex-col gap-1">
-            <CopyCoordinates coordinates={waypoint.item.attributes} />
             {#if waypoint.locationId}
                 <Button
                     class="p-1 has-[>svg]:px-2 h-8"
                     variant="outline"
-                    onclick={() => (renameOpen = true)}
+                    onclick={() => (editOpen = true)}
                 >
                     <Pencil size="16" />
-                    Edit name
+                    Edit
                 </Button>
             {/if}
             {#if $currentTool === Tool.WAYPOINT && selected}

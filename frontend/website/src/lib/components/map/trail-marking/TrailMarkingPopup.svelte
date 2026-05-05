@@ -85,7 +85,7 @@
         </Card.Title>
         <div class="flex items-center justify-between gap-2 pt-2">
             <p class="text-muted-foreground text-xs">
-                {item.item.lat.toFixed(6)}&deg;&nbsp;{item.item.lon.toFixed(6)}&deg;
+                {item.item.lat.toFixed(3)}&deg;&nbsp;{item.item.lon.toFixed(3)}&deg;
             </p>
             <a
                 class="shrink-0"

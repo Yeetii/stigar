@@ -1,0 +1,176 @@
+<script lang="ts">
+    import { Button } from '$lib/components/ui/button';
+    import { Input } from '$lib/components/ui/input';
+    import { Textarea } from '$lib/components/ui/textarea';
+    import { Label } from '$lib/components/ui/label';
+    import * as Dialog from '$lib/components/ui/dialog';
+    import * as Select from '$lib/components/ui/select';
+    import { Trash2 } from '@lucide/svelte';
+    import { i18n } from '$lib/i18n.svelte';
+    import { getSymbolKey, resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
+
+    let {
+        open = $bindable(false),
+        title = 'Edit point of interest',
+        initialName = '',
+        initialDesc = '',
+        initialSym = '',
+        initialLink = '',
+        initialImage = '',
+        onSave,
+        onDelete,
+    }: {
+        open: boolean;
+        title?: string;
+        initialName?: string;
+        initialDesc?: string;
+        initialSym?: string;
+        initialLink?: string;
+        initialImage?: string;
+        onSave: (values: {
+            name: string;
+            desc: string;
+            sym: string;
+            link: string;
+            image: string;
+        }) => void;
+        onDelete?: () => void;
+    } = $props();
+
+    let name = $state('');
+    let desc = $state('');
+    let sym = $state('');
+    let link = $state('');
+    let image = $state('');
+
+    let symbolKey = $derived(getSymbolKey(sym));
+    let resolvedSymbol = $derived(resolveWaypointSymbol(sym));
+
+    let sortedSymbols = $derived(
+        Object.entries(symbols).sort((a, b) =>
+            i18n._(`gpx.symbol.${a[0]}`).localeCompare(i18n._(`gpx.symbol.${b[0]}`), i18n.lang)
+        )
+    );
+
+    $effect(() => {
+        if (open) {
+            name = initialName;
+            desc = initialDesc;
+            sym = initialSym;
+            link = initialLink;
+            image = initialImage ?? '';
+        }
+    });
+
+    function save() {
+        onSave({
+            name: name.trim(),
+            desc: desc.trim(),
+            sym: sym.trim(),
+            link: link.trim(),
+            image: image.trim(),
+        });
+        open = false;
+    }
+</script>
+
+<Dialog.Root bind:open>
+    <Dialog.Trigger class="hidden" />
+    <Dialog.Content class="sm:max-w-md">
+        <Dialog.Header>
+            <Dialog.Title>{title}</Dialog.Title>
+        </Dialog.Header>
+        <div class="flex flex-col gap-3">
+            <div class="flex flex-col gap-1.5">
+                <Label for="loc-name">{i18n._('menu.metadata.name')}</Label>
+                <Input
+                    id="loc-name"
+                    bind:value={name}
+                    autofocus
+                    onkeydown={(e) => e.key === 'Enter' && save()}
+                />
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <Label for="loc-desc">{i18n._('menu.metadata.description')}</Label>
+                <Textarea id="loc-desc" bind:value={desc} class="min-h-8 h-16 py-1 px-3 text-sm" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <Label for="loc-sym">{i18n._('toolbar.waypoint.icon')}</Label>
+                <Select.Root bind:value={sym} type="single">
+                    <Select.Trigger id="loc-sym" size="sm" class="w-full">
+                        <span class="flex flex-row gap-1.5 items-center">
+                            {#if symbolKey}
+                                {#if symbols[symbolKey].icon}
+                                    {@const Component = symbols[symbolKey].icon}
+                                    <Component size="14" />
+                                {/if}
+                                {i18n._(`gpx.symbol.${symbolKey}`)}
+                            {:else if resolvedSymbol?.emoji}
+                                <span class="text-base leading-none">{resolvedSymbol.emoji}</span>
+                            {:else if sym}
+                                {sym}
+                            {:else}
+                                <span class="text-muted-foreground">—</span>
+                            {/if}
+                        </span>
+                    </Select.Trigger>
+                    <Select.Content class="max-h-60 overflow-y-scroll">
+                        <Select.Item value="">
+                            <span class="text-muted-foreground">— None —</span>
+                        </Select.Item>
+                        {#each sortedSymbols as [key, symbol]}
+                            <Select.Item value={symbol.value}>
+                                <span>
+                                    {#if symbol.icon}
+                                        {@const Component = symbol.icon}
+                                        <Component size="14" class="inline-block align-sub" />
+                                    {:else}
+                                        <span class="w-4 inline-block"></span>
+                                    {/if}
+                                    {i18n._(`gpx.symbol.${key}`)}
+                                </span>
+                            </Select.Item>
+                        {/each}
+                    </Select.Content>
+                </Select.Root>
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <Label for="loc-link">{i18n._('toolbar.waypoint.link')}</Label>
+                <Input
+                    id="loc-link"
+                    bind:value={link}
+                    class="h-8"
+                    placeholder="https://"
+                    onkeydown={(e) => e.key === 'Enter' && save()}
+                />
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <Label for="loc-image">Image URL</Label>
+                <Input
+                    id="loc-image"
+                    bind:value={image}
+                    class="h-8"
+                    placeholder="https://"
+                    onkeydown={(e) => e.key === 'Enter' && save()}
+                />
+            </div>
+        </div>
+        <Dialog.Footer>
+            {#if onDelete}
+                <Button
+                    variant="destructive"
+                    class="mr-auto"
+                    onclick={() => {
+                        onDelete!();
+                        open = false;
+                    }}
+                >
+                    <Trash2 size="16" />
+                    Delete
+                </Button>
+            {/if}
+            <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+            <Button onclick={save}>{i18n._('menu.metadata.save')}</Button>
+        </Dialog.Footer>
+    </Dialog.Content>
+</Dialog.Root>

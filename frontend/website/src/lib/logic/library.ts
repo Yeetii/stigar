@@ -42,6 +42,7 @@ export interface LibraryLocationEntry {
     hidden: boolean;
     waypoint: WaypointType;
     linkedFileIds: string[];
+    image?: string;
 }
 
 export interface LibraryState {
@@ -174,6 +175,10 @@ function normalizeLibraryState(value: unknown): LibraryState {
                           )
                       )
                     : [];
+                const imageUrl =
+                    typeof locationRecord.image === 'string' && locationRecord.image.trim() !== ''
+                        ? locationRecord.image.trim()
+                        : undefined;
                 return [
                     [
                         id,
@@ -182,6 +187,7 @@ function normalizeLibraryState(value: unknown): LibraryState {
                             hidden: locationRecord.hidden === true,
                             waypoint,
                             linkedFileIds,
+                            ...(imageUrl !== undefined ? { image: imageUrl } : {}),
                         } satisfies LibraryLocationEntry,
                     ],
                 ];
@@ -883,6 +889,37 @@ class LibraryStore {
             const location = state.locations[locationId];
             if (location) {
                 location.waypoint.name = name.trim() || getLocationName(location);
+            }
+            return state;
+        });
+    }
+
+    updateLocationDetails(
+        locationId: string,
+        updates: { name?: string; desc?: string; sym?: string; link?: string; image?: string }
+    ) {
+        this.update((state) => {
+            const location = state.locations[locationId];
+            if (!location) {
+                return state;
+            }
+            if (updates.name !== undefined) {
+                location.waypoint.name = updates.name.trim() || getLocationName(location);
+            }
+            if (updates.desc !== undefined) {
+                const desc = updates.desc.trim();
+                location.waypoint.desc = desc || undefined;
+                location.waypoint.cmt = desc || undefined;
+            }
+            if (updates.sym !== undefined) {
+                location.waypoint.sym = updates.sym.trim() || undefined;
+            }
+            if (updates.link !== undefined) {
+                const href = updates.link.trim();
+                location.waypoint.link = href ? { attributes: { href } } : undefined;
+            }
+            if (updates.image !== undefined) {
+                location.image = updates.image.trim() || undefined;
             }
             return state;
         });

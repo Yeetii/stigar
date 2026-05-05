@@ -4,6 +4,7 @@
     import { Button } from '$lib/components/ui/button';
     import { config } from '$lib/config';
     import { fileActions } from '$lib/logic/file-actions';
+    import { fileStateCollection } from '$lib/logic/file-state';
     import { parseGPX } from 'gpx';
     import { toast } from 'svelte-sonner';
 
@@ -43,6 +44,15 @@
     type GarminCoursesResponse = {
         courses: GarminCourseSummary[];
     };
+
+    let linkedCourseIds = $derived.by(() => {
+        const ids = new Set<number>();
+        for (const [, fileState] of $fileStateCollection) {
+            const id = fileState.file?._data?.garminCourseId;
+            if (id != null) ids.add(id);
+        }
+        return ids;
+    });
 
     let courses = $state<GarminCourseSummary[]>([]);
     let loading = $state(false);
@@ -124,6 +134,7 @@
             if (routeActivity) {
                 parsed._data.routeActivity = routeActivity;
             }
+            parsed._data.garminCourseId = course.courseId;
 
             fileActions.add(parsed);
             toast.success(`"${course.courseName}" downloaded to workspace`);
@@ -251,6 +262,13 @@
                                         <Star
                                             size="12"
                                             class="shrink-0 fill-yellow-400 text-yellow-400"
+                                        />
+                                    {/if}
+                                    {#if linkedCourseIds.has(course.courseId)}
+                                        <img
+                                            src="/garmin/garmin_logo_icon.svg"
+                                            alt="In library"
+                                            class="size-4 shrink-0 opacity-70"
                                         />
                                     {/if}
                                 </div>

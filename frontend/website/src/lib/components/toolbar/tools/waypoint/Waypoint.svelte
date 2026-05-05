@@ -1,57 +1,187 @@
 <script lang="ts">
     import { Input } from '$lib/components/ui/input';
-    import { Textarea } from '$lib/components/ui/textarea';
     import { Label } from '$lib/components/ui/label/index.js';
     import { Button } from '$lib/components/ui/button';
-    import * as Select from '$lib/components/ui/select';
-    import { i18n } from '$lib/i18n.svelte';
     import { ListWaypointItem } from '$lib/components/file-list/file-list';
     import { onDestroy, onMount, untrack } from 'svelte';
-    import { MapPin, CircleX, Save } from '@lucide/svelte';
-    import { getSymbolKey, resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
-    import { selection } from '$lib/logic/selection';
+    import { MapPin, CircleX, Pencil } from '@lucide/svelte';
     import { selectedWaypoint } from './waypoint';
     import { fileActions } from '$lib/logic/file-actions';
     import { map } from '$lib/components/map/map';
     import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
     import maplibregl from 'maplibre-gl';
     import { getSvgForSymbol } from '$lib/components/map/gpx-layer/gpx-layer';
+    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
 
     let props: {
         class?: string;
     } = $props();
 
-    let name = $state('');
-    let description = $state('');
-    let link = $state('');
-    let sym = $state('');
+    let coordinateInput = $state('');
     let longitude = $state(0);
     let latitude = $state(0);
-    let symbolKey = $derived(getSymbolKey(sym));
-    let resolvedSymbol = $derived(resolveWaypointSymbol(sym));
+    let hasLocation = $derived(latitude !== 0 || longitude !== 0);
+    let parseError = $state(false);
 
-    const canCreate = true;
-
-    let sortedSymbols = $derived(
-        Object.entries(symbols).sort((a, b) => {
-            return i18n
-                ._(`gpx.symbol.${a[0]}`)
-                .localeCompare(i18n._(`gpx.symbol.${b[0]}`), i18n.lang);
-        })
-    );
+    // Dialog state for step 2 (details)
+    let editDialogOpen = $state(false);
+    let dialogName = $state('');
+    let dialogDesc = $state('');
+    let dialogSym = $state('');
+    let dialogLink = $state('');
+    let dialogImage = $state('');
 
     let marker: maplibregl.Marker | null = null;
+
+    /** Parse a pasted coordinate string into {lat, lon} or null. */
+    function parseCoordinates(input: string): { lat: number; lon: number } | null {
+        const s = input.trim();
+        if (!s) return null;
+
+        function dms(deg: number, min: number, sec: number, dir: string): number {
+            const v = deg + min / 60 + sec / 3600;
+            return dir === 'S' || dir === 'W' ? -v : v;
+        }
+
+        function validLatLon(lat: number, lon: number) {
+            return (
+                Number.isFinite(lat) &&
+                Number.isFinite(lon) &&
+                lat >= -90 &&
+                lat <= 90 &&
+                lon >= -180 &&
+                lon <= 180
+            );
+        }
+
+        // DMS: 59°7'22.56"N, 18°3'56.16"E  (also handles no decimal in seconds)
+        const dmsRe =
+            /(\d+)[°d]\s*(\d+)[''′]\s*(\d+(?:[.,]\d+)?)["""″]\s*([NSns])[,;\s]+(\d+)[°d]\s*(\d+)[''′]\s*(\d+(?:[.,]\d+)?)["""″]\s*([EWew])/i;
+        const dmsMatch = s.match(dmsRe);
+        if (dmsMatch) {
+            const lat = dms(
+                +dmsMatch[1],
+                +dmsMatch[2],
+                +dmsMatch[3].replace(',', '.'),
+                dmsMatch[4].toUpperCase()
+            );
+            const lon = dms(
+                +dmsMatch[5],
+                +dmsMatch[6],
+                +dmsMatch[7].replace(',', '.'),
+                dmsMatch[8].toUpperCase()
+            );
+            if (validLatLon(lat, lon)) return { lat, lon };
+        }
+
+        // DM (degrees + decimal minutes): 59°7.376'N 18°3.936'E
+        const dmRe =
+            /(\d+)[°d]\s*(\d+(?:[.,]\d+)?)[''′]\s*([NSns])[,;\s]+(\d+)[°d]\s*(\d+(?:[.,]\d+)?)[''′]\s*([EWew])/i;
+        const dmMatch = s.match(dmRe);
+        if (dmMatch) {
+            const lat = dms(
+                +dmMatch[1],
+                +dmMatch[2].replace(',', '.'),
+                0,
+                dmMatch[3].toUpperCase()
+            );
+            const lon = dms(
+                +dmMatch[4],
+                +dmMatch[5].replace(',', '.'),
+                0,
+                dmMatch[6].toUpperCase()
+            );
+            if (validLatLon(lat, lon)) return { lat, lon };
+        }
+
+        // Decimal degrees with optional direction: "59.1234 N, 18.5678 E" or "N59.1234, E18.5678"
+        const decDirRe =
+            /([NSns]?)\s*([-+]?\d+(?:[.,]\d+)?)\s*°?\s*([NSns]?)\s*[,;\s]+\s*([EWew]?)\s*([-+]?\d+(?:[.,]\d+)?)\s*°?\s*([EWew]?)/i;
+        const decDirMatch = s.match(decDirRe);
+        if (decDirMatch) {
+            const latDir = (decDirMatch[1] || decDirMatch[3] || '').toUpperCase();
+            const lonDir = (decDirMatch[4] || decDirMatch[6] || '').toUpperCase();
+            let lat = +decDirMatch[2].replace(',', '.');
+            let lon = +decDirMatch[5].replace(',', '.');
+            if (latDir === 'S') lat = -Math.abs(lat);
+            if (lonDir === 'W') lon = -Math.abs(lon);
+            if (validLatLon(lat, lon)) return { lat, lon };
+        }
+
+        // Plain two numbers: "59.1234, 18.5678" or "59.1234 18.5678"
+        const parts = s.replace(/[,;]/, ' ').trim().split(/\s+/);
+        if (parts.length >= 2) {
+            const lat = parseFloat(parts[0].replace(',', '.'));
+            const lon = parseFloat(parts[1].replace(',', '.'));
+            if (validLatLon(lat, lon)) return { lat, lon };
+        }
+
+        return null;
+    }
+
+    function applyCoordinateInput() {
+        const parsed = parseCoordinates(coordinateInput);
+        if (parsed) {
+            parseError = false;
+            latitude = parseFloat(parsed.lat.toFixed(6));
+            longitude = parseFloat(parsed.lon.toFixed(6));
+            coordinateInput = `${latitude}, ${longitude}`;
+        } else {
+            parseError = true;
+        }
+    }
+
+    function openEditDialogWithCurrentValues() {
+        if ($selectedWaypoint) {
+            const wpt = $selectedWaypoint[0];
+            dialogName = wpt.name ?? '';
+            dialogDesc = wpt.desc ?? '';
+            if (wpt.cmt !== undefined && wpt.cmt !== wpt.desc) {
+                dialogDesc += (dialogDesc ? '\n\n' : '') + wpt.cmt;
+            }
+            dialogSym = wpt.sym ?? '';
+            dialogLink = wpt.link?.attributes?.href ?? '';
+        } else {
+            dialogName = '';
+            dialogDesc = '';
+            dialogSym = '';
+            dialogLink = '';
+            dialogImage = '';
+        }
+        editDialogOpen = true;
+    }
+
+    function handleDialogSave(values: {
+        name: string;
+        desc: string;
+        sym: string;
+        link: string;
+        image: string;
+    }) {
+        fileActions.addOrUpdateWaypoint(
+            {
+                attributes: { lat: latitude, lon: longitude },
+                name: values.name.length > 0 ? values.name : undefined,
+                desc: values.desc.length > 0 ? values.desc : undefined,
+                cmt: values.desc.length > 0 ? values.desc : undefined,
+                link: values.link.length > 0 ? { attributes: { href: values.link } } : undefined,
+                sym: values.sym.length > 0 ? values.sym : undefined,
+            },
+            selectedWaypoint.wpt && selectedWaypoint.fileId
+                ? new ListWaypointItem(selectedWaypoint.fileId, selectedWaypoint.wpt._data.index)
+                : undefined
+        );
+        reset();
+    }
 
     function reset() {
         if ($selectedWaypoint) {
             selectedWaypoint.reset();
         } else {
-            name = '';
-            description = '';
-            link = '';
-            sym = '';
-            longitude = 0;
             latitude = 0;
+            longitude = 0;
+            coordinateInput = '';
+            parseError = false;
         }
     }
 
@@ -59,54 +189,37 @@
         if ($selectedWaypoint) {
             const wpt = $selectedWaypoint[0];
             untrack(() => {
-                name = wpt.name ?? '';
-                description = wpt.desc ?? '';
-                if (wpt.cmt !== undefined && wpt.cmt !== wpt.desc) {
-                    description += '\n\n' + wpt.cmt;
-                }
-                link = wpt.link?.attributes?.href ?? '';
-                sym = wpt.sym ?? '';
+                latitude = parseFloat(wpt.getLongitude().toFixed(6));
                 longitude = parseFloat(wpt.getLongitude().toFixed(6));
-                latitude = parseFloat(wpt.getLatitude().toFixed(6));
+                // Show current coords in field
+                const lat = parseFloat(wpt.getLatitude().toFixed(6));
+                const lon = parseFloat(wpt.getLongitude().toFixed(6));
+                coordinateInput = `${lat}, ${lon}`;
+                latitude = lat;
+                longitude = lon;
+                parseError = false;
             });
         } else {
-            untrack(reset);
+            untrack(() => {
+                latitude = 0;
+                longitude = 0;
+                coordinateInput = '';
+                parseError = false;
+            });
         }
     });
 
-    function createOrUpdateWaypoint() {
-        if (typeof latitude === 'string') {
-            latitude = parseFloat(latitude);
+    function onMapClick(e: any) {
+        const lat = parseFloat(e.lngLat.lat.toFixed(6));
+        const lon = parseFloat(e.lngLat.lng.toFixed(6));
+        latitude = lat;
+        longitude = lon;
+        coordinateInput = `${lat}, ${lon}`;
+        parseError = false;
+        if (!$selectedWaypoint) {
+            // Step 2: open details dialog for new POI
+            openEditDialogWithCurrentValues();
         }
-        if (typeof longitude === 'string') {
-            longitude = parseFloat(longitude);
-        }
-        latitude = parseFloat(latitude.toFixed(6));
-        longitude = parseFloat(longitude.toFixed(6));
-
-        fileActions.addOrUpdateWaypoint(
-            {
-                attributes: {
-                    lat: latitude,
-                    lon: longitude,
-                },
-                name: name.length > 0 ? name : undefined,
-                desc: description.length > 0 ? description : undefined,
-                cmt: description.length > 0 ? description : undefined,
-                link: link.length > 0 ? { attributes: { href: link } } : undefined,
-                sym: sym.length > 0 ? sym : undefined,
-            },
-            selectedWaypoint.wpt && selectedWaypoint.fileId
-                ? new ListWaypointItem(selectedWaypoint.fileId, selectedWaypoint.wpt._data.index)
-                : undefined
-        );
-
-        reset();
-    }
-
-    function setCoordinates(e: any) {
-        latitude = e.lngLat.lat.toFixed(6);
-        longitude = e.lngLat.lng.toFixed(6);
     }
 
     $effect(() => {
@@ -115,19 +228,15 @@
                 marker.remove();
                 marker = null;
             }
-        } else if (latitude != 0 || longitude != 0) {
+        } else if (hasLocation) {
             if ($map) {
                 if (marker) {
-                    marker.setLngLat([longitude, latitude]).getElement().innerHTML =
-                        getSvgForSymbol(symbolKey);
+                    marker.setLngLat([longitude, latitude]);
                 } else {
-                    let element = document.createElement('div');
+                    const element = document.createElement('div');
                     element.classList.add('w-8', 'h-8');
-                    element.innerHTML = getSvgForSymbol(symbolKey);
-                    marker = new maplibregl.Marker({
-                        element,
-                        anchor: 'bottom',
-                    })
+                    element.innerHTML = getSvgForSymbol(undefined);
+                    marker = new maplibregl.Marker({ element, anchor: 'bottom' })
                         .setLngLat([longitude, latitude])
                         .addTo($map);
                 }
@@ -142,14 +251,14 @@
 
     onMount(() => {
         if ($map) {
-            $map.on('click', setCoordinates);
+            $map.on('click', onMapClick);
             mapCursor.notify(MapCursorState.TOOL_WITH_CROSSHAIR, true);
         }
     });
 
     onDestroy(() => {
         if ($map) {
-            $map.off('click', setCoordinates);
+            $map.off('click', onMapClick);
             mapCursor.notify(MapCursorState.TOOL_WITH_CROSSHAIR, false);
         }
         if (marker) {
@@ -159,113 +268,55 @@
     });
 </script>
 
+<LocationEditDialog
+    bind:open={editDialogOpen}
+    title={$selectedWaypoint ? 'Edit point of interest' : 'Create point of interest'}
+    initialName={dialogName}
+    initialDesc={dialogDesc}
+    initialSym={dialogSym}
+    initialLink={dialogLink}
+    initialImage={dialogImage}
+    onSave={handleDialogSave}
+/>
+
 <div class="flex flex-col gap-3 w-full max-w-96 {props.class ?? ''}">
-    <fieldset class="flex flex-col gap-2">
-        <Label for="name">{i18n._('menu.metadata.name')}</Label>
-        <Input
-            bind:value={name}
-            id="name"
-            class="font-semibold h-8"
-            disabled={!canCreate && !$selectedWaypoint}
-        />
-        <Label for="description">{i18n._('menu.metadata.description')}</Label>
-        <Textarea
-            bind:value={description}
-            id="description"
-            disabled={!canCreate && !$selectedWaypoint}
-            class="min-h-8 h-8 py-1 px-3 text-sm"
-        />
-        <Label for="symbol">{i18n._('toolbar.waypoint.icon')}</Label>
-        <Select.Root bind:value={sym} type="single">
-            <Select.Trigger
-                id="symbol"
-                size="sm"
-                class="w-full"
-                disabled={!canCreate && !$selectedWaypoint}
-            >
-                <span class="flex flex-row gap-1.5 items-center">
-                    {#if symbolKey}
-                        {#if symbols[symbolKey].icon}
-                            {@const Component = symbols[symbolKey].icon}
-                            <Component size="14" />
-                        {/if}
-                        {i18n._(`gpx.symbol.${symbolKey}`)}
-                    {:else if resolvedSymbol?.emoji}
-                        <span class="text-base leading-none">{resolvedSymbol.emoji}</span>
-                    {:else}
-                        {sym}
-                    {/if}
-                </span>
-            </Select.Trigger>
-            <Select.Content class="max-h-60 overflow-y-scroll">
-                {#each sortedSymbols as [key, symbol]}
-                    <Select.Item value={symbol.value}>
-                        <span>
-                            {#if symbol.icon}
-                                {@const Component = symbol.icon}
-                                <Component size="14" class="inline-block align-sub" />
-                            {:else}
-                                <span class="w-4 inline-block"></span>
-                            {/if}
-                            {i18n._(`gpx.symbol.${key}`)}
-                        </span>
-                    </Select.Item>
-                {/each}
-            </Select.Content>
-        </Select.Root>
-        <Label for="link">{i18n._('toolbar.waypoint.link')}</Label>
-        <Input
-            bind:value={link}
-            id="link"
-            class="h-8"
-            disabled={!canCreate && !$selectedWaypoint}
-        />
+    <div class="flex flex-col gap-1.5">
+        <Label for="coordinates">Coordinates</Label>
         <div class="flex flex-row gap-2">
-            <div class="grow flex flex-col gap-2">
-                <Label for="latitude">{i18n._('toolbar.waypoint.latitude')}</Label>
-                <Input
-                    bind:value={latitude}
-                    type="number"
-                    id="latitude"
-                    step={1e-6}
-                    min={-90}
-                    max={90}
-                    class="text-xs h-8"
-                    disabled={!canCreate && !$selectedWaypoint}
-                />
-            </div>
-            <div class="grow flex flex-col gap-2">
-                <Label for="longitude">{i18n._('toolbar.waypoint.longitude')}</Label>
-                <Input
-                    bind:value={longitude}
-                    type="number"
-                    id="longitude"
-                    step={1e-6}
-                    min={-180}
-                    max={180}
-                    class="text-xs h-8"
-                    disabled={!canCreate && !$selectedWaypoint}
-                />
-            </div>
+            <Input
+                id="coordinates"
+                bind:value={coordinateInput}
+                placeholder="59.331, 18.065"
+                class="h-8 font-mono text-xs {parseError ? 'border-destructive' : ''}"
+                onkeydown={(e) => {
+                    if (e.key === 'Enter') {
+                        applyCoordinateInput();
+                        if (!$selectedWaypoint) {
+                            openEditDialogWithCurrentValues();
+                        }
+                    }
+                }}
+                onblur={applyCoordinateInput}
+            />
+            <Button variant="outline" size="icon" class="shrink-0" onclick={reset}>
+                <CircleX size="16" />
+            </Button>
         </div>
-    </fieldset>
-    <div class="flex flex-row gap-2 items-center">
-        <Button
-            variant="outline"
-            disabled={!canCreate && !$selectedWaypoint}
-            class="grow whitespace-normal h-fit"
-            onclick={createOrUpdateWaypoint}
-        >
-            {#if $selectedWaypoint}
-                <Save size="16" class="shrink-0" />
-                {i18n._('menu.metadata.save')}
-            {:else}
-                <MapPin size="16" class="shrink-0" />
-                {i18n._('toolbar.waypoint.create')}
-            {/if}
-        </Button>
-        <Button variant="outline" size="icon" onclick={reset}>
-            <CircleX size="16" />
-        </Button>
+        {#if parseError}
+            <p class="text-xs text-destructive">Could not parse coordinates</p>
+        {/if}
+        {#if !$selectedWaypoint}
+            <p class="text-xs text-muted-foreground">
+                <MapPin size="12" class="inline-block mb-0.5" />
+                Click on the map to place a point of interest
+            </p>
+        {/if}
     </div>
+
+    {#if $selectedWaypoint}
+        <Button variant="outline" class="w-full" onclick={openEditDialogWithCurrentValues}>
+            <Pencil size="16" class="shrink-0" />
+            Edit details
+        </Button>
+    {/if}
 </div>

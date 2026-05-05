@@ -43,6 +43,7 @@
     } from '@lucide/svelte';
     import { map } from '$lib/components/map/map';
     import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
+    import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
     import { editStyle } from '$lib/components/file-list/style/utils.svelte';
     import { exportState, ExportState } from '$lib/components/export/utils.svelte';
     import { anySelectedLayer } from '$lib/components/map/layer-control/utils';
@@ -61,11 +62,13 @@
         fileActions,
         loadFiles,
         pasteSelection,
+        syncFileToGarmin,
         triggerFileInput,
     } from '$lib/logic/file-actions';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { fileActionManager } from '$lib/logic/file-action-manager';
     import { copied, selection } from '$lib/logic/selection';
+    import { userProfile } from '$lib/stores/session-store';
     import { allHidden } from '$lib/logic/hidden';
     import { boundsManager } from '$lib/logic/bounds';
     import { tick } from 'svelte';
@@ -224,7 +227,7 @@
                     >
                         <Info size="16" />
                         {i18n._('menu.metadata.button')}
-                        <Shortcut key="I" ctrl={true} />
+                        <Shortcut key="E" ctrl={true} />
                     </Menubar.Item>
                     <Menubar.Item
                         disabled={$selection.size === 0 ||
@@ -628,6 +631,21 @@
                 }
                 e.preventDefault();
             }
+        } else if (e.key === 'e' && (e.metaKey || e.ctrlKey)) {
+            const singleLocationRef =
+                $librarySelection.selectedRefs.length === 1 &&
+                isLocationRef($librarySelection.selectedRefs[0]);
+            if (singleLocationRef) {
+                editLocation.current = true;
+            } else if (
+                $selection.size === 1 &&
+                $selection
+                    .getSelected()
+                    .every((item) => item instanceof ListFileItem || item instanceof ListTrackItem)
+            ) {
+                editMetadata.current = true;
+            }
+            e.preventDefault();
         } else if (e.key === 'i' && (e.metaKey || e.ctrlKey)) {
             if (
                 $selection.size === 1 &&
@@ -708,6 +726,16 @@
             e.preventDefault();
         } else if (e.key === 'F5') {
             $routing = !$routing;
+            e.preventDefault();
+        } else if (e.key === 'g' && (e.metaKey || e.ctrlKey)) {
+            const GARMIN_ALLOWED_USER_ID = '11908635';
+            if ($userProfile?.userId === GARMIN_ALLOWED_USER_ID && $selection.size === 1) {
+                const selected = $selection.getSelected();
+                const fileItem = selected.find((i) => i instanceof ListFileItem);
+                if (fileItem instanceof ListFileItem) {
+                    void syncFileToGarmin(fileItem.getFileId());
+                }
+            }
             e.preventDefault();
         } else if (
             e.key === 'ArrowRight' ||

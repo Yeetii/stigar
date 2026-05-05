@@ -5,6 +5,7 @@
     import { CollapsibleTreeNode } from '$lib/components/collapsible-tree';
     import FileListNode from '$lib/components/file-list/FileListNode.svelte';
     import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
+    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
     import {
         getChildren,
         getFileIdFromRef,
@@ -62,6 +63,7 @@
         routeTypeFilter,
         shouldShowLibraryRefForRouteTypeFilter,
     } from '$lib/logic/route-type-filter';
+    import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
 
     let { refId }: { refId: string } = $props();
 
@@ -82,6 +84,13 @@
     let createChildFolderOpen = $state(false);
     let renamePathOpen = $state(false);
     let renameLocationOpen = $state(false);
+
+    $effect(() => {
+        if (editLocation.current && isSelected && location) {
+            renameLocationOpen = true;
+            editLocation.current = false;
+        }
+    });
     let folderColorInput: HTMLInputElement | null = $state(null);
     let availableFiles = $derived(
         Array.from($fileStateCollection.entries())
@@ -680,11 +689,23 @@
         </ContextMenu.Content>
     </ContextMenu.Root>
 {:else if location}
-    <LibraryNameDialog
+    <LocationEditDialog
         bind:open={renameLocationOpen}
-        title="Rename point of interest"
-        value={getLocationName(location)}
-        onSave={(name) => library.renameLocation(location.id, name)}
+        title="Edit point of interest"
+        initialName={getLocationName(location)}
+        initialDesc={location.waypoint.desc ?? ''}
+        initialSym={location.waypoint.sym ?? ''}
+        initialLink={location.waypoint.link?.attributes?.href ?? ''}
+        initialImage={location.image ?? ''}
+        onSave={(values) =>
+            library.updateLocationDetails(location.id, {
+                name: values.name,
+                desc: values.desc,
+                sym: values.sym,
+                link: values.link,
+                image: values.image,
+            })}
+        onDelete={() => library.deleteLocation(location.id)}
     />
     <ContextMenu.Root onOpenChange={(open) => open && selectForContextMenu()}>
         <ContextMenu.Trigger class="grow truncate">
@@ -783,7 +804,7 @@
             </ContextMenu.Item>
             <ContextMenu.Item onclick={() => (renameLocationOpen = true)}>
                 <Pencil size="16" />
-                Rename point of interest
+                Edit point of interest
             </ContextMenu.Item>
             <ContextMenu.Item
                 onclick={() => library.setLocationHidden(location.id, !location.hidden)}
