@@ -1,6 +1,9 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import maplibregl from 'maplibre-gl';
+    import Supercluster from 'supercluster';
+    import './webcam-markers.css';
+    import type { ClusterFeature, PointFeature } from 'supercluster';
     import { map } from '$lib/components/map/map';
     import { settings } from '$lib/logic/settings';
     import { initWeatherStore } from './weather-store';
@@ -10,23 +13,45 @@
     const WEATHER_API_BASE =
         import.meta.env.PUBLIC_WEATHER_API_URL ?? 'https://func-weather-prod.azurewebsites.net/api';
 
-    const PROTOCOL = 'webcam-tile';
-    const SOURCE_ID = 'webcams-source';
-    const LAYER_ID = 'webcams-layer';
+    const DATA_ZOOM = 8; // max z-level we fetch from the API
+    const MIN_WEBCAM_ZOOM = 5; // don't show or fetch below this zoom
+
+    type WebcamProps = { name?: string; imageUrl?: string; fetchedAt?: string; id?: string };
+
+    // Supercluster index — rebuilt each time new points are loaded
+    let scIndex = new Supercluster<WebcamProps>({ radius: 60, maxZoom: 16 });
+    const allPoints: GeoJSON.FeatureCollection<GeoJSON.Point, WebcamProps> = {
+        type: 'FeatureCollection',
+        features: [],
+    };
+    let markers: maplibregl.Marker[] = [];
 
     let attachedMap: maplibregl.Map | null = null;
     let expandedElement: HTMLElement | null = null;
-    const markerMap = new Map<
-        string,
-        { marker: maplibregl.Marker; element: HTMLElement; inner: HTMLElement; ts: HTMLElement }
-    >();
+    const fetchedTiles = new Set<string>();
+    let fetchInProgress = false;
+    let fetchAndUpdateHandler: (() => void) | null = null;
+    let mapClickHandler: (() => void) | null = null;
 
-    function createMarkerElement(title: string, fetchedAt?: string) {
+    type WebcamCluster = ClusterFeature<WebcamProps> | PointFeature<WebcamProps>;
+
+    function isCluster(c: WebcamCluster): c is ClusterFeature<WebcamProps> {
+        return 'cluster_id' in c.properties;
+    }
+
+    // ── DOM helpers ──────────────────────────────────────────────────────────
+
+    function applyZoomScale(zoom: number, inner: HTMLElement, ts: HTMLElement) {
+        inner.style.transform = `scale(${Math.max(0, Math.min(1, zoom - 5))})`;
+        ts.style.visibility = zoom >= 9 ? 'visible' : 'hidden';
+    }
+
+    function createSingletonElement(props: WebcamProps, zoom: number) {
         const element = document.createElement('button');
         element.type = 'button';
         element.className = 'webcam-marker';
-        element.title = title;
-        element.setAttribute('aria-label', `Webcam: ${title}`);
+        element.title = props.name || 'Webcam';
+        element.setAttribute('aria-label', `Webcam: ${props.name || 'Webcam'}`);
 
         const inner = document.createElement('div');
         inner.className = 'webcam-marker__inner';
@@ -36,16 +61,17 @@
 
         const image = document.createElement('img');
         image.className = 'webcam-marker__image';
-        image.alt = title;
+        image.alt = props.name || '';
         image.loading = 'lazy';
         image.decoding = 'async';
         image.referrerPolicy = 'no-referrer';
+        if (props.imageUrl) image.src = props.imageUrl;
 
         const timestamp = document.createElement('span');
         timestamp.className = 'webcam-marker__timestamp';
         timestamp.setAttribute('aria-hidden', 'true');
-        if (fetchedAt) {
-            timestamp.textContent = new Date(fetchedAt).toLocaleString(undefined, {
+        if (props.fetchedAt) {
+            timestamp.textContent = new Date(props.fetchedAt).toLocaleString(undefined, {
                 month: 'short',
                 day: 'numeric',
                 hour: '2-digit',
@@ -53,7 +79,6 @@
                 hour12: false,
             });
         }
-        timestamp.style.visibility = 'hidden';
 
         const pointer = document.createElement('span');
         pointer.className = 'webcam-marker__pointer';
@@ -63,7 +88,16 @@
         inner.append(frame, pointer);
         element.append(inner);
 
+        applyZoomScale(zoom, inner, timestamp);
+
+        let pDownX = 0;
+        let pDownY = 0;
+        element.addEventListener('pointerdown', (e) => {
+            pDownX = e.clientX;
+            pDownY = e.clientY;
+        });
         element.addEventListener('click', (event) => {
+            if (Math.hypot(event.clientX - pDownX, event.clientY - pDownY) > 5) return;
             event.stopPropagation();
             if (expandedElement && expandedElement !== element) {
                 expandedElement.classList.remove('webcam-marker--expanded');
@@ -74,120 +108,245 @@
                 : null;
         });
 
-        return { element, image, inner, ts: timestamp };
+        return element;
     }
 
-    function clearMarkers() {
-        for (const { marker } of markerMap.values()) {
-            marker.remove();
-        }
-        markerMap.clear();
+    function createClusterElement(count: number, imageUrl?: string) {
+        const element = document.createElement('button');
+        element.type = 'button';
+        element.className = 'webcam-cluster-badge';
+        element.setAttribute('aria-label', `${count} webcams`);
+
+        const img = document.createElement('img');
+        img.className = 'webcam-cluster-badge__image';
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        if (imageUrl) img.src = imageUrl;
+
+        const countEl = document.createElement('span');
+        countEl.className = 'webcam-cluster-badge__count';
+        countEl.textContent = String(count);
+
+        const pointer = document.createElement('span');
+        pointer.className = 'webcam-cluster-badge__pointer';
+        pointer.setAttribute('aria-hidden', 'true');
+
+        element.append(img, countEl, pointer);
+        return element;
+    }
+
+    // ── Supercluster sync ────────────────────────────────────────────────────
+
+    function renderMarkers(mapInstance: maplibregl.Map, zoom: number) {
+        // Clear existing markers
+        for (const m of markers) m.remove();
+        markers = [];
         expandedElement = null;
-    }
 
-    function applyZoomToElement(zoom: number, inner: HTMLElement, ts: HTMLElement) {
-        inner.style.transform = `scale(${Math.max(0, Math.min(1, zoom - 5))})`;
-        ts.style.visibility = zoom >= 9 ? 'visible' : 'hidden';
-    }
+        if (zoom < MIN_WEBCAM_ZOOM || allPoints.features.length === 0) return;
 
-    function updateMarkersForZoom(zoom: number) {
-        for (const { inner, ts } of markerMap.values()) {
-            applyZoomToElement(zoom, inner, ts);
-        }
-    }
+        const b = mapInstance.getBounds();
+        const west = Math.max(-180, b.getWest());
+        const east = Math.min(180, b.getEast());
+        const south = Math.max(-90, b.getSouth());
+        const north = Math.min(90, b.getNorth());
+        const clampedZoom = Math.min(Math.floor(zoom), 16);
 
-    let zoomHandler: (() => void) | null = null;
-    let lastZoom: number | null = null;
+        const clusters = scIndex.getClusters(
+            [west, south, east, north],
+            clampedZoom
+        ) as WebcamCluster[];
 
-    function addMarkersFromFeatures(
-        features: GeoJSON.Feature<
-            GeoJSON.Point,
-            { name?: string; imageUrl?: string; fetchedAt?: string }
-        >[]
-    ) {
-        const mapInstance = attachedMap;
-        if (!mapInstance) return;
+        for (const c of clusters) {
+            const [lng, lat] = c.geometry.coordinates;
 
-        for (const feature of features) {
-            if (feature.geometry.type !== 'Point') continue;
+            if (isCluster(c)) {
+                const count = c.properties.point_count;
+                const clusterId = c.properties.cluster_id;
 
-            // Use imageUrl as the unique key, fall back to coordinates
-            const id = feature.properties.imageUrl ?? feature.geometry.coordinates.join(',');
-            if (markerMap.has(id)) continue;
+                let imageUrl: string | undefined;
+                try {
+                    const leaves = scIndex.getLeaves(clusterId, 1);
+                    imageUrl = leaves[0]?.properties.imageUrl;
+                } catch {
+                    /* ignore */
+                }
 
-            const { element, image, inner, ts } = createMarkerElement(
-                feature.properties.name || 'Webcam',
-                feature.properties.fetchedAt
-            );
-            if (feature.properties.imageUrl) {
-                image.src = feature.properties.imageUrl;
+                const element = createClusterElement(count, imageUrl);
+                element.dataset.clusterId = String(clusterId);
+
+                element.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const cid = Number(element.dataset.clusterId);
+                    let expansionZoom: number;
+                    try {
+                        expansionZoom = scIndex.getClusterExpansionZoom(cid);
+                    } catch {
+                        return;
+                    }
+                    if (!Number.isFinite(expansionZoom) || expansionZoom < 0) return;
+                    mapInstance.easeTo({ center: [lng, lat], zoom: Math.min(expansionZoom, 16) });
+                });
+
+                const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+                    .setLngLat([lng, lat])
+                    .addTo(mapInstance);
+                markers.push(marker);
+            } else {
+                const element = createSingletonElement(c.properties, zoom);
+                const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
+                    .setLngLat([lng, lat])
+                    .addTo(mapInstance);
+                markers.push(marker);
             }
-
-            // Apply current zoom immediately
-            applyZoomToElement(mapInstance.getZoom(), inner, ts);
-
-            const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
-                .setLngLat(feature.geometry.coordinates as maplibregl.LngLatLike)
-                .addTo(mapInstance);
-
-            markerMap.set(id, { marker, element, inner, ts });
         }
     }
 
-    // Register a custom protocol so MapLibre owns tile fetching.
-    // The handler fetches each GeoJSON tile and creates markers as a side effect,
-    // then returns a transparent 1×1 image to satisfy the raster source.
-    maplibregl.addProtocol(PROTOCOL, async (params, abortController) => {
-        const tileUrl = params.url.replace(`${PROTOCOL}://`, `${WEATHER_API_BASE}/webcams/`);
-        try {
-            const response = await fetch(tileUrl, { signal: abortController.signal });
-            if (response.ok) {
-                const data = (await response.json()) as GeoJSON.FeatureCollection<
+    // ── Tile fetching ────────────────────────────────────────────────────────
+
+    function lngLatToTileXY(lng: number, lat: number, z: number) {
+        const n = 2 ** z;
+        const x = Math.floor(((lng + 180) / 360) * n);
+        const latRad = (lat * Math.PI) / 180;
+        const y = Math.floor(
+            ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n
+        );
+        return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
+    }
+
+    async function fetchViewportTiles(mapInstance: maplibregl.Map) {
+        if (mapInstance.getZoom() < MIN_WEBCAM_ZOOM) {
+            // Still need to render markers (clear them if zoom too low)
+            renderMarkers(mapInstance, mapInstance.getZoom());
+            return;
+        }
+        const bounds = mapInstance.getBounds();
+        const { x: x0, y: y0 } = lngLatToTileXY(bounds.getWest(), bounds.getNorth(), DATA_ZOOM);
+        const { x: x1, y: y1 } = lngLatToTileXY(bounds.getEast(), bounds.getSouth(), DATA_ZOOM);
+        console.log(
+            `[webcams] fetchViewportTiles: tile range x=${x0}..${x1} y=${y0}..${y1} (z=${DATA_ZOOM})`,
+            `allPoints before=${allPoints.features.length}`
+        );
+
+        // Collect unfetched tile keys
+        const tileKeys: string[] = [];
+        for (let x = x0; x <= x1; x++) {
+            for (let y = y0; y <= y1; y++) {
+                const key = `${DATA_ZOOM}/${x}/${y}`;
+                if (fetchedTiles.has(key)) continue;
+                fetchedTiles.add(key);
+                tileKeys.push(key);
+            }
+        }
+
+        // Fetch at most 4 tiles concurrently
+        const CONCURRENCY = 4;
+        let cursor = 0;
+
+        async function fetchTile(key: string) {
+            try {
+                const r = await fetch(`${WEATHER_API_BASE}/webcams/${key}`);
+                if (!r.ok) return;
+                const data = (await r.json()) as GeoJSON.FeatureCollection<
                     GeoJSON.Point,
                     { name?: string; imageUrl?: string; fetchedAt?: string }
                 >;
-                addMarkersFromFeatures(data.features ?? []);
+                // Normalize id into properties and append to collection
+                for (const f of data.features ?? []) {
+                    allPoints.features.push({
+                        type: 'Feature',
+                        geometry: f.geometry,
+                        properties: { ...f.properties, id: String(f.id) },
+                    });
+                }
+                console.log(`[webcams] tile ${key}: +${data.features?.length ?? 0} points, total=${allPoints.features.length}`);
+            } catch {
+                fetchedTiles.delete(key);
             }
-        } catch {
-            // Silently ignore fetch / abort errors
         }
-        // Return a transparent 1×1 bitmap; the raster layer is invisible (opacity 0)
-        const canvas = new OffscreenCanvas(1, 1);
-        return { data: await createImageBitmap(canvas) };
-    });
+
+        async function worker() {
+            while (cursor < tileKeys.length) {
+                const key = tileKeys[cursor++];
+                await fetchTile(key);
+            }
+        }
+
+        const workers: Promise<void>[] = [];
+        for (let i = 0; i < Math.min(CONCURRENCY, tileKeys.length); i++) {
+            workers.push(worker());
+        }
+
+        if (tileKeys.length > 0) {
+            await Promise.all(workers);
+        }
+
+        // Render markers after all tiles are fetched (or if no new tiles to fetch)
+        console.log(`[webcams] rendering with ${allPoints.features.length} points`);
+        scIndex.load(allPoints.features);
+        renderMarkers(mapInstance, mapInstance.getZoom());
+    }
+
+    // ── Map lifecycle ────────────────────────────────────────────────────────
+
+    function fetchAndUpdate(mapInstance: maplibregl.Map) {
+        if (mapInstance.getZoom() < MIN_WEBCAM_ZOOM) {
+            return;
+        }
+        if (fetchInProgress) {
+            console.log('[webcams] fetchAndUpdate: skipping (fetchInProgress)');
+            return;
+        }
+        console.log('[webcams] fetchAndUpdate: starting');
+        fetchInProgress = true;
+        fetchViewportTiles(mapInstance)
+            .catch((err) => console.error('[webcams] fetchAndUpdate error', err))
+            .finally(() => {
+                fetchInProgress = false;
+                console.log('[webcams] fetchAndUpdate: complete');
+            });
+    }
 
     function addWebcamsLayer(mapInstance: maplibregl.Map) {
-        if (mapInstance.getSource(SOURCE_ID)) return;
-        mapInstance.addSource(SOURCE_ID, {
-            type: 'raster',
-            tiles: [`${PROTOCOL}://{z}/{x}/{y}`],
-            tileSize: 256,
-            maxzoom: 8,
-        });
-        mapInstance.addLayer({
-            id: LAYER_ID,
-            type: 'raster',
-            source: SOURCE_ID,
-            paint: { 'raster-opacity': 0 },
-        });
-        zoomHandler = () => {
-            const zoom = mapInstance.getZoom();
-            if (zoom === lastZoom) return;
-            lastZoom = zoom;
-            updateMarkersForZoom(zoom);
-        };
-        mapInstance.on('render', zoomHandler);
-        updateMarkersForZoom(mapInstance.getZoom());
+        if (fetchAndUpdateHandler) {
+            console.log('[webcams] addWebcamsLayer: already attached, skipping');
+            return;
+        }
+        console.log('[webcams] addWebcamsLayer: attaching handlers');
+        fetchAndUpdateHandler = () => fetchAndUpdate(mapInstance);
+        mapClickHandler = collapseExpanded;
+        mapInstance.on('moveend', fetchAndUpdateHandler);
+        mapInstance.on('click', mapClickHandler);
+        // Show any existing points immediately
+        if (allPoints.features.length > 0) {
+            scIndex.load(allPoints.features);
+            renderMarkers(mapInstance, mapInstance.getZoom());
+        }
+        // Initial load for the current viewport
+        fetchAndUpdate(mapInstance);
     }
 
     function removeWebcamsLayer(mapInstance: maplibregl.Map) {
-        if (zoomHandler) {
-            mapInstance.off('render', zoomHandler);
-            zoomHandler = null;
-            lastZoom = null;
+        if (fetchAndUpdateHandler) {
+            mapInstance.off('moveend', fetchAndUpdateHandler);
+            fetchAndUpdateHandler = null;
         }
-        if (mapInstance.getLayer(LAYER_ID)) mapInstance.removeLayer(LAYER_ID);
-        if (mapInstance.getSource(SOURCE_ID)) mapInstance.removeSource(SOURCE_ID);
+        if (mapClickHandler) {
+            mapInstance.off('click', mapClickHandler);
+            mapClickHandler = null;
+        }
+        for (const m of markers) m.remove();
+        markers = [];
+        expandedElement = null;
+    }
+
+    function clearAll() {
+        for (const m of markers) m.remove();
+        markers = [];
+        allPoints.features = [];
+        scIndex = new Supercluster<WebcamProps>({ radius: 60, maxZoom: 16 });
+        fetchedTiles.clear();
+        expandedElement = null;
     }
 
     function collapseExpanded() {
@@ -202,7 +361,6 @@
             attachedMap = mapInstance;
             if ($showWebcams) {
                 addWebcamsLayer(mapInstance);
-                mapInstance.on('click', collapseExpanded);
             }
         } else {
             attachedMap = null;
@@ -218,91 +376,15 @@
             addWebcamsLayer(mapInstance);
         } else {
             removeWebcamsLayer(mapInstance);
-            clearMarkers();
+            clearAll();
         }
     });
 
     onDestroy(() => {
         if (attachedMap) {
             removeWebcamsLayer(attachedMap);
-            attachedMap.off('click', collapseExpanded);
         }
-        clearMarkers();
-        maplibregl.removeProtocol(PROTOCOL);
+        clearAll();
         unsubscribe();
     });
 </script>
-
-<style>
-    :global(.webcam-marker) {
-        display: block;
-        border: 0;
-        background: transparent;
-        padding: 0;
-        cursor: pointer;
-    }
-
-    :global(.webcam-marker__inner) {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        transform-origin: bottom center;
-    }
-
-    :global(.webcam-marker__frame) {
-        position: relative;
-        width: 120px;
-        height: 80px;
-        overflow: hidden;
-        border: 2px solid rgb(255 255 255 / 0.95);
-        border-radius: 8px;
-        background: rgb(15 23 42 / 0.9);
-        box-shadow: 0 4px 12px rgb(15 23 42 / 0.3);
-    }
-
-    :global(.webcam-marker__image) {
-        position: absolute;
-        inset: 0;
-        height: 100%;
-        width: 100%;
-        display: block;
-        object-fit: cover;
-        background: rgb(226 232 240);
-    }
-
-    :global(.webcam-marker__timestamp) {
-        position: absolute;
-        bottom: 4px;
-        left: 0;
-        right: 0;
-        text-align: center;
-        font-size: 0.6rem;
-        font-weight: 600;
-        line-height: 1.2;
-        color: rgb(255 255 255 / 0.9);
-        text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
-        pointer-events: none;
-        white-space: nowrap;
-    }
-
-    :global(.webcam-marker__pointer) {
-        height: 0;
-        width: 0;
-        border-left: 7px solid transparent;
-        border-right: 7px solid transparent;
-        border-top: 10px solid rgb(255 255 255 / 0.95);
-        filter: drop-shadow(0 2px 4px rgb(15 23 42 / 0.2));
-        transform: translateY(-1px);
-    }
-
-    :global(.webcam-marker--expanded) {
-        z-index: 9999 !important;
-    }
-
-    :global(.webcam-marker--expanded .webcam-marker__frame) {
-        width: 360px;
-        height: 240px;
-        transform: scale(1);
-        box-shadow: 0 16px 40px rgb(15 23 42 / 0.4);
-    }
-</style>

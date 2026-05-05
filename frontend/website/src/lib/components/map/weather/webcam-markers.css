@@ -1,0 +1,123 @@
+.webcam-marker {
+    display: block;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+}
+
+.webcam-marker__inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transform-origin: bottom center;
+}
+
+.webcam-marker__frame {
+    position: relative;
+    width: 120px;
+    height: 80px;
+    overflow: hidden;
+    border: 2px solid rgb(255 255 255 / 0.95);
+    border-radius: 8px;
+    background: rgb(15 23 42 / 0.9);
+    box-shadow: 0 4px 12px rgb(15 23 42 / 0.3);
+}
+
+.webcam-marker__image {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    width: 100%;
+    display: block;
+    object-fit: cover;
+    background: rgb(226 232 240);
+}
+
+.webcam-marker__timestamp {
+    position: absolute;
+    bottom: 4px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 0.6rem;
+    font-weight: 600;
+    line-height: 1.2;
+    color: rgb(255 255 255 / 0.9);
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+    pointer-events: none;
+    white-space: nowrap;
+}
+
+.webcam-marker__pointer {
+    height: 0;
+    width: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 10px solid rgb(255 255 255 / 0.95);
+    filter: drop-shadow(0 2px 4px rgb(15 23 42 / 0.2));
+    transform: translateY(-1px);
+}
+
+.webcam-marker--expanded {
+    z-index: 9999 !important;
+}
+
+.webcam-marker--expanded .webcam-marker__frame {
+    width: 360px;
+    height: 240px;
+    transform: scale(1);
+    box-shadow: 0 16px 40px rgb(15 23 42 / 0.4);
+}
+
+.webcam-cluster-badge {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+}
+
+.webcam-cluster-badge__image {
+    display: block;
+    width: 96px;
+    height: 64px;
+    object-fit: cover;
+    border: 2px solid rgb(255 255 255 / 0.95);
+    border-radius: 8px;
+    background: rgb(15 23 42 / 0.9);
+    box-shadow: 0 4px 12px rgb(15 23 42 / 0.3);
+}
+
+.webcam-cluster-badge__count {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 28px;
+    height: 28px;
+    padding: 0 6px;
+    border-radius: 14px;
+    background: rgb(15 23 42 / 0.75);
+    border: 2px solid white;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: white;
+    line-height: 24px;
+    text-align: center;
+    pointer-events: none;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.webcam-cluster-badge__pointer {
+    height: 0;
+    width: 0;
+    border-left: 7px solid transparent;
+    border-right: 7px solid transparent;
+    border-top: 10px solid rgb(255 255 255 / 0.95);
+    filter: drop-shadow(0 2px 4px rgb(15 23 42 / 0.2));
+    transform: translateY(-1px);
+}
