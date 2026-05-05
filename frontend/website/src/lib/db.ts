@@ -1,5 +1,4 @@
 import Dexie from 'dexie';
-import type { GPXFile } from 'gpx';
 import { enableMapSet, enablePatches, type Patch } from 'immer';
 
 enableMapSet();
@@ -7,7 +6,7 @@ enablePatches();
 
 export class Database extends Dexie {
     fileids!: Dexie.Table<string, string>;
-    files!: Dexie.Table<GPXFile, string>;
+    files!: Dexie.Table<any, string>;
     patches!: Dexie.Table<{ patch: Patch[]; inversePatch: Patch[]; index: number }, number>;
     settings!: Dexie.Table<any, string>;
     overpasstiles!: Dexie.Table<

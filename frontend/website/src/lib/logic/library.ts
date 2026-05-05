@@ -8,7 +8,7 @@ import {
 import { fileStateCollection } from '$lib/logic/file-state';
 import { fileActionManager } from '$lib/logic/file-action-manager';
 import { settings } from '$lib/logic/settings';
-import { get } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 
 export type SavedPathMode = 'favorite' | 'avoid';
 export type LibraryRef =
@@ -659,13 +659,14 @@ class LibraryStore {
     }
 
     subscribe(run: (value: LibraryState) => void, invalidate?: (value?: LibraryState) => void) {
-        return settings.libraryData.subscribe((value) => {
-            const next = syncFileRefs(
-                normalizeLibraryState(value),
-                Array.from(get(fileStateCollection).keys())
-            );
-            run(next);
-        }, invalidate);
+        return derived(
+            [settings.libraryData, fileStateCollection],
+            ([$libraryData, $fileStateCollection]) =>
+                syncFileRefs(
+                    normalizeLibraryState($libraryData),
+                    Array.from($fileStateCollection.keys())
+                )
+        ).subscribe(run, invalidate);
     }
 
     update(updater: (state: LibraryState) => LibraryState | void) {

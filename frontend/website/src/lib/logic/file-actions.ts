@@ -103,27 +103,32 @@ export async function loadFiles(list: FileList | File[]) {
 }
 
 export async function loadFile(file: File): Promise<GPXFile | null> {
-    let result = await new Promise<GPXFile | null>((resolve) => {
+    let result = await new Promise<GPXFile | null>((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => {
-            let data = reader.result?.toString() ?? null;
-            if (data) {
-                let gpx = parseGPX(data);
-                if (gpx.metadata === undefined) {
-                    gpx.metadata = {};
+            try {
+                let data = reader.result?.toString() ?? null;
+                if (data) {
+                    let gpx = parseGPX(data);
+                    if (gpx.metadata === undefined) {
+                        gpx.metadata = {};
+                    }
+                    if (gpx.metadata.name === undefined || gpx.metadata.name.trim() === '') {
+                        gpx.metadata.name = file.name.split('.').slice(0, -1).join('.');
+                    }
+                    const routeActivity = getRouteActivityFromFile(gpx);
+                    if (routeActivity) {
+                        gpx._data.routeActivity = routeActivity;
+                    }
+                    resolve(gpx);
+                } else {
+                    resolve(null);
                 }
-                if (gpx.metadata.name === undefined || gpx.metadata.name.trim() === '') {
-                    gpx.metadata.name = file.name.split('.').slice(0, -1).join('.');
-                }
-                const routeActivity = getRouteActivityFromFile(gpx);
-                if (routeActivity) {
-                    gpx._data.routeActivity = routeActivity;
-                }
-                resolve(gpx);
-            } else {
-                resolve(null);
+            } catch (e) {
+                reject(e);
             }
         };
+        reader.onerror = () => reject(reader.error);
         reader.readAsText(file);
     });
     return result;

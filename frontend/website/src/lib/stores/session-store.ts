@@ -5,6 +5,7 @@ import { db } from '$lib/db';
 import { isUserSyncSettingKey, SYNC_METADATA_KEY } from '$lib/logic/sync-metadata';
 
 export type UserProfile = {
+    userId: string | null;
     username: string | null;
     firstName: string | null;
     lastName: string | null;
@@ -54,7 +55,37 @@ export function refreshActiveSession() {
     return activeSession.refresh();
 }
 
-export const userProfile = writable<UserProfile | null>(null);
+const USER_PROFILE_KEY = 'userProfile';
+
+function loadStoredProfile(): UserProfile | null {
+    if (!browser) return null;
+    try {
+        const stored = localStorage.getItem(USER_PROFILE_KEY);
+        return stored ? (JSON.parse(stored) as UserProfile) : null;
+    } catch {
+        return null;
+    }
+}
+
+function createUserProfileStore() {
+    const { subscribe, set } = writable<UserProfile | null>(loadStoredProfile());
+
+    return {
+        subscribe,
+        set(value: UserProfile | null) {
+            if (browser) {
+                if (value !== null) {
+                    localStorage.setItem(USER_PROFILE_KEY, JSON.stringify(value));
+                } else {
+                    localStorage.removeItem(USER_PROFILE_KEY);
+                }
+            }
+            set(value);
+        },
+    };
+}
+
+export const userProfile = createUserProfileStore();
 
 async function clearSyncedLocalData(): Promise<void> {
     await db.transaction('rw', db.fileids, db.files, db.patches, db.settings, async () => {

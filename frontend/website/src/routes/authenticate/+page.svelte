@@ -31,6 +31,7 @@
             try {
                 const data = await response.json();
                 userProfile.set({
+                    userId: data.userId ?? null,
                     username: data.username ?? null,
                     firstName: data.firstName ?? null,
                     lastName: data.lastName ?? null,

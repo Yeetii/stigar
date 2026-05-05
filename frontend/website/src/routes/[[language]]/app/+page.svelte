@@ -24,6 +24,7 @@
     import StatsPanel from '$lib/components/map/StatsPanel.svelte';
     import StravaAttribution from '$lib/components/map/StravaAttribution.svelte';
     import StravaAuth from '$lib/components/map/peaks-layer/StravaAuth.svelte';
+    import GarminButton from '$lib/components/map/peaks-layer/GarminButton.svelte';
     import PeaksPanel from '$lib/components/map/peaks-layer/PeaksPanel.svelte';
     import FeatureSearch from '$lib/components/map/FeatureSearch.svelte';
     import WeatherStationsLayer from '$lib/components/map/weather/WeatherStationsLayer.svelte';
@@ -257,6 +258,7 @@
             <AdminBoundariesLayer />
             <CurrentAreaStats />
             <StravaAuth />
+            <GarminButton />
             <StatsPanel />
             <StravaAttribution />
             {#if $activeOverlayPackages?.includes('statshunters')}
