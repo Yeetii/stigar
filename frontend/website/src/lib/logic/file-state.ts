@@ -21,10 +21,14 @@ export class GPXFileState {
         if (this._subscription) return;
         this._subscription = liveQuery(() => db.files.get(this._fileId)).subscribe((value) => {
             if (value !== undefined) {
-                let file = new GPXFile(value);
-                updateAnchorPoints(file);
-                let statistics = new GPXStatisticsTree(file);
-                this._file.set({ file, statistics });
+                // Defer CPU-intensive construction off the IndexedDB success callback
+                // to avoid blocking the main thread for 500+ ms per file.
+                setTimeout(() => {
+                    let file = new GPXFile(value);
+                    updateAnchorPoints(file);
+                    let statistics = new GPXStatisticsTree(file);
+                    this._file.set({ file, statistics });
+                }, 0);
             }
         });
     }

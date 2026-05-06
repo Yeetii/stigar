@@ -71,8 +71,14 @@
         shouldShowLibraryRefForRouteTypeFilter,
     } from '$lib/logic/route-type-filter';
     import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
+    import { getContext } from 'svelte';
 
     let { refId }: { refId: string } = $props();
+
+    const libraryShared = getContext<{
+        availableFiles: { id: string; name: string }[];
+        allFolderTargets: { id: string; name: string }[];
+    }>('libraryTreeShared');
 
     let folderId = $derived(isFolderRef(refId) ? getFolderIdFromRef(refId) : undefined);
     let pathId = $derived(isPathRef(refId) ? getPathIdFromRef(refId) : undefined);
@@ -84,7 +90,9 @@
     let locationColor = $derived(
         locationId ? getLocationFolderColor($library, locationId) : undefined
     );
-    let folderTargets = $derived(getFolderMoveTargets($library, folderId));
+    let folderTargets = $derived.by(() =>
+        folderId ? getFolderMoveTargets($library, folderId) : []
+    );
     let hiddenFolder = $derived(folderId ? isFolderHidden($library, folderId) : false);
     let currentRef = $derived(refId as LibraryRef);
     let renameFolderOpen = $state(false);
@@ -101,17 +109,10 @@
     let folderColorInput: HTMLInputElement | null = $state(null);
     let folderColorDialogOpen = $state(false);
     let folderColorDraft = $state('#0ea5e9');
-    let availableFiles = $derived(
-        Array.from($fileStateCollection.entries())
-            .flatMap(([id, state]) =>
-                state.file ? [{ id, name: state.file.metadata.name ?? 'Route' }] : []
-            )
-            .sort((left, right) => left.name.localeCompare(right.name))
-    );
     let activeDropPosition = $derived(
         $libraryDropTarget?.refId === currentRef ? $libraryDropTarget.position : null
     );
-    let isSelected = $derived($librarySelection.selectedRefs.includes(currentRef));
+    let isSelected = $derived($librarySelection.selectedRefsSet.has(currentRef));
     let visibleChildren = $derived.by(() =>
         folder
             ? getChildren($library, folder.id).filter((childRef) =>
@@ -717,7 +718,7 @@
                         <House size="16" />
                         Library root
                     </ContextMenu.Item>
-                    {#each getFolderMoveTargets($library) as target (target.id)}
+                    {#each libraryShared.allFolderTargets as target (target.id)}
                         <ContextMenu.Item
                             onclick={() => library.moveSavedPathToFolder(path.id, target.id)}
                         >
@@ -885,10 +886,10 @@
                     Link to route
                 </ContextMenu.SubTrigger>
                 <ContextMenu.SubContent>
-                    {#if availableFiles.length === 0}
+                    {#if libraryShared.availableFiles.length === 0}
                         <ContextMenu.Item disabled={true}>No routes yet</ContextMenu.Item>
                     {:else}
-                        {#each availableFiles as fileEntry (fileEntry.id)}
+                        {#each libraryShared.availableFiles as fileEntry (fileEntry.id)}
                             <ContextMenu.Item
                                 onclick={() =>
                                     library.toggleLocationFileLink(location.id, fileEntry.id)}
@@ -916,7 +917,7 @@
                         <House size="16" />
                         Library root
                     </ContextMenu.Item>
-                    {#each getFolderMoveTargets($library) as target (target.id)}
+                    {#each libraryShared.allFolderTargets as target (target.id)}
                         <ContextMenu.Item
                             onclick={() => library.moveLocationToFolder(location.id, target.id)}
                         >

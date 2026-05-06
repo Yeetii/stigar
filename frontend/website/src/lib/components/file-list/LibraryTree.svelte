@@ -8,7 +8,7 @@
     import SyncStatusButton from '$lib/components/file-list/SyncStatusButton.svelte';
     import { CollapsibleTree } from '$lib/components/collapsible-tree';
     import { createFile } from '$lib/logic/file-actions';
-    import { library, getChildren } from '$lib/logic/library';
+    import { library, getChildren, getFolderMoveTargets } from '$lib/logic/library';
     import { map } from '$lib/components/map/map';
     import { FolderPlus, MapPin, Plus } from '@lucide/svelte';
     import { setContext } from 'svelte';
@@ -35,6 +35,23 @@
 
     setContext('orientation', 'vertical');
     setContext('recursive', true);
+
+    const availableFiles = $derived.by(() =>
+        Array.from($fileStateCollection.entries())
+            .flatMap(([id, state]) =>
+                state.file ? [{ id, name: state.file.metadata.name ?? 'Route' }] : []
+            )
+            .sort((a, b) => a.name.localeCompare(b.name))
+    );
+    const allFolderTargets = $derived(getFolderMoveTargets($library));
+    setContext('libraryTreeShared', {
+        get availableFiles() {
+            return availableFiles;
+        },
+        get allFolderTargets() {
+            return allFolderTargets;
+        },
+    });
 
     let createFolderOpen = $state(false);
     const rootChildren = $derived.by(() =>

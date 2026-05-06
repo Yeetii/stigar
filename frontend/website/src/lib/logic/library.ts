@@ -641,8 +641,20 @@ export function isFolderHidden(state: LibraryState, folderId: string): boolean {
 class LibraryStore {
     private extractingFileIds = new Set<string>();
     private fileSubscriptions = new Map<string, () => void>();
+    private readonly _state = derived(
+        [settings.libraryData, fileStateCollection],
+        ([$libraryData, $fileStateCollection]) =>
+            syncFileRefs(
+                normalizeLibraryState($libraryData),
+                Array.from($fileStateCollection.keys())
+            )
+    );
 
     constructor() {
+        // Keep the derived warm so the first subscriber gets a cached value
+        // rather than triggering a cold-start computation synchronously.
+        this._state.subscribe(() => {});
+
         fileStateCollection.subscribe((files) => {
             files.forEach((fileState, fileId) => {
                 if (!this.fileSubscriptions.has(fileId)) {
@@ -665,14 +677,7 @@ class LibraryStore {
     }
 
     subscribe(run: (value: LibraryState) => void, invalidate?: (value?: LibraryState) => void) {
-        return derived(
-            [settings.libraryData, fileStateCollection],
-            ([$libraryData, $fileStateCollection]) =>
-                syncFileRefs(
-                    normalizeLibraryState($libraryData),
-                    Array.from($fileStateCollection.keys())
-                )
-        ).subscribe(run, invalidate);
+        return this._state.subscribe(run, invalidate);
     }
 
     update(updater: (state: LibraryState) => LibraryState | void) {
