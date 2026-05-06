@@ -66,17 +66,17 @@
 </script>
 
 <div class="h-full grow min-w-0 min-h-0 relative">
-    <canvas bind:this={overlay} class="w-full h-full absolute pointer-events-none"></canvas>
-    <canvas bind:this={canvas} class="w-full h-full absolute"></canvas>
+    <canvas bind:this={overlay} class="w-full h-full absolute z-0 pointer-events-none"></canvas>
+    <canvas bind:this={canvas} class="w-full h-full absolute z-0"></canvas>
     {#if showControls}
-        <div class="absolute bottom-9 right-2.5">
+        <div class="absolute bottom-9 right-2.5 z-10 pointer-events-auto">
             <Popover.Root>
                 <Popover.Trigger>
                     <ButtonWithTooltip
                         label={i18n._('chart.settings')}
                         variant="outline"
                         side="left"
-                        class="w-7 h-7 p-0 flex justify-center opacity-70 hover:opacity-100 transition-opacity duration-300 bg-background"
+                        class="w-7 h-7 p-0 flex justify-center touch-manipulation opacity-70 hover:opacity-100 transition-opacity duration-300 bg-background"
                     >
                         <ChartNoAxesColumn size="18" />
                     </ButtonWithTooltip>

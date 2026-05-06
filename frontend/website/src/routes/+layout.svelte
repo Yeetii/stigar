@@ -12,7 +12,7 @@
     import { browser } from '$app/environment';
     import { goto } from '$app/navigation';
     import { getURLForLanguage } from '$lib/utils';
-    import { config, initializeConfig } from '$lib/config';
+    import { initializeConfig } from '$lib/config';
     import { refreshActiveSession } from '$lib/stores/session-store';
     import { db } from '$lib/db';
     import { cosmosSyncManager } from '$lib/logic/cosmos-sync';

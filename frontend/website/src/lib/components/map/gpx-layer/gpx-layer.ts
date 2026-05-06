@@ -527,14 +527,6 @@ export class GPXLayer {
     }
 
     layerOnClick(e: MapLayerMouseEvent) {
-        if (
-            get(currentTool) === Tool.ROUTING &&
-            get(selection).hasAnyChildren(new ListRootItem(), true, ['waypoints'])
-        ) {
-            (e.originalEvent as any).__mapLayerHandled = true;
-            return;
-        }
-
         let trackIndex = e.features![0].properties!.trackIndex;
         let segmentIndex = e.features![0].properties!.segmentIndex;
 
@@ -570,6 +562,14 @@ export class GPXLayer {
                     : new ListTrackItem(this.fileId, trackIndex);
         } else {
             item = new ListFileItem(this.fileId);
+        }
+
+        if (
+            get(currentTool) === Tool.ROUTING &&
+            get(selection).hasAnyChildren(new ListRootItem(), true, ['waypoints']) &&
+            get(selection).hasAnyParent(item)
+        ) {
+            return;
         }
 
         if (e.originalEvent.ctrlKey || e.originalEvent.metaKey || e.originalEvent.shiftKey) {

@@ -22,6 +22,15 @@
         variant = 'default',
         ...restProps
     }: ToggleGroupPrimitive.RootProps & ToggleVariants = $props();
+
+    setToggleGroupCtx({
+        get size() {
+            return size;
+        },
+        get variant() {
+            return variant;
+        },
+    });
 </script>
 
 <!--

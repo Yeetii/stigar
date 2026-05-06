@@ -15,9 +15,21 @@ let initialConfig = resolveRuntimeConfig({
 
 export let config = initialConfig;
 
-export async function initializeConfig() {
-    if (browser && dev) {
-        const apiUrl = await getApiUrl(dev, initialConfig.apiUrl, PUBLIC_API_URL);
-        config.apiUrl = apiUrl;
+let configReadyPromise: Promise<void> | null = null;
+
+export function initializeConfig(): Promise<void> {
+    if (!browser || !dev) {
+        return Promise.resolve();
     }
+    if (!configReadyPromise) {
+        configReadyPromise = getApiUrl(dev, initialConfig.apiUrl, PUBLIC_API_URL).then((apiUrl) => {
+            config.apiUrl = apiUrl;
+        });
+    }
+    return configReadyPromise;
+}
+
+// Kick off the probe immediately so config is ready before any fetch fires
+if (browser && dev) {
+    void initializeConfig();
 }
