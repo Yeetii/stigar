@@ -4,6 +4,29 @@ import { RACES_PM_TILES_URL } from './races-layer';
 
 export const racesSourceFeatureCount = writable<number | null>(null);
 
+/**
+ * Persistent cache of race features accumulated from loaded vector tiles.
+ * Keyed by featureId so duplicates from overlapping tiles are deduplicated.
+ * Grows as the user pans; never shrinks during a session.
+ */
+export const racesCache = writable<Map<string | number, GeoJSON.Feature>>(new Map());
+
+export function addRaceFeaturesToCache(features: GeoJSON.Feature[]): void {
+    racesCache.update((cache) => {
+        let changed = false;
+        for (const f of features) {
+            const id = f.id ?? f.properties?.featureId;
+            if (id == null) continue;
+            if (!cache.has(id)) {
+                cache.set(id, f);
+                changed = true;
+            }
+        }
+        // Return same reference if nothing changed to avoid re-renders
+        return changed ? new Map(cache) : cache;
+    });
+}
+
 function extractSourceFeatureCount(
     metadata: Record<string, any> | null | undefined
 ): number | null {

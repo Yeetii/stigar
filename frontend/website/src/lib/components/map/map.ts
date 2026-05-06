@@ -1,16 +1,38 @@
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
-import MaplibreGeocoder, {
-    type MaplibreGeocoderFeatureResults,
-} from '@maplibre/maplibre-gl-geocoder';
-import '@maplibre/maplibre-gl-geocoder/dist/maplibre-gl-geocoder.css';
 import { get, writable, type Writable } from 'svelte/store';
 import { settings } from '$lib/logic/settings';
 import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 
 const { distanceUnits } = settings;
+
+class SearchButtonControl implements maplibregl.IControl {
+    private _container: HTMLElement | null = null;
+
+    onAdd(): HTMLElement {
+        this._container = document.createElement('div');
+        this._container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'maplibregl-ctrl-icon maplibregl-ctrl-search';
+        btn.setAttribute('aria-label', 'Search');
+        btn.title = 'Search (F)';
+        btn.innerHTML =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>';
+        btn.addEventListener('click', () => {
+            window.dispatchEvent(new Event('toggle-feature-search'));
+        });
+        this._container.appendChild(btn);
+        return this._container;
+    }
+
+    onRemove(): void {
+        this._container?.parentNode?.removeChild(this._container);
+        this._container = null;
+    }
+}
 
 let fitBoundsOptions: maplibregl.MapOptions['fitBoundsOptions'] = {
     maxZoom: 15,
@@ -152,38 +174,7 @@ export class MapLibreGLMap {
             })
         );
         if (geocoder) {
-            let geocoderControl = new MaplibreGeocoder(
-                {
-                    forwardGeocode: async (config) => {
-                        const results: MaplibreGeocoderFeatureResults = {
-                            features: [],
-                            type: 'FeatureCollection',
-                        };
-                        try {
-                            const request = `https://nominatim.openstreetmap.org/search?format=json&q=${config.query}&limit=5&accept-language=${language}`;
-                            const response = await fetch(request);
-                            const geojson = await response.json();
-                            results.features = geojson.map((result: any) => ({
-                                type: 'Feature',
-                                geometry: {
-                                    type: 'Point',
-                                    coordinates: [result.lon, result.lat],
-                                },
-                                place_name: result.display_name,
-                            }));
-                        } catch (_error) {}
-                        return results;
-                    },
-                },
-                {
-                    maplibregl,
-                    enableEventLogging: false,
-                    collapsed: true,
-                    flyTo: fitBoundsOptions,
-                    language,
-                }
-            );
-            map.addControl(geocoderControl);
+            map.addControl(new SearchButtonControl());
         }
         if (geolocate) {
             map.addControl(

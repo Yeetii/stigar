@@ -9,6 +9,7 @@ import { settings } from '$lib/logic/settings';
 import type { RaceFilters } from '$lib/logic/settings';
 import { buildStartFeeConversionExpression } from '$lib/logic/currency';
 import { raceRouteFillColorExpression } from './race-route-colors';
+import { addRaceFeaturesToCache } from './races-store';
 
 // =============================================================================
 // Source & layer ids
@@ -299,6 +300,14 @@ export class RacesLayer {
     private readonly handleMoveEndBound = () => this.updateBounds();
     private readonly onRacesSourceDataBound = (e: maplibregl.MapSourceDataEvent) => {
         if (e.sourceId !== SOURCE_ID || !e.isSourceLoaded) return;
+        try {
+            const loaded = this.map.querySourceFeatures(SOURCE_ID, {
+                sourceLayer: RACE_SOURCE_LAYER,
+            }) as GeoJSON.Feature[];
+            addRaceFeaturesToCache(loaded);
+        } catch {
+            // Map not ready
+        }
         const filters = get(raceFilters);
         if (filters.distanceMin == null && filters.distanceMax == null) return;
         try {

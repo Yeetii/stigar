@@ -195,72 +195,21 @@
         @apply dark:brightness-[4.7];
     }
 
-    div :global(.maplibregl-ctrl-geocoder) {
+    div :global(.maplibregl-ctrl-search) {
         @apply flex;
-        @apply flex-row;
-        @apply w-fit;
-        @apply min-w-fit;
         @apply items-center;
-        @apply shadow-md;
-    }
-
-    div :global(.suggestions) {
-        @apply shadow-md;
-        @apply bg-background;
-        @apply text-foreground;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder .suggestions > li > a) {
-        @apply text-foreground;
-        @apply hover:text-accent-foreground;
-        @apply hover:bg-accent;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder .suggestions > .active > a) {
-        @apply bg-background;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder--button) {
-        @apply bg-transparent;
-        @apply hover:bg-transparent;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder--icon) {
-        @apply fill-foreground;
-        @apply hover:fill-accent-foreground;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder--icon-search) {
-        @apply relative;
-        @apply top-0;
-        @apply left-0;
+        @apply justify-center;
         @apply w-[29px];
+        @apply h-[29px];
+        @apply bg-transparent;
+        @apply hover:bg-accent/10;
+        @apply cursor-pointer;
+        @apply border-none;
+        @apply outline-none;
     }
 
-    div :global(.maplibregl-ctrl-geocoder--icon-loading) {
-        @apply -mt-1;
-        @apply mb-0;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder--icon-close) {
-        @apply my-0;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder--input) {
-        @apply relative;
-        @apply h-8;
-        @apply w-64;
-        @apply py-0;
-        @apply pl-2;
-        @apply focus:outline-none;
-        @apply transition-[width];
-        @apply duration-200;
-        @apply text-foreground;
-    }
-
-    div :global(.maplibregl-ctrl-geocoder--collapsed .maplibregl-ctrl-geocoder--input) {
-        @apply w-0;
-        @apply p-0;
+    div :global(.maplibregl-ctrl-search svg) {
+        @apply stroke-foreground;
     }
 
     div :global(.maplibregl-ctrl-top-right) {

@@ -1,16 +1,17 @@
 <script lang="ts">
-    import { onDestroy, onMount, tick } from 'svelte';
+    import { onDestroy, onMount, tick, untrack } from 'svelte';
     import { get } from 'svelte/store';
     import { map } from '$lib/components/map/map';
     import { settings } from '$lib/logic/settings';
     import { isTypingTarget } from '$lib/components/map/keyboard';
     import { zoomToGeometry } from '$lib/components/map/map-focus';
-    import type maplibregl from 'maplibre-gl';
+    import maplibregl from 'maplibre-gl';
     import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
     import {
         overpassData,
         getCurrentQueries,
     } from '$lib/components/map/layer-control/overpass-layer';
+    import { racesCache } from '$lib/components/map/races/races-store';
     import { db } from '$lib/db';
 
     type Suggestion = {
@@ -30,6 +31,59 @@
     let inputElement = $state<HTMLInputElement | null>(null);
 
     let nominatimDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    // Markers shown on the map while the result list is visible
+    let activeMarkers: (maplibregl.Marker | null)[] = [];
+
+    function geometryCentroid(geom: GeoJSON.Geometry): [number, number] | null {
+        switch (geom.type) {
+            case 'Point':
+                return [geom.coordinates[0], geom.coordinates[1]];
+            case 'MultiPoint':
+            case 'LineString': {
+                if (!geom.coordinates.length) return null;
+                let lngSum = 0,
+                    latSum = 0;
+                for (const c of geom.coordinates) {
+                    lngSum += c[0];
+                    latSum += c[1];
+                }
+                return [lngSum / geom.coordinates.length, latSum / geom.coordinates.length];
+            }
+            case 'MultiLineString':
+            case 'Polygon': {
+                const ring = geom.coordinates[0];
+                if (!ring?.length) return null;
+                let lngSum = 0,
+                    latSum = 0;
+                for (const c of ring) {
+                    lngSum += c[0];
+                    latSum += c[1];
+                }
+                return [lngSum / ring.length, latSum / ring.length];
+            }
+            case 'MultiPolygon': {
+                const ring = geom.coordinates[0]?.[0];
+                if (!ring?.length) return null;
+                let lngSum = 0,
+                    latSum = 0;
+                for (const c of ring) {
+                    lngSum += c[0];
+                    latSum += c[1];
+                }
+                return [lngSum / ring.length, latSum / ring.length];
+            }
+            default:
+                return null;
+        }
+    }
+
+    function updateMarkerHighlight(idx: number) {
+        activeMarkers.forEach((m, i) => {
+            if (!m) return;
+            m.getElement().classList.toggle('search-preview-marker--selected', i === idx);
+        });
+    }
 
     async function fetchNominatim(searchTerm: string): Promise<void> {
         if (searchTerm.trim().length < 2) {
@@ -117,16 +171,17 @@
     function getFeatureName(feature: GeoJSON.Feature) {
         const props = feature.properties as Record<string, unknown> | null;
         if (!props) return '';
+        // Check nested tags.name first so POI features use their actual name, not the category
+        if (typeof props.tags === 'object' && props.tags !== null) {
+            const tags = props.tags as Record<string, unknown>;
+            if (typeof tags.name === 'string' && tags.name.trim() !== '') return tags.name;
+        }
         if (typeof props.name === 'string' && props.name.trim() !== '') return props.name;
         if (typeof props.display_name === 'string' && props.display_name.trim() !== '')
             return props.display_name;
         if (typeof props.title === 'string' && props.title.trim() !== '') return props.title;
         if (typeof props.ref === 'string' && props.ref.trim() !== '') return props.ref;
         if (typeof props.query === 'string' && props.query.trim() !== '') return props.query;
-        if (typeof props.tags === 'object' && props.tags !== null) {
-            const tags = props.tags as Record<string, unknown>;
-            if (typeof tags.name === 'string' && tags.name.trim() !== '') return tags.name;
-        }
         return '';
     }
 
@@ -137,29 +192,21 @@
             return typeof props.areaType === 'string' ? props.areaType : source;
         }
         if (source === 'Races') {
-            return typeof props.raceType === 'string'
-                ? props.raceType.split(',')[0].trim() || source
-                : source;
+            const raceType =
+                typeof props.raceType === 'string' ? props.raceType.split(',')[0].trim() : '';
+            const location =
+                typeof props.location === 'string' && props.location.trim()
+                    ? props.location.trim()
+                    : typeof props.country === 'string'
+                      ? props.country.trim()
+                      : '';
+            const parts = ['Race', raceType, location].filter(Boolean);
+            return parts.join(' · ');
         }
         if (source === 'POI') {
             return typeof props.query === 'string' ? props.query : source;
         }
         return source;
-    }
-
-    function querySourceFeatures(
-        mapInstance: maplibregl.Map,
-        sourceId: string,
-        sourceLayer?: string
-    ): GeoJSON.Feature[] {
-        try {
-            return mapInstance.querySourceFeatures(
-                sourceId,
-                sourceLayer ? { sourceLayer } : undefined
-            );
-        } catch (_error) {
-            return [];
-        }
     }
 
     async function collectSuggestions(): Promise<Suggestion[]> {
@@ -204,22 +251,19 @@
             }
         };
 
-        const addFeaturesForSource = (
-            sourceId: string,
-            sourceName: string,
-            inactive: boolean,
-            sourceLayer?: string
-        ) => {
-            const bucket = inactive ? inactiveResults : activeResults;
-            const features = querySourceFeatures(mapInstance, sourceId, sourceLayer);
-            for (const feature of features) {
-                if (!feature.geometry) continue;
-                addFeature(feature, sourceName, inactive, bucket);
-            }
-        };
-
         const racesActive = activePackages.includes('races');
-        addFeaturesForSource('races', 'Races', !racesActive, 'trails');
+        const racesBucket = racesActive ? activeResults : inactiveResults;
+        const cachedRaces = get(racesCache);
+        for (const feature of cachedRaces.values()) {
+            if (!feature.geometry) continue;
+            const name = getFeatureName(feature);
+            const props = feature.properties as Record<string, unknown> | null;
+            const location =
+                typeof props?.location === 'string' ? props.location.toLowerCase() : '';
+            if (!name.toLowerCase().includes(searchTerm) && !location.includes(searchTerm))
+                continue;
+            addFeature(feature, 'Races', !racesActive, racesBucket);
+        }
 
         const peaksParksActive = activePackages.includes('peaks-parks');
         const peakRecords = await db.peaksdata
@@ -264,8 +308,24 @@
             true
         );
 
-        const sortedActive = activeResults.sort((a, b) => a.label.localeCompare(b.label));
-        const sortedInactive = inactiveResults.sort((a, b) => a.label.localeCompare(b.label));
+        const sortedActive = activeResults.sort((a, b) => {
+            const score = (s: Suggestion) => {
+                const l = s.label.toLowerCase();
+                if (l === searchTerm) return 0;
+                if (l.startsWith(searchTerm)) return 1;
+                return 2;
+            };
+            return score(a) - score(b) || a.label.localeCompare(b.label);
+        });
+        const sortedInactive = inactiveResults.sort((a, b) => {
+            const score = (s: Suggestion) => {
+                const l = s.label.toLowerCase();
+                if (l === searchTerm) return 0;
+                if (l.startsWith(searchTerm)) return 1;
+                return 2;
+            };
+            return score(a) - score(b) || a.label.localeCompare(b.label);
+        });
         return [...sortedActive, ...sortedInactive].slice(0, 20);
     }
 
@@ -332,22 +392,127 @@
         openSearch();
     }
 
-    const allSuggestions = $derived([...suggestions, ...nominatimResults]);
+    function handleToggleSearch() {
+        if (open) {
+            closeSearch();
+        } else {
+            openSearch();
+        }
+    }
+
+    function handleMapClick(event: MouseEvent) {
+        const panel = document.querySelector('.feature-search-panel');
+        const searchBtn = document.querySelector('.maplibregl-ctrl-search');
+        const target = event.target as Node;
+        if (panel && !panel.contains(target) && !searchBtn?.contains(target)) {
+            closeSearch();
+        }
+    }
+
+    const allSuggestions: Suggestion[] = $derived.by(() => {
+        const term = query.trim().toLowerCase();
+        const score = (s: Suggestion) => {
+            const l = s.label.toLowerCase();
+            if (l === term) return 0;
+            if (l.startsWith(term)) return 1;
+            return 2;
+        };
+        const active = [...suggestions.filter((s) => !s.inactive), ...nominatimResults].sort(
+            (a, b) => score(a) - score(b) || a.label.localeCompare(b.label)
+        );
+        const inactive = suggestions.filter((s) => s.inactive);
+        return [...active, ...inactive];
+    });
+
+    // Create/destroy markers whenever the result list changes
+    $effect(() => {
+        const mapInstance = get(map);
+        const suggestionList = allSuggestions;
+        const isOpen = open;
+
+        for (const m of activeMarkers) m?.remove();
+        activeMarkers = [];
+
+        if (!mapInstance || !isOpen || suggestionList.length === 0) return;
+
+        for (const s of suggestionList) {
+            const center = geometryCentroid(s.geometry);
+            if (!center) {
+                activeMarkers.push(null);
+                continue;
+            }
+            const el = document.createElement('div');
+            el.className = 'search-preview-marker';
+            activeMarkers.push(
+                new maplibregl.Marker({ element: el }).setLngLat(center).addTo(mapInstance)
+            );
+        }
+
+        untrack(() => updateMarkerHighlight(selectedIndex));
+
+        return () => {
+            for (const m of activeMarkers) m?.remove();
+            activeMarkers = [];
+        };
+    });
+
+    // Fit map bounds to local results only (not Nominatim) to avoid re-fitting
+    // when geocoding results arrive asynchronously after the map has already moved.
+    $effect(() => {
+        const mapInstance = get(map);
+        const localSuggestions = suggestions;
+        const isOpen = open;
+
+        if (!mapInstance || !isOpen || localSuggestions.length === 0) return;
+
+        const validCenters: [number, number][] = [];
+        for (const s of localSuggestions) {
+            const center = geometryCentroid(s.geometry);
+            if (center) validCenters.push(center);
+        }
+
+        if (validCenters.length === 1) {
+            mapInstance.easeTo({
+                center: validCenters[0],
+                zoom: Math.max(mapInstance.getZoom(), 12),
+                duration: 300,
+            });
+        } else if (validCenters.length > 1) {
+            const lngs = validCenters.map((c) => c[0]);
+            const lats = validCenters.map((c) => c[1]);
+            mapInstance.fitBounds(
+                [
+                    [Math.min(...lngs), Math.min(...lats)],
+                    [Math.max(...lngs), Math.max(...lats)],
+                ],
+                { padding: 100, maxZoom: 14, duration: 300 }
+            );
+        }
+    });
+
+    // Update the highlighted marker when selection changes
+    $effect(() => {
+        updateMarkerHighlight(selectedIndex);
+    });
 
     onMount(() => {
         window.addEventListener('keydown', handleGlobalKeyDown);
         window.addEventListener('open-feature-search', handleOpenSearch);
+        window.addEventListener('toggle-feature-search', handleToggleSearch);
+        document.getElementById('map')?.addEventListener('click', handleMapClick);
     });
 
     onDestroy(() => {
         window.removeEventListener('keydown', handleGlobalKeyDown);
         window.removeEventListener('open-feature-search', handleOpenSearch);
+        window.removeEventListener('toggle-feature-search', handleToggleSearch);
+        document.getElementById('map')?.removeEventListener('click', handleMapClick);
     });
 </script>
 
 {#if open}
     <div
-        class="pointer-events-auto absolute top-16 left-1/2 z-50 w-96 -translate-x-1/2 rounded-xl border border-border/80 bg-background/95 p-3 shadow-2xl backdrop-blur-md text-foreground"
+        class="feature-search-panel pointer-events-auto absolute top-16 left-1/2 z-50 w-96 -translate-x-1/2 rounded-xl border border-border/80 bg-background/95 p-3 shadow-2xl backdrop-blur-md text-foreground"
     >
         <div class="flex items-center justify-between gap-2">
             <div class="text-sm font-semibold">Search features</div>
@@ -388,10 +553,10 @@
                         <li class="border-b border-border/80 last:border-b-0">
                             <button
                                 type="button"
-                                class={`w-full text-left px-3 py-2 transition hover:bg-accent/10 ${suggestion.inactive ? 'opacity-60' : ''} ${
+                                class={`w-full text-left px-3 py-2 transition ${suggestion.inactive ? 'opacity-60' : ''} ${
                                     index === selectedIndex
-                                        ? 'bg-accent/10 border border-accent/70'
-                                        : ''
+                                        ? 'bg-accent text-accent-foreground'
+                                        : 'hover:bg-accent/10'
                                 }`}
                                 onclick={() => pickSuggestion(index)}
                                 onmouseenter={() => (selectedIndex = index)}
@@ -421,3 +586,27 @@
         {/if}
     </div>
 {/if}
+
+<style>
+    :global(.search-preview-marker) {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: var(--secondary);
+        border: 2px solid var(--primary);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+        transition:
+            width 0.1s,
+            height 0.1s,
+            background 0.1s;
+        cursor: pointer;
+    }
+
+    :global(.search-preview-marker--selected) {
+        width: 18px;
+        height: 18px;
+        background: var(--primary);
+        border-color: var(--secondary);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+    }
+</style>
