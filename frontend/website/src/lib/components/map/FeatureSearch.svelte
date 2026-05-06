@@ -260,9 +260,23 @@
             const props = feature.properties as Record<string, unknown> | null;
             const location =
                 typeof props?.location === 'string' ? props.location.toLowerCase() : '';
-            if (!name.toLowerCase().includes(searchTerm) && !location.includes(searchTerm))
+            const country = typeof props?.country === 'string' ? props.country.toLowerCase() : '';
+            if (
+                !name.toLowerCase().includes(searchTerm) &&
+                !location.includes(searchTerm) &&
+                !country.includes(searchTerm)
+            )
                 continue;
-            addFeature(feature, 'Races', !racesActive, racesBucket);
+            const key = `Races:${name}:${JSON.stringify(feature.geometry)}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            racesBucket.push({
+                label: name,
+                description: getFeatureDescription(feature, 'Races'),
+                geometry: feature.geometry as GeoJSON.Geometry,
+                source: 'Races',
+                inactive: !racesActive,
+            });
         }
 
         const peaksParksActive = activePackages.includes('peaks-parks');
