@@ -52,7 +52,7 @@
                     filter: ['==', ['get', 'kind'], 'all'],
                     paint: {
                         'fill-color': '#f59e0b',
-                        'fill-opacity': 0.1,
+                        'fill-opacity': 0.25,
                         'fill-antialias': false,
                     },
                 },
@@ -70,7 +70,7 @@
                     paint: {
                         'line-color': '#d97706',
                         'line-width': 1,
-                        'line-opacity': 0.35,
+                        'line-opacity': 0.4,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks
@@ -86,7 +86,7 @@
                     filter: ['==', ['get', 'kind'], 'square'],
                     paint: {
                         'fill-color': '#2563eb',
-                        'fill-opacity': 0.17,
+                        'fill-opacity': 0.25,
                         'fill-antialias': false,
                     },
                 },
@@ -104,7 +104,7 @@
                     paint: {
                         'line-color': '#1d4ed8',
                         'line-width': 2,
-                        'line-opacity': 0.8,
+                        'line-opacity': 0.4,
                     },
                 },
                 ANCHOR_LAYER_KEY.tracks

@@ -42,7 +42,6 @@ export class SortableFileList {
     private _container: HTMLElement;
     private _sortable: Sortable | null = null;
     private _elements: { [id: string]: HTMLElement } = {};
-    private _updatingSelection: boolean = false;
     private _unsubscribes: (() => void)[] = [];
 
     constructor(
@@ -72,10 +71,6 @@ export class SortableFileList {
             multiDrag: true,
             multiDragKey: isMac() ? 'Meta' : 'Ctrl',
             avoidImplicitDeselect: true,
-            onSelect: (e: Sortable.SortableEvent) =>
-                setTimeout(() => this.updateToSelection(e), 50),
-            onDeselect: (e: Sortable.SortableEvent) =>
-                setTimeout(() => this.updateToSelection(e), 50),
             onStart: () => dragging.set(sortableLevel),
             onEnd: () => dragging.set(null),
             onSort: (e: Sortable.SortableEvent) => this.onSort(e),
@@ -172,39 +167,6 @@ export class SortableFileList {
                 }
             }
         }
-    }
-
-    updateToSelection(e: Sortable.SortableEvent) {
-        if (!this._sortable) return;
-        if (this._updatingSelection) return;
-        this._updatingSelection = true;
-        const changed = this.getChangedIds();
-        if (changed.length == 0) {
-            this._updatingSelection = false;
-            return;
-        }
-        selection.update(($selection) => {
-            $selection.clear();
-            Object.entries(this._elements).forEach(([id, element]) => {
-                $selection.set(
-                    this._item.extend(this.getRealId(id)),
-                    element.classList.contains('sortable-selected')
-                );
-            });
-
-            if (
-                e.originalEvent &&
-                !(e.originalEvent.ctrlKey || e.originalEvent.metaKey || e.originalEvent.shiftKey) &&
-                ($selection.size > 1 ||
-                    !$selection.has(this._item.extend(this.getRealId(changed[0]))))
-            ) {
-                // Fix bug that sometimes causes a single select to be treated as a multi-select
-                $selection.clear();
-                $selection.set(this._item.extend(this.getRealId(changed[0])), true);
-            }
-            return $selection;
-        });
-        this._updatingSelection = false;
     }
 
     updateFromFileOrder() {

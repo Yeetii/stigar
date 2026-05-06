@@ -129,7 +129,9 @@
         };
         window.setTimeout(() => {
             if (mapWasDragged) return;
+            const ev = e.originalEvent as MouseEvent;
             if (originalEvent.__mapLayerHandled || originalEvent.__mapPopupHandled) return;
+            if (ev.shiftKey || ev.ctrlKey || ev.metaKey) return;
 
             const hasSelection = $selection.size > 0 || $librarySelection.selectedRefs.length > 0;
             if (hasSelection) {
@@ -254,12 +256,16 @@
     }}
 />
 
-<div class="fixed flex flex-row w-dvw h-dvh">
-    <div class="flex flex-col grow h-full min-w-0">
-        <div class="grow relative">
+<div
+    class="fixed flex flex-row w-dvw h-dvh"
+    style:--right-panel-width="{$treeFileView ? $rightPanelSize : 0}px"
+    style:--bottom-panel-height="{showBottomPanel ? $bottomPanelSize : 0}px"
+>
+    <div class="grow h-full min-w-0 relative">
+        <div class="absolute inset-0">
             <Menu />
             <div
-                class="absolute top-0 bottom-0 left-0 z-20 flex flex-col justify-center pointer-events-none"
+                class="absolute top-0 bottom-0 left-0 z-20 flex flex-col justify-start pt-100 pointer-events-none"
             >
                 <Toolbar />
             </div>
@@ -308,67 +314,75 @@
             <div
                 class="pointer-events-none absolute left-0 z-30 w-full"
                 style="bottom: max(3px, env(safe-area-inset-bottom))"
+                style:margin-bottom={showBottomPanel ? `${$bottomPanelSize}px` : '0px'}
             >
                 <RootFileTabs />
             </div>
         </div>
         {#if showBottomPanel}
-            <Resizer
-                orientation="row"
-                bind:after={$bottomPanelSize}
-                minAfter={100}
-                maxAfter={300}
-            />
-        {/if}
-        {#if showBottomPanel}
             <div
-                bind:offsetWidth={bottomPanelWidth}
-                class="flex {bottomPanelOrientation == 'vertical'
-                    ? 'flex-col'
-                    : 'flex-row pt-2'} gap-1 px-4"
-                style={bottomPanelStyle}
+                class="absolute bottom-0 left-0 z-20 flex flex-col bg-background/95"
+                style:right="var(--right-panel-width, 0px)"
             >
-                <GPXStatistics
-                    {gpxStatistics}
-                    {slicedGPXStatistics}
-                    orientation={bottomPanelOrientation == 'horizontal' ? 'vertical' : 'horizontal'}
+                <Resizer
+                    orientation="row"
+                    bind:after={$bottomPanelSize}
+                    minAfter={100}
+                    maxAfter={300}
                 />
-                <ElevationProfile
-                    {gpxStatistics}
-                    {slicedGPXStatistics}
-                    {hoveredPoint}
-                    {additionalDatasets}
-                    {elevationFill}
+                <div
+                    bind:offsetWidth={bottomPanelWidth}
+                    class="flex {bottomPanelOrientation == 'vertical'
+                        ? 'flex-col'
+                        : 'flex-row pt-2'} gap-1 px-4"
+                    style={bottomPanelStyle}
+                >
+                    <GPXStatistics
+                        {gpxStatistics}
+                        {slicedGPXStatistics}
+                        orientation={bottomPanelOrientation == 'horizontal'
+                            ? 'vertical'
+                            : 'horizontal'}
+                    />
+                    <ElevationProfile
+                        {gpxStatistics}
+                        {slicedGPXStatistics}
+                        {hoveredPoint}
+                        {additionalDatasets}
+                        {elevationFill}
+                    />
+                </div>
+            </div>
+        {/if}
+        <button
+            type="button"
+            class="absolute top-1/2 z-40 flex h-12 w-6 -translate-y-1/2 items-center justify-center border border-border/80 bg-background/95 text-muted-foreground shadow-sm backdrop-blur transition-[right,color,background-color,transform] hover:bg-accent hover:text-foreground {$treeFileView
+                ? 'translate-x-0 rounded-l-md border-r-0'
+                : 'translate-x-0 rounded-l-md border-r-0'}"
+            style:right={$treeFileView ? `${$rightPanelSize}px` : '0px'}
+            aria-label={$treeFileView
+                ? `${i18n._('menu.hide')} ${i18n._('menu.tree_file_view')}`
+                : i18n._('menu.tree_file_view')}
+            title={$treeFileView
+                ? `${i18n._('menu.hide')} ${i18n._('menu.tree_file_view')}`
+                : i18n._('menu.tree_file_view')}
+            onclick={() => treeFileView.set(!$treeFileView)}
+        >
+            {#if $treeFileView}
+                <ChevronRight size="14" />
+            {:else}
+                <ChevronLeft size="14" />
+            {/if}
+        </button>
+        {#if $treeFileView}
+            <div class="absolute top-0 right-0 h-full z-30">
+                <LibraryTree
+                    class="h-full bg-background/95 pointer-events-auto"
+                    style="width: {$rightPanelSize}px;"
                 />
             </div>
         {/if}
     </div>
-    <button
-        type="button"
-        class="absolute top-1/2 z-40 flex h-12 w-6 -translate-y-1/2 items-center justify-center border border-border/80 bg-background/95 text-muted-foreground shadow-sm backdrop-blur transition-[right,color,background-color,transform] hover:bg-accent hover:text-foreground {$treeFileView
-            ? 'translate-x-0 rounded-l-md border-r-0'
-            : 'translate-x-0 rounded-l-md border-r-0'}"
-        style:right={$treeFileView ? `${$rightPanelSize}px` : '0px'}
-        aria-label={$treeFileView
-            ? `${i18n._('menu.hide')} ${i18n._('menu.tree_file_view')}`
-            : i18n._('menu.tree_file_view')}
-        title={$treeFileView
-            ? `${i18n._('menu.hide')} ${i18n._('menu.tree_file_view')}`
-            : i18n._('menu.tree_file_view')}
-        onclick={() => treeFileView.set(!$treeFileView)}
-    >
-        {#if $treeFileView}
-            <ChevronRight size="14" />
-        {:else}
-            <ChevronLeft size="14" />
-        {/if}
-    </button>
-    {#if $treeFileView}
-        <LibraryTree
-            class="h-full w-full bg-background/95 pointer-events-auto"
-            style="width: {$rightPanelSize}px;"
-        />
-    {/if}
 </div>
 
 <style lang="postcss">

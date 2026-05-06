@@ -1,15 +1,7 @@
 <script lang="ts">
-    import {
-        ListFileItem,
-        ListTrackItem,
-        ListTrackSegmentItem,
-    } from '$lib/components/file-list/file-list';
     import { map } from '$lib/components/map/map';
     import { trackpointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
-    import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import { TrackPoint } from 'gpx';
-    import { selection } from '$lib/logic/selection';
-    import { librarySelection } from '$lib/components/file-list/library-selection';
 
     map.onLoad((map_) => {
         map_.on('contextmenu', (e) => {
@@ -46,27 +38,6 @@
                     },
                 }),
             });
-        });
-
-        map_.on('click', (e) => {
-            if ((e.originalEvent as any).__mapLayerHandled) {
-                return;
-            }
-            if ($currentTool === Tool.ROUTING) {
-                const selected = selection.getOrderedSelection(false);
-                const target = selected[selected.length - 1];
-                if (
-                    !target ||
-                    target instanceof ListFileItem ||
-                    target instanceof ListTrackItem ||
-                    target instanceof ListTrackSegmentItem
-                ) {
-                    return;
-                }
-            }
-            // Click on empty map area — clear selections
-            selection.clear();
-            librarySelection.clear();
         });
     });
 </script>

@@ -10,7 +10,7 @@ import { settings } from '$lib/logic/settings';
 import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 
-const { treeFileView, elevationProfile, bottomPanelSize, rightPanelSize, distanceUnits } = settings;
+const { distanceUnits } = settings;
 
 let fitBoundsOptions: maplibregl.MapOptions['fitBoundsOptions'] = {
     maxZoom: 15,
@@ -214,10 +214,6 @@ export class MapLibreGLMap {
         map.on('style.load', () => this.resize());
         map.on('style.load', this.callOnLoadBinded);
 
-        this._unsubscribes.push(treeFileView.subscribe(() => this.resize()));
-        this._unsubscribes.push(elevationProfile.subscribe(() => this.resize()));
-        this._unsubscribes.push(bottomPanelSize.subscribe(() => this.resize()));
-        this._unsubscribes.push(rightPanelSize.subscribe(() => this.resize()));
         this._unsubscribes.push(
             distanceUnits.subscribe((units) => {
                 scaleControl.setUnit(units);
@@ -254,63 +250,14 @@ export class MapLibreGLMap {
             return;
         }
 
-        const container = this._map.getContainer();
-        const previousRect = this._lastContainerRect ?? container.getBoundingClientRect();
-        if (previousRect.width === 0 || previousRect.height === 0) {
-            this._map.resize();
-            this._lastContainerRect = container.getBoundingClientRect();
-            return;
-        }
-
-        const viewportAnchor = {
-            x: window.innerWidth / 2,
-            y: window.innerHeight / 2,
-        };
-        const clampToRange = (value: number, max: number) => Math.min(Math.max(value, 0), max);
-        const getAnchorPoint = (rect: DOMRect) =>
-            [
-                clampToRange(viewportAnchor.x - rect.left, rect.width),
-                clampToRange(viewportAnchor.y - rect.top, rect.height),
-            ] as [number, number];
-
-        const previousAnchorPoint = getAnchorPoint(previousRect);
-        const anchorLngLat = this._map.unproject(previousAnchorPoint);
-        const zoom = this._map.getZoom();
-        const bearing = this._map.getBearing();
-        const pitch = this._map.getPitch();
-
         if (this._resizeFrame !== null) {
             cancelAnimationFrame(this._resizeFrame);
         }
 
         this._resizeFrame = requestAnimationFrame(() => {
             this._resizeFrame = null;
-
-            if (!this._map) {
-                return;
-            }
-
+            if (!this._map) return;
             this._map.resize();
-
-            const nextRect = container.getBoundingClientRect();
-            if (nextRect.width === 0 || nextRect.height === 0) {
-                this._lastContainerRect = nextRect;
-                return;
-            }
-
-            const nextAnchorPoint = getAnchorPoint(nextRect);
-
-            const currentAnchorPixel = this._map.project(anchorLngLat);
-            const centerPixel = {
-                x: nextRect.width / 2,
-                y: nextRect.height / 2,
-            };
-            const adjustedCenterPixel = [
-                centerPixel.x + currentAnchorPixel.x - nextAnchorPoint[0],
-                centerPixel.y + currentAnchorPixel.y - nextAnchorPoint[1],
-            ] as [number, number];
-            const adjustedCenter = this._map.unproject(adjustedCenterPixel);
-            this._map.jumpTo({ center: adjustedCenter, zoom, bearing, pitch });
             this._lastContainerRect = this._map.getContainer().getBoundingClientRect();
         });
     }

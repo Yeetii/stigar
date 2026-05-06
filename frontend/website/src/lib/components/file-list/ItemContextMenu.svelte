@@ -6,6 +6,7 @@
         Info,
         MapPin,
         Ungroup,
+        Group,
         PaintBucket,
         Plus,
         Trash2,
@@ -96,6 +97,8 @@
         }
         return false;
     });
+
+    let canMerge = $derived($selection.size > 1);
 
     let folderTargets = $derived(getFolderMoveTargets($library));
     let libraryLocations = $derived(
@@ -204,6 +207,13 @@
             <ContextMenu.Item disabled={!canExtract} onclick={fileActions.extractSelection}>
                 <Ungroup size="16" />
                 {i18n._('toolbar.extract.button')}
+            </ContextMenu.Item>
+            <ContextMenu.Item
+                disabled={!canMerge}
+                onclick={() => fileActions.mergeSelection(true, false)}
+            >
+                <Group size="16" />
+                {i18n._('toolbar.merge.merge_selection')}
             </ContextMenu.Item>
         {/if}
         {#if item instanceof ListFileItem}

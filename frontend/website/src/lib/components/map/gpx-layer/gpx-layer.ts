@@ -511,7 +511,7 @@ export class GPXLayer {
     }
 
     layerOnMouseMove(e: any) {
-        if (e.originalEvent.shiftKey) {
+        if (e.originalEvent.altKey) {
             let trackIndex = e.features[0].properties.trackIndex;
             let segmentIndex = e.features[0].properties.segmentIndex;
 
@@ -531,6 +531,7 @@ export class GPXLayer {
             get(currentTool) === Tool.ROUTING &&
             get(selection).hasAnyChildren(new ListRootItem(), true, ['waypoints'])
         ) {
+            (e.originalEvent as any).__mapLayerHandled = true;
             return;
         }
 
@@ -589,7 +590,9 @@ export class GPXLayer {
         if (!file) return;
         (e.originalEvent as any).__mapLayerHandled = true;
         const item = new ListFileItem(this.fileId);
-        selection.selectItem(item);
+        if (!get(selection).has(item)) {
+            selection.selectItem(item);
+        }
         mapContextMenuRequest.item = item;
         mapContextMenuRequest.x = e.originalEvent.clientX;
         mapContextMenuRequest.y = e.originalEvent.clientY;
@@ -602,7 +605,9 @@ export class GPXLayer {
             typeof waypointIndex === 'number'
                 ? new ListWaypointItem(this.fileId, waypointIndex)
                 : new ListFileItem(this.fileId);
-        selection.selectItem(item);
+        if (!get(selection).has(item)) {
+            selection.selectItem(item);
+        }
         mapContextMenuRequest.item = item;
         mapContextMenuRequest.x = e.originalEvent.clientX;
         mapContextMenuRequest.y = e.originalEvent.clientY;

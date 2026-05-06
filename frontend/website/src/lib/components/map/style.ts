@@ -14,6 +14,7 @@ import { getLayers } from '$lib/components/map/layer-control/utils';
 import { i18n } from '$lib/i18n.svelte';
 import {
     countryBoundariesData,
+    initialCountryHydration,
     loadAdminBoundariesForPoint,
     loadAdminBoundariesForBounds,
 } from '$lib/components/map/admin-boundaries/admin-boundaries';
@@ -168,6 +169,7 @@ export class StyleManager {
         if (!map_) return;
 
         if (styleKey === this._appliedStyleKey) return;
+
         map_.setStyle(style, {
             diff: true,
             transformStyle: (previousStyle, nextStyle) =>
@@ -191,6 +193,11 @@ export class StyleManager {
         };
 
         const basemapInfo = this.getCurrentBasemapInfo(custom);
+        if (isCompositeBasemapDefinition(basemapInfo)) {
+            // Wait for the initial IndexedDB cache hydration so we resolve the correct
+            // country-specific basemap on the first render, avoiding a flash.
+            await initialCountryHydration;
+        }
         const { resolvedBasemapKey, resolvedStyleInfo } = this.resolveBasemapStyleInfo(
             basemapInfo,
             custom

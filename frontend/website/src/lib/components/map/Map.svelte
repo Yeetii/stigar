@@ -266,10 +266,16 @@
     div :global(.maplibregl-ctrl-top-right) {
         @apply z-40;
         @apply flex;
+        right: var(--right-panel-width, 0px);
         @apply flex-col;
         @apply items-end;
         @apply h-full;
         @apply overflow-hidden;
+    }
+
+    div :global(.maplibregl-ctrl-bottom-right) {
+        right: var(--right-panel-width, 0px);
+        bottom: var(--bottom-panel-height, 0px);
     }
 
     div :global(.maplibregl-ctrl-bottom-left),
@@ -288,6 +294,10 @@
     div :global(.maplibregl-ctrl-bottom-left > .maplibregl-ctrl),
     div :global(.maplibregl-ctrl-bottom-right > .maplibregl-ctrl) {
         flex-shrink: 0;
+    }
+
+    div :global(.maplibregl-ctrl-bottom-left) {
+        bottom: var(--bottom-panel-height, 0px);
     }
 
     .horizontal :global(.maplibregl-ctrl-bottom-left) {

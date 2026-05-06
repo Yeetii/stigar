@@ -130,8 +130,15 @@ function recordTileNames(level: AdminLevel, key: string, fc: GeoJSON.FeatureColl
     tileFeatureInfo.set(infoKey, features);
 }
 
+/**
+ * Resolves once the initial level-2 (country) cache hydration is complete.
+ * Awaited by the style manager to avoid rendering the default basemap before
+ * the correct country-specific one is known.
+ */
+export let initialCountryHydration: Promise<void> = Promise.resolve();
+
 if (browser) {
-    void hydrateAdminBoundariesFromCache(2);
+    initialCountryHydration = hydrateAdminBoundariesFromCache(2);
 }
 
 export function resetAdminBoundaries(level?: AdminLevel) {
