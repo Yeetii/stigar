@@ -129,7 +129,7 @@
     </div>
     <CollapsibleTree side="left" defaultState="closed" slotInsideTrigger={false}>
         <ContextMenu.Root>
-            <ContextMenu.Trigger class="block">
+            <ContextMenu.Trigger class="block select-none">
                 <div class="flex flex-col py-1 pl-1">
                     {#each rootChildren as refId (refId)}
                         <LibraryTreeNode {refId} />

@@ -30,6 +30,13 @@ import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import { gpxColors } from '$lib/components/map/gpx-layer/gpx-layers';
 import { routeTypeFilter, shouldShowFileForRouteTypeFilter } from '$lib/logic/route-type-filter';
+import {
+    library,
+    getParentFolderId,
+    getInheritedFolderColor,
+    type LibraryRef,
+} from '$lib/logic/library';
+import type { Waypoint } from 'gpx';
 
 const colors = [
     '#ff0000',
@@ -141,6 +148,7 @@ export class GPXLayer {
     fileId: string;
     file: Readable<GPXFileWithStatistics | undefined>;
     layerColor: string;
+    folderColorOverride: string | undefined = undefined;
     selected: boolean = false;
     currentWaypointData: GeoJSON.FeatureCollection | null = null;
     draggedWaypointIndex: number | null = null;
@@ -196,6 +204,7 @@ export class GPXLayer {
         );
         this.unsubscribe.push(directionMarkers.subscribe(this.updateBinded));
         this.unsubscribe.push(routeTypeFilter.subscribe(this.updateBinded));
+        this.unsubscribe.push(library.subscribe(this.updateBinded));
     }
 
     update() {
@@ -217,6 +226,10 @@ export class GPXLayer {
             replaceColor(this.fileId, this.layerColor, `#${file._data.style.color}`);
             this.layerColor = `#${file._data.style.color}`;
         }
+
+        const libraryState = get(library);
+        const parentFolderId = getParentFolderId(libraryState, `file:${this.fileId}` as LibraryRef);
+        this.folderColorOverride = getInheritedFolderColor(libraryState, parentFolderId);
 
         this.loadIcons();
 
@@ -790,7 +803,9 @@ export class GPXLayer {
             if (!feature.properties) {
                 feature.properties = {};
             }
-            if (!feature.properties.color) {
+            if (this.folderColorOverride) {
+                feature.properties.color = this.folderColorOverride;
+            } else if (!feature.properties.color) {
                 feature.properties.color = this.layerColor;
             }
             if (!feature.properties.opacity) {
@@ -805,7 +820,7 @@ export class GPXLayer {
                 ) ||
                 get(selection).hasAnyChildren(new ListWaypointsItem(this.fileId), true)
             ) {
-                feature.properties.width = feature.properties.width + 2;
+                feature.properties.width = feature.properties.width + 8;
                 feature.properties.opacity = Math.min(1, feature.properties.opacity + 0.1);
             }
             feature.properties.trackIndex = trackIndex;

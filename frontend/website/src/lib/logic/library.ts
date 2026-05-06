@@ -976,6 +976,66 @@ class LibraryStore {
         });
     }
 
+    duplicateLocation(locationId: string) {
+        this.update((state) => {
+            const location = state.locations[locationId];
+            if (!location) return state;
+            const ref = locationRef(locationId);
+            const parentFolderId = getParentFolderId(state, ref) ?? null;
+            const siblings =
+                parentFolderId === null
+                    ? state.rootIds
+                    : (state.folderChildren[parentFolderId] ?? []);
+            const index = siblings.indexOf(ref);
+            const newId = crypto.randomUUID();
+            state.locations[newId] = { ...location, id: newId };
+            insertRef(
+                state,
+                parentFolderId,
+                locationRef(newId),
+                index === -1 ? undefined : index + 1
+            );
+            return state;
+        });
+    }
+
+    pasteLibraryLocations(refs: LibraryRef[], afterRef: LibraryRef, cut: boolean) {
+        this.update((state) => {
+            const parentFolderId = getParentFolderId(state, afterRef) ?? null;
+            const siblings =
+                parentFolderId === null
+                    ? state.rootIds
+                    : (state.folderChildren[parentFolderId] ?? []);
+            let insertIndex = siblings.indexOf(afterRef);
+            insertIndex = insertIndex === -1 ? siblings.length : insertIndex + 1;
+
+            let offset = 0;
+            for (const ref of refs) {
+                if (isLocationRef(ref)) {
+                    const locationId = getLocationIdFromRef(ref);
+                    const location = state.locations[locationId];
+                    if (!location) continue;
+                    const newId = crypto.randomUUID();
+                    state.locations[newId] = { ...location, id: newId, linkedFileIds: [] };
+                    insertRef(state, parentFolderId, locationRef(newId), insertIndex + offset);
+                    offset++;
+                }
+            }
+
+            if (cut) {
+                for (const ref of refs) {
+                    if (isLocationRef(ref)) {
+                        const locationId = getLocationIdFromRef(ref);
+                        delete state.locations[locationId];
+                        removeRefEverywhere(state, ref);
+                    }
+                }
+            }
+
+            return state;
+        });
+    }
+
     toggleLocationFileLink(locationId: string, fileId: string) {
         this.update((state) => {
             const location = state.locations[locationId];

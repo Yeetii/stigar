@@ -127,11 +127,20 @@ export function newGPXFile() {
 }
 
 export function createFile() {
-    let file = newGPXFile();
-
-    fileActions.add(file);
-    selection.selectFileWhenLoaded(file._data.id);
+    if (get(currentTool) === Tool.ROUTING) {
+        currentTool.set(null);
+        return;
+    }
+    selection.clear();
     currentTool.set(Tool.ROUTING);
+}
+
+export function openPOITool() {
+    if (get(currentTool) === Tool.WAYPOINT) {
+        currentTool.set(null);
+        return;
+    }
+    currentTool.set(Tool.WAYPOINT);
 }
 
 export function triggerFileInput() {

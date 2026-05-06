@@ -59,6 +59,7 @@
     import { supportedCurrencies } from '$lib/logic/currency';
     import {
         createFile,
+        openPOITool,
         fileActions,
         loadFiles,
         pasteSelection,
@@ -562,6 +563,11 @@
         if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
             if (!targetInput) {
                 createFile();
+                e.preventDefault();
+            }
+        } else if ((e.key === 'p' || e.key === 'P') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            if (!targetInput) {
+                openPOITool();
                 e.preventDefault();
             }
         } else if (e.key === 'o' && (e.metaKey || e.ctrlKey)) {

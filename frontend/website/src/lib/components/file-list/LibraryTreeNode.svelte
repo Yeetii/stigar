@@ -6,6 +6,7 @@
     import FileListNode from '$lib/components/file-list/FileListNode.svelte';
     import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
     import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
+    import * as Dialog from '$lib/components/ui/dialog';
     import {
         getChildren,
         getFileIdFromRef,
@@ -47,6 +48,10 @@
         PaintBucket,
         Pencil,
         Trash2,
+        Copy,
+        ClipboardCopy,
+        ClipboardPaste,
+        Scissors,
     } from '@lucide/svelte';
     import LibraryTreeNode from './LibraryTreeNode.svelte';
     import {
@@ -58,6 +63,8 @@
     import {
         getVisibleLibraryRefs,
         librarySelection,
+        libraryCopied,
+        libraryCut,
     } from '$lib/components/file-list/library-selection';
     import {
         routeTypeFilter,
@@ -92,6 +99,8 @@
         }
     });
     let folderColorInput: HTMLInputElement | null = $state(null);
+    let folderColorDialogOpen = $state(false);
+    let folderColorDraft = $state('#0ea5e9');
     let availableFiles = $derived(
         Array.from($fileStateCollection.entries())
             .flatMap(([id, state]) =>
@@ -274,12 +283,12 @@
     }
 
     function openFolderColorPicker() {
-        if (!folder || !folderColorInput) {
+        if (!folder) {
             return;
         }
 
-        folderColorInput.value = folder.color ?? '#0ea5e9';
-        folderColorInput.click();
+        folderColorDraft = folder.color ?? '#0ea5e9';
+        folderColorDialogOpen = true;
     }
 
     function setDropPosition(position: LibraryDropPosition) {
@@ -394,16 +403,48 @@
         </div>
     {/if}
 {:else if folder}
-    <input
-        bind:this={folderColorInput}
-        type="color"
-        class="pointer-events-none absolute h-0 w-0 opacity-0"
-        tabindex="-1"
-        aria-hidden="true"
-        value={folder.color ?? '#0ea5e9'}
-        onchange={(event) =>
-            library.setFolderColor(folder.id, (event.currentTarget as HTMLInputElement).value)}
-    />
+    <Dialog.Root bind:open={folderColorDialogOpen}>
+        <Dialog.Trigger class="hidden" />
+        <Dialog.Content class="sm:max-w-xs">
+            <Dialog.Header>
+                <Dialog.Title
+                    >{folder.color ? 'Change folder color' : 'Set folder color'}</Dialog.Title
+                >
+            </Dialog.Header>
+            <div class="flex flex-col items-center gap-4 py-2">
+                <input
+                    bind:this={folderColorInput}
+                    type="color"
+                    class="h-16 w-24 cursor-pointer rounded border"
+                    bind:value={folderColorDraft}
+                />
+            </div>
+            <Dialog.Footer class="flex-col sm:flex-row gap-2">
+                {#if folder.color}
+                    <Button
+                        variant="outline"
+                        onclick={() => {
+                            library.setFolderColor(folder.id, undefined);
+                            folderColorDialogOpen = false;
+                        }}
+                    >
+                        Clear color
+                    </Button>
+                {/if}
+                <Button variant="outline" onclick={() => (folderColorDialogOpen = false)}
+                    >Cancel</Button
+                >
+                <Button
+                    onclick={() => {
+                        library.setFolderColor(folder.id, folderColorDraft);
+                        folderColorDialogOpen = false;
+                    }}
+                >
+                    Save
+                </Button>
+            </Dialog.Footer>
+        </Dialog.Content>
+    </Dialog.Root>
     <LibraryNameDialog
         bind:open={renameFolderOpen}
         title="Rename folder"
@@ -419,7 +460,7 @@
     <CollapsibleTreeNode id={refId}>
         {#snippet trigger()}
             <ContextMenu.Root onOpenChange={(open) => open && selectForContextMenu()}>
-                <ContextMenu.Trigger class="grow truncate">
+                <ContextMenu.Trigger class="grow truncate select-none">
                     <!-- svelte-ignore a11y_click_events_have_key_events -->
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
                     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -443,11 +484,29 @@
                         ondrop={handleDrop}
                     >
                         {#if hiddenFolder}
-                            <span class="shrink-0" style:color={folder.color}>
-                                <FolderOpen size="16" class="text-muted-foreground" />
+                            <!-- svelte-ignore a11y_click_events_have_key_events -->
+                            <!-- svelte-ignore a11y_no_static_element_interactions -->
+                            <span
+                                class="shrink-0 {folder.color ? '' : 'text-muted-foreground'}"
+                                style:color={folder.color}
+                                onclick={(e) => {
+                                    e.stopPropagation();
+                                    openFolderColorPicker();
+                                }}
+                            >
+                                <FolderOpen size="16" />
                             </span>
                         {:else}
-                            <span class="shrink-0" style:color={folder.color}>
+                            <!-- svelte-ignore a11y_click_events_have_key_events -->
+                            <!-- svelte-ignore a11y_no_static_element_interactions -->
+                            <span
+                                class="shrink-0"
+                                style:color={folder.color}
+                                onclick={(e) => {
+                                    e.stopPropagation();
+                                    openFolderColorPicker();
+                                }}
+                            >
                                 <Folder size="16" />
                             </span>
                         {/if}
@@ -494,13 +553,6 @@
                     <ContextMenu.Item onclick={openFolderColorPicker}>
                         <PaintBucket size="16" />
                         {folder.color ? 'Change folder color' : 'Set folder color'}
-                    </ContextMenu.Item>
-                    <ContextMenu.Item
-                        onclick={() => library.setFolderColor(folder.id, undefined)}
-                        disabled={!folder.color}
-                    >
-                        <PaintBucket size="16" />
-                        Clear folder color
                     </ContextMenu.Item>
                     <ContextMenu.Item
                         onclick={() => library.setFolderHidden(folder.id, !hiddenFolder)}
@@ -610,11 +662,6 @@
             </Button>
         </ContextMenu.Trigger>
         <ContextMenu.Content>
-            <ContextMenu.Item onclick={selectAllVisibleLibraryRefs}>
-                <FileStack size="16" />
-                Select all
-                <Shortcut key="A" ctrl={true} />
-            </ContextMenu.Item>
             <ContextMenu.Item
                 onclick={() => {
                     librarySelection.selectOnly(currentRef);
@@ -681,6 +728,12 @@
                 </ContextMenu.SubContent>
             </ContextMenu.Sub>
             <ContextMenu.Separator />
+            <ContextMenu.Item onclick={selectAllVisibleLibraryRefs}>
+                <FileStack size="16" />
+                Select all
+                <Shortcut key="A" ctrl={true} />
+            </ContextMenu.Item>
+            <ContextMenu.Separator />
             <ContextMenu.Item onclick={deleteContextSelection}>
                 <Trash2 size="16" />
                 Delete path
@@ -720,6 +773,19 @@
                     ? 'shadow-[inset_0_-2px_0_0_var(--color-primary)]'
                     : ''}"
                 onclick={handleSelect}
+                ondblclick={() => {
+                    const mapInstance = $map;
+                    if (mapInstance && location) {
+                        mapInstance.easeTo({
+                            center: [
+                                location.waypoint.attributes.lon,
+                                location.waypoint.attributes.lat,
+                            ],
+                            zoom: Math.max(mapInstance.getZoom(), 14),
+                            duration: 700,
+                        });
+                    }
+                }}
                 oncontextmenu={handleContextMenu}
                 draggable="true"
                 ondragstart={handleDragStart}
@@ -768,11 +834,6 @@
             </Button>
         </ContextMenu.Trigger>
         <ContextMenu.Content>
-            <ContextMenu.Item onclick={selectAllVisibleLibraryRefs}>
-                <FileStack size="16" />
-                Select all
-                <Shortcut key="A" ctrl={true} />
-            </ContextMenu.Item>
             <ContextMenu.Item
                 onclick={() => {
                     librarySelection.selectOnly(currentRef);
@@ -865,6 +926,56 @@
                     {/each}
                 </ContextMenu.SubContent>
             </ContextMenu.Sub>
+            <ContextMenu.Separator />
+            <ContextMenu.Item onclick={selectAllVisibleLibraryRefs}>
+                <FileStack size="16" />
+                Select all
+                <Shortcut key="A" ctrl={true} />
+            </ContextMenu.Item>
+            <ContextMenu.Item onclick={() => location && library.duplicateLocation(location.id)}>
+                <Copy size="16" />
+                Duplicate
+                <Shortcut key="D" ctrl={true} />
+            </ContextMenu.Item>
+            <ContextMenu.Item
+                onclick={() => {
+                    if (location) {
+                        libraryCopied.set([currentRef]);
+                        libraryCut.set(false);
+                    }
+                }}
+            >
+                <ClipboardCopy size="16" />
+                Copy
+                <Shortcut key="C" ctrl={true} />
+            </ContextMenu.Item>
+            <ContextMenu.Item
+                onclick={() => {
+                    if (location) {
+                        libraryCopied.set([currentRef]);
+                        libraryCut.set(true);
+                    }
+                }}
+            >
+                <Scissors size="16" />
+                Cut
+                <Shortcut key="X" ctrl={true} />
+            </ContextMenu.Item>
+            <ContextMenu.Item
+                disabled={$libraryCopied === undefined || $libraryCopied.length === 0}
+                onclick={() => {
+                    const copied = $libraryCopied;
+                    if (copied && copied.length > 0) {
+                        library.pasteLibraryLocations(copied, currentRef, $libraryCut);
+                        if ($libraryCut) libraryCopied.set(undefined);
+                        libraryCut.set(false);
+                    }
+                }}
+            >
+                <ClipboardPaste size="16" />
+                Paste
+                <Shortcut key="V" ctrl={true} />
+            </ContextMenu.Item>
             <ContextMenu.Separator />
             <ContextMenu.Item onclick={deleteContextSelection}>
                 <Trash2 size="16" />

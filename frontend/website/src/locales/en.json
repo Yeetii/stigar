@@ -234,7 +234,7 @@
             "help": "Requesting elevation data will erase the existing elevation data, if any, and replace it with data from MapTiler."
         },
         "waypoint": {
-            "tooltip": "Create and edit points of interest",
+            "tooltip": "Create points of interest",
             "icon": "Icon",
             "link": "Link",
             "longitude": "Longitude",

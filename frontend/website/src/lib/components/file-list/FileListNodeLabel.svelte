@@ -260,7 +260,7 @@
         }
     }}
 >
-    <ContextMenu.Trigger class="grow truncate">
+    <ContextMenu.Trigger class="grow truncate select-none">
         <Button
             variant="ghost"
             data-list-item-full-id={item.getFullId()}
@@ -560,6 +560,12 @@
                 <Shortcut key="G" ctrl={true} />
             </ContextMenu.Item>
         {/if}
+        <ContextMenu.Item onclick={() => boundsManager.centerMapOnSelection()}>
+            <Maximize size="16" />
+            {i18n._('menu.center')}
+            <Shortcut key="⏎" ctrl={true} />
+        </ContextMenu.Item>
+        <ContextMenu.Separator />
         {#if item.level !== ListLevel.WAYPOINTS}
             <ContextMenu.Item onclick={() => selection.selectAll()}>
                 <FileStack size="16" />
@@ -567,12 +573,6 @@
                 <Shortcut key="A" ctrl={true} />
             </ContextMenu.Item>
         {/if}
-        <ContextMenu.Item onclick={() => boundsManager.centerMapOnSelection()}>
-            <Maximize size="16" />
-            {i18n._('menu.center')}
-            <Shortcut key="⏎" ctrl={true} />
-        </ContextMenu.Item>
-        <ContextMenu.Separator />
         <ContextMenu.Item onclick={fileActions.duplicateSelection}>
             <Copy size="16" />
             {i18n._('menu.duplicate')}
