@@ -173,6 +173,30 @@
         };
     });
 
+    $effect(() => {
+        const bottomPadding = showBottomPanel ? $bottomPanelSize : 0;
+        const rightPadding = $treeFileView ? $rightPanelSize : 0;
+
+        if (!mapInstance) return;
+
+        const newPadding = { bottom: bottomPadding, top: 0, left: 0, right: rightPadding };
+        const oldPadding = mapInstance.getPadding();
+
+        if (
+            (oldPadding.bottom ?? 0) === newPadding.bottom &&
+            (oldPadding.right ?? 0) === newPadding.right
+        )
+            return;
+
+        const container = mapInstance.getContainer();
+        const newCenterPx: [number, number] = [
+            (container.clientWidth + newPadding.left - newPadding.right) / 2,
+            (container.clientHeight + newPadding.top - newPadding.bottom) / 2,
+        ];
+        const visibleCenter = mapInstance.unproject(newCenterPx);
+        mapInstance.jumpTo({ center: visibleCenter, padding: newPadding });
+    });
+
     function handleTouchStart(event: TouchEvent) {
         if (event.touches.length !== 1) return;
         const touch = event.touches[0];

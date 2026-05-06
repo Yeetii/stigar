@@ -1,7 +1,6 @@
-import { browser } from '$app/environment';
 import { config } from '$lib/config';
 import { db } from '$lib/db';
-import { writable } from 'svelte/store';
+import { get, writable } from 'svelte/store';
 import {
     pointInFeature,
     findContainingFeature,
@@ -130,17 +129,6 @@ function recordTileNames(level: AdminLevel, key: string, fc: GeoJSON.FeatureColl
     tileFeatureInfo.set(infoKey, features);
 }
 
-/**
- * Resolves once the initial level-2 (country) cache hydration is complete.
- * Awaited by the style manager to avoid rendering the default basemap before
- * the correct country-specific one is known.
- */
-export let initialCountryHydration: Promise<void> = Promise.resolve();
-
-if (browser) {
-    initialCountryHydration = hydrateAdminBoundariesFromCache(2);
-}
-
 export function resetAdminBoundaries(level?: AdminLevel) {
     const levels: AdminLevel[] = level ? [level] : [2, 4];
     for (const l of levels) {
@@ -210,6 +198,36 @@ export function loadAdminBoundariesForPoint(level: AdminLevel, lng: number, lat:
     scheduleTile(level, tile.x, tile.y);
 }
 
+export async function preloadAdminBoundariesForPoint(
+    level: AdminLevel,
+    lng: number,
+    lat: number,
+    timeoutMs = 1500
+) {
+    loadAdminBoundariesForPoint(level, lng, lat);
+
+    if (findContainingFeature(get(states[level].data), lng, lat)) return;
+
+    await new Promise<void>((resolve) => {
+        let finished = false;
+        const finish = () => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(timeout);
+            unsubscribe();
+            resolve();
+        };
+
+        const unsubscribe = states[level].data.subscribe((fc) => {
+            if (findContainingFeature(fc, lng, lat)) {
+                finish();
+            }
+        });
+
+        const timeout = window.setTimeout(finish, timeoutMs);
+    });
+}
+
 function isValidFeatureCollection(data: unknown): data is GeoJSON.FeatureCollection {
     return (
         data != null &&
@@ -217,37 +235,6 @@ function isValidFeatureCollection(data: unknown): data is GeoJSON.FeatureCollect
         'features' in data &&
         Array.isArray((data as GeoJSON.FeatureCollection).features)
     );
-}
-
-async function hydrateAdminBoundariesFromCache(level: AdminLevel) {
-    const s = states[level];
-    const now = Date.now();
-    const cachedTiles = (await db.adminboundariestiles.toArray()).filter(
-        (tile) =>
-            tile.level === level &&
-            now - tile.time < ADMIN_BOUNDARIES_TILE_TTL &&
-            !isCacheStale(tile.data)
-    );
-
-    if (cachedTiles.length === 0) {
-        return;
-    }
-
-    let hydratedData = emptyFeatureCollection();
-    for (const tile of cachedTiles) {
-        if (!isValidFeatureCollection(tile.data)) {
-            void db.adminboundariestiles.delete([level, tile.x, tile.y]).catch(() => {});
-            continue;
-        }
-        const key = `${tile.x},${tile.y}`;
-        s.loadedTiles.add(key);
-        followPointers(level, tile.data);
-        recordTileNames(level, key, tile.data);
-        hydratedData = mergeFeatureCollections(hydratedData, tile.data);
-    }
-
-    s.data.update((fc) => mergeFeatureCollections(fc, hydratedData));
-    refreshDebugTiles(level);
 }
 
 function scheduleMerge(level: AdminLevel, incoming: GeoJSON.FeatureCollection) {
@@ -279,6 +266,7 @@ function scheduleTile(level: AdminLevel, x: number, y: number) {
     const s = states[level];
     const key = `${x},${y}`;
     if (s.loadedTiles.has(key) || s.scheduledTiles.has(key)) return;
+
     s.scheduledTiles.add(key);
     refreshDebugTiles(level);
 
@@ -374,13 +362,32 @@ function isPointerFeature(f: GeoJSON.Feature): boolean {
     return (f.properties as Record<string, unknown> | null)?.isPointer === true;
 }
 
+function getPointerTargetTile(f: GeoJSON.Feature): { x: number; y: number } | null {
+    if (!isPointerFeature(f)) return null;
+
+    const props = f.properties as Record<string, unknown> | null;
+    const storedX = Number(props?.storedX);
+    const storedY = Number(props?.storedY);
+    const storedZoom = Number(props?.storedZoom);
+
+    if (
+        Number.isInteger(storedX) &&
+        Number.isInteger(storedY) &&
+        (!Number.isFinite(storedZoom) || storedZoom === ADMIN_BOUNDARIES_TILE_ZOOM)
+    ) {
+        return { x: storedX, y: storedY };
+    }
+
+    if (f.geometry?.type !== 'Point') return null;
+    const [lng, lat] = f.geometry.coordinates;
+    return lngLatToTileIndices(lng, lat, ADMIN_BOUNDARIES_TILE_ZOOM);
+}
+
 function followPointers(level: AdminLevel, fc: GeoJSON.FeatureCollection) {
     const s = states[level];
     for (const f of fc.features) {
-        if (!isPointerFeature(f)) continue;
-        if (f.geometry?.type !== 'Point') continue;
-        const [lng, lat] = f.geometry.coordinates;
-        const tile = lngLatToTileIndices(lng, lat, ADMIN_BOUNDARIES_TILE_ZOOM);
+        const tile = getPointerTargetTile(f);
+        if (!tile) continue;
         const key = `${tile.x},${tile.y}`;
         s.pointerFollowedTiles.add(key);
         scheduleTile(level, tile.x, tile.y);

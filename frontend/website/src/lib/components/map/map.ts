@@ -53,7 +53,6 @@ export class MapLibreGLMap {
     private _unsubscribes: (() => void)[] = [];
     private _resizeFrame: number | null = null;
     private _containerResizeObserver: ResizeObserver | null = null;
-    private _lastContainerRect: DOMRect | null = null;
     private callOnLoadBinded: () => void = this.callOnLoad.bind(this);
     public layerEventManager: MapLayerEventManager | null = null;
 
@@ -88,7 +87,26 @@ export class MapLibreGLMap {
             (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
         const projectionType: 'globe' | 'mercator' = isLowPowerDevice ? 'mercator' : 'globe';
 
+        // In dev, restore position from sessionStorage so globe intro doesn't re-fire on every HMR cycle.
+        let hmrPos: {
+            lng: number;
+            lat: number;
+            zoom: number;
+            bearing: number;
+            pitch: number;
+        } | null = null;
+        if (import.meta.env.DEV) {
+            try {
+                const saved = sessionStorage.getItem('__mapHmrPos');
+                if (saved) {
+                    hmrPos = JSON.parse(saved);
+                    sessionStorage.removeItem('__mapHmrPos');
+                }
+            } catch {}
+        }
+
         this._globeIntroEnabled =
+            !hmrPos &&
             !isLowPowerDevice &&
             globeIntro &&
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
@@ -112,8 +130,12 @@ export class MapLibreGLMap {
                 sources: {},
                 layers: [],
             },
-            center: [0, 20],
-            zoom: 0,
+            center: hmrPos
+                ? ([hmrPos.lng, hmrPos.lat] as [number, number])
+                : ([0, 20] as [number, number]),
+            zoom: hmrPos ? hmrPos.zoom : 0,
+            bearing: hmrPos ? hmrPos.bearing : 0,
+            pitch: hmrPos ? hmrPos.pitch : 0,
             hash,
             boxZoom: false,
             maxPitch: 90,
@@ -181,7 +203,6 @@ export class MapLibreGLMap {
         map.on('load', () => {
             this._map = map;
             this._mapStore.set(map);
-            this._lastContainerRect = map.getContainer().getBoundingClientRect();
             this._containerResizeObserver?.disconnect();
             this._containerResizeObserver = new ResizeObserver(() => this.resize());
             this._containerResizeObserver.observe(map.getContainer());
@@ -232,10 +253,27 @@ export class MapLibreGLMap {
 
         this._containerResizeObserver?.disconnect();
         this._containerResizeObserver = null;
-        this._lastContainerRect = null;
+
+        // Save position for HMR re-init before removing the map.
+        if (import.meta.env.DEV && this._map) {
+            try {
+                const c = this._map.getCenter();
+                sessionStorage.setItem(
+                    '__mapHmrPos',
+                    JSON.stringify({
+                        lng: c.lng,
+                        lat: c.lat,
+                        zoom: this._map.getZoom(),
+                        bearing: this._map.getBearing(),
+                        pitch: this._map.getPitch(),
+                    })
+                );
+            } catch {}
+        }
 
         const win = window as Window & { _map?: maplibregl.Map };
         const mapInstance = this._map ?? win._map;
+        this._map = null;
         if (mapInstance) {
             mapInstance.remove();
         }
@@ -258,7 +296,6 @@ export class MapLibreGLMap {
             this._resizeFrame = null;
             if (!this._map) return;
             this._map.resize();
-            this._lastContainerRect = this._map.getContainer().getBoundingClientRect();
         });
     }
 
@@ -347,3 +384,9 @@ export class MapLibreGLMap {
 }
 
 export const map = new MapLibreGLMap();
+
+if (import.meta.hot) {
+    import.meta.hot.dispose(() => {
+        map.destroy();
+    });
+}
