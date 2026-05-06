@@ -4,9 +4,11 @@ import {
     basemaps,
     defaultBasemap,
     isCompositeBasemapDefinition,
+    lookupBasemap,
     maptilerKeyPlaceHolder,
     overlays,
     terrainSources,
+    type BasemapValue,
 } from '$lib/assets/layers';
 import { getLayers } from '$lib/components/map/layer-control/utils';
 import { i18n } from '$lib/i18n.svelte';
@@ -488,11 +490,11 @@ export class StyleManager {
 
     private getCurrentBasemapInfo(custom = get(customLayers)) {
         const basemap = get(currentBasemap);
-        return basemaps[basemap] ?? custom[basemap]?.value ?? basemaps[defaultBasemap];
+        return lookupBasemap(basemap) ?? custom[basemap]?.value ?? basemaps[defaultBasemap];
     }
 
     private resolveBasemapStyleInfo(
-        basemapInfo: (typeof basemaps)[string],
+        basemapInfo: BasemapValue,
         custom = get(customLayers)
     ): { resolvedBasemapKey: string; resolvedStyleInfo: ResolvedBasemapStyleInfo } {
         if (!isCompositeBasemapDefinition(basemapInfo)) {
@@ -508,13 +510,13 @@ export class StyleManager {
         this._resolvedCompositeBasemap = resolvedBasemapKey;
         this.updateBasemapDebugInfo();
         const resolvedBasemapInfo =
-            basemaps[resolvedBasemapKey] ??
+            lookupBasemap(resolvedBasemapKey) ??
             custom[resolvedBasemapKey]?.value ??
-            basemaps[basemapInfo.defaultBasemap];
+            lookupBasemap(basemapInfo.defaultBasemap);
 
         if (isCompositeBasemapDefinition(resolvedBasemapInfo)) {
-            const fallbackBasemap = basemaps[basemapInfo.defaultBasemap];
-            if (isCompositeBasemapDefinition(fallbackBasemap)) {
+            const fallbackBasemap = lookupBasemap(basemapInfo.defaultBasemap);
+            if (!fallbackBasemap || isCompositeBasemapDefinition(fallbackBasemap)) {
                 throw new Error(
                     `Composite basemap ${resolvedBasemapKey} resolved to another composite`
                 );
@@ -529,7 +531,7 @@ export class StyleManager {
     }
 
     private resolveCompositeBasemapKey(
-        basemapInfo: Extract<(typeof basemaps)[string], { type: 'country-switcher' }>
+        basemapInfo: Extract<BasemapValue, { type: 'country-switcher' }>
     ) {
         const map_ = get(this._map);
         const zoom = map_?.getZoom() ?? 0;

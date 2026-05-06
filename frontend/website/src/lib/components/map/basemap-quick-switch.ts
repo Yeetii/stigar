@@ -3,7 +3,9 @@ import {
     basemaps,
     defaultBasemap,
     isCompositeBasemapDefinition,
+    lookupBasemap,
     maptilerKeyPlaceHolder,
+    type BasemapId,
 } from '$lib/assets/layers';
 import { countryBoundariesData } from '$lib/components/map/admin-boundaries/admin-boundaries';
 import { findContainingFeature } from '$lib/components/map/geo';
@@ -35,7 +37,7 @@ export const QUICK_SWITCH_KEYS: BasemapQuickSwitchKey[] = [
 ];
 
 function getBasemapInfo(basemapKey: string) {
-    return basemaps[basemapKey] ?? get(customLayers)[basemapKey]?.value ?? basemaps[defaultBasemap];
+    return lookupBasemap(basemapKey) ?? get(customLayers)[basemapKey]?.value ?? basemaps[defaultBasemap];
 }
 
 export function getCountryCodeAtLocation(lng: number, lat: number) {
@@ -63,7 +65,7 @@ export function resolveBasemapKeyForView(
 
     const countryCode = getCountryCodeAtLocation(lng, lat);
     if (countryCode) {
-        return basemapInfo.countryBasemaps[countryCode] ?? basemapInfo.defaultBasemap;
+        return (basemapInfo.countryBasemaps as Record<string, string>)[countryCode] ?? basemapInfo.defaultBasemap;
     }
 
     if (
@@ -120,7 +122,7 @@ export function switchToBasemap(basemapKey: string) {
     });
 
     previousBasemap.set(get(currentBasemap));
-    currentBasemap.set(basemapKey);
+    currentBasemap.set(basemapKey as BasemapId);
 }
 
 export function getBoundBasemapEntries(bindings: BasemapQuickSwitchBindings) {

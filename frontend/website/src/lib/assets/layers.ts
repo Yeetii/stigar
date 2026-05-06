@@ -30,8 +30,7 @@ import bikerouterGravel from './custom/bikerouter-gravel.json';
 
 export const maptilerKeyPlaceHolder = 'MAPTILER_KEY';
 
-const ST_BASEMAP_TILES_BLOB_BASE_URL = 'https://stbasemaptiles.blob.core.windows.net';
-const BASEMAP_STYLE_URL = `${ST_BASEMAP_TILES_BLOB_BASE_URL}/basemap-tiles/basemap.json`;
+// const ST_BASEMAP_TILES_BLOB_BASE_URL = 'https://stbasemaptiles.blob.core.windows.net';
 
 export type CompositeBasemapDefinition = {
     type: 'country-switcher';
@@ -45,486 +44,490 @@ export function isCompositeBasemapDefinition(
     return typeof value === 'object' && 'type' in value && value.type === 'country-switcher';
 }
 
-export const basemaps: { [key: string]: string | StyleSpecification | CompositeBasemapDefinition } =
-    {
-        maptilerStreets: `https://api.maptiler.com/maps/streets-v4/style.json?key=${maptilerKeyPlaceHolder}`,
-        maptilerTopo: `https://api.maptiler.com/maps/topo-v4/style.json?key=${maptilerKeyPlaceHolder}`,
-        maptilerOutdoors: `https://api.maptiler.com/maps/outdoor-v4/style.json?key=${maptilerKeyPlaceHolder}`,
-        maptilerSatellite: `https://api.maptiler.com/maps/hybrid-v4/style.json?key=${maptilerKeyPlaceHolder}`,
-        basemap: BASEMAP_STYLE_URL,
-        openStreetMap: {
-            version: 8,
-            sources: {
-                openStreetMap: {
-                    type: 'raster',
-                    tiles: [
-                        'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 19,
-                    attribution:
-                        '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'openStreetMap',
-                    type: 'raster',
-                    source: 'openStreetMap',
-                },
-            ],
-        },
-        openTopoMap: {
-            version: 8,
-            sources: {
-                openTopoMap: {
-                    type: 'raster',
-                    tiles: ['https://tile.opentopomap.org/{z}/{x}/{y}.png'],
-                    tileSize: 256,
-                    maxzoom: 17,
-                    attribution:
-                        '&copy; <a href="https://www.opentopomap.org" target="_blank">OpenTopoMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'openTopoMap',
-                    type: 'raster',
-                    source: 'openTopoMap',
-                },
-            ],
-        },
-        openHikingMap: {
-            version: 8,
-            sources: {
-                openHikingMap: {
-                    type: 'raster',
-                    tiles: ['https://maps.refuges.info/hiking/{z}/{x}/{y}.png'],
-                    tileSize: 256,
-                    maxzoom: 18,
-                    attribution:
-                        '&copy; <a href="https://wiki.openstreetmap.org/wiki/Hiking/mri" target="_blank">sly</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'openHikingMap',
-                    type: 'raster',
-                    source: 'openHikingMap',
-                },
-            ],
-        },
-        cyclOSM: {
-            version: 8,
-            sources: {
-                cyclOSM: {
-                    type: 'raster',
-                    tiles: [
-                        'https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
-                        'https://b.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
-                        'https://c.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 18,
-                    attribution:
-                        '&copy; <a href="https://github.com/cyclosm/cyclosm-cartocss-style/releases" title="CyclOSM - Open Bicycle render">CyclOSM</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'cyclOSM',
-                    type: 'raster',
-                    source: 'cyclOSM',
-                },
-            ],
-        },
-        utagawaVTT: 'https://maps.utagawavtt.com/styles/utagawavtt/style.json',
-        swisstopoRaster: {
-            version: 8,
-            sources: {
-                swisstopoRaster: {
-                    type: 'raster',
-                    tiles: [
-                        'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',
-                    ],
-                    tileSize: 128,
-                    maxzoom: 19,
-                    attribution:
-                        '&copy; <a href="https://www.swisstopo.admin.ch" target="_blank">swisstopo</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'swisstopoRaster',
-                    type: 'raster',
-                    source: 'swisstopoRaster',
-                },
-            ],
-        },
-        swisstopoVector:
-            'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json',
-        swisstopoSatellite:
-            'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.imagerybasemap.vt/style.json',
-        linz: 'https://basemaps.linz.govt.nz/v1/styles/topographic-v2.json?api=d01fbtg0ar23gctac5m0jgyy2ds',
-        linzTopo: {
-            version: 8,
-            sources: {
-                linzTopo: {
-                    type: 'raster',
-                    tiles: [
-                        'https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api=d01fbtg0ar23gctac5m0jgyy2ds',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 16,
-                    attribution:
-                        '© <a href="//www.linz.govt.nz/linz-copyright">LINZ CC BY 4.0</a> © <a href="//www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'linzTopo',
-                    type: 'raster',
-                    source: 'linzTopo',
-                },
-            ],
-        },
-        ignBe: {
-            version: 8,
-            sources: {
-                ignBe: {
-                    type: 'raster',
-                    tiles: ['https://cartoweb.wmts.ngi.be/1.0.0/topo/default/3857/{z}/{y}/{x}.png'],
-                    tileSize: 256,
-                    maxzoom: 17,
-                    attribution: '© <a href="https://www.ngi.be/" target="_blank">IGN/NGI</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'ignBe',
-                    type: 'raster',
-                    source: 'ignBe',
-                },
-            ],
-        },
-        ignFrPlan: ignFrPlan as StyleSpecification,
-        ignFrTopo: ignFrTopo as StyleSpecification,
-        ignFrScan25: {
-            version: 8,
-            sources: {
-                ignFrScan25: {
-                    type: 'raster',
-                    tiles: [
-                        'https://data.geopf.fr/private/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&TILEMATRIXSET=PM&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}&LAYER=GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR&FORMAT=image/jpeg&STYLE=normal&apikey=ign_scan_ws',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 16,
-                    attribution: 'IGN-F/Géoportail',
-                },
-            },
-            layers: [
-                {
-                    id: 'ignFrScan25',
-                    type: 'raster',
-                    source: 'ignFrScan25',
-                },
-            ],
-        },
-        ignFrSatellite: ignFrSatellite as StyleSpecification,
-        ignEs: {
-            version: 8,
-            sources: {
-                ignEs: {
-                    type: 'raster',
-                    tiles: [
-                        'https://www.ign.es/wmts/mapa-raster?layer=MTN&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 20,
-                    attribution: '&copy; <a href="https://www.ign.es" target="_blank">IGN</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'ignEs',
-                    type: 'raster',
-                    source: 'ignEs',
-                },
-            ],
-        },
-        ignEsSatellite: {
-            version: 8,
-            sources: {
-                ignEsSatellite: {
-                    type: 'raster',
-                    tiles: [
-                        'https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 20,
-                    attribution: '&copy; <a href="https://www.ign.es" target="_blank">IGN</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'ignEsSatellite',
-                    type: 'raster',
-                    source: 'ignEsSatellite',
-                },
-            ],
-        },
-        ordnanceSurvey:
-            'https://api.os.uk/maps/vector/v1/vts/resources/styles?srs=3857&key=piCT8WysfuC3xLSUW7sGLfrAAJoYDvQz',
-        norwayTopo: {
-            version: 8,
-            sources: {
-                norwayTopo: {
-                    type: 'raster',
-                    tiles: [
-                        'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 20,
-                    attribution:
-                        '&copy; <a href="https://www.geonorge.no/" target="_blank">Geonorge</a>',
-                },
-            },
-            layers: [
-                {
-                    id: 'norwayTopo',
-                    type: 'raster',
-                    source: 'norwayTopo',
-                },
-            ],
-        },
-        nationalTopo: {
-            type: 'country-switcher',
-            defaultBasemap: 'openTopoMap',
-            countryBasemaps: {
-                AD: 'ignEs',
-                BE: 'ignBe',
-                BG: 'bgMountains',
-                FI: 'finlandTopo',
-                FR: 'ignFrTopo',
-                GB: 'ordnanceSurvey',
-                NZ: 'linzTopo',
-                NO: 'norwayTopo',
-                ES: 'ignEs',
-                SE: 'lantmaterietTopografisk',
-                CH: 'swisstopoVector',
-                US: 'usgs',
+export const basemaps = {
+    maptilerStreets: `https://api.maptiler.com/maps/streets-v4/style.json?key=${maptilerKeyPlaceHolder}`,
+    maptilerTopo: `https://api.maptiler.com/maps/topo-v4/style.json?key=${maptilerKeyPlaceHolder}`,
+    maptilerOutdoors: `https://api.maptiler.com/maps/outdoor-v4/style.json?key=${maptilerKeyPlaceHolder}`,
+    maptilerSatellite: `https://api.maptiler.com/maps/hybrid-v4/style.json?key=${maptilerKeyPlaceHolder}`,
+    openStreetMap: {
+        version: 8,
+        sources: {
+            openStreetMap: {
+                type: 'raster',
+                tiles: [
+                    'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    'https://b.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    'https://c.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                ],
+                tileSize: 256,
+                maxzoom: 19,
+                attribution:
+                    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
             },
         },
-        nationalAerial: {
-            type: 'country-switcher',
-            defaultBasemap: 'maptilerSatellite',
-            countryBasemaps: {
-                AD: 'ignEsSatellite',
-                CH: 'swisstopoSatellite',
-                ES: 'ignEsSatellite',
-                FR: 'ignFrSatellite',
-                SE: 'lantmaterietFlygbild',
+        layers: [
+            {
+                id: 'openStreetMap',
+                type: 'raster',
+                source: 'openStreetMap',
+            },
+        ],
+    },
+    openTopoMap: {
+        version: 8,
+        sources: {
+            openTopoMap: {
+                type: 'raster',
+                tiles: ['https://tile.opentopomap.org/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                maxzoom: 17,
+                attribution:
+                    '&copy; <a href="https://www.opentopomap.org" target="_blank">OpenTopoMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
             },
         },
-        finlandTopo: {
-            version: 8,
-            sources: {
-                finlandTopo: {
-                    type: 'raster',
-                    tiles: [
-                        'https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts?layer=maastokartta&amp;style=default&tilematrixset=WGS84_Pseudo-Mercator&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}&api-key=30cb768c-c968-493c-ae24-2b0b974ebd29',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 18,
-                    attribution:
-                        '&copy; <a href="https://www.maanmittauslaitos.fi/" target="_blank">Maanmittauslaitos</a>',
-                },
+        layers: [
+            {
+                id: 'openTopoMap',
+                type: 'raster',
+                source: 'openTopoMap',
             },
-            layers: [
-                {
-                    id: 'finlandTopo',
-                    type: 'raster',
-                    source: 'finlandTopo',
-                },
-            ],
-        },
-        bgMountains: {
-            version: 8,
-            sources: {
-                bgMountains: {
-                    type: 'raster',
-                    tiles: ['https://bgmtile.kade.si/{z}/{x}/{y}.png'],
-                    tileSize: 256,
-                    maxzoom: 19,
-                    attribution:
-                        '<a href="http://mountain.bajhui.org/trac/wiki/BGMountains%20%D0%BB%D0%B5%D0%B3%D0%B5%D0%BD%D0%B4%D0%B0" target="_blank">BGM Legend</a> / <a href="https://cart.uni-plovdiv.net/" target="_blank">CART Lab</a>, <a href="http://www.bgmountains.org/" target="_blank">BGM team</a>, © <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>, <a href="http://bgmountains.org/en/maps/garmin-maps/category/9-bgmountains/" target="_blank">Garmin version</a>',
-                },
+        ],
+    },
+    openHikingMap: {
+        version: 8,
+        sources: {
+            openHikingMap: {
+                type: 'raster',
+                tiles: ['https://maps.refuges.info/hiking/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                maxzoom: 18,
+                attribution:
+                    '&copy; <a href="https://wiki.openstreetmap.org/wiki/Hiking/mri" target="_blank">sly</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
             },
-            layers: [
-                {
-                    id: 'bgMountains',
-                    type: 'raster',
-                    source: 'bgMountains',
-                },
-            ],
         },
-        usgs: {
-            version: 8,
-            sources: {
-                usgs: {
-                    type: 'raster',
-                    tiles: [
-                        'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}?blankTile=false',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 16,
-                    attribution: '&copy; <a href="usgs.gov" target="_blank">USGS</a>',
-                },
+        layers: [
+            {
+                id: 'openHikingMap',
+                type: 'raster',
+                source: 'openHikingMap',
             },
-            layers: [
-                {
-                    id: 'usgs',
-                    type: 'raster',
-                    source: 'usgs',
-                },
-            ],
-        },
-        thunderforestOutdoors: {
-            version: 8,
-            sources: {
-                thunderforestOutdoors: {
-                    type: 'raster',
-                    tiles: [
-                        'https://a.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
-                        'https://b.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
-                        'https://c.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
-                    ],
-                    tileSize: 256,
-                    maxzoom: 22,
-                    attribution:
-                        '&copy; <a href="https://www.thunderforest.com/" target="_blank">Thunderforest</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
-                },
+        ],
+    },
+    cyclOSM: {
+        version: 8,
+        sources: {
+            cyclOSM: {
+                type: 'raster',
+                tiles: [
+                    'https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+                    'https://b.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+                    'https://c.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+                ],
+                tileSize: 256,
+                maxzoom: 18,
+                attribution:
+                    '&copy; <a href="https://github.com/cyclosm/cyclosm-cartocss-style/releases" title="CyclOSM - Open Bicycle render">CyclOSM</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             },
-            layers: [
-                {
-                    id: 'thunderforestOutdoors',
-                    type: 'raster',
-                    source: 'thunderforestOutdoors',
-                },
-            ],
         },
-        lantmaterietFjallkarta: {
-            version: 8,
-            sources: {
-                lantmaterietFjallkarta: {
-                    type: 'raster',
-                    tiles: [
-                        'https://raw.githubusercontent.com/johanberonius/Lantmateriets-Fjallkarta/refs/heads/master/tiles/{z}/{x}/{y}.jpg',
-                    ],
-                    tileSize: 256,
-                    minzoom: 9,
-                    maxzoom: 12,
-                    attribution:
-                        '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
-                },
+        layers: [
+            {
+                id: 'cyclOSM',
+                type: 'raster',
+                source: 'cyclOSM',
             },
-            layers: [
-                {
-                    id: 'lantmaterietFjallkarta',
-                    type: 'raster',
-                    source: 'lantmaterietFjallkarta',
-                },
-            ],
-        },
-        lantmaterietFlygbild: {
-            version: 8,
-            sources: {
-                lantmaterietFlygbild: {
-                    type: 'raster',
-                    tiles: [
-                        'https://minkarta.lantmateriet.se/map/ortofoto/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                        'https://rproxy.msb.se/lantmateriet_ortofoto_v13/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                        'https://maps.sgu.se/lmv/ortofoto/v1.3?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                        'https://karta.raa.se/lmortofoto?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    ],
-                    tileSize: 256,
-                    attribution:
-                        '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
-                },
+        ],
+    },
+    utagawaVTT: 'https://maps.utagawavtt.com/styles/utagawavtt/style.json',
+    swisstopoRaster: {
+        version: 8,
+        sources: {
+            swisstopoRaster: {
+                type: 'raster',
+                tiles: [
+                    'https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg',
+                ],
+                tileSize: 128,
+                maxzoom: 19,
+                attribution:
+                    '&copy; <a href="https://www.swisstopo.admin.ch" target="_blank">swisstopo</a>',
             },
-            layers: [
-                {
-                    id: 'lantmaterietFlygbild',
-                    type: 'raster',
-                    source: 'lantmaterietFlygbild',
-                },
-            ],
         },
-        lantmaterietTopografisk: {
-            version: 8,
-            sources: {
-                lantmaterietTopografisk: {
-                    type: 'raster',
-                    tiles: [
-                        'https://rproxy.msb.se/lantmateriet/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                        'https://www.geodata.se/geodataportalen/topo-wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
-                    ],
-                    tileSize: 256,
-                    attribution:
-                        '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
-                },
+        layers: [
+            {
+                id: 'swisstopoRaster',
+                type: 'raster',
+                source: 'swisstopoRaster',
             },
-            layers: [
-                {
-                    id: 'lantmaterietTopografisk',
-                    type: 'raster',
-                    source: 'lantmaterietTopografisk',
-                },
-            ],
-        },
-        hittaFrilufts: {
-            version: 8,
-            sources: {
-                hittaFrilufts: {
-                    type: 'raster',
-                    tiles: ['https://static.hitta.se/tile/v3/4_2x/{z}/{x}/{y}'],
-                    tileSize: 256,
-                    scheme: 'tms',
-                    attribution:
-                        '&copy; <a href="https://www.hitta.se/" target="_blank">Hitta.se</a>',
-                },
+        ],
+    },
+    swisstopoVector: 'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.basemap.vt/style.json',
+    swisstopoSatellite:
+        'https://vectortiles.geo.admin.ch/styles/ch.swisstopo.imagerybasemap.vt/style.json',
+    linz: 'https://basemaps.linz.govt.nz/v1/styles/topographic-v2.json?api=d01fbtg0ar23gctac5m0jgyy2ds',
+    linzTopo: {
+        version: 8,
+        sources: {
+            linzTopo: {
+                type: 'raster',
+                tiles: [
+                    'https://basemaps.linz.govt.nz/v1/tiles/topo-raster/WebMercatorQuad/{z}/{x}/{y}.webp?api=d01fbtg0ar23gctac5m0jgyy2ds',
+                ],
+                tileSize: 256,
+                maxzoom: 16,
+                attribution:
+                    '© <a href="//www.linz.govt.nz/linz-copyright">LINZ CC BY 4.0</a> © <a href="//www.linz.govt.nz/data/linz-data/linz-basemaps/data-attribution">Imagery Basemap contributors</a>',
             },
-            layers: [
-                {
-                    id: 'hittaFrilufts',
-                    type: 'raster',
-                    source: 'hittaFrilufts',
-                },
-            ],
         },
-        skridskoNetNorden: {
-            version: 8,
-            sources: {
-                skridskoNetNorden: {
-                    type: 'raster',
-                    tiles: ['https://tile.skridsko.net/norden2017/{z}/{x}/{y}.png'],
-                    tileSize: 256,
-                    scheme: 'tms',
-                    attribution:
-                        '&copy; <a href="https://www.skridsko.net/" target="_blank">Skridsko.net</a>',
-                },
+        layers: [
+            {
+                id: 'linzTopo',
+                type: 'raster',
+                source: 'linzTopo',
             },
-            layers: [
-                {
-                    id: 'skridskoNetNorden',
-                    type: 'raster',
-                    source: 'skridskoNetNorden',
-                },
-            ],
+        ],
+    },
+    ignBe: {
+        version: 8,
+        sources: {
+            ignBe: {
+                type: 'raster',
+                tiles: ['https://cartoweb.wmts.ngi.be/1.0.0/topo/default/3857/{z}/{y}/{x}.png'],
+                tileSize: 256,
+                maxzoom: 17,
+                attribution: '© <a href="https://www.ngi.be/" target="_blank">IGN/NGI</a>',
+            },
         },
-    };
+        layers: [
+            {
+                id: 'ignBe',
+                type: 'raster',
+                source: 'ignBe',
+            },
+        ],
+    },
+    ignFrPlan: ignFrPlan as StyleSpecification,
+    ignFrTopo: ignFrTopo as StyleSpecification,
+    ignFrScan25: {
+        version: 8,
+        sources: {
+            ignFrScan25: {
+                type: 'raster',
+                tiles: [
+                    'https://data.geopf.fr/private/wmts?SERVICE=WMTS&VERSION=1.0.0&REQUEST=GetTile&TILEMATRIXSET=PM&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}&LAYER=GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN25TOUR&FORMAT=image/jpeg&STYLE=normal&apikey=ign_scan_ws',
+                ],
+                tileSize: 256,
+                maxzoom: 16,
+                attribution: 'IGN-F/Géoportail',
+            },
+        },
+        layers: [
+            {
+                id: 'ignFrScan25',
+                type: 'raster',
+                source: 'ignFrScan25',
+            },
+        ],
+    },
+    ignFrSatellite: ignFrSatellite as StyleSpecification,
+    ignEs: {
+        version: 8,
+        sources: {
+            ignEs: {
+                type: 'raster',
+                tiles: [
+                    'https://www.ign.es/wmts/mapa-raster?layer=MTN&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}',
+                ],
+                tileSize: 256,
+                maxzoom: 20,
+                attribution: '&copy; <a href="https://www.ign.es" target="_blank">IGN</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'ignEs',
+                type: 'raster',
+                source: 'ignEs',
+            },
+        ],
+    },
+    ignEsSatellite: {
+        version: 8,
+        sources: {
+            ignEsSatellite: {
+                type: 'raster',
+                tiles: [
+                    'https://www.ign.es/wmts/pnoa-ma?layer=OI.OrthoimageCoverage&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix={z}&TileCol={x}&TileRow={y}',
+                ],
+                tileSize: 256,
+                maxzoom: 20,
+                attribution: '&copy; <a href="https://www.ign.es" target="_blank">IGN</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'ignEsSatellite',
+                type: 'raster',
+                source: 'ignEsSatellite',
+            },
+        ],
+    },
+    ordnanceSurvey:
+        'https://api.os.uk/maps/vector/v1/vts/resources/styles?srs=3857&key=piCT8WysfuC3xLSUW7sGLfrAAJoYDvQz',
+    norwayTopo: {
+        version: 8,
+        sources: {
+            norwayTopo: {
+                type: 'raster',
+                tiles: [
+                    'https://cache.kartverket.no/v1/wmts/1.0.0/topo/default/webmercator/{z}/{y}/{x}.png',
+                ],
+                tileSize: 256,
+                maxzoom: 20,
+                attribution:
+                    '&copy; <a href="https://www.geonorge.no/" target="_blank">Geonorge</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'norwayTopo',
+                type: 'raster',
+                source: 'norwayTopo',
+            },
+        ],
+    },
+    nationalTopo: {
+        type: 'country-switcher',
+        defaultBasemap: 'openTopoMap',
+        countryBasemaps: {
+            AD: 'ignEs',
+            BE: 'ignBe',
+            BG: 'bgMountains',
+            FI: 'finlandTopo',
+            FR: 'ignFrTopo',
+            GB: 'ordnanceSurvey',
+            NZ: 'linzTopo',
+            NO: 'norwayTopo',
+            ES: 'ignEs',
+            SE: 'lantmaterietTopografisk',
+            CH: 'swisstopoVector',
+            US: 'usgs',
+        },
+    },
+    nationalAerial: {
+        type: 'country-switcher',
+        defaultBasemap: 'maptilerSatellite',
+        countryBasemaps: {
+            AD: 'ignEsSatellite',
+            CH: 'swisstopoSatellite',
+            ES: 'ignEsSatellite',
+            FR: 'ignFrSatellite',
+            SE: 'lantmaterietFlygbild',
+        },
+    },
+    finlandTopo: {
+        version: 8,
+        sources: {
+            finlandTopo: {
+                type: 'raster',
+                tiles: [
+                    'https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts?layer=maastokartta&amp;style=default&tilematrixset=WGS84_Pseudo-Mercator&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/png&TileMatrix={z}&TileCol={x}&TileRow={y}&api-key=30cb768c-c968-493c-ae24-2b0b974ebd29',
+                ],
+                tileSize: 256,
+                maxzoom: 18,
+                attribution:
+                    '&copy; <a href="https://www.maanmittauslaitos.fi/" target="_blank">Maanmittauslaitos</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'finlandTopo',
+                type: 'raster',
+                source: 'finlandTopo',
+            },
+        ],
+    },
+    bgMountains: {
+        version: 8,
+        sources: {
+            bgMountains: {
+                type: 'raster',
+                tiles: ['https://bgmtile.kade.si/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                maxzoom: 19,
+                attribution:
+                    '<a href="http://mountain.bajhui.org/trac/wiki/BGMountains%20%D0%BB%D0%B5%D0%B3%D0%B5%D0%BD%D0%B4%D0%B0" target="_blank">BGM Legend</a> / <a href="https://cart.uni-plovdiv.net/" target="_blank">CART Lab</a>, <a href="http://www.bgmountains.org/" target="_blank">BGM team</a>, © <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank">CC BY-SA 4.0</a>, <a href="http://bgmountains.org/en/maps/garmin-maps/category/9-bgmountains/" target="_blank">Garmin version</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'bgMountains',
+                type: 'raster',
+                source: 'bgMountains',
+            },
+        ],
+    },
+    usgs: {
+        version: 8,
+        sources: {
+            usgs: {
+                type: 'raster',
+                tiles: [
+                    'https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer/tile/{z}/{y}/{x}?blankTile=false',
+                ],
+                tileSize: 256,
+                maxzoom: 16,
+                attribution: '&copy; <a href="usgs.gov" target="_blank">USGS</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'usgs',
+                type: 'raster',
+                source: 'usgs',
+            },
+        ],
+    },
+    thunderforestOutdoors: {
+        version: 8,
+        sources: {
+            thunderforestOutdoors: {
+                type: 'raster',
+                tiles: [
+                    'https://a.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
+                    'https://b.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
+                    'https://c.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?apikey=7c352c8ff1244dd8b732e349e0b0fe8d',
+                ],
+                tileSize: 256,
+                maxzoom: 22,
+                attribution:
+                    '&copy; <a href="https://www.thunderforest.com/" target="_blank">Thunderforest</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'thunderforestOutdoors',
+                type: 'raster',
+                source: 'thunderforestOutdoors',
+            },
+        ],
+    },
+    lantmaterietFjallkarta: {
+        version: 8,
+        sources: {
+            lantmaterietFjallkarta: {
+                type: 'raster',
+                tiles: [
+                    'https://raw.githubusercontent.com/johanberonius/Lantmateriets-Fjallkarta/refs/heads/master/tiles/{z}/{x}/{y}.jpg',
+                ],
+                tileSize: 256,
+                minzoom: 9,
+                maxzoom: 12,
+                attribution:
+                    '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'lantmaterietFjallkarta',
+                type: 'raster',
+                source: 'lantmaterietFjallkarta',
+            },
+        ],
+    },
+    lantmaterietFlygbild: {
+        version: 8,
+        sources: {
+            lantmaterietFlygbild: {
+                type: 'raster',
+                tiles: [
+                    'https://minkarta.lantmateriet.se/map/ortofoto/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://rproxy.msb.se/lantmateriet_ortofoto_v13/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://maps.sgu.se/lmv/ortofoto/v1.3?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://karta.raa.se/lmortofoto?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=Ortofoto_0.5%2COrtofoto_0.4%2COrtofoto_0.25%2COrtofoto_0.16&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                ],
+                tileSize: 256,
+                attribution:
+                    '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'lantmaterietFlygbild',
+                type: 'raster',
+                source: 'lantmaterietFlygbild',
+            },
+        ],
+    },
+    lantmaterietTopografisk: {
+        version: 8,
+        sources: {
+            lantmaterietTopografisk: {
+                type: 'raster',
+                tiles: [
+                    'https://rproxy.msb.se/lantmateriet/?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                    'https://www.geodata.se/geodataportalen/topo-wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&FORMAT=image%2Fpng&LAYERS=topowebbkartan&WIDTH=256&HEIGHT=256&SRS=EPSG%3A3857&BBOX={bbox-epsg-3857}',
+                ],
+                tileSize: 256,
+                attribution:
+                    '&copy; <a href="https://www.lantmateriet.se/" target="_blank">Lantmäteriet</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'lantmaterietTopografisk',
+                type: 'raster',
+                source: 'lantmaterietTopografisk',
+            },
+        ],
+    },
+    hittaFrilufts: {
+        version: 8,
+        sources: {
+            hittaFrilufts: {
+                type: 'raster',
+                tiles: ['https://static.hitta.se/tile/v3/4_2x/{z}/{x}/{y}'],
+                tileSize: 256,
+                scheme: 'tms',
+                attribution: '&copy; <a href="https://www.hitta.se/" target="_blank">Hitta.se</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'hittaFrilufts',
+                type: 'raster',
+                source: 'hittaFrilufts',
+            },
+        ],
+    },
+    skridskoNetNorden: {
+        version: 8,
+        sources: {
+            skridskoNetNorden: {
+                type: 'raster',
+                tiles: ['https://tile.skridsko.net/norden2017/{z}/{x}/{y}.png'],
+                tileSize: 256,
+                scheme: 'tms',
+                attribution:
+                    '&copy; <a href="https://www.skridsko.net/" target="_blank">Skridsko.net</a>',
+            },
+        },
+        layers: [
+            {
+                id: 'skridskoNetNorden',
+                type: 'raster',
+                source: 'skridskoNetNorden',
+            },
+        ],
+    },
+} satisfies Record<string, string | StyleSpecification | CompositeBasemapDefinition>;
+
+export type BasemapId = keyof typeof basemaps;
+export type BasemapValue = (typeof basemaps)[BasemapId];
+
+/** Look up a basemap entry by an arbitrary string key (e.g. from user settings or a custom layer). */
+export function lookupBasemap(key: string): BasemapValue | undefined {
+    return (basemaps as Record<string, BasemapValue>)[key];
+}
 
 export const overlays: { [key: string]: string | StyleSpecification } = {
     cyclOSMlite: {
@@ -977,7 +980,6 @@ export type LayerTreeType = { [key: string]: LayerTreeType | boolean };
 export const basemapTree: LayerTreeType = {
     basemaps: {
         world: {
-            basemap: true,
             maptilerStreets: true,
             maptilerTopo: true,
             maptilerOutdoors: true,
@@ -1190,7 +1192,6 @@ export const defaultOverpassQueries: LayerTreeType = {
 export const defaultBasemapTree: LayerTreeType = {
     basemaps: {
         world: {
-            basemap: true,
             maptilerStreets: true,
             maptilerTopo: true,
             maptilerOutdoors: true,

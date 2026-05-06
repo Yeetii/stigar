@@ -11,6 +11,7 @@ import {
     defaultOverpassTree,
     defaultTerrainSource,
     overpassTree,
+    type BasemapId,
     type CustomLayer,
     type LayerTreeType,
 } from '$lib/assets/layers';
@@ -194,12 +195,12 @@ function getArrayValidator<V>(allowed: V[]) {
     return (value: V[]) => value.filter((v) => dict.has(v));
 }
 
-function getLayerValidator(allowed: Record<string, any>, fallback: string) {
-    return (layer: string) =>
+function getLayerValidator<T extends string>(allowed: Record<string, any>, fallback: T) {
+    return (layer: string): T =>
         allowed.hasOwnProperty(layer) ||
         layer.startsWith('custom-') ||
         layer.startsWith('extension-')
-            ? layer
+            ? (layer as T)
             : fallback;
 }
 
@@ -306,7 +307,9 @@ type RoutingProfile =
 type TerrainSource = 'maptiler-dem' | 'mapterhorn';
 type StreetViewSource = 'mapillary' | 'google';
 export type BasemapQuickSwitchKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
-export type BasemapQuickSwitchBindings = Partial<Record<BasemapQuickSwitchKey, string>>;
+export type BasemapQuickSwitchBindings = Partial<
+    Record<BasemapQuickSwitchKey, BasemapId | `custom-${string}` | `extension-${string}`>
+>;
 
 export type RaceFilters = {
     raceTypes: string[];
@@ -419,12 +422,12 @@ export const settings = {
     ),
     privateRoads: new Setting('privateRoads', false),
     preferTrails: new Setting('preferTrails', false),
-    currentBasemap: new Setting(
+    currentBasemap: new Setting<BasemapId>(
         'currentBasemap',
         defaultBasemap,
         getLayerValidator(basemaps, defaultBasemap)
     ),
-    previousBasemap: new Setting(
+    previousBasemap: new Setting<BasemapId>(
         'previousBasemap',
         defaultBasemap,
         getLayerValidator(basemaps, defaultBasemap)
@@ -437,7 +440,7 @@ export const settings = {
     basemapQuickSwitches: new Setting<BasemapQuickSwitchBindings>(
         'basemapQuickSwitches',
         {
-            '1': 'basemap',
+            '1': 'openStreetMap',
             '2': 'nationalTopo',
             '3': 'nationalAerial',
         },
