@@ -6,6 +6,7 @@
     import { fileStateCollection } from '$lib/logic/file-state';
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { settings } from '$lib/logic/settings';
+    import { librarySelection } from '$lib/components/file-list/library-selection';
 
     const { treeFileView } = settings;
 
@@ -21,6 +22,7 @@
     let boxHeight = $derived(Math.abs(currentClientY - startClientY));
 
     let canvas: HTMLCanvasElement | null = null;
+    let boxSelectActive = $state(false); // true once the drag threshold is crossed
 
     function onMouseDown(e: MouseEvent) {
         if (!e.shiftKey) return;
@@ -28,20 +30,17 @@
         const _map = get(map);
         if (!_map) return;
 
-        // Don't start box-select if a meaningfully small movement is possible without intent;
-        // let the native shift behaviour (pitch/rotate) remain unless user actually drags.
-        e.stopPropagation();
-        e.preventDefault();
-
-        _map.dragPan.disable();
-
         startClientX = e.clientX;
         startClientY = e.clientY;
         currentClientX = e.clientX;
         currentClientY = e.clientY;
         isDragging = true;
+        boxSelectActive = false;
 
-        window.addEventListener('mousemove', onMouseMove);
+        // Use capture so we receive mousemove before MapLibre does, allowing us
+        // to swallow movement below the threshold (preventing map pan) without
+        // disabling dragPan early (which blocks MapLibre click events).
+        window.addEventListener('mousemove', onMouseMove, { capture: true });
         window.addEventListener('mouseup', onMouseUp);
     }
 
@@ -49,19 +48,41 @@
         if (!isDragging) return;
         currentClientX = e.clientX;
         currentClientY = e.clientY;
+
+        if (!boxSelectActive) {
+            const dx = e.clientX - startClientX;
+            const dy = e.clientY - startClientY;
+            if (Math.abs(dx) >= 5 || Math.abs(dy) >= 5) {
+                // Threshold crossed — commit to box-select and disable map pan
+                boxSelectActive = true;
+                const _map = get(map);
+                _map?.dragPan.disable();
+            } else {
+                // Below threshold: swallow the movement so the map doesn't pan
+                e.stopPropagation();
+            }
+        }
     }
 
     function onMouseUp(e: MouseEvent) {
         if (!isDragging) return;
 
         isDragging = false;
-        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mousemove', onMouseMove, {
+            capture: true,
+        } as EventListenerOptions);
         window.removeEventListener('mouseup', onMouseUp);
 
         const _map = get(map);
         if (!_map) return;
 
-        _map.dragPan.enable();
+        if (boxSelectActive) {
+            _map.dragPan.enable();
+            boxSelectActive = false;
+        } else {
+            // Was a plain shift+click — dragPan was never disabled, nothing to restore
+            return;
+        }
 
         // Ignore tiny movements that were effectively clicks
         const dx = e.clientX - startClientX;
@@ -79,10 +100,14 @@
         const fileIds = new Set<string>();
         fileStateCollection.forEach((fileId) => fileIds.add(fileId));
 
-        const layerIds = Array.from(fileIds)
+        const gpxLayerIds = Array.from(fileIds)
             .flatMap((fileId) => [fileId, fileId + '-waypoints'])
             .filter((layerId) => !!_map.getLayer(layerId));
 
+        const poiLayerId = 'library-locations';
+        const poiLayerIds = _map.getLayer(poiLayerId) ? [poiLayerId] : [];
+
+        const layerIds = [...gpxLayerIds, ...poiLayerIds];
         if (layerIds.length === 0) return;
 
         const features = _map.queryRenderedFeatures(
@@ -94,7 +119,13 @@
         );
 
         const selectedFileIds = new Set<string>();
+        const selectedLocationIds = new Set<string>();
         features.forEach((feature) => {
+            if (feature.source === poiLayerId) {
+                const locationId = String(feature.properties?.id ?? '');
+                if (locationId) selectedLocationIds.add(locationId);
+                return;
+            }
             const sourceId = feature.source;
             const fileId = sourceId.endsWith('-waypoints')
                 ? sourceId.slice(0, -'-waypoints'.length)
@@ -104,10 +135,22 @@
             }
         });
 
-        if (selectedFileIds.size === 0) return;
+        if (selectedFileIds.size === 0 && selectedLocationIds.size === 0) return;
 
-        const items = Array.from(selectedFileIds).map((fileId) => new ListFileItem(fileId));
-        selection.set(items);
+        if (selectedFileIds.size > 0) {
+            const items = Array.from(selectedFileIds).map((fileId) => new ListFileItem(fileId));
+            selection.set(items);
+        } else {
+            selection.clear();
+        }
+
+        if (selectedLocationIds.size > 0) {
+            librarySelection.selectMultiple(
+                Array.from(selectedLocationIds).map((id) => `location:${id}` as const)
+            );
+        } else {
+            librarySelection.clear();
+        }
 
         if (!get(treeFileView)) {
             treeFileView.set(true);
@@ -136,18 +179,21 @@
                 capture: true,
             } as EventListenerOptions);
         }
-        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mousemove', onMouseMove, {
+            capture: true,
+        } as EventListenerOptions);
         window.removeEventListener('mouseup', onMouseUp);
 
         if (isDragging) {
             const _map = get(map);
-            _map?.dragPan.enable();
+            if (boxSelectActive) _map?.dragPan.enable();
             isDragging = false;
+            boxSelectActive = false;
         }
     });
 </script>
 
-{#if isDragging && (boxWidth > 2 || boxHeight > 2)}
+{#if boxSelectActive && (boxWidth > 2 || boxHeight > 2)}
     <div
         class="pointer-events-none fixed z-[9999] border-2 border-blue-500 bg-blue-500/20"
         style="left: {boxLeft}px; top: {boxTop}px; width: {boxWidth}px; height: {boxHeight}px;"

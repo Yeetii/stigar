@@ -6,6 +6,7 @@
     import { map } from '$lib/components/map/map';
     import { library } from '$lib/logic/library';
     import { selection } from '$lib/logic/selection';
+    import { mapLocationContextMenuRequest } from '$lib/stores/map-location-context-menu.svelte';
     import { waypointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import { loadSVGIcon } from '$lib/utils';
@@ -125,6 +126,12 @@
         }
 
         (event.originalEvent as any).__mapLayerHandled = true;
+
+        if (event.originalEvent.shiftKey) {
+            librarySelection.toggle(`location:${items[0].locationId}`);
+            return;
+        }
+
         selection.clear();
         librarySelection.selectOnly(`location:${items[0].locationId}`);
 
@@ -136,6 +143,16 @@
         } else {
             waypointPopup?.setItem({ item: items[0].item, items, itemIndex: 0 }, { pinned: true });
         }
+    }
+
+    function handleContextMenu(event: MapLayerMouseEvent) {
+        const locationId = String(event.features?.[0]?.properties?.id ?? '');
+        if (!locationId || !$library.locations[locationId]) return;
+        (event.originalEvent as any).__mapLayerHandled = true;
+        librarySelection.selectOnly(`location:${locationId}`);
+        mapLocationContextMenuRequest.locationId = locationId;
+        mapLocationContextMenuRequest.x = event.originalEvent.clientX;
+        mapLocationContextMenuRequest.y = event.originalEvent.clientY;
     }
 
     function handleMouseEnter() {
@@ -166,10 +183,12 @@
             mapInstance.off('click', layerId, handleClick);
             mapInstance.off('mouseenter', layerId, handleMouseEnter);
             mapInstance.off('mouseleave', layerId, handleMouseLeave);
+            mapInstance.off('contextmenu', layerId, handleContextMenu);
 
             mapInstance.on('click', layerId, handleClick);
             mapInstance.on('mouseenter', layerId, handleMouseEnter);
             mapInstance.on('mouseleave', layerId, handleMouseLeave);
+            mapInstance.on('contextmenu', layerId, handleContextMenu);
         });
     }
 
@@ -239,6 +258,7 @@
             mapInstance.off('click', layerId, handleClick);
             mapInstance.off('mouseenter', layerId, handleMouseEnter);
             mapInstance.off('mouseleave', layerId, handleMouseLeave);
+            mapInstance.off('contextmenu', layerId, handleContextMenu);
 
             if (mapInstance.getLayer(layerId)) {
                 mapInstance.removeLayer(layerId);

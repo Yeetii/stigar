@@ -13,6 +13,21 @@
 
     map.onLoad((map_) => {
         map_.on('contextmenu', (e) => {
+            if ((e.originalEvent as any).__mapLayerHandled) {
+                return;
+            }
+            // Don't show coordinates popup when right-clicking on a GPX route, waypoint, or library POI
+            const gpxFeature = map_
+                .queryRenderedFeatures(e.point)
+                .find(
+                    (f) =>
+                        f.properties?.trackSegmentId !== undefined ||
+                        f.properties?.waypointIndex !== undefined ||
+                        f.layer?.id === 'library-locations'
+                );
+            if (gpxFeature) {
+                return;
+            }
             if (
                 map_.queryRenderedFeatures(e.point, {
                     layers: map_

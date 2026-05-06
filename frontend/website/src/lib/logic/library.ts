@@ -285,7 +285,7 @@ function pathRef(pathId: string): LibraryRef {
     return `path:${pathId}`;
 }
 
-function locationRef(locationId: string): LibraryRef {
+export function locationRef(locationId: string): LibraryRef {
     return `location:${locationId}`;
 }
 

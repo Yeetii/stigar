@@ -59,6 +59,9 @@ function createLibrarySelection() {
                 anchorRef,
             });
         },
+        selectMultiple(refs: LibraryRef[]) {
+            store.set({ selectedRefs: uniqueRefs(refs), anchorRef: refs[0] ?? null });
+        },
         getOrderedSelection(orderedRefs: LibraryRef[]) {
             const selectedRefs = new Set(get(store).selectedRefs);
             return orderedRefs.filter((refId) => selectedRefs.has(refId));

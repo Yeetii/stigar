@@ -15,11 +15,20 @@
         node,
         item,
         open = $bindable(),
+        anchorX = 0,
+        anchorY = 0,
     }: {
         node: GPXTreeElement<AnyGPXTreeElement> | Waypoint[] | Waypoint;
         item: ListItem;
         open: boolean;
+        anchorX?: number;
+        anchorY?: number;
     } = $props();
+
+    const virtualAnchor = $derived({
+        getBoundingClientRect: () =>
+            DOMRect.fromRect({ x: anchorX, y: anchorY, width: 0, height: 0 }),
+    });
 
     let name: string = $derived(
         node instanceof GPXFile
@@ -44,8 +53,14 @@
 </script>
 
 <Popover.Root bind:open>
-    <Popover.Trigger class="-mx-1" />
-    <Popover.Content side="top" sideOffset={22} alignOffset={30} class="flex flex-col gap-3">
+    <Popover.Trigger class="hidden" />
+    <Popover.Content
+        customAnchor={virtualAnchor}
+        side="top"
+        sideOffset={8}
+        align="start"
+        class="flex flex-col gap-3"
+    >
         <Label for="name">{i18n._('menu.metadata.name')}</Label>
         <Input bind:value={name} id="name" class="font-semibold h-8" />
         <Label for="description">{i18n._('menu.metadata.description')}</Label>

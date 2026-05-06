@@ -133,6 +133,7 @@ export class StyleManager {
                 map_.on('moveend', () => void this.handleMapMoveEnd());
                 void this.updateBasemap();
                 this.loadCompositeBasemapBoundaries(map_);
+                void this.refreshCompositeBasemapIfNeeded();
             }
         });
         currentBasemap.subscribe(() => {
@@ -141,6 +142,7 @@ export class StyleManager {
             this.updateBasemapDebugInfo();
             void this.updateBasemap();
             this.loadCompositeBasemapBoundaries();
+            void this.refreshCompositeBasemapIfNeeded();
         });
         currentOverlays.subscribe(() => this.updateOverlays());
         activeOverlayPackages.subscribe(() => this.updateOverlays());

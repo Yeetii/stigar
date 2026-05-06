@@ -437,7 +437,7 @@ export const settings = {
     basemapQuickSwitches: new Setting<BasemapQuickSwitchBindings>(
         'basemapQuickSwitches',
         {
-            '1': 'planetZ8',
+            '1': 'basemap',
             '2': 'nationalTopo',
             '3': 'nationalAerial',
         },

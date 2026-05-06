@@ -7,6 +7,7 @@
     import {
         Compass,
         Earth,
+        MapPin,
         Mountain,
         Timer,
         Construction,
@@ -20,12 +21,17 @@
     import { map } from '$lib/components/map/map';
     import { fetchNearestTrail } from '$lib/components/map/trail-marking/trail-marking';
     import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
+    import { tick } from 'svelte';
+    import { library, locationRef } from '$lib/logic/library';
+    import { librarySelection } from '$lib/components/file-list/library-selection';
+    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
 
     let { trackpoint }: { trackpoint: PopupItem<TrackPoint> } = $props();
     let extensions = $derived(trackpoint.item.getExtensions());
 
     let markingTrail = $state(false);
     let noTrailFound = $state(false);
+    let createPoiOpen = $state(false);
 
     async function markNearbyTrail() {
         markingTrail = true;
@@ -100,6 +106,15 @@
                 size="sm"
                 variant="outline"
                 class="justify-start"
+                onclick={() => (createPoiOpen = true)}
+            >
+                <MapPin size="14" />
+                Create POI
+            </Button>
+            <Button
+                size="sm"
+                variant="outline"
+                class="justify-start"
                 onclick={markNearbyTrail}
                 disabled={markingTrail}
             >
@@ -123,3 +138,24 @@
         {/if}
     </Card.Content>
 </Card.Root>
+
+<LocationEditDialog
+    bind:open={createPoiOpen}
+    title="Create point of interest"
+    onSave={(values) => {
+        const id = library.createLocation({
+            attributes: {
+                lat: trackpoint.item.getLatitude(),
+                lon: trackpoint.item.getLongitude(),
+            },
+            name: values.name || undefined,
+            desc: values.desc || undefined,
+            sym: values.sym || undefined,
+            link: values.link ? { attributes: { href: values.link } } : undefined,
+        });
+        if (id) {
+            librarySelection.selectOnly(locationRef(id));
+        }
+        trackpoint.hide?.();
+    }}
+/>

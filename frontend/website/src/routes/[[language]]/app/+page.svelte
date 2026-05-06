@@ -12,6 +12,8 @@
     import StreetViewControl from '$lib/components/map/street-view-control/StreetViewControl.svelte';
     import OverpassLayerInit from '$lib/components/map/layer-control/OverpassLayerInit.svelte';
     import CoordinatesPopup from '$lib/components/map/CoordinatesPopup.svelte';
+    import MapItemContextMenu from '$lib/components/file-list/MapItemContextMenu.svelte';
+    import MapLocationContextMenu from '$lib/components/map/library-locations/MapLocationContextMenu.svelte';
     import SavedPathsLayer from '$lib/components/map/saved-paths/SavedPathsLayer.svelte';
     import LibraryLocationsLayer from '$lib/components/map/library-locations/LibraryLocationsLayer.svelte';
     import StatsHuntersLayer from '$lib/components/map/statshunters/StatsHuntersLayer.svelte';
@@ -38,6 +40,7 @@
     import { settings } from '$lib/logic/settings';
     import { loadFiles } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
+    import { librarySelection } from '$lib/components/file-list/library-selection';
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
     import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '$lib/logic/statistics';
@@ -125,10 +128,19 @@
             __mapPopupHandled?: boolean;
         };
         window.setTimeout(() => {
-            if (!$treeFileView || mapWasDragged) return;
+            if (mapWasDragged) return;
             if (originalEvent.__mapLayerHandled || originalEvent.__mapPopupHandled) return;
-            if ($selection.size > 0) return;
-            treeFileView.set(false);
+
+            const hasSelection = $selection.size > 0 || $librarySelection.selectedRefs.length > 0;
+            if (hasSelection) {
+                selection.clear();
+                librarySelection.clear();
+                return;
+            }
+
+            if ($treeFileView) {
+                treeFileView.set(false);
+            }
         }, 0);
     };
 
@@ -290,6 +302,8 @@
                 <WeatherRadarLayer />
             {/if}
             <CoordinatesPopup />
+            <MapItemContextMenu />
+            <MapLocationContextMenu />
             <Toaster richColors />
             <div
                 class="pointer-events-none absolute left-0 z-30 w-full"

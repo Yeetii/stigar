@@ -21,6 +21,7 @@ import { MapPin, Square } from 'lucide-static';
 import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
 import type { GPXFileWithStatistics } from '$lib/logic/statistics-tree';
 import { selection } from '$lib/logic/selection';
+import { librarySelection } from '$lib/components/file-list/library-selection';
 import { settings } from '$lib/logic/settings';
 import { currentTool, Tool } from '$lib/components/toolbar/tools';
 import { fileActionManager } from '$lib/logic/file-action-manager';
@@ -37,6 +38,7 @@ import {
     type LibraryRef,
 } from '$lib/logic/library';
 import type { Waypoint } from 'gpx';
+import { mapContextMenuRequest } from '$lib/stores/map-context-menu.svelte';
 
 const colors = [
     '#ff0000',
@@ -176,6 +178,8 @@ export class GPXLayer {
     waypointLayerOnMouseUpBinded: (e: MapLayerMouseEvent | MapLayerTouchEvent) => void =
         this.waypointLayerOnMouseUp.bind(this);
     waypointLayerOnTouchCancelBinded: () => void = this.waypointLayerOnTouchCancel.bind(this);
+    waypointLayerOnContextMenuBinded: (e: MapLayerMouseEvent) => void =
+        this.waypointLayerOnContextMenu.bind(this);
 
     constructor(fileId: string, file: Readable<GPXFileWithStatistics | undefined>) {
         this.fileId = fileId;
@@ -374,6 +378,11 @@ export class GPXLayer {
                     this.fileId + '-waypoints',
                     this.waypointLayerOnTouchStartBinded
                 );
+                layerEventManager.on(
+                    'contextmenu',
+                    this.fileId + '-waypoints',
+                    this.waypointLayerOnContextMenuBinded
+                );
             }
 
             let visibleWaypoints: number[] = [];
@@ -433,6 +442,11 @@ export class GPXLayer {
                 'touchstart',
                 this.fileId + '-waypoints',
                 this.waypointLayerOnTouchStartBinded
+            );
+            layerEventManager.off(
+                'contextmenu',
+                this.fileId + '-waypoints',
+                this.waypointLayerOnContextMenuBinded
             );
         }
 
@@ -557,17 +571,41 @@ export class GPXLayer {
             item = new ListFileItem(this.fileId);
         }
 
-        if (e.originalEvent.ctrlKey || e.originalEvent.metaKey) {
+        if (e.originalEvent.ctrlKey || e.originalEvent.metaKey || e.originalEvent.shiftKey) {
             selection.addSelectItem(item);
         } else {
+            librarySelection.clear();
             selection.selectItem(item);
         }
+        (e.originalEvent as any).__mapLayerHandled = true;
     }
 
     layerOnContextMenu(e: any) {
         if (e.originalEvent.ctrlKey) {
             this.layerOnClick(e);
+            return;
         }
+        const file = get(this.file)?.file;
+        if (!file) return;
+        (e.originalEvent as any).__mapLayerHandled = true;
+        const item = new ListFileItem(this.fileId);
+        selection.selectItem(item);
+        mapContextMenuRequest.item = item;
+        mapContextMenuRequest.x = e.originalEvent.clientX;
+        mapContextMenuRequest.y = e.originalEvent.clientY;
+    }
+
+    waypointLayerOnContextMenu(e: MapLayerMouseEvent) {
+        const waypointIndex = e.features?.[0]?.properties?.waypointIndex;
+        (e.originalEvent as any).__mapLayerHandled = true;
+        const item =
+            typeof waypointIndex === 'number'
+                ? new ListWaypointItem(this.fileId, waypointIndex)
+                : new ListFileItem(this.fileId);
+        selection.selectItem(item);
+        mapContextMenuRequest.item = item;
+        mapContextMenuRequest.x = e.originalEvent.clientX;
+        mapContextMenuRequest.y = e.originalEvent.clientY;
     }
 
     waypointLayerOnMouseEnter(_e: MapLayerMouseEvent) {
@@ -594,6 +632,7 @@ export class GPXLayer {
 
     waypointLayerOnClick(e: MapLayerMouseEvent) {
         e.preventDefault();
+        (e.originalEvent as any).__mapLayerHandled = true;
 
         const file = get(this.file)?.file;
         if (!file) {
@@ -638,10 +677,12 @@ export class GPXLayer {
                 if ((e.originalEvent.ctrlKey || e.originalEvent.metaKey) && this.selected) {
                     selection.addSelectItem(new ListWaypointItem(this.fileId, waypointIndex));
                 } else {
+                    librarySelection.clear();
                     selection.selectItem(new ListWaypointItem(this.fileId, waypointIndex));
                 }
             } else {
                 if (!this.selected) {
+                    librarySelection.clear();
                     selection.selectItem(new ListFileItem(this.fileId));
                 }
             }

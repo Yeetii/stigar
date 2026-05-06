@@ -23,10 +23,19 @@
     let {
         item,
         open = $bindable(),
+        anchorX = 0,
+        anchorY = 0,
     }: {
         item: ListItem;
         open: boolean;
+        anchorX?: number;
+        anchorY?: number;
     } = $props();
+
+    const virtualAnchor = $derived({
+        getBoundingClientRect: () =>
+            DOMRect.fromRect({ x: anchorX, y: anchorY, width: 0, height: 0 }),
+    });
 
     const { defaultOpacity, defaultWidth } = settings;
 
@@ -121,8 +130,14 @@
 </script>
 
 <Popover.Root bind:open>
-    <Popover.Trigger class="-mx-1" />
-    <Popover.Content side="top" sideOffset={22} alignOffset={30} class="flex flex-col gap-3">
+    <Popover.Trigger class="hidden" />
+    <Popover.Content
+        customAnchor={virtualAnchor}
+        side="top"
+        sideOffset={8}
+        align="start"
+        class="flex flex-col gap-3"
+    >
         <Label class="flex flex-row gap-2 items-center justify-between">
             {i18n._('menu.style.color')}
             <Input
