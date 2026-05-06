@@ -18,7 +18,11 @@ const mercator = new SphericalMercator({
     size: 256,
 });
 
-let data = writable<GeoJSON.FeatureCollection>({ type: 'FeatureCollection', features: [] });
+export let overpassData = writable<GeoJSON.FeatureCollection>({
+    type: 'FeatureCollection',
+    features: [],
+});
+let data = overpassData;
 
 liveQuery(() => db.overpassdata.toArray()).subscribe((pois) => {
     data.set({ type: 'FeatureCollection', features: pois.map((poi) => poi.poi) });
@@ -358,7 +362,7 @@ function belongsToQueryItem(element: any, tags: Record<string, string | string[]
     );
 }
 
-function getCurrentQueries() {
+export function getCurrentQueries() {
     let currentQueries = get(currentOverpassQueries);
     if (currentQueries === undefined) {
         return [];
