@@ -94,11 +94,11 @@ export async function syncFileToGarmin(fileId: string): Promise<void> {
     }
 }
 
-// Generate unique file ids, different from the ones in the database
+// Generate unique file ids using a gpx- prefix and 12 random hex chars (48 bits)
 export function getFileIds(n: number) {
     let ids = [];
-    for (let index = 0; ids.length < n; index++) {
-        let id = `gpx-${index}`;
+    while (ids.length < n) {
+        let id = `gpx-${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
         if (!fileStateCollection.getFile(id)) {
             ids.push(id);
         }

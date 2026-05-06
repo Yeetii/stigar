@@ -682,11 +682,7 @@ class LibraryStore {
 
     update(updater: (state: LibraryState) => LibraryState | void) {
         settings.libraryData.update((value) => {
-            const base = syncFileRefs(
-                normalizeLibraryState(value),
-                Array.from(get(fileStateCollection).keys())
-            );
-            const draft = cloneState(base);
+            const draft = normalizeLibraryState(value);
             const updated = updater(draft) ?? draft;
             return syncFileRefs(updated, Array.from(get(fileStateCollection).keys()));
         });
@@ -1086,6 +1082,9 @@ class LibraryStore {
     setFolderHidden(folderId: string, hidden: boolean) {
         const state = normalizeLibraryState(get(settings.libraryData));
         const descendants = getDescendantRefs(state, folderId);
+        const descendantFolderIds = descendants
+            .filter((refId): refId is `folder:${string}` => isFolderRef(refId))
+            .map((refId) => getFolderIdFromRef(refId));
         const fileIds = descendants
             .filter((refId): refId is `file:${string}` => isFileRef(refId))
             .map((refId) => getFileIdFromRef(refId));
@@ -1100,31 +1099,27 @@ class LibraryStore {
             fileActionManager.applyToFiles(fileIds, (file) => file.setHidden(hidden));
         }
 
-        if (pathIds.length > 0 || locationIds.length > 0) {
-            this.update((current) => {
-                if (current.folders[folderId]) {
-                    current.folders[folderId].hidden = hidden;
+        this.update((current) => {
+            if (current.folders[folderId]) {
+                current.folders[folderId].hidden = hidden;
+            }
+            descendantFolderIds.forEach((id) => {
+                if (current.folders[id]) {
+                    current.folders[id].hidden = hidden;
                 }
-                pathIds.forEach((pathId) => {
-                    if (current.savedPaths[pathId]) {
-                        current.savedPaths[pathId].hidden = hidden;
-                    }
-                });
-                locationIds.forEach((locationId) => {
-                    if (current.locations[locationId]) {
-                        current.locations[locationId].hidden = hidden;
-                    }
-                });
-                return current;
             });
-        } else {
-            this.update((current) => {
-                if (current.folders[folderId]) {
-                    current.folders[folderId].hidden = hidden;
+            pathIds.forEach((pathId) => {
+                if (current.savedPaths[pathId]) {
+                    current.savedPaths[pathId].hidden = hidden;
                 }
-                return current;
             });
-        }
+            locationIds.forEach((locationId) => {
+                if (current.locations[locationId]) {
+                    current.locations[locationId].hidden = hidden;
+                }
+            });
+            return current;
+        });
     }
 
     createLocationFromWaypoint(item: ListWaypointItem, parentFolderId: string | null = null) {

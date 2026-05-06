@@ -241,7 +241,7 @@
     });
 
     function updateFromMap() {
-        if (!mapInstance) return;
+        if (!mapInstance || !visible) return;
         zoom = mapInstance.getZoom();
         const c = mapInstance.getCenter();
         center = { lng: c.lng, lat: c.lat };
@@ -281,6 +281,7 @@
         if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
             e.preventDefault();
             visible = !visible;
+            if (visible) updateFromMap();
         }
     }
 

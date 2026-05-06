@@ -2,7 +2,7 @@ import { db, type Database } from '$lib/db';
 import { liveQuery } from 'dexie';
 import type { GPXFile } from 'gpx';
 import { applyPatches, produceWithPatches, type Patch, type WritableDraft } from 'immer';
-import { GPXFileStateCollectionObserver } from '$lib/logic/file-state';
+import { GPXFileStateCollectionObserver, fileStateCollection } from '$lib/logic/file-state';
 import {
     derived,
     get,
@@ -138,29 +138,46 @@ export class FileActionManager {
     }
 
     commitFileStateChange(newFiles: ReadonlyMap<string, GPXFile>, patch: Patch[]) {
-        let changedFileIds = getChangedFileIds(patch);
-        let updatedFileIds: string[] = [],
+        let newFileIds: string[] = [],
+            updatedFileIds: string[] = [],
             deletedFileIds: string[] = [];
 
-        changedFileIds.forEach((id) => {
+        for (const p of patch) {
+            const id = p.path[0] as string;
             if (newFiles.has(id)) {
-                updatedFileIds.push(id);
+                if (p.op === 'add') {
+                    newFileIds.push(id);
+                } else {
+                    updatedFileIds.push(id);
+                }
             } else {
                 deletedFileIds.push(id);
             }
-        });
+        }
+        // Deduplicate (a single applyGlobal can touch the same ID multiple times)
+        newFileIds = Array.from(new Set(newFileIds));
+        updatedFileIds = Array.from(new Set(updatedFileIds));
+        deletedFileIds = Array.from(new Set(deletedFileIds));
 
-        let updatedFiles = updatedFileIds
+        const allChangedFileIds = [...newFileIds, ...updatedFileIds];
+        let changedFiles = allChangedFileIds
             .map((id) => newFiles.get(id))
             .filter((file) => file !== undefined) as GPXFile[];
-        updatedFileIds = updatedFiles.map((file) => file._data.id);
-        const updatedSyncKeys = updatedFiles.map((file) => getFileSyncKey(file));
+        const changedFileIds = changedFiles.map((file) => file._data.id);
+        const newFileIdsForDb = newFileIds.filter((id) => changedFileIds.includes(id));
+        const updatedSyncKeys = changedFiles.map((file) => getFileSyncKey(file));
         const deletedSyncKeys = deletedFileIds.map((fileId) => {
             const deletedFile = this._files.get(fileId);
             return deletedFile ? getFileSyncKey(deletedFile) : fileId;
         });
 
-        selection.updateFiles(updatedFiles, deletedFileIds);
+        selection.updateFiles(changedFiles, deletedFileIds);
+        changedFiles.forEach((file) => {
+            if (!fileStateCollection.optimisticallyAdd(file._data.id, file, this._db)) {
+                fileStateCollection.optimisticallyUpdate(file._data.id, file);
+            }
+        });
+        fileStateCollection.optimisticallyRemove(deletedFileIds);
 
         // @ts-ignore
         return this._db.transaction(
@@ -169,9 +186,14 @@ export class FileActionManager {
             this._db.files,
             this._db.settings,
             async () => {
-                if (updatedFileIds.length > 0) {
-                    await this._db.fileids.bulkPut(updatedFileIds, updatedFileIds);
-                    await this._db.files.bulkPut(updatedFiles, updatedFileIds);
+                // Only write new IDs to db.fileids — updates don't change the ID set and
+                // writing db.fileids for updates triggers the liveQuery, which can race
+                // with an optimistic removal and temporarily re-add the file to the map.
+                if (newFileIdsForDb.length > 0) {
+                    await this._db.fileids.bulkPut(newFileIdsForDb, newFileIdsForDb);
+                }
+                if (changedFileIds.length > 0) {
+                    await this._db.files.bulkPut(changedFiles, changedFileIds);
                 }
                 if (deletedFileIds.length > 0) {
                     await this._db.fileids.bulkDelete(deletedFileIds);
@@ -262,15 +284,6 @@ export class FileActionManager {
             await this._db.settings.put(index, 'patchIndex');
         });
     }
-}
-
-// Get the file ids of the files that have changed in the patch
-function getChangedFileIds(patch: Patch[]): string[] {
-    let changedFileIds = new Set<string>();
-    for (let p of patch) {
-        changedFileIds.add(p.path[0] as string);
-    }
-    return Array.from(changedFileIds);
 }
 
 export const fileActionManager = new FileActionManager(db);

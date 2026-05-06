@@ -11,6 +11,7 @@ export class GPXFileState {
     private _fileId: string;
     private _file: Writable<GPXFileWithStatistics | undefined>;
     private _subscription: { unsubscribe: () => void } | undefined;
+    private _pendingTimers: ReturnType<typeof setTimeout>[] = [];
 
     constructor(fileId: string, file?: GPXFile) {
         this._fileId = fileId;
@@ -23,14 +24,29 @@ export class GPXFileState {
             if (value !== undefined) {
                 // Defer CPU-intensive construction off the IndexedDB success callback
                 // to avoid blocking the main thread for 500+ ms per file.
-                setTimeout(() => {
+                const t = setTimeout(() => {
+                    this._pendingTimers.splice(this._pendingTimers.indexOf(t), 1);
                     let file = new GPXFile(value);
                     updateAnchorPoints(file);
                     let statistics = new GPXStatisticsTree(file);
                     this._file.set({ file, statistics });
                 }, 0);
+                this._pendingTimers.push(t);
             }
         });
+    }
+
+    // Immediately reflect an in-memory file update without waiting for the DB round-trip.
+    // Reuses the current statistics synchronously, then rebuilds them in a deferred tick.
+    setFileOptimistic(file: GPXFile) {
+        updateAnchorPoints(file);
+        const prevStats = get(this._file)?.statistics;
+        this._file.set({ file, statistics: prevStats ?? new GPXStatisticsTree(file) });
+        const t = setTimeout(() => {
+            this._pendingTimers.splice(this._pendingTimers.indexOf(t), 1);
+            this._file.set({ file, statistics: new GPXStatisticsTree(file) });
+        }, 0);
+        this._pendingTimers.push(t);
     }
 
     subscribe(run: Subscriber<GPXFileWithStatistics | undefined>, invalidate?: () => void) {
@@ -40,6 +56,8 @@ export class GPXFileState {
     destroy() {
         this._subscription?.unsubscribe();
         this._subscription = undefined;
+        this._pendingTimers.forEach((t) => clearTimeout(t));
+        this._pendingTimers = [];
     }
 
     get file(): GPXFile | undefined {
@@ -128,6 +146,32 @@ export class GPXFileStateCollection {
                     const fileState = new GPXFileState(id, file);
                     $files.set(id, fileState);
                 }
+            });
+            return $files;
+        });
+    }
+
+    optimisticallyAdd(fileId: string, file: GPXFile, db: Database): boolean {
+        if (get(this._files).has(fileId)) return false;
+        const fileState = new GPXFileState(fileId, file);
+        fileState.connectToDatabase(db);
+        this._files.update(($files) => {
+            $files.set(fileId, fileState);
+            return $files;
+        });
+        return true;
+    }
+
+    optimisticallyUpdate(fileId: string, file: GPXFile) {
+        get(this._files).get(fileId)?.setFileOptimistic(file);
+    }
+
+    optimisticallyRemove(fileIds: string[]) {
+        if (fileIds.length === 0) return;
+        this._files.update(($files) => {
+            fileIds.forEach((id) => {
+                $files.get(id)?.destroy();
+                $files.delete(id);
             });
             return $files;
         });
