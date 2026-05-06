@@ -9,7 +9,7 @@
     "id": "https://trailscope.magnussn.se/app",
     "icons": [
         {
-            "src": "pwa-icon.svg",
+            "src": "icon.svg",
             "sizes": "any",
             "type": "image/svg+xml",
             "purpose": "any maskable"
