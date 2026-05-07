@@ -23,7 +23,7 @@ import Chart, {
 import { get, type Readable, type Writable } from 'svelte/store';
 import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
 import { mode } from 'mode-watcher';
-import { getHighwayColor, getSlopeColor, getSurfaceColor } from '$lib/assets/colors';
+import { getSlopeColor, getSurfaceCategoryColor } from '$lib/assets/colors';
 import { pathsData } from '$lib/components/map/paths-overlay/paths-overlay';
 import { visitedPathIds } from '$lib/stores/visited-paths';
 import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
@@ -206,13 +206,13 @@ export class ElevationProfile {
                                 `    ${i18n._('quantities.slope')}: ${slope.at} %${get(this._elevationFill) === 'slope' ? ` (${slope.length} @${slope.segment} %)` : ''}`,
                             ];
 
-                            if (get(this._elevationFill) === 'surface') {
+                            if (
+                                get(this._elevationFill) === 'surface' ||
+                                get(this._elevationFill) === 'highway'
+                            ) {
                                 labels.push(
                                     `    ${i18n._('quantities.surface')}: ${i18n._(`toolbar.routing.surface.${surface}`)}`
                                 );
-                            }
-
-                            if (get(this._elevationFill) === 'highway') {
                                 labels.push(
                                     `    ${i18n._('quantities.highway')}: ${i18n._(`toolbar.routing.highway.${highway}`)}${
                                         sacScale
@@ -563,13 +563,9 @@ export class ElevationProfile {
             segment = {
                 backgroundColor: this.slopeFillCallback,
             };
-        } else if (elevationFill === 'surface') {
+        } else if (elevationFill === 'surface' || elevationFill === 'highway') {
             segment = {
                 backgroundColor: this.surfaceFillCallback,
-            };
-        } else if (elevationFill === 'highway') {
-            segment = {
-                backgroundColor: this.highwayFillCallback,
             };
         } else if (elevationFill === 'unexplored') {
             segment = {
@@ -635,16 +631,7 @@ export class ElevationProfile {
 
     surfaceFillCallback(context: ScriptableLineSegmentContext & { p0: { raw: any } }) {
         const point = context.p0.raw as ElevationProfilePoint;
-        return getSurfaceColor(point.extensions.surface);
-    }
-
-    highwayFillCallback(context: ScriptableLineSegmentContext & { p0: { raw: any } }) {
-        const point = context.p0.raw as ElevationProfilePoint;
-        return getHighwayColor(
-            point.extensions.highway,
-            point.extensions.sac_scale,
-            point.extensions.mtb_scale
-        );
+        return getSurfaceCategoryColor(point.extensions.surface, point.extensions.highway);
     }
 
     unexploredFillCallback(context: ScriptableLineSegmentContext & { p0: { raw: any } }) {

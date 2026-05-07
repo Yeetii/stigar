@@ -295,6 +295,18 @@ type VelocityUnits = 'speed' | 'pace';
 type TemperatureUnits = 'celsius' | 'fahrenheit';
 type AdditionalDataset = 'speed' | 'hr' | 'cad' | 'atemp' | 'power';
 type ElevationFill = 'slope' | 'surface' | 'highway' | 'unexplored' | undefined;
+
+function getElevationFillValidator() {
+    const validator = getValueValidator<ElevationFill>(
+        ['slope', 'surface', 'highway', 'unexplored', undefined],
+        undefined
+    );
+    return (value: ElevationFill) => {
+        const validated = validator(value);
+        return validated === 'highway' ? 'surface' : validated;
+    };
+}
+
 type RoutingProfile =
     | 'bike'
     | 'racing_bike'
@@ -398,7 +410,7 @@ export const settings = {
     elevationFill: new Setting<ElevationFill>(
         'elevationFill',
         undefined,
-        getValueValidator(['slope', 'surface', 'highway', 'unexplored', undefined], undefined)
+        getElevationFillValidator()
     ),
     treeFileView: new Setting<boolean>('fileView', true),
     minimizeRoutingMenu: new Setting('minimizeRoutingMenu', false),

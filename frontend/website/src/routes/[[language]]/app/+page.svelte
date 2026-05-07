@@ -38,7 +38,7 @@
     import { ListRootItem } from '$lib/components/file-list/file-list';
     import { i18n } from '$lib/i18n.svelte';
     import { settings } from '$lib/logic/settings';
-    import { loadFiles } from '$lib/logic/file-actions';
+    import { fileActions, loadFiles } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import { onDestroy, onMount } from 'svelte';
@@ -374,6 +374,7 @@
                         {hoveredPoint}
                         {additionalDatasets}
                         {elevationFill}
+                        onRecalculateSurface={fileActions.recalculateSurfaceToSelection}
                     />
                 </div>
             </div>

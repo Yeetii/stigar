@@ -65,6 +65,9 @@ export function getMergedEmbeddingOptions(
             mergedOptions[key] = options[key];
         }
     }
+    if (mergedOptions.elevation?.fill === 'highway') {
+        mergedOptions.elevation.fill = 'surface';
+    }
     return mergedOptions;
 }
 

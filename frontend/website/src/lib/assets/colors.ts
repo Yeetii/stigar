@@ -134,6 +134,42 @@ function createPattern(
 }
 
 const patterns: Record<string, string | CanvasPattern> = {};
+function getCachedPattern(
+    patternId: string,
+    backgroundColor: string,
+    primaryStripeColor?: string,
+    secondaryStripeColor?: string,
+    size?: number,
+    lineWidth?: number
+) {
+    if (!patterns[patternId]) {
+        patterns[patternId] = createPattern(
+            backgroundColor,
+            primaryStripeColor,
+            secondaryStripeColor,
+            size,
+            lineWidth
+        );
+    }
+    return patterns[patternId];
+}
+
+export function getSurfaceCategoryColor(surface?: string, highway?: string) {
+    const surfaceColor = getSurfaceColor(surface ?? 'missing');
+    if (!highway || highway === 'missing' || highway === 'unknown') {
+        return surfaceColor;
+    }
+
+    const highwayColor = highwayColors[highway] ? highwayColors[highway] : highwayColors.missing;
+    if (!surface || surface === 'missing' || surface === 'unknown') {
+        const patternId = `surface-category-transparent-${highwayColor}`;
+        return getCachedPattern(patternId, 'rgba(0, 0, 0, 0)', highwayColor, undefined, 12, 3);
+    }
+
+    const patternId = `surface-category-${surfaceColor}-${highwayColor}`;
+    return getCachedPattern(patternId, surfaceColor, highwayColor, undefined, 12, 3);
+}
+
 export function getHighwayColor(
     highway: string,
     sacScale: string | undefined,
@@ -144,10 +180,7 @@ export function getHighwayColor(
     const mtbScaleColor = mtbScale ? mtbScaleColors[mtbScale] : undefined;
     if (sacScale || mtbScale) {
         const patternId = `${backgroundColor}-${[sacScale, mtbScale].filter((x) => x).join('-')}`;
-        if (!patterns[patternId]) {
-            patterns[patternId] = createPattern(backgroundColor, sacScaleColor, mtbScaleColor);
-        }
-        return patterns[patternId];
+        return getCachedPattern(patternId, backgroundColor, sacScaleColor, mtbScaleColor);
     }
     return backgroundColor;
 }

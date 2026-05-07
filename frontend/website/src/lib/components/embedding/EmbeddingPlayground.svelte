@@ -151,9 +151,6 @@
                                 <Select.Item value="surface"
                                     >{i18n._('quantities.surface')}</Select.Item
                                 >
-                                <Select.Item value="highway"
-                                    >{i18n._('quantities.highway')}</Select.Item
-                                >
                                 <Select.Item value="none">{i18n._('embedding.none')}</Select.Item>
                             </Select.Content>
                         </Select.Root>

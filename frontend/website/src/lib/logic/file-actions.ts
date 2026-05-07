@@ -36,6 +36,152 @@ import { library, buildFileForExport } from './library';
 import { config } from '$lib/config';
 import { buildGPX } from 'gpx';
 import { toast } from 'svelte-sonner';
+import { db } from '$lib/db';
+import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
+import { lngLatToTileIndices } from '$lib/components/map/geo';
+import { PATHS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+
+type TileFeature = GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>;
+
+function mergePathFeatures(
+    existing: TileFeature[],
+    incoming: GeoJSON.FeatureCollection
+): TileFeature[] {
+    const merged = [...existing];
+    const existingIds = new Set(merged.map((feature) => String(feature.id ?? '')));
+
+    for (const feature of incoming.features) {
+        if (
+            !feature.geometry ||
+            (feature.geometry.type !== 'LineString' && feature.geometry.type !== 'MultiLineString')
+        ) {
+            continue;
+        }
+
+        const key = String(feature.id ?? '');
+        if (key !== '' && existingIds.has(key)) {
+            continue;
+        }
+        if (key !== '') {
+            existingIds.add(key);
+        }
+        merged.push(feature as TileFeature);
+    }
+
+    return merged;
+}
+
+async function loadPathsForTrackPoints(points: TrackPoint[]): Promise<TileFeature[]> {
+    let minLon = Infinity;
+    let minLat = Infinity;
+    let maxLon = -Infinity;
+    let maxLat = -Infinity;
+
+    for (const point of points) {
+        const { lon, lat } = point.attributes;
+        minLon = Math.min(minLon, lon);
+        minLat = Math.min(minLat, lat);
+        maxLon = Math.max(maxLon, lon);
+        maxLat = Math.max(maxLat, lat);
+    }
+
+    const minimum = lngLatToTileIndices(minLon, minLat, PATHS_TILE_ZOOM);
+    const maximum = lngLatToTileIndices(maxLon, maxLat, PATHS_TILE_ZOOM);
+    const xMin = Math.min(minimum.x, maximum.x);
+    const xMax = Math.max(minimum.x, maximum.x);
+    const yMin = Math.min(minimum.y, maximum.y);
+    const yMax = Math.max(minimum.y, maximum.y);
+
+    const tiles: Array<{ x: number; y: number }> = [];
+    for (let x = xMin; x <= xMax; x++) {
+        for (let y = yMin; y <= yMax; y++) {
+            tiles.push({ x, y });
+        }
+    }
+
+    let features: TileFeature[] = [];
+    await Promise.all(
+        tiles.map(async ({ x, y }) => {
+            const cachedTile = await db.pathstiles.get([x, y]);
+            if (cachedTile) {
+                features = mergePathFeatures(features, cachedTile.data);
+                return;
+            }
+
+            const response = await fetch(`${config.apiUrl}paths/${x}/${y}?zoom=${PATHS_TILE_ZOOM}`);
+            if (!response.ok) {
+                throw new Error(`Failed to fetch paths tile ${x},${y}: ${response.status}`);
+            }
+
+            const payload = (await response.json()) as GeoJSON.FeatureCollection;
+            features = mergePathFeatures(features, payload);
+            void db.pathstiles
+                .put({ x, y, time: Date.now(), data: payload })
+                .catch((error) => console.error('Failed to cache paths tile', x, y, error));
+        })
+    );
+
+    return features;
+}
+
+function setTrackPointSurfaceMetadata(
+    points: TrackPoint[],
+    featureById: Map<string, TileFeature>,
+    grid: ReturnType<typeof buildPathGrid>
+) {
+    for (const point of points) {
+        const id = nearestPathId(point.attributes.lon, point.attributes.lat, grid);
+        const feature = id ? featureById.get(id) : undefined;
+        const surface =
+            typeof feature?.properties?.surface === 'string'
+                ? feature.properties.surface
+                : undefined;
+        const highway =
+            typeof feature?.properties?.highway === 'string'
+                ? feature.properties.highway
+                : undefined;
+
+        if (surface && surface !== 'missing') {
+            point.setExtension('surface', surface);
+        } else if (point.extensions?.surface !== undefined) {
+            delete point.extensions.surface;
+        }
+
+        if (highway && highway !== 'missing') {
+            point.setExtension('highway', highway);
+        } else if (point.extensions?.highway !== undefined) {
+            delete point.extensions.highway;
+        }
+    }
+}
+
+function getSelectedTrackPoints(): TrackPoint[] {
+    const points: TrackPoint[] = [];
+    selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
+        const file = fileStateCollection.getFile(fileId);
+        if (!file) {
+            return;
+        }
+
+        if (level === ListLevel.FILE) {
+            points.push(...file.getTrackPoints());
+        } else if (level === ListLevel.TRACK) {
+            const trackIndices = items.map((item) => (item as ListTrackItem).getTrackIndex());
+            trackIndices.forEach((trackIndex) => {
+                points.push(...file.trk[trackIndex].getTrackPoints());
+            });
+        } else if (level === ListLevel.SEGMENT) {
+            const trackIndex = (items[0] as ListTrackSegmentItem).getTrackIndex();
+            const segmentIndices = items.map((item) =>
+                (item as ListTrackSegmentItem).getSegmentIndex()
+            );
+            segmentIndices.forEach((segmentIndex) => {
+                points.push(...file.trk[trackIndex].trkseg[segmentIndex].getTrackPoints());
+            });
+        }
+    });
+    return points;
+}
 
 function deleteGarminCoursesForFiles(fileIds: string[]) {
     for (const fileId of fileIds) {
@@ -1088,6 +1234,74 @@ export const fileActions = {
                 });
             });
         });
+    },
+    recalculateSurfaceToSelection: async () => {
+        if (get(selection).size === 0) {
+            return;
+        }
+
+        const points = getSelectedTrackPoints();
+        if (points.length === 0) {
+            return;
+        }
+
+        try {
+            const features = await loadPathsForTrackPoints(points);
+            if (features.length === 0) {
+                toast.error('No path data found for the selected track.');
+                return;
+            }
+
+            const featureById = new Map<string, TileFeature>();
+            for (const feature of features) {
+                const featureId = String(feature.id ?? feature.properties?.osmId ?? '');
+                if (featureId !== '') {
+                    featureById.set(featureId, feature);
+                }
+            }
+            const grid = buildPathGrid(features);
+
+            fileActionManager.applyGlobal((draft) => {
+                selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
+                    const file = draft.get(fileId);
+                    if (!file) {
+                        return;
+                    }
+
+                    if (level === ListLevel.FILE) {
+                        file.forEachSegment((segment) => {
+                            setTrackPointSurfaceMetadata(segment.trkpt, featureById, grid);
+                        });
+                    } else if (level === ListLevel.TRACK) {
+                        const trackIndices = items.map((item) =>
+                            (item as ListTrackItem).getTrackIndex()
+                        );
+                        trackIndices.forEach((trackIndex) => {
+                            file.trk[trackIndex].trkseg.forEach((segment) => {
+                                setTrackPointSurfaceMetadata(segment.trkpt, featureById, grid);
+                            });
+                        });
+                    } else if (level === ListLevel.SEGMENT) {
+                        const trackIndex = (items[0] as ListTrackSegmentItem).getTrackIndex();
+                        const segmentIndices = items.map((item) =>
+                            (item as ListTrackSegmentItem).getSegmentIndex()
+                        );
+                        segmentIndices.forEach((segmentIndex) => {
+                            setTrackPointSurfaceMetadata(
+                                file.trk[trackIndex].trkseg[segmentIndex].trkpt,
+                                featureById,
+                                grid
+                            );
+                        });
+                    }
+                });
+            });
+
+            toast.success('Recalculated surface and category for the selected track.');
+        } catch (error) {
+            console.error('Failed to recalculate surface data:', error);
+            toast.error('Failed to recalculate surface and category.');
+        }
     },
     deleteSelectedFiles: () => {
         if (get(selection).size === 0) {
