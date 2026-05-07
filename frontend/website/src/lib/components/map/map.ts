@@ -265,6 +265,8 @@ export class MapLibreGLMap {
         const win = window as Window & { _map?: maplibregl.Map };
         const mapInstance = this._map ?? win._map;
         this._map = null;
+        this._styleManager?.destroy();
+        this._styleManager = null;
         if (mapInstance) {
             mapInstance.remove();
         }

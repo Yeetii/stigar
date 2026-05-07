@@ -24,6 +24,7 @@
     let previewMap: maplibregl.Map | null = null;
     let resolvedBasemapKey: string | null = null;
     let appliedStyleKey = '';
+    let appliedTileBoundsKey = '';
 
     function getPreviewState() {
         const next = getBasemapPreviewStyle(basemapKey, zoom, lng, lat, resolvedBasemapKey);
@@ -38,6 +39,10 @@
         if (typeof style === 'string') return style;
         if (!style) return 'null';
         return JSON.stringify(style);
+    }
+
+    function getTileBoundsKey(bounds: [number, number, number, number]) {
+        return bounds.join(',');
     }
 
     function cloneStyle(style: PreviewStyleInput) {
@@ -57,19 +62,16 @@
         if (!previewMap) return;
 
         const next = getPreviewState();
+        const nextTileBoundsKey = getTileBoundsKey(tileBounds);
         resolvedBasemapKey = next.resolvedBasemapKey;
 
-        previewMap.jumpTo({
-            center: [(tileBounds[0] + tileBounds[2]) / 2, (tileBounds[1] + tileBounds[3]) / 2],
-            zoom,
-            bearing: 0,
-            pitch: 0,
-        });
         if (next.style && next.styleKey !== appliedStyleKey) {
             appliedStyleKey = next.styleKey;
+            appliedTileBoundsKey = nextTileBoundsKey;
             previewMap.setStyle(cloneStyle(next.style));
             previewMap.once('style.load', fitTile);
-        } else {
+        } else if (nextTileBoundsKey !== appliedTileBoundsKey) {
+            appliedTileBoundsKey = nextTileBoundsKey;
             previewMap.fitBounds(tileBounds, { animate: false, padding: 0, bearing: 0, pitch: 0 });
         }
     }
@@ -78,6 +80,7 @@
         const initial = getPreviewState();
         resolvedBasemapKey = initial.resolvedBasemapKey;
         appliedStyleKey = initial.styleKey;
+        appliedTileBoundsKey = getTileBoundsKey(tileBounds);
 
         previewMap = new maplibregl.Map({
             container,

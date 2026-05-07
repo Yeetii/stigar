@@ -126,39 +126,68 @@ export class StyleManager {
     private _resolvedCompositeBasemap: string | null = null;
     private _styleCache = new Map<string, maplibregl.StyleSpecification>();
     private _appliedStyleKey: string | null = null;
+    private _storeUnsubscribes: (() => void)[] = [];
+    private _attachedMap: maplibregl.Map | null = null;
+    private _styleLoadBinded = () => this.updateOverlays();
+    private _pitchBinded = () => this.updateTerrain();
+    private _moveEndBinded = () => void this.handleMapMoveEnd();
 
     constructor(map: Writable<maplibregl.Map | null>, maptilerKey: string) {
         this._map = map;
         this._maptilerKey = maptilerKey;
-        this._map.subscribe((map_) => {
-            if (map_) {
-                map_.on('style.load', () => this.updateOverlays());
-                map_.on('pitch', () => this.updateTerrain());
-                map_.on('moveend', () => void this.handleMapMoveEnd());
+        this._storeUnsubscribes.push(
+            this._map.subscribe((map_) => {
+                this.detachMapListeners();
+                if (map_) {
+                    this._attachedMap = map_;
+                    map_.on('style.load', this._styleLoadBinded);
+                    map_.on('pitch', this._pitchBinded);
+                    map_.on('moveend', this._moveEndBinded);
+                    void this.updateBasemap();
+                    this.loadCompositeBasemapBoundaries(map_);
+                    void this.refreshCompositeBasemapIfNeeded();
+                }
+            })
+        );
+        this._storeUnsubscribes.push(
+            currentBasemap.subscribe(() => {
+                this._resolvedCompositeBasemap = null;
+                this._appliedStyleKey = null;
+                this.updateBasemapDebugInfo();
                 void this.updateBasemap();
-                this.loadCompositeBasemapBoundaries(map_);
+                this.loadCompositeBasemapBoundaries();
                 void this.refreshCompositeBasemapIfNeeded();
-            }
-        });
-        currentBasemap.subscribe(() => {
-            this._resolvedCompositeBasemap = null;
-            this._appliedStyleKey = null;
-            this.updateBasemapDebugInfo();
-            void this.updateBasemap();
-            this.loadCompositeBasemapBoundaries();
-            void this.refreshCompositeBasemapIfNeeded();
-        });
-        currentOverlays.subscribe(() => this.updateOverlays());
-        activeOverlayPackages.subscribe(() => this.updateOverlays());
-        opacities.subscribe(() => this.updateOverlays());
-        terrainSource.subscribe(() => this.updateTerrain());
-        customLayers.subscribe(() => {
-            this._appliedStyleKey = null;
-            void this.updateBasemap();
-        });
-        countryBoundariesData.subscribe(() => {
-            void this.refreshCompositeBasemapIfNeeded();
-        });
+            })
+        );
+        this._storeUnsubscribes.push(currentOverlays.subscribe(() => this.updateOverlays()));
+        this._storeUnsubscribes.push(activeOverlayPackages.subscribe(() => this.updateOverlays()));
+        this._storeUnsubscribes.push(opacities.subscribe(() => this.updateOverlays()));
+        this._storeUnsubscribes.push(terrainSource.subscribe(() => this.updateTerrain()));
+        this._storeUnsubscribes.push(
+            customLayers.subscribe(() => {
+                this._appliedStyleKey = null;
+                void this.updateBasemap();
+            })
+        );
+        this._storeUnsubscribes.push(
+            countryBoundariesData.subscribe(() => {
+                void this.refreshCompositeBasemapIfNeeded();
+            })
+        );
+    }
+
+    destroy() {
+        this.detachMapListeners();
+        this._storeUnsubscribes.forEach((unsubscribe) => unsubscribe());
+        this._storeUnsubscribes = [];
+    }
+
+    private detachMapListeners() {
+        if (!this._attachedMap) return;
+        this._attachedMap.off('style.load', this._styleLoadBinded);
+        this._attachedMap.off('pitch', this._pitchBinded);
+        this._attachedMap.off('moveend', this._moveEndBinded);
+        this._attachedMap = null;
     }
 
     async updateBasemap() {

@@ -152,6 +152,7 @@ export class GPXLayer {
     layerColor: string;
     folderColorOverride: string | undefined = undefined;
     selected: boolean = false;
+    destroyed: boolean = false;
     currentWaypointData: GeoJSON.FeatureCollection | null = null;
     draggedWaypointIndex: number | null = null;
     draggingStartingPosition: maplibregl.Point = new maplibregl.Point(0, 0);
@@ -212,6 +213,10 @@ export class GPXLayer {
     }
 
     update() {
+        if (this.destroyed) {
+            return;
+        }
+
         const _map = get(map);
         const layerEventManager = map.layerEventManager;
         let file = get(this.file)?.file;
@@ -404,7 +409,16 @@ export class GPXLayer {
     }
 
     remove() {
+        if (this.destroyed) {
+            return;
+        }
+
+        this.destroyed = true;
+
         const _map = get(map);
+
+        this.unsubscribe.forEach((unsubscribe) => unsubscribe());
+        this.unsubscribe = [];
 
         if (_map) {
             _map.off('style.load', this.updateBinded);
@@ -473,8 +487,6 @@ export class GPXLayer {
             tryRemoveLayer(this.fileId + '-waypoints');
             tryRemoveSource(this.fileId + '-waypoints');
         }
-
-        this.unsubscribe.forEach((unsubscribe) => unsubscribe());
 
         removeColor(this.fileId, this.layerColor);
     }
