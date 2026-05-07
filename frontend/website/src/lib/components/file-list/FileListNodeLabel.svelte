@@ -76,11 +76,15 @@
             : (node as GPXTreeElement<AnyGPXTreeElement> | Waypoint)._data.hidden
     );
     let isSelected = $derived($selection.has(item));
+    let lastTouchTapAt = $state(0);
+    let suppressNextClick = $state(false);
     let linkedLocationsCount = $derived(
         item instanceof ListFileItem
             ? getLinkedLocationsForFile($library, item.getFileId()).length
             : 0
     );
+
+    const DOUBLE_TAP_THRESHOLD_MS = 350;
 
     function getRouteActivityIcon(activity: string | undefined) {
         if (!activity) {
@@ -104,6 +108,11 @@
 
     function handleSelectClick(event: MouseEvent) {
         if (embedding || event.button !== 0) {
+            return;
+        }
+
+        if (suppressNextClick) {
+            suppressNextClick = false;
             return;
         }
 
@@ -162,6 +171,36 @@
             selection.selectItem(item);
         }
     }
+
+    function handleTouchEnd(event: TouchEvent) {
+        if (embedding || event.changedTouches.length !== 1) {
+            lastTouchTapAt = 0;
+            suppressNextClick = false;
+            return;
+        }
+
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('[data-collapsible-disclosure="true"]')) {
+            lastTouchTapAt = 0;
+            suppressNextClick = false;
+            return;
+        }
+
+        if (target?.closest('[data-visibility-toggle="true"]')) {
+            lastTouchTapAt = 0;
+            suppressNextClick = false;
+            return;
+        }
+
+        const now = performance.now();
+        const isTouchDoubleTap = now - lastTouchTapAt <= DOUBLE_TAP_THRESHOLD_MS;
+        lastTouchTapAt = now;
+
+        if (isTouchDoubleTap && $selection.size === 1 && $selection.has(item)) {
+            suppressNextClick = true;
+            boundsManager.centerMapOnSelection();
+        }
+    }
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -180,6 +219,7 @@
             : ''}"
         onclick={handleSelectClick}
         ondblclick={() => boundsManager.centerMapOnSelection()}
+        ontouchend={handleTouchEnd}
         oncontextmenu={handleContextMenu}
     >
         {#if item.level === ListLevel.FILE || item.level === ListLevel.TRACK}

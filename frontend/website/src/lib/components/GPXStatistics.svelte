@@ -20,10 +20,14 @@
         gpxStatistics,
         slicedGPXStatistics,
         orientation,
+        summaryOnly = false,
+        class: className = '',
     }: {
         gpxStatistics: Readable<GPXStatisticsGroup>;
         slicedGPXStatistics: Readable<[GPXGlobalStatistics, number, number] | undefined>;
         orientation: 'horizontal' | 'vertical';
+        summaryOnly?: boolean;
+        class?: string;
     } = $props();
 
     let statistics = $derived(
@@ -34,7 +38,7 @@
 <Card.Root
     class="h-full {orientation === 'vertical'
         ? 'min-w-40 sm:min-w-44'
-        : 'w-full h-fit my-1'} border-none shadow-none p-0 text-sm sm:text-base bg-transparent"
+        : 'w-full h-fit my-1'} border-none shadow-none p-0 text-sm sm:text-base bg-transparent {className}"
 >
     <Card.Content class="h-full p-0">
         <div
@@ -58,7 +62,7 @@
                     <WithUnits value={statistics.elevation.loss} type="elevation" />
                 </span>
             </Tooltip>
-            {#if panelHeight > 120 || (orientation === 'horizontal' && panelWidth > 450)}
+            {#if !summaryOnly && (panelHeight > 120 || (orientation === 'horizontal' && panelWidth > 450))}
                 <Tooltip
                     label="{$velocityUnits === 'speed'
                         ? i18n._('quantities.speed')
@@ -74,7 +78,7 @@
                     </span>
                 </Tooltip>
             {/if}
-            {#if panelHeight > 150 || (orientation === 'horizontal' && panelWidth > 620)}
+            {#if !summaryOnly && (panelHeight > 150 || (orientation === 'horizontal' && panelWidth > 620))}
                 <Tooltip
                     label="{i18n._('quantities.time')} ({i18n._('quantities.moving')} / {i18n._(
                         'quantities.total'
@@ -88,7 +92,7 @@
                     </span>
                 </Tooltip>
             {/if}
-            {#if $unexploredPercent !== null}
+            {#if !summaryOnly && $unexploredPercent !== null}
                 <Tooltip label="Unexplored">
                     <span class="flex flex-row items-center">
                         <Compass size="16" class="mr-1" />

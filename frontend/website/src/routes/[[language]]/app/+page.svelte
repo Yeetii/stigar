@@ -67,10 +67,10 @@
     let touchStartY = $state<number | null>(null);
     let touchGestureArmed = $state(false);
     let mapWasDragged = $state(false);
-    let hasMountedLibraryTree = $state(false);
     let teardownOverlayController: (() => void) | undefined;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
+    const MOBILE_ELEVATION_OVERLAY_HEIGHT = 40;
     let hasSelectedFileOrRoute = $derived(
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
     );
@@ -78,8 +78,13 @@
     let bottomPanelOrientation = $derived(
         bottomPanelWidth && bottomPanelWidth >= 540 && showBottomPanel ? 'horizontal' : 'vertical'
     );
+    let effectiveBottomPanelSize = $derived(
+        bottomPanelOrientation === 'vertical'
+            ? Math.min($bottomPanelSize, 136) + MOBILE_ELEVATION_OVERLAY_HEIGHT
+            : $bottomPanelSize
+    );
     let bottomPanelStyle = $derived(
-        `height: ${$bottomPanelSize}px; padding-bottom: max(${bottomPanelOrientation === 'horizontal' ? '0.5rem' : '0px'}, env(safe-area-inset-bottom))`
+        `height: ${effectiveBottomPanelSize}px; padding-bottom: max(${bottomPanelOrientation === 'horizontal' ? '0.5rem' : '0px'}, env(safe-area-inset-bottom))`
     );
     let rootFileTabsBottom = $derived(
         showBottomPanel ? '6px' : 'max(6px, env(safe-area-inset-bottom))'
@@ -178,13 +183,7 @@
     });
 
     $effect(() => {
-        if ($treeFileView) {
-            hasMountedLibraryTree = true;
-        }
-    });
-
-    $effect(() => {
-        const bottomPadding = showBottomPanel ? $bottomPanelSize : 0;
+        const bottomPadding = showBottomPanel ? effectiveBottomPanelSize : 0;
         const rightPadding = $treeFileView ? $rightPanelSize : 0;
 
         if (!mapInstance) return;
@@ -293,7 +292,7 @@
 <div
     class="fixed flex flex-row w-dvw h-dvh"
     style:--right-panel-width="{$treeFileView ? $rightPanelSize : 0}px"
-    style:--bottom-panel-height="{showBottomPanel ? $bottomPanelSize : 0}px"
+    style:--bottom-panel-height="{showBottomPanel ? effectiveBottomPanelSize : 0}px"
 >
     <div class="grow h-full min-w-0 relative">
         <div class="absolute inset-0">
@@ -348,7 +347,7 @@
             <div
                 class="pointer-events-none absolute left-0 z-30 w-full"
                 style:bottom={rootFileTabsBottom}
-                style:margin-bottom={showBottomPanel ? `${$bottomPanelSize}px` : '0px'}
+                style:margin-bottom={showBottomPanel ? `${effectiveBottomPanelSize}px` : '0px'}
             >
                 <RootFileTabs />
             </div>
@@ -368,24 +367,45 @@
                     bind:offsetWidth={bottomPanelWidth}
                     class="flex {bottomPanelOrientation == 'vertical'
                         ? 'flex-col'
-                        : 'flex-row pt-2'} gap-1 px-4"
+                        : 'flex-row pt-2'} gap-1 px-2"
                     style={bottomPanelStyle}
                 >
-                    <GPXStatistics
-                        {gpxStatistics}
-                        {slicedGPXStatistics}
-                        orientation={bottomPanelOrientation == 'horizontal'
-                            ? 'vertical'
-                            : 'horizontal'}
-                    />
-                    <ElevationProfile
-                        {gpxStatistics}
-                        {slicedGPXStatistics}
-                        {hoveredPoint}
-                        {additionalDatasets}
-                        {elevationFill}
-                        onRecalculateSurface={fileActions.recalculateSurfaceToSelection}
-                    />
+                    {#if bottomPanelOrientation == 'horizontal'}
+                        <GPXStatistics
+                            {gpxStatistics}
+                            {slicedGPXStatistics}
+                            orientation="vertical"
+                        />
+                        <ElevationProfile
+                            {gpxStatistics}
+                            {slicedGPXStatistics}
+                            {hoveredPoint}
+                            {additionalDatasets}
+                            {elevationFill}
+                            onRequestElevation={fileActions.addElevationToSelection}
+                            onRecalculateSurface={fileActions.recalculateSurfaceToSelection}
+                        />
+                    {:else}
+                        <ElevationProfile
+                            {gpxStatistics}
+                            {slicedGPXStatistics}
+                            {hoveredPoint}
+                            {additionalDatasets}
+                            {elevationFill}
+                            onRequestElevation={fileActions.addElevationToSelection}
+                            onRecalculateSurface={fileActions.recalculateSurfaceToSelection}
+                        >
+                            {#snippet topOverlay()}
+                                <GPXStatistics
+                                    {gpxStatistics}
+                                    {slicedGPXStatistics}
+                                    orientation="horizontal"
+                                    summaryOnly={true}
+                                    class="rounded-md bg-background/85 px-3 py-1 shadow-sm backdrop-blur-sm"
+                                />
+                            {/snippet}
+                        </ElevationProfile>
+                    {/if}
                 </div>
             </div>
         {/if}
@@ -409,15 +429,12 @@
                 <ChevronLeft size="14" />
             {/if}
         </button>
-        {#if hasMountedLibraryTree}
-            <div class="absolute top-0 right-0 h-full z-30">
-                <LibraryTree
-                    class="h-full bg-background/95 transition-opacity {$treeFileView
-                        ? 'pointer-events-auto opacity-100'
-                        : 'pointer-events-none opacity-0'}"
-                    style="width: {$rightPanelSize}px;"
-                    aria-hidden={!$treeFileView}
-                />
+        {#if $treeFileView}
+            <div
+                class="absolute top-0 right-0 z-30 h-full pointer-events-auto opacity-100"
+                style="width: {$rightPanelSize}px;"
+            >
+                <LibraryTree class="h-full bg-background/95" style="width: 100%;" />
             </div>
         {/if}
     </div>

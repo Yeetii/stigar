@@ -3,11 +3,12 @@
     import * as Popover from '$lib/components/ui/popover/index.js';
     import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
     import Separator from '$lib/components/ui/separator/separator.svelte';
-    import { onDestroy, onMount } from 'svelte';
+    import { onDestroy, onMount, type Snippet } from 'svelte';
     import {
         BrickWall,
         TriangleRight,
         HeartPulse,
+        MountainSnow,
         Orbit,
         SquareActivity,
         Thermometer,
@@ -34,7 +35,9 @@
         additionalDatasets,
         elevationFill,
         showControls = true,
+        onRequestElevation,
         onRecalculateSurface,
+        topOverlay,
     }: {
         gpxStatistics: Readable<GPXStatisticsGroup>;
         slicedGPXStatistics: Writable<[GPXGlobalStatistics, number, number] | undefined>;
@@ -42,13 +45,18 @@
         additionalDatasets: Writable<string[]>;
         elevationFill: Writable<'slope' | 'surface' | 'highway' | 'unexplored' | undefined>;
         showControls?: boolean;
+        onRequestElevation?: () => Promise<void> | void;
         onRecalculateSurface?: () => Promise<void> | void;
+        topOverlay?: Snippet;
     } = $props();
 
     let canvas: HTMLCanvasElement;
     let overlay: HTMLCanvasElement;
     let elevationProfile: ElevationProfile | null = null;
+    let controlsOpen = $state(false);
+    let requestingElevation = $state(false);
     let recalculatingSurface = $state(false);
+    const topOverlayInset = '2.5rem';
 
     function stripedBackground(baseColor: string, stripeColor: string) {
         return `repeating-linear-gradient(45deg, ${baseColor} 0 4px, ${stripeColor} 4px 7px)`;
@@ -172,11 +180,25 @@
         if (!onRecalculateSurface || recalculatingSurface) {
             return;
         }
+        controlsOpen = false;
         recalculatingSurface = true;
         try {
             await onRecalculateSurface();
         } finally {
             recalculatingSurface = false;
+        }
+    }
+
+    async function handleRequestElevation() {
+        if (!onRequestElevation || requestingElevation) {
+            return;
+        }
+        controlsOpen = false;
+        requestingElevation = true;
+        try {
+            await onRequestElevation();
+        } finally {
+            requestingElevation = false;
         }
     }
 
@@ -201,8 +223,27 @@
 
 <div class="h-full grow min-w-0 min-h-0 flex gap-2 items-stretch">
     <div class="relative grow min-w-0 min-h-0">
-        <canvas bind:this={overlay} class="w-full h-full absolute z-0 pointer-events-none"></canvas>
-        <canvas bind:this={canvas} class="w-full h-full absolute z-0"></canvas>
+        {#if topOverlay}
+            <div class="pointer-events-none absolute inset-x-0 top-0 z-10">
+                <div class="pointer-events-auto">
+                    {@render topOverlay()}
+                </div>
+            </div>
+        {/if}
+        <canvas
+            bind:this={overlay}
+            class="w-full h-full absolute z-0 pointer-events-none"
+            style={topOverlay
+                ? `top: ${topOverlayInset}; height: calc(100% - ${topOverlayInset});`
+                : undefined}
+        ></canvas>
+        <canvas
+            bind:this={canvas}
+            class="w-full h-full absolute z-0"
+            style={topOverlay
+                ? `top: ${topOverlayInset}; height: calc(100% - ${topOverlayInset});`
+                : undefined}
+        ></canvas>
     </div>
     {#if legendItems.length > 0 || showControls}
         <div
@@ -211,15 +252,15 @@
             {#if showControls}
                 <div class="pointer-events-auto">
                     <div>
-                        <Popover.Root>
+                        <Popover.Root bind:open={controlsOpen}>
                             <Popover.Trigger>
                                 <ButtonWithTooltip
                                     label={i18n._('chart.settings')}
                                     variant="default"
                                     side="left"
-                                    class="size-8 p-0 flex items-center justify-center touch-manipulation border border-border/80 bg-accent/70 text-accent-foreground shadow-sm hover:bg-accent"
+                                    class="h-[29px] w-[29px] p-0 flex items-center justify-center touch-manipulation border border-border/80 bg-accent/70 text-accent-foreground shadow-sm hover:bg-accent"
                                 >
-                                    <ChartNoAxesColumn size="18" strokeWidth={2.5} />
+                                    <ChartNoAxesColumn size="16" strokeWidth={2.5} />
                                 </ButtonWithTooltip>
                             </Popover.Trigger>
                             <Popover.Content
@@ -278,25 +319,40 @@
                                         Unexplored
                                     </ToggleGroup.Item>
                                 </ToggleGroup.Root>
-                                {#if onRecalculateSurface}
+                                {#if onRequestElevation || onRecalculateSurface}
                                     <Separator />
                                     <div class="p-1">
-                                        <button
-                                            class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start items-center hover:bg-accent hover:text-foreground disabled:opacity-50"
-                                            type="button"
-                                            disabled={recalculatingSurface}
-                                            onclick={handleRecalculateSurface}
-                                        >
-                                            <div class="w-6 flex justify-center items-center">
-                                                <RefreshCw
-                                                    size="14"
-                                                    class={recalculatingSurface
-                                                        ? 'animate-spin'
-                                                        : undefined}
-                                                />
-                                            </div>
-                                            Recalculate surface
-                                        </button>
+                                        {#if onRequestElevation}
+                                            <button
+                                                class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start items-center hover:bg-accent hover:text-foreground disabled:opacity-50"
+                                                type="button"
+                                                disabled={requestingElevation}
+                                                onclick={handleRequestElevation}
+                                            >
+                                                <div class="w-6 flex justify-center items-center">
+                                                    <MountainSnow size="14" />
+                                                </div>
+                                                {i18n._('toolbar.elevation.button')}
+                                            </button>
+                                        {/if}
+                                        {#if onRecalculateSurface}
+                                            <button
+                                                class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start items-center hover:bg-accent hover:text-foreground disabled:opacity-50"
+                                                type="button"
+                                                disabled={recalculatingSurface}
+                                                onclick={handleRecalculateSurface}
+                                            >
+                                                <div class="w-6 flex justify-center items-center">
+                                                    <RefreshCw
+                                                        size="14"
+                                                        class={recalculatingSurface
+                                                            ? 'animate-spin'
+                                                            : undefined}
+                                                    />
+                                                </div>
+                                                Recalculate surface
+                                            </button>
+                                        {/if}
                                     </div>
                                 {/if}
                                 <Separator />

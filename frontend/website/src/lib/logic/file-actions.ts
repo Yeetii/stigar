@@ -1204,7 +1204,8 @@ export const fileActions = {
         if (points.length === 0) {
             return;
         }
-        getElevation(points).then((elevations) => {
+        try {
+            const elevations = await getElevation(points);
             fileActionManager.applyGlobal((draft) => {
                 selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
                     let file = draft.get(fileId);
@@ -1233,7 +1234,11 @@ export const fileActions = {
                     }
                 });
             });
-        });
+            toast.success('Requested elevation data for the selection.');
+        } catch (error) {
+            console.error('Failed to request elevation data:', error);
+            toast.error('Failed to request elevation data.');
+        }
     },
     recalculateSurfaceToSelection: async () => {
         if (get(selection).size === 0) {
