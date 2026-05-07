@@ -250,11 +250,11 @@
     }
 
     .horizontal :global(.maplibregl-ctrl-bottom-left) {
-        @apply bottom-[42px];
+        bottom: var(--mobile-controls-bottom, 42px);
     }
 
     .horizontal :global(.maplibregl-ctrl-bottom-right) {
-        @apply bottom-[42px];
+        bottom: var(--mobile-controls-bottom, 42px);
     }
 
     div :global(.maplibregl-ctrl-attrib) {
@@ -275,6 +275,35 @@
 
     div :global(.maplibregl-ctrl-attrib a) {
         @apply text-foreground;
+    }
+
+    @media (max-width: 639px) {
+        div :global(.maplibregl-ctrl-bottom-left),
+        div :global(.maplibregl-ctrl-bottom-right) {
+            /* Cap each side to half viewport width minus a 0.5rem gutter to prevent overlap. */
+            max-width: calc(50vw - 0.5rem);
+        }
+
+        div :global(.maplibregl-ctrl-bottom-left) {
+            left: 0.5rem;
+        }
+
+        div :global(.maplibregl-ctrl-bottom-right) {
+            right: calc(var(--right-panel-width, 0px) + 0.5rem);
+            justify-content: flex-end;
+        }
+
+        div :global(.maplibregl-ctrl-attrib) {
+            max-width: 100%;
+            overflow: hidden;
+        }
+
+        div :global(.maplibregl-ctrl-attrib-inner) {
+            display: block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
     }
 
     div :global(.maplibregl-popup) {

@@ -67,10 +67,17 @@
     let touchStartY = $state<number | null>(null);
     let touchGestureArmed = $state(false);
     let mapWasDragged = $state(false);
+    let bottomSafeAreaInset = $state(0);
     let teardownOverlayController: (() => void) | undefined;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
     const MOBILE_ELEVATION_OVERLAY_HEIGHT = 40;
+    // Keep the floating mobile menu slightly lifted even without a safe-area inset.
+    const MOBILE_MENU_BOTTOM_GAP_PX = 6;
+    // Default bottom offset that keeps map controls clear of the mobile bottom toolbar.
+    const MOBILE_CONTROL_DEFAULT_OFFSET_PX = 42;
+    // Pull controls a touch upward from the raw inset so they sit inside the curved safe area.
+    const MOBILE_SAFE_AREA_ADJUSTMENT_PX = 4;
     let hasSelectedFileOrRoute = $derived(
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
     );
@@ -87,10 +94,38 @@
         `height: ${effectiveBottomPanelSize}px; padding-bottom: max(${bottomPanelOrientation === 'horizontal' ? '0.5rem' : '0px'}, env(safe-area-inset-bottom))`
     );
     let rootFileTabsBottom = $derived(
-        showBottomPanel ? '6px' : 'max(6px, env(safe-area-inset-bottom))'
+        showBottomPanel
+            ? `${MOBILE_MENU_BOTTOM_GAP_PX}px`
+            : `max(${MOBILE_MENU_BOTTOM_GAP_PX}px, ${bottomSafeAreaInset}px)`
+    );
+    let mobileControlsBottom = $derived(
+        showBottomPanel
+            ? `${effectiveBottomPanelSize}px`
+            : `${
+                  bottomSafeAreaInset > 0
+                      ? Math.max(
+                            MOBILE_MENU_BOTTOM_GAP_PX,
+                            bottomSafeAreaInset - MOBILE_SAFE_AREA_ADJUSTMENT_PX
+                        )
+                      : MOBILE_CONTROL_DEFAULT_OFFSET_PX
+              }px`
     );
 
+    function measureBottomSafeAreaInset() {
+        const probe = document.createElement('div');
+        probe.style.position = 'absolute';
+        probe.style.visibility = 'hidden';
+        probe.style.pointerEvents = 'none';
+        probe.style.paddingBottom = 'env(safe-area-inset-bottom)';
+        document.body.appendChild(probe);
+        const measuredInset = Number.parseFloat(getComputedStyle(probe).paddingBottom);
+        bottomSafeAreaInset = Number.isFinite(measuredInset) ? measuredInset : 0;
+        probe.remove();
+    }
+
     onMount(async () => {
+        measureBottomSafeAreaInset();
+        window.addEventListener('resize', measureBottomSafeAreaInset);
         settings.connectToDatabase(db);
         teardownOverlayController = initOverlayController();
         fileStateCollection.connectToDatabase(db).then(() => {
@@ -116,6 +151,7 @@
     });
 
     onDestroy(() => {
+        window.removeEventListener('resize', measureBottomSafeAreaInset);
         teardownOverlayController?.();
         settings.disconnectFromDatabase();
         fileStateCollection.disconnectFromDatabase();
@@ -293,6 +329,7 @@
     class="fixed flex flex-row w-dvw h-dvh"
     style:--right-panel-width="{$treeFileView ? $rightPanelSize : 0}px"
     style:--bottom-panel-height="{showBottomPanel ? effectiveBottomPanelSize : 0}px"
+    style:--mobile-controls-bottom={mobileControlsBottom}
 >
     <div class="grow h-full min-w-0 relative">
         <div class="absolute inset-0">
