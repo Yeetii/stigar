@@ -738,6 +738,28 @@ describe('library store – moveRefsToPosition', () => {
         // The location is still inside f1 (was not moved independently)
         expect(getChildren(state, f1)).toContain(`location:${locationId}`);
     });
+
+    it('makes moved location hidden when target folder is hidden', () => {
+        const folderId = library.createFolder(null, 'Hidden Folder');
+        library.setFolderHidden(folderId, true);
+        const locationId = library.createLocation({ attributes: { lat: 1, lon: 2 } }, null)!;
+
+        library.moveRefsToPosition([`location:${locationId}`], folderId);
+        const state = getState();
+
+        expect(state.locations[locationId].hidden).toBe(true);
+    });
+
+    it('makes moved location visible when target is root', () => {
+        const folderId = library.createFolder(null, 'Hidden Folder');
+        library.setFolderHidden(folderId, true);
+        const locationId = library.createLocation({ attributes: { lat: 1, lon: 2 } }, folderId)!;
+
+        library.moveRefsToPosition([`location:${locationId}`], null);
+        const state = getState();
+
+        expect(state.locations[locationId].hidden).toBe(false);
+    });
 });
 
 describe('library store – deleteRefs', () => {

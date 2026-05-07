@@ -31,6 +31,13 @@
     let inputElement = $state<HTMLInputElement | null>(null);
 
     let nominatimDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let suggestionsVersion = 0;
+    let listElement = $state<HTMLUListElement | null>(null);
+    let selectedKey = $state<string | null>(null);
+
+    function suggestionKey(s: Suggestion) {
+        return `${s.source}:${s.label}:${s.description}`;
+    }
 
     // Markers shown on the map while the result list is visible
     let activeMarkers: (maplibregl.Marker | null)[] = [];
@@ -81,7 +88,11 @@
     function updateMarkerHighlight(idx: number) {
         activeMarkers.forEach((m, i) => {
             if (!m) return;
-            m.getElement().classList.toggle('search-preview-marker--selected', i === idx);
+            const selected = i === idx;
+            const el = m.getElement();
+            el.classList.toggle('search-preview-marker--selected', selected);
+            el.style.zIndex = selected ? '9999' : '';
+            if (selected) el.parentElement?.appendChild(el);
         });
     }
 
@@ -152,6 +163,7 @@
         nominatimResults = [];
         nominatimLoading = false;
         selectedIndex = 0;
+        selectedKey = null;
         tick().then(() => inputElement?.focus());
     }
 
@@ -161,6 +173,7 @@
         suggestions = [];
         nominatimResults = [];
         nominatimLoading = false;
+        selectedKey = null;
         if (nominatimDebounceTimer !== null) {
             clearTimeout(nominatimDebounceTimer);
             nominatimDebounceTimer = null;
@@ -344,7 +357,10 @@
     }
 
     async function updateSuggestions() {
-        suggestions = await collectSuggestions();
+        const version = ++suggestionsVersion;
+        const results = await collectSuggestions();
+        if (version !== suggestionsVersion) return;
+        suggestions = results;
         selectedIndex = Math.min(selectedIndex, allSuggestions.length - 1);
         if (selectedIndex < 0) selectedIndex = 0;
         scheduleNominatim(query);
@@ -371,12 +387,14 @@
             return;
         }
         if (event.key === 'ArrowDown') {
-            selectedIndex = Math.min(selectedIndex + 1, allSuggestions.length - 1);
+            selectIndex(Math.min(selectedIndex + 1, allSuggestions.length - 1));
+            scrollSelectedIntoView();
             event.preventDefault();
             return;
         }
         if (event.key === 'ArrowUp') {
-            selectedIndex = Math.max(selectedIndex - 1, 0);
+            selectIndex(Math.max(selectedIndex - 1, 0));
+            scrollSelectedIntoView();
             event.preventDefault();
             return;
         }
@@ -386,6 +404,19 @@
                 event.preventDefault();
             }
         }
+    }
+
+    function scrollSelectedIntoView() {
+        tick().then(() => {
+            if (!listElement) return;
+            const item = listElement.children[selectedIndex] as HTMLElement | undefined;
+            item?.scrollIntoView({ block: 'nearest' });
+        });
+    }
+
+    function selectIndex(index: number) {
+        selectedIndex = index;
+        selectedKey = allSuggestions[index] ? suggestionKey(allSuggestions[index]) : null;
     }
 
     function activateSuggestion(index: number) {
@@ -398,7 +429,7 @@
     }
 
     function pickSuggestion(index: number) {
-        selectedIndex = index;
+        selectIndex(index);
         activateSuggestion(index);
     }
 
@@ -431,8 +462,10 @@
             if (l.startsWith(term)) return 1;
             return 2;
         };
+        const sortFn = (a: Suggestion, b: Suggestion) =>
+            score(a) - score(b) || a.label.localeCompare(b.label);
         const active = [...suggestions.filter((s) => !s.inactive), ...nominatimResults].sort(
-            (a, b) => score(a) - score(b) || a.label.localeCompare(b.label)
+            sortFn
         );
         const inactive = suggestions.filter((s) => s.inactive);
         return [...active, ...inactive];
@@ -470,17 +503,16 @@
         };
     });
 
-    // Fit map bounds to local results only (not Nominatim) to avoid re-fitting
-    // when geocoding results arrive asynchronously after the map has already moved.
+    // Fit map bounds to results whenever they change.
     $effect(() => {
         const mapInstance = get(map);
-        const localSuggestions = suggestions;
+        const currentSuggestions = allSuggestions;
         const isOpen = open;
 
-        if (!mapInstance || !isOpen || localSuggestions.length === 0) return;
+        if (!mapInstance || !isOpen || currentSuggestions.length === 0) return;
 
         const validCenters: [number, number][] = [];
-        for (const s of localSuggestions) {
+        for (const s of currentSuggestions) {
             const center = geometryCentroid(s.geometry);
             if (center) validCenters.push(center);
         }
@@ -501,6 +533,16 @@
                 ],
                 { padding: 100, maxZoom: 14, duration: 300 }
             );
+        }
+    });
+
+    // Re-anchor selectedIndex when the list changes so the selected item doesn't shift.
+    $effect(() => {
+        const list = allSuggestions;
+        if (selectedKey === null) return;
+        const newIdx = list.findIndex((s) => suggestionKey(s) === selectedKey);
+        if (newIdx !== -1 && newIdx !== selectedIndex) {
+            selectedIndex = newIdx;
         }
     });
 
@@ -561,6 +603,7 @@
         {#if query.trim().length > 0}
             {#if allSuggestions.length > 0 || nominatimLoading}
                 <ul
+                    bind:this={listElement}
                     class="mt-2 max-h-72 overflow-y-auto rounded-lg border border-border/80 bg-background text-sm shadow-sm"
                 >
                     {#each allSuggestions as suggestion, index}
@@ -573,7 +616,7 @@
                                         : 'hover:bg-accent/10'
                                 }`}
                                 onclick={() => pickSuggestion(index)}
-                                onmouseenter={() => (selectedIndex = index)}
+                                onmouseenter={() => selectIndex(index)}
                             >
                                 <div class="font-medium text-foreground">{suggestion.label}</div>
                                 <div class="text-xs text-muted-foreground">

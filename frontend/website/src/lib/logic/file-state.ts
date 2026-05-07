@@ -39,12 +39,17 @@ export class GPXFileState {
     // Immediately reflect an in-memory file update without waiting for the DB round-trip.
     // Reuses the current statistics synchronously, then rebuilds them in a deferred tick.
     setFileOptimistic(file: GPXFile) {
-        updateAnchorPoints(file);
+        // The file from Immer is deep-frozen; clone it before mutating anchor points.
+        const mutableFile = file.clone();
+        updateAnchorPoints(mutableFile);
         const prevStats = get(this._file)?.statistics;
-        this._file.set({ file, statistics: prevStats ?? new GPXStatisticsTree(file) });
+        this._file.set({
+            file: mutableFile,
+            statistics: prevStats ?? new GPXStatisticsTree(mutableFile),
+        });
         const t = setTimeout(() => {
             this._pendingTimers.splice(this._pendingTimers.indexOf(t), 1);
-            this._file.set({ file, statistics: new GPXStatisticsTree(file) });
+            this._file.set({ file: mutableFile, statistics: new GPXStatisticsTree(mutableFile) });
         }, 0);
         this._pendingTimers.push(t);
     }

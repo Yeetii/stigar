@@ -153,7 +153,8 @@
             boundsManager.fitBoundsOnLoad([id]);
             race.hide?.();
             toast.success(`Saved "${gpxFile.metadata.name}" to library`);
-        } catch {
+        } catch (e) {
+            console.error('Failed to parse GPX data:', e);
             toast.error('Failed to parse GPX data');
         } finally {
             saving = false;
@@ -193,7 +194,8 @@
             boundsManager.fitBoundsOnLoad([id]);
             race.hide?.();
             toast.success(`Saved "${name}" to library`);
-        } catch {
+        } catch (e) {
+            console.error('Failed to create GPX from route:', e);
             toast.error('Failed to create GPX from route');
         } finally {
             saving = false;
