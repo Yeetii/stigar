@@ -81,6 +81,9 @@
     let bottomPanelStyle = $derived(
         `height: ${$bottomPanelSize}px; padding-bottom: max(${bottomPanelOrientation === 'horizontal' ? '0.5rem' : '0px'}, env(safe-area-inset-bottom))`
     );
+    let rootFileTabsBottom = $derived(
+        showBottomPanel ? '6px' : 'max(6px, env(safe-area-inset-bottom))'
+    );
 
     onMount(async () => {
         settings.connectToDatabase(db);
@@ -344,7 +347,7 @@
             <Toaster richColors />
             <div
                 class="pointer-events-none absolute left-0 z-30 w-full"
-                style="bottom: max(3px, env(safe-area-inset-bottom))"
+                style:bottom={rootFileTabsBottom}
                 style:margin-bottom={showBottomPanel ? `${$bottomPanelSize}px` : '0px'}
             >
                 <RootFileTabs />
