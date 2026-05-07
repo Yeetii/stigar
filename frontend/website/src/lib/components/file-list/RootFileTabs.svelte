@@ -18,6 +18,18 @@
     let toolbarElement: HTMLDivElement | undefined = $state();
     let canScrollLeft = $state(false);
     let canScrollRight = $state(false);
+    let hasBottomSafeAreaInset = $state(false);
+
+    function updateBottomSafeAreaInset() {
+        const probe = document.createElement('div');
+        probe.style.position = 'absolute';
+        probe.style.visibility = 'hidden';
+        probe.style.pointerEvents = 'none';
+        probe.style.paddingBottom = 'env(safe-area-inset-bottom)';
+        document.body.appendChild(probe);
+        hasBottomSafeAreaInset = Number.parseFloat(getComputedStyle(probe).paddingBottom) > 0;
+        probe.remove();
+    }
 
     function updateScrollControls() {
         if (!toolbarElement) {
@@ -59,10 +71,13 @@
             }
             updateScrollControls();
         }
+        updateBottomSafeAreaInset();
         window.addEventListener('resize', updateScrollControls);
+        window.addEventListener('resize', updateBottomSafeAreaInset);
         return () => {
             resizeObserver.disconnect();
             window.removeEventListener('resize', updateScrollControls);
+            window.removeEventListener('resize', updateBottomSafeAreaInset);
         };
     });
 
@@ -74,9 +89,11 @@
 </script>
 
 <div class="pointer-events-none flex flex-col items-start gap-1 px-1">
-    <div class="px-0.5">
-        <OverlayControls />
-    </div>
+    {#if !hasBottomSafeAreaInset}
+        <div class="px-0.5">
+            <OverlayControls />
+        </div>
+    {/if}
     <div class="flex w-full max-w-full items-start">
         <div
             bind:this={toolbarElement}
@@ -106,6 +123,11 @@
             {/if}
         </div>
     </div>
+    {#if hasBottomSafeAreaInset}
+        <div class="px-0.5">
+            <OverlayControls />
+        </div>
+    {/if}
 </div>
 
 <style lang="postcss">

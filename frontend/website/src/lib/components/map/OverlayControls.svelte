@@ -211,7 +211,9 @@
         {/if}
 
         {#if activePackages.includes('trails') || activePackages.includes('poi')}
-            <div class="flex flex-row flex-wrap items-center gap-1">
+            <div
+                class="overlay-controls-row flex flex-row items-center gap-1 overflow-x-auto sm:flex-wrap"
+            >
                 {#if activePackages.includes('trails')}
                     {#each TRAIL_TYPES as trailId (trailId)}
                         {@const key = TRAIL_HOTKEYS[trailId]}
@@ -263,7 +265,9 @@
                         />
                     </div>
                 {/if}
-                <div class="flex flex-row flex-wrap items-center gap-1">
+                <div
+                    class="overlay-controls-row flex flex-row items-center gap-1 overflow-x-auto sm:flex-wrap"
+                >
                     {#each WEATHER_ITEMS as item (item.key)}
                         <SubToggleButton
                             active={isWeatherItemActive(item.key)}
@@ -277,3 +281,28 @@
         {/if}
     </div>
 {/if}
+
+<style lang="postcss">
+    .overlay-controls-row {
+        max-width: min(100%, 100vw - 6rem);
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .overlay-controls-row::-webkit-scrollbar {
+        display: none;
+    }
+
+    .overlay-controls-row :global(button) {
+        flex-shrink: 0;
+    }
+
+    @media (min-width: 640px) {
+        .overlay-controls-row {
+            max-width: 100%;
+            overflow-x: visible;
+        }
+    }
+</style>
