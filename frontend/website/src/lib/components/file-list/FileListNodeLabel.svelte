@@ -312,7 +312,7 @@
                     role="button"
                     tabindex="0"
                     data-visibility-toggle="true"
-                    class="shrink-0 ml-1 mr-2 opacity-0 group-hover:opacity-100 hover:text-foreground cursor-pointer"
+                    class="shrink-0 ml-1 mr-2 pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 hover:text-foreground cursor-pointer"
                     onclick={toggleHidden}
                     onkeydown={(e) => (e.key === 'Enter' || e.key === ' ') && toggleHidden(e)}
                 >

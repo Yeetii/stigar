@@ -25,6 +25,7 @@ export class FileActionManager {
     private _files: Map<string, GPXFile>;
     private _fileSubscriptions: Map<string, Unsubscriber>;
     private _fileStateCollectionObserver: GPXFileStateCollectionObserver;
+    private _pendingPatchWrite: Promise<void>;
     private _patchIndex: Writable<number>;
     private _patchMinIndex: Writable<number>;
     private _patchMaxIndex: Writable<number>;
@@ -63,6 +64,7 @@ export class FileActionManager {
             }
         );
 
+        this._pendingPatchWrite = Promise.resolve();
         this._patchIndex = writable(-1);
         this._patchMinIndex = writable(0);
         this._patchMaxIndex = writable(0);
@@ -107,27 +109,29 @@ export class FileActionManager {
         return this._canRedo;
     }
 
-    undo() {
+    async undo() {
         if (get(this.canUndo)) {
+            await this._pendingPatchWrite;
             const patchIndex = get(this._patchIndex);
-            this._db.patches.get(patchIndex).then((patch) => {
-                if (patch) {
-                    this.apply(patch.inversePatch);
-                    this._db.settings.put(patchIndex - 1, 'patchIndex');
-                }
-            });
+            const patch = await this._db.patches.get(patchIndex);
+            if (patch) {
+                this.apply(patch.inversePatch);
+                this._patchIndex.set(patchIndex - 1);
+                await this._db.settings.put(patchIndex - 1, 'patchIndex');
+            }
         }
     }
 
-    redo() {
+    async redo() {
         if (get(this.canRedo)) {
+            await this._pendingPatchWrite;
             const patchIndex = get(this._patchIndex) + 1;
-            this._db.patches.get(patchIndex).then((patch) => {
-                if (patch) {
-                    this.apply(patch.patch);
-                    this._db.settings.put(patchIndex, 'patchIndex');
-                }
-            });
+            const patch = await this._db.patches.get(patchIndex);
+            if (patch) {
+                this.apply(patch.patch);
+                this._patchIndex.set(patchIndex);
+                await this._db.settings.put(patchIndex, 'patchIndex');
+            }
         }
     }
 
@@ -272,25 +276,39 @@ export class FileActionManager {
     }
 
     async storePatches(patch: Patch[], inversePatch: Patch[]) {
-        this._db.patches.where(':id').above(get(this._patchIndex)).delete(); // Delete all patches after the current patch to avoid redoing them
-        if (get(this._patchMaxIndex) - get(this._patchMinIndex) + 1 > MAX_PATCHES) {
-            this._db.patches
-                .where(':id')
-                .belowOrEqual(get(this._patchMaxIndex) - MAX_PATCHES)
-                .delete();
-        }
-        this._db.transaction('rw', this._db.patches, this._db.settings, async () => {
-            let index = get(this._patchIndex) + 1;
-            await this._db.patches.put(
-                {
-                    patch,
-                    inversePatch,
-                    index,
-                },
-                index
-            );
-            await this._db.settings.put(index, 'patchIndex');
-        });
+        const currentPatchIndex = get(this._patchIndex);
+        const currentPatchMinIndex = get(this._patchMinIndex);
+        const nextIndex = currentPatchIndex + 1;
+        const nextPatchMaxIndex = nextIndex + 1;
+        const nextPatchMinIndex = Math.max(
+            currentPatchIndex >= currentPatchMinIndex ? currentPatchMinIndex : nextIndex,
+            nextIndex - MAX_PATCHES + 1
+        );
+
+        this._patchIndex.set(nextIndex);
+        this._patchMaxIndex.set(nextPatchMaxIndex);
+        this._patchMinIndex.set(nextPatchMinIndex);
+
+        this._pendingPatchWrite = this._pendingPatchWrite.then(() =>
+            this._db.transaction('rw', this._db.patches, this._db.settings, async () => {
+                await this._db.patches.where(':id').above(currentPatchIndex).delete(); // Delete all patches after the current patch to avoid redoing them
+                if (nextPatchMinIndex > currentPatchMinIndex) {
+                    await this._db.patches.where(':id').below(nextPatchMinIndex).delete();
+                }
+
+                await this._db.patches.put(
+                    {
+                        patch,
+                        inversePatch,
+                        index: nextIndex,
+                    },
+                    nextIndex
+                );
+                await this._db.settings.put(nextIndex, 'patchIndex');
+            })
+        );
+
+        await this._pendingPatchWrite;
     }
 }
 

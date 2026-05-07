@@ -1,4 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { get } from 'svelte/store';
+import { enableMapSet, enablePatches } from 'immer';
+
+enableMapSet();
+enablePatches();
 
 const mocks = vi.hoisted(() => ({
     markFilesUpdatedBySyncKey: vi.fn(async () => {}),
@@ -21,8 +26,9 @@ vi.mock('$lib/db', () => ({
         patches: {
             where: vi.fn(() => ({
                 above: vi.fn(() => ({ delete: vi.fn() })),
-                belowOrEqual: vi.fn(() => ({ delete: vi.fn() })),
+                below: vi.fn(() => ({ delete: vi.fn() })),
             })),
+            get: vi.fn(),
             put: vi.fn(),
             orderBy: vi.fn(() => ({ keys: vi.fn(async () => []) })),
         },
@@ -78,6 +84,14 @@ function createFile(localId: string, syncId: string) {
     return file;
 }
 
+function deferred<T>() {
+    let resolve!: (value: T | PromiseLike<T>) => void;
+    const promise = new Promise<T>((res) => {
+        resolve = res;
+    });
+    return { promise, resolve };
+}
+
 describe('FileActionManager.commitFileStateChange', () => {
     beforeEach(() => {
         vi.clearAllMocks();
@@ -98,5 +112,69 @@ describe('FileActionManager.commitFileStateChange', () => {
             [],
             ['sync-route-1']
         );
+    });
+
+    it('enables undo immediately after storing a patch', async () => {
+        const db = (await import('$lib/db')).db as any;
+        const manager = new FileActionManager(db);
+
+        const file = createFile('gpx-local-1', 'sync-route-1');
+        manager.applyGlobal((draft) => {
+            draft.set(file._data.id, file);
+        });
+
+        expect(get(manager.canUndo)).toBe(true);
+    });
+
+    it('updates local history state immediately on undo and redo', async () => {
+        const db = (await import('$lib/db')).db as any;
+        db.patches.get.mockResolvedValue({ patch: [], inversePatch: [], index: 0 });
+
+        const manager = new FileActionManager(db);
+        await manager.storePatches([], []);
+
+        expect(get(manager.canUndo)).toBe(true);
+        expect(get(manager.canRedo)).toBe(false);
+
+        await manager.undo();
+
+        expect(get(manager.canUndo)).toBe(false);
+        expect(get(manager.canRedo)).toBe(true);
+        expect(db.settings.put).toHaveBeenCalledWith(-1, 'patchIndex');
+
+        await manager.redo();
+
+        expect(get(manager.canUndo)).toBe(true);
+        expect(get(manager.canRedo)).toBe(false);
+        expect(db.settings.put).toHaveBeenCalledWith(0, 'patchIndex');
+    });
+
+    it('waits for pending patch writes before undoing', async () => {
+        const db = (await import('$lib/db')).db as any;
+        const putDeferred = deferred<void>();
+        const storedPatches = new Map<number, { patch: any[]; inversePatch: any[]; index: number }>();
+
+        db.patches.put.mockImplementation(async (value: any, key: number) => {
+            await putDeferred.promise;
+            storedPatches.set(key, value);
+        });
+        db.patches.get.mockImplementation(async (key: number) => storedPatches.get(key));
+
+        const manager = new FileActionManager(db);
+        const file = createFile('gpx-local-1', 'sync-route-1');
+        manager.applyGlobal((draft) => {
+            draft.set(file._data.id, file);
+        });
+
+        const undoPromise = manager.undo();
+
+        expect(db.patches.get).not.toHaveBeenCalled();
+
+        putDeferred.resolve();
+        await undoPromise;
+
+        expect(db.patches.get).toHaveBeenCalledWith(0);
+        expect(get(manager.canUndo)).toBe(false);
+        expect(get(manager.canRedo)).toBe(true);
     });
 });

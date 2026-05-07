@@ -38,6 +38,23 @@ type AnchorProperties = {
 };
 type Anchor = GeoJSON.Feature<GeoJSON.Point, AnchorProperties>;
 
+type InsertHandleProperties = {
+    trackIndex: number;
+    segmentIndex: number;
+    beforePointIndex: number;
+    afterPointIndex: number;
+    insertHandleIndex: number;
+};
+type InsertHandle = GeoJSON.Feature<GeoJSON.Point, InsertHandleProperties>;
+
+function shouldShowMobileInsertHandles() {
+    if (typeof window === 'undefined') {
+        return false;
+    }
+
+    return window.matchMedia('(pointer: coarse)').matches;
+}
+
 export class RoutingControls {
     active: boolean = false;
     fileId: string = '';
@@ -50,6 +67,7 @@ export class RoutingControls {
         }
     > = new Map();
     anchors: GeoJSON.Feature<GeoJSON.Point, AnchorProperties>[] = [];
+    insertHandles: InsertHandle[] = [];
     popup: maplibregl.Popup;
     popupElement: HTMLElement;
     fileUnsubscribe: () => void = () => {};
@@ -65,6 +83,8 @@ export class RoutingControls {
     onClickBinded: (e: MapLayerMouseEvent) => void = this.onClick.bind(this);
     onMouseDownBinded: (e: MapLayerMouseEvent) => void = this.onMouseDown.bind(this);
     onTouchStartBinded: (e: MapLayerTouchEvent) => void = this.onTouchStart.bind(this);
+    onInsertHandleTouchStartBinded: (e: MapLayerTouchEvent) => void =
+        this.onInsertHandleTouchStart.bind(this);
     onMouseMoveBinded: (e: MapLayerMouseEvent | MapLayerTouchEvent) => void =
         this.onMouseMove.bind(this);
     onMouseUpBinded: (e: MapLayerMouseEvent | MapLayerTouchEvent) => void =
@@ -148,6 +168,7 @@ export class RoutingControls {
 
         this.layers.forEach((layer) => (layer.anchors = []));
         this.anchors = [];
+        this.insertHandles = [];
 
         file.forEachSegment((segment, trackIndex, segmentIndex) => {
             if (
@@ -178,6 +199,67 @@ export class RoutingControls {
                 }
             }
         });
+
+        if (shouldShowMobileInsertHandles()) {
+            file.forEachSegment((segment, trackIndex, segmentIndex) => {
+                if (
+                    !get(selection).hasAnyParent(
+                        new ListTrackSegmentItem(this.fileId, trackIndex, segmentIndex)
+                    )
+                ) {
+                    return;
+                }
+
+                const segmentAnchors = this.anchors.filter(
+                    (anchor) =>
+                        anchor.properties.trackIndex === trackIndex &&
+                        anchor.properties.segmentIndex === segmentIndex
+                );
+
+                for (let i = 0; i < segmentAnchors.length - 1; i++) {
+                    const beforeAnchor = segmentAnchors[i];
+                    const afterAnchor = segmentAnchors[i + 1];
+
+                    let coordinates: [number, number];
+                    if (
+                        afterAnchor.properties.pointIndex - beforeAnchor.properties.pointIndex >
+                        1
+                    ) {
+                        const midpointIndex = Math.floor(
+                            (beforeAnchor.properties.pointIndex +
+                                afterAnchor.properties.pointIndex) /
+                                2
+                        );
+                        const midpoint = segment.trkpt[midpointIndex];
+                        coordinates = [midpoint.getLongitude(), midpoint.getLatitude()];
+                    } else {
+                        coordinates = [
+                            (beforeAnchor.geometry.coordinates[0] +
+                                afterAnchor.geometry.coordinates[0]) /
+                                2,
+                            (beforeAnchor.geometry.coordinates[1] +
+                                afterAnchor.geometry.coordinates[1]) /
+                                2,
+                        ];
+                    }
+
+                    this.insertHandles.push({
+                        type: 'Feature',
+                        geometry: {
+                            type: 'Point',
+                            coordinates,
+                        },
+                        properties: {
+                            trackIndex,
+                            segmentIndex,
+                            beforePointIndex: beforeAnchor.properties.pointIndex,
+                            afterPointIndex: afterAnchor.properties.pointIndex,
+                            insertHandleIndex: this.insertHandles.length,
+                        },
+                    });
+                }
+            });
+        }
 
         this.layers.forEach((layer, zoom) => {
             try {
@@ -227,6 +309,67 @@ export class RoutingControls {
                 return;
             }
         });
+
+        const insertHandlesLayerId = 'routing-controls-insert';
+        try {
+            const insertHandleSource = map_.getSource(insertHandlesLayerId) as
+                | GeoJSONSource
+                | undefined;
+
+            if (shouldShowMobileInsertHandles()) {
+                const data = {
+                    type: 'FeatureCollection' as const,
+                    features: this.insertHandles,
+                };
+
+                if (insertHandleSource) {
+                    insertHandleSource.setData(data);
+                } else {
+                    map_.addSource(insertHandlesLayerId, {
+                        type: 'geojson',
+                        data,
+                        promoteId: 'insertHandleIndex',
+                    });
+                }
+
+                if (!map_.getLayer(insertHandlesLayerId)) {
+                    map_.addLayer(
+                        {
+                            id: insertHandlesLayerId,
+                            type: 'symbol',
+                            source: insertHandlesLayerId,
+                            layout: {
+                                'icon-image': 'routing-control-insert',
+                                'icon-size': 0.2,
+                                'icon-padding': 0,
+                                'icon-allow-overlap': true,
+                            },
+                        },
+                        ANCHOR_LAYER_KEY.routingControls
+                    );
+
+                    layerEventManager.on(
+                        'touchstart',
+                        insertHandlesLayerId,
+                        this.onInsertHandleTouchStartBinded
+                    );
+                }
+            } else {
+                layerEventManager.off(
+                    'touchstart',
+                    insertHandlesLayerId,
+                    this.onInsertHandleTouchStartBinded
+                );
+                if (map_.getLayer(insertHandlesLayerId)) {
+                    map_.removeLayer(insertHandlesLayerId);
+                }
+                if (insertHandleSource) {
+                    map_.removeSource(insertHandlesLayerId);
+                }
+            }
+        } catch (_e) {
+            return;
+        }
     }
 
     remove() {
@@ -260,6 +403,23 @@ export class RoutingControls {
                 // No reliable way to check if the map is ready to remove sources and layers
             }
         });
+
+        try {
+            const insertHandlesLayerId = 'routing-controls-insert';
+            layerEventManager?.off(
+                'touchstart',
+                insertHandlesLayerId,
+                this.onInsertHandleTouchStartBinded
+            );
+            if (map_?.getLayer(insertHandlesLayerId)) {
+                map_?.removeLayer(insertHandlesLayerId);
+            }
+            if (map_?.getSource(insertHandlesLayerId)) {
+                map_?.removeSource(insertHandlesLayerId);
+            }
+        } catch (_e) {
+            // No reliable way to check if the map is ready to remove sources and layers
+        }
 
         this.popup.remove();
 
@@ -808,6 +968,15 @@ export class RoutingControls {
             </svg>`,
             _map.getCanvasContainer().offsetWidth > 1000 ? 50 : 80
         );
+
+        loadSVGIcon(
+            _map,
+            'routing-control-insert',
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20">
+                <circle cx="10" cy="10" r="6" fill="#d9e4ea" stroke="#4d6473" stroke-width="1.5" />
+            </svg>`,
+            _map.getCanvasContainer().offsetWidth > 1000 ? 44 : 72
+        );
     }
 
     onMouseEnter() {
@@ -904,6 +1073,49 @@ export class RoutingControls {
         _map.getCanvas().addEventListener('touchcancel', this.onTouchCancelBinded, { once: true });
     }
 
+    onInsertHandleTouchStart(e: MapLayerTouchEvent) {
+        if (e.points.length !== 1) {
+            return;
+        }
+
+        const _map = get(map);
+        if (!_map) {
+            return;
+        }
+
+        const feature = e.features?.[0] as InsertHandle | undefined;
+        if (!feature) {
+            return;
+        }
+
+        this.temporaryAnchor = {
+            type: 'Feature',
+            geometry: {
+                type: 'Point',
+                coordinates: [...feature.geometry.coordinates],
+            },
+            properties: {
+                trackIndex: feature.properties.trackIndex,
+                segmentIndex: feature.properties.segmentIndex,
+                pointIndex: feature.properties.beforePointIndex,
+                anchorIndex: this.anchors.length,
+                minZoom: 0,
+            },
+        };
+        this.addTemporaryAnchor();
+
+        this.draggedAnchorIndex = this.anchors.length;
+        this.draggingStartingPosition = e.point;
+
+        (e.originalEvent as any).__mapLayerHandled = true;
+        e.preventDefault();
+        _map.dragPan.disable();
+
+        _map.on('touchmove', this.onMouseMoveBinded);
+        _map.once('touchend', this.onMouseUpBinded);
+        _map.getCanvas().addEventListener('touchcancel', this.onTouchCancelBinded, { once: true });
+    }
+
     onMouseMove(e: MapLayerMouseEvent | MapLayerTouchEvent) {
         if (this.draggedAnchorIndex === null || e.point.equals(this.draggingStartingPosition)) {
             return;
@@ -935,6 +1147,9 @@ export class RoutingControls {
             return;
         }
         if (e.point.equals(this.draggingStartingPosition)) {
+            if (this.draggedAnchorIndex === this.anchors.length) {
+                this.removeTemporaryAnchor();
+            }
             this.draggedAnchorIndex = null;
             return;
         }
@@ -967,6 +1182,10 @@ export class RoutingControls {
         _map.dragPan.enable();
         _map.off('touchmove', this.onMouseMoveBinded);
         _map.getCanvas().removeEventListener('touchcancel', this.onTouchCancelBinded);
+
+        if (this.draggedAnchorIndex === this.anchors.length) {
+            this.removeTemporaryAnchor();
+        }
         this.draggedAnchorIndex = null;
     }
 

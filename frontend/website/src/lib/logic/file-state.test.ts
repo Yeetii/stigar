@@ -77,4 +77,42 @@ describe('GPXFileStateCollectionObserver', () => {
 
         observer.destroy();
     });
+
+    it('rehydrates plain track point objects during optimistic updates', () => {
+        const fileId = 'gpx-optimistic-1';
+        const file = createFile(fileId);
+        file.trk[0].trkseg[0].trkpt.push({
+            attributes: { lat: 1, lon: 2 },
+            ele: 3,
+            _data: { index: 0 },
+        } as any);
+
+        fileStateCollection.optimisticallyAdd(fileId, file, fakeDb);
+
+        const plainPatchedFile = {
+            ...file,
+            trk: [
+                {
+                    ...file.trk[0],
+                    trkseg: [
+                        {
+                            ...file.trk[0].trkseg[0],
+                            trkpt: [
+                                {
+                                    attributes: { lat: 1, lon: 2 },
+                                    ele: 3,
+                                    _data: { index: 0 },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        } as any;
+
+        expect(() => fileStateCollection.optimisticallyUpdate(fileId, plainPatchedFile)).not.toThrow();
+        expect(typeof fileStateCollection.getFile(fileId)?.trk[0].trkseg[0].trkpt[0].clone).toBe(
+            'function'
+        );
+    });
 });

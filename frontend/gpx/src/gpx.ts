@@ -130,8 +130,8 @@ export class GPXFile extends GPXTreeNode<Track> {
     constructor(gpx?: (GPXFileType & { _data?: any }) | GPXFile) {
         super();
         if (gpx) {
-            this.attributes = gpx.attributes;
-            this.metadata = gpx.metadata ?? {};
+            this.attributes = cloneJSON(gpx.attributes) ?? {};
+            this.metadata = cloneJSON(gpx.metadata) ?? {};
             this.metadata.author = {
                 name: 'gpx.studio',
                 link: {
@@ -148,7 +148,7 @@ export class GPXFile extends GPXTreeNode<Track> {
                 this.trk = this.trk.concat(gpx.rte.map((route) => convertRouteToTrack(route)));
             }
             if (gpx.hasOwnProperty('_data')) {
-                this._data = gpx._data;
+                this._data = cloneJSON(gpx._data) ?? {};
             }
             if (!this._data.hasOwnProperty('style')) {
                 let style = this.getStyle();
@@ -556,12 +556,12 @@ export class Track extends GPXTreeNode<TrackSegment> {
             this.cmt = track.cmt;
             this.desc = track.desc;
             this.src = track.src;
-            this.link = track.link;
+            this.link = cloneJSON(track.link);
             this.type = track.type;
             this.trkseg = track.trkseg ? track.trkseg.map((seg) => new TrackSegment(seg)) : [];
-            this.extensions = track.extensions;
+            this.extensions = cloneJSON(track.extensions);
             if (track.hasOwnProperty('_data')) {
-                this._data = track._data;
+                this._data = cloneJSON(track._data) ?? {};
             }
         } else {
             this.trkseg = [new TrackSegment()];
@@ -810,7 +810,7 @@ export class TrackSegment extends GPXTreeLeaf {
         if (segment) {
             this.trkpt = segment.trkpt.map((point, index) => new TrackPoint(point, index));
             if (segment.hasOwnProperty('_data')) {
-                this._data = segment._data;
+                this._data = cloneJSON(segment._data) ?? {};
             }
         } else {
             this.trkpt = [];
@@ -1338,12 +1338,12 @@ export class TrackPoint {
     _data: { [key: string]: any } = {};
 
     constructor(point: (TrackPointType & { _data?: any }) | TrackPoint, index?: number) {
-        this.attributes = point.attributes;
+        this.attributes = cloneJSON(point.attributes);
         this.ele = point.ele;
-        this.time = point.time;
-        this.extensions = point.extensions;
+        this.time = point.time ? new Date(point.time.getTime()) : undefined;
+        this.extensions = cloneJSON(point.extensions);
         if (point.hasOwnProperty('_data')) {
-            this._data = point._data;
+            this._data = cloneJSON(point._data) ?? {};
         }
         if (index !== undefined) {
             this._data.index = index;
@@ -1523,9 +1523,9 @@ export class Waypoint {
     _data: { [key: string]: any } = {};
 
     constructor(waypoint: (WaypointType & { _data?: any }) | Waypoint, index?: number) {
-        this.attributes = waypoint.attributes;
+        this.attributes = cloneJSON(waypoint.attributes);
         this.ele = waypoint.ele;
-        this.time = waypoint.time;
+        this.time = waypoint.time ? new Date(waypoint.time.getTime()) : undefined;
         this.name = waypoint.name === '' ? undefined : waypoint.name;
         this.cmt = waypoint.cmt === '' ? undefined : waypoint.cmt;
         this.desc = waypoint.desc === '' ? undefined : waypoint.desc;
@@ -1535,11 +1535,11 @@ export class Waypoint {
             !waypoint.link.attributes.href ||
             waypoint.link.attributes.href === ''
                 ? undefined
-                : waypoint.link;
+                : cloneJSON(waypoint.link);
         this.sym = waypoint.sym === '' ? undefined : waypoint.sym;
         this.type = waypoint.type === '' ? undefined : waypoint.type;
         if (waypoint.hasOwnProperty('_data')) {
-            this._data = waypoint._data;
+            this._data = cloneJSON(waypoint._data) ?? {};
         }
         if (index !== undefined) {
             this._data.index = index;

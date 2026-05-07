@@ -108,6 +108,16 @@
     const canUndo = fileActionManager.canUndo;
     const canRedo = fileActionManager.canRedo;
 
+    function isTypingTarget(target: EventTarget | null): boolean {
+        if (!(target instanceof HTMLElement)) return false;
+
+        if (target.isContentEditable) return true;
+
+        return target.closest(
+            'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="radio"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
+        ) instanceof HTMLElement;
+    }
+
     function switchBasemaps() {
         [$currentBasemap, $previousBasemap] = [$previousBasemap, $currentBasemap];
     }
@@ -546,19 +556,7 @@
 
 <svelte:window
     on:keydown={(e) => {
-        let targetInput =
-            e &&
-            e.target &&
-            e.target instanceof HTMLElement &&
-            (e.target.tagName === 'INPUT' ||
-                e.target.tagName === 'TEXTAREA' ||
-                e.target.tagName === 'SELECT' ||
-                e.target.role === 'combobox' ||
-                e.target.role === 'radio' ||
-                e.target.role === 'menu' ||
-                e.target.role === 'menuitem' ||
-                e.target.role === 'menuitemradio' ||
-                e.target.role === 'menuitemcheckbox');
+        const targetInput = isTypingTarget(e.target);
 
         if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) {
             if (!targetInput) {
@@ -601,12 +599,14 @@
             }
             e.preventDefault();
         } else if ((e.key === 'z' || e.key == 'Z') && (e.metaKey || e.ctrlKey)) {
-            if (e.shiftKey) {
-                fileActionManager.redo();
-            } else {
-                fileActionManager.undo();
+            if (!targetInput) {
+                if (e.shiftKey) {
+                    fileActionManager.redo();
+                } else {
+                    fileActionManager.undo();
+                }
+                e.preventDefault();
             }
-            e.preventDefault();
         } else if ((e.key === 'Backspace' || e.key === 'Delete') && (e.metaKey || e.ctrlKey)) {
             if (!targetInput) {
                 if (e.shiftKey) {

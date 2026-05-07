@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
+    import { buttonVariants } from '$lib/components/ui/button';
     import * as Popover from '$lib/components/ui/popover';
     import SyncStateIcon from '$lib/components/file-list/SyncStateIcon.svelte';
     import { formatSyncClientSource, isCurrentSyncClient } from '$lib/logic/sync-client-state';
@@ -50,14 +50,16 @@
 </script>
 
 <Popover.Root>
-    <Popover.Trigger>
-        <Button
-            variant="ghost"
-            class="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
-            aria-label="Sync status"
-        >
-            <SyncStateIcon state={overview.state} label={buttonLabel} side="bottom" size={16} />
-        </Button>
+    <Popover.Trigger
+        class={buttonVariants({
+            variant: 'ghost',
+            size: 'icon-sm',
+            class: 'text-muted-foreground hover:text-foreground',
+        })}
+        aria-label="Sync status"
+        title="Sync status"
+    >
+        <SyncStateIcon state={overview.state} label={buttonLabel} side="bottom" size={16} />
     </Popover.Trigger>
     <Popover.Content side="bottom" align="end" class="w-64 p-3">
         <div class="flex items-start gap-3">

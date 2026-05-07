@@ -412,7 +412,7 @@ export const settings = {
         undefined,
         getElevationFillValidator()
     ),
-    treeFileView: new Setting<boolean>('fileView', true),
+    treeFileView: new Setting<boolean>('fileView', false),
     minimizeRoutingMenu: new Setting('minimizeRoutingMenu', false),
     routing: new Setting('routing', true),
     routingProfile: new Setting<RoutingProfile>(

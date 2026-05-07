@@ -524,7 +524,7 @@
                             data-visibility-toggle="true"
                             class="shrink-0 mr-1 text-muted-foreground hover:text-foreground {hiddenFolder
                                 ? ''
-                                : 'opacity-0 group-hover:opacity-100'}"
+                                : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'}"
                             onclick={(e) => {
                                 e.stopPropagation();
                                 library.setFolderHidden(folder.id, !hiddenFolder);
@@ -647,7 +647,7 @@
                         data-visibility-toggle="true"
                         class="shrink-0 mr-2 text-muted-foreground hover:text-foreground {path.hidden
                             ? ''
-                            : 'opacity-0 group-hover:opacity-100'}"
+                            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'}"
                         onclick={(e) => {
                             e.stopPropagation();
                             library.setSavedPathHidden(path.id, !path.hidden);
@@ -819,7 +819,7 @@
                         data-visibility-toggle="true"
                         class="shrink-0 mr-2 text-muted-foreground hover:text-foreground {location.hidden
                             ? ''
-                            : 'opacity-0 group-hover:opacity-100'}"
+                            : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100'}"
                         onclick={(e) => {
                             e.stopPropagation();
                             library.setLocationHidden(location.id, !location.hidden);

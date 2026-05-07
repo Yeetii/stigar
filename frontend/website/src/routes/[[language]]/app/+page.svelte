@@ -289,7 +289,7 @@
         <div class="absolute inset-0">
             <Menu />
             <div
-                class="absolute top-0 bottom-0 left-0 z-20 flex flex-col justify-start pt-100 pointer-events-none"
+                class="absolute top-0 bottom-0 left-0 z-20 flex flex-col justify-start pt-12 sm:pt-100 pointer-events-none"
             >
                 <Toolbar />
             </div>
