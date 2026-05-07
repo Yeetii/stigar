@@ -113,9 +113,11 @@
 
         if (target.isContentEditable) return true;
 
-        return target.closest(
-            'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="radio"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
-        ) instanceof HTMLElement;
+        return (
+            target.closest(
+                'input, textarea, select, [contenteditable="true"], [role="combobox"], [role="radio"], [role="menu"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
+            ) instanceof HTMLElement
+        );
     }
 
     function switchBasemaps() {

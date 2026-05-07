@@ -110,7 +110,9 @@ describe('GPXFileStateCollectionObserver', () => {
             ],
         } as any;
 
-        expect(() => fileStateCollection.optimisticallyUpdate(fileId, plainPatchedFile)).not.toThrow();
+        expect(() =>
+            fileStateCollection.optimisticallyUpdate(fileId, plainPatchedFile)
+        ).not.toThrow();
         expect(typeof fileStateCollection.getFile(fileId)?.trk[0].trkseg[0].trkpt[0].clone).toBe(
             'function'
         );

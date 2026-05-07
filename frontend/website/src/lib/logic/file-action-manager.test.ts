@@ -152,7 +152,10 @@ describe('FileActionManager.commitFileStateChange', () => {
     it('waits for pending patch writes before undoing', async () => {
         const db = (await import('$lib/db')).db as any;
         const putDeferred = deferred<void>();
-        const storedPatches = new Map<number, { patch: any[]; inversePatch: any[]; index: number }>();
+        const storedPatches = new Map<
+            number,
+            { patch: any[]; inversePatch: any[]; index: number }
+        >();
 
         db.patches.put.mockImplementation(async (value: any, key: number) => {
             await putDeferred.promise;

@@ -67,6 +67,7 @@
     let touchStartY = $state<number | null>(null);
     let touchGestureArmed = $state(false);
     let mapWasDragged = $state(false);
+    let hasMountedLibraryTree = $state(false);
     let teardownOverlayController: (() => void) | undefined;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
@@ -171,6 +172,12 @@
                 mapInstance = null;
             }
         };
+    });
+
+    $effect(() => {
+        if ($treeFileView) {
+            hasMountedLibraryTree = true;
+        }
     });
 
     $effect(() => {
@@ -399,11 +406,14 @@
                 <ChevronLeft size="14" />
             {/if}
         </button>
-        {#if $treeFileView}
+        {#if hasMountedLibraryTree}
             <div class="absolute top-0 right-0 h-full z-30">
                 <LibraryTree
-                    class="h-full bg-background/95 pointer-events-auto"
+                    class="h-full bg-background/95 transition-opacity {$treeFileView
+                        ? 'pointer-events-auto opacity-100'
+                        : 'pointer-events-none opacity-0'}"
                     style="width: {$rightPanelSize}px;"
+                    aria-hidden={!$treeFileView}
                 />
             </div>
         {/if}
