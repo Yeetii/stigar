@@ -7,6 +7,7 @@ import {
 } from '$lib/components/file-list/file-list';
 import { fileStateCollection } from '$lib/logic/file-state';
 import { fileActionManager } from '$lib/logic/file-action-manager';
+import { config } from '$lib/config';
 import { settings } from '$lib/logic/settings';
 import { derived, get } from 'svelte/store';
 
@@ -784,6 +785,15 @@ class LibraryStore {
                     draft.delete(fileId);
                 });
             });
+            for (const fileId of fileIds) {
+                const courseId = fileStateCollection.getFile(fileId)?._data?.garminCourseId;
+                if (courseId) {
+                    fetch(`${config.apiUrl}garmin/courses/${courseId}`, {
+                        method: 'DELETE',
+                        credentials: 'include',
+                    }).catch(() => {});
+                }
+            }
         }
 
         if (pathIds.length > 0 || locationIds.length > 0) {

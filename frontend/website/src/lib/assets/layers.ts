@@ -44,6 +44,19 @@ export function isCompositeBasemapDefinition(
     return typeof value === 'object' && 'type' in value && value.type === 'country-switcher';
 }
 
+const AERIAL_BASEMAP_KEYS = new Set([
+    'maptilerSatellite',
+    'ignFrSatellite',
+    'ignEsSatellite',
+    'swisstopoSatellite',
+    'lantmaterietFlygbild',
+    'nationalAerial',
+]);
+
+export function isAerialBasemap(key: string): boolean {
+    return AERIAL_BASEMAP_KEYS.has(key);
+}
+
 export const basemaps = {
     maptilerStreets: `https://api.maptiler.com/maps/streets-v4/style.json?key=${maptilerKeyPlaceHolder}`,
     maptilerTopo: `https://api.maptiler.com/maps/topo-v4/style.json?key=${maptilerKeyPlaceHolder}`,

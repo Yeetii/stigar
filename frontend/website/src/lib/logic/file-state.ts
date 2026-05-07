@@ -235,18 +235,20 @@ export class GPXFileStateCollectionObserver {
         this._onDestroy = onDestroy;
 
         this._unsubscribe = fileStateCollection.subscribe((files) => {
-            this._fileIds.forEach((fileId) => {
-                if (!files.has(fileId)) {
-                    this._onFileRemoved(fileId);
-                    this._fileIds.delete(fileId);
-                }
-            });
+            const nextFileIds = new Set(files.keys());
+            const removedFileIds = Array.from(this._fileIds).filter(
+                (fileId) => !nextFileIds.has(fileId)
+            );
             let newFiles = new Map<string, GPXFileState>();
             files.forEach((file: GPXFileState, fileId: string) => {
                 if (!this._fileIds.has(fileId)) {
                     newFiles.set(fileId, file);
-                    this._fileIds.add(fileId);
                 }
+            });
+            this._fileIds = nextFileIds;
+
+            removedFileIds.forEach((fileId) => {
+                this._onFileRemoved(fileId);
             });
             if (newFiles.size > 0) {
                 this._onFilesAdded(newFiles);

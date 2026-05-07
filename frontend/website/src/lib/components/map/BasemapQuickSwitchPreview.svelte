@@ -11,11 +11,13 @@
         lng,
         lat,
         zoom,
+        tileBounds,
     }: {
         basemapKey: string;
         lng: number;
         lat: number;
         zoom: number;
+        tileBounds: [number, number, number, number];
     } = $props();
 
     let container: HTMLDivElement;
@@ -43,12 +45,11 @@
         return structuredClone(style);
     }
 
-    function resizePreview() {
+    function fitTile() {
         if (!previewMap) return;
-
         requestAnimationFrame(() => {
             previewMap?.resize();
-            previewMap?.jumpTo({ center: [lng, lat], zoom, bearing: 0, pitch: 0 });
+            previewMap?.fitBounds(tileBounds, { animate: false, padding: 0, bearing: 0, pitch: 0 });
         });
     }
 
@@ -58,13 +59,19 @@
         const next = getPreviewState();
         resolvedBasemapKey = next.resolvedBasemapKey;
 
+        previewMap.jumpTo({
+            center: [(tileBounds[0] + tileBounds[2]) / 2, (tileBounds[1] + tileBounds[3]) / 2],
+            zoom,
+            bearing: 0,
+            pitch: 0,
+        });
         if (next.style && next.styleKey !== appliedStyleKey) {
             appliedStyleKey = next.styleKey;
             previewMap.setStyle(cloneStyle(next.style));
-            previewMap.once('style.load', resizePreview);
+            previewMap.once('style.load', fitTile);
+        } else {
+            previewMap.fitBounds(tileBounds, { animate: false, padding: 0, bearing: 0, pitch: 0 });
         }
-
-        previewMap.jumpTo({ center: [lng, lat], zoom, bearing: 0, pitch: 0 });
     }
 
     onMount(() => {
@@ -89,8 +96,8 @@
                         },
                     ],
                 } satisfies maplibregl.StyleSpecification),
-            center: [lng, lat],
-            zoom,
+            bounds: tileBounds,
+            fitBoundsOptions: { padding: 0, animate: false },
             attributionControl: false,
             boxZoom: false,
             doubleClickZoom: false,
@@ -103,7 +110,7 @@
             touchPitch: false,
             touchZoomRotate: false,
         });
-        previewMap.once('load', resizePreview);
+        previewMap.once('load', fitTile);
     });
 
     $effect(() => {

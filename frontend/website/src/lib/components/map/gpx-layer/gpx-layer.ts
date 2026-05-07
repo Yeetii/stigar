@@ -450,22 +450,28 @@ export class GPXLayer {
             );
         }
 
+        const tryRemoveLayer = (layerId: string) => {
+            if (_map?.getLayer(layerId)) {
+                try {
+                    _map.removeLayer(layerId);
+                } catch {}
+            }
+        };
+
+        const tryRemoveSource = (sourceId: string) => {
+            if (_map?.getSource(sourceId)) {
+                try {
+                    _map.removeSource(sourceId);
+                } catch {}
+            }
+        };
+
         if (_map) {
-            if (_map.getLayer(this.fileId + '-direction')) {
-                _map.removeLayer(this.fileId + '-direction');
-            }
-            if (_map.getLayer(this.fileId)) {
-                _map.removeLayer(this.fileId);
-            }
-            if (_map.getSource(this.fileId)) {
-                _map.removeSource(this.fileId);
-            }
-            if (_map.getLayer(this.fileId + '-waypoints')) {
-                _map.removeLayer(this.fileId + '-waypoints');
-            }
-            if (_map.getSource(this.fileId + '-waypoints')) {
-                _map.removeSource(this.fileId + '-waypoints');
-            }
+            tryRemoveLayer(this.fileId + '-direction');
+            tryRemoveLayer(this.fileId);
+            tryRemoveSource(this.fileId);
+            tryRemoveLayer(this.fileId + '-waypoints');
+            tryRemoveSource(this.fileId + '-waypoints');
         }
 
         this.unsubscribe.forEach((unsubscribe) => unsubscribe());

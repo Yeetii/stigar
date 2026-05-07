@@ -6,9 +6,12 @@
     import {
         QUICK_SWITCH_KEYS,
         getBoundBasemapEntries,
+        getPreviewTileBounds,
         resolveBasemapKeyForView,
+        snapToTileCenter,
         switchToBasemap,
     } from '$lib/components/map/basemap-quick-switch';
+    import { isAerialBasemap } from '$lib/assets/layers';
     import { settings, type BasemapQuickSwitchKey } from '$lib/logic/settings';
     import { isTypingTarget } from '$lib/components/map/keyboard';
     import type maplibregl from 'maplibre-gl';
@@ -80,8 +83,14 @@
         }
     });
 
+    // Max tile zoom for preview bounds — beyond this the area gets too small to be useful.
+    const PREVIEW_MAX_ZOOM = 14;
+
     const entries = $derived.by(() =>
         getBoundBasemapEntries($basemapQuickSwitches).map((entry) => {
+            // Floor to integer: fitBounds always shows 1 tile regardless of zoom level,
+            // but tile math (snapToTileCenter / getPreviewTileBounds) requires integer zoom.
+            const previewZoom = Math.min(Math.floor(zoom), PREVIEW_MAX_ZOOM);
             const basemapKey = entry.basemapKey!;
             const resolvedBasemapKey = resolveBasemapKeyForView(
                 basemapKey,
@@ -89,10 +98,16 @@
                 center.lng,
                 center.lat
             );
+            const snappedCenter = snapToTileCenter(center.lng, center.lat, previewZoom);
+            const tileBounds = getPreviewTileBounds(center.lng, center.lat, previewZoom);
             return {
                 ...entry,
                 basemapKey,
                 resolvedBasemapKey,
+                previewZoom,
+                snappedCenter,
+                tileBounds,
+                isAerial: isAerialBasemap(resolvedBasemapKey),
                 isActive:
                     $basemapDebugInfo.selectedBasemap === basemapKey ||
                     ($basemapDebugInfo.selectedBasemap === basemapKey &&
@@ -114,12 +129,18 @@
                 aria-label={`Switch to basemap ${entry.basemapKey} with key ${entry.key}`}
                 onclick={() => switchToBasemap(entry.basemapKey)}
             >
-                <BasemapQuickSwitchPreview
-                    basemapKey={entry.basemapKey}
-                    lng={center.lng}
-                    lat={center.lat}
-                    {zoom}
-                />
+                <div
+                    class="absolute inset-0"
+                    style={entry.isAerial ? 'filter: brightness(1.4) contrast(1.05)' : ''}
+                >
+                    <BasemapQuickSwitchPreview
+                        basemapKey={entry.basemapKey}
+                        lng={entry.snappedCenter.lng}
+                        lat={entry.snappedCenter.lat}
+                        zoom={entry.previewZoom}
+                        tileBounds={entry.tileBounds}
+                    />
+                </div>
                 <div class="absolute inset-0 bg-black/15"></div>
                 <span
                     class="absolute inset-0 flex items-center justify-center text-[20px] font-black leading-none text-white [text-shadow:0_1px_2px_rgba(0,0,0,0.95)]"

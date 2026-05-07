@@ -100,6 +100,10 @@ vi.mock('$lib/logic/file-action-manager', () => ({
     fileActionManager: mocks.fileActionManager,
 }));
 
+vi.mock('$lib/config', () => ({
+    config: { apiUrl: 'https://api.example.com/' },
+}));
+
 // ---------------------------------------------------------------------------
 // Imports under test (must come after vi.mock declarations)
 // ---------------------------------------------------------------------------
@@ -851,6 +855,42 @@ describe('library store – deleteRefs', () => {
         expect(state.locations[locationA]).toBeUndefined();
         expect(state.locations[locationB]).toBeUndefined();
         expect(state.rootIds).toEqual([]);
+    });
+
+    it('sends a DELETE request to Garmin when deleting a file that has a garminCourseId', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+        const file = new GPXFile();
+        file._data.garminCourseId = 42;
+        mocks.fileStateCollection._setFile('file-garmin', file);
+        mocks.fileActionManager.applyGlobal.mockImplementation((callback) => {
+            const draft = new Map([['file-garmin', file]]);
+            callback(draft);
+        });
+
+        library.deleteRefs(['file:file-garmin']);
+
+        expect(fetchSpy).toHaveBeenCalledWith(
+            'https://api.example.com/garmin/courses/42',
+            expect.objectContaining({ method: 'DELETE', credentials: 'include' })
+        );
+        fetchSpy.mockRestore();
+    });
+
+    it('does not send a DELETE request to Garmin when deleting a file without a garminCourseId', () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+        const file = new GPXFile();
+        mocks.fileStateCollection._setFile('file-no-garmin', file);
+        mocks.fileActionManager.applyGlobal.mockImplementation((callback) => {
+            const draft = new Map([['file-no-garmin', file]]);
+            callback(draft);
+        });
+
+        library.deleteRefs(['file:file-no-garmin']);
+
+        expect(fetchSpy).not.toHaveBeenCalled();
+        fetchSpy.mockRestore();
     });
 
     it('deletes selected files via fileActionManager', () => {

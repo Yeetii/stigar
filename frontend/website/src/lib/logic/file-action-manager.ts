@@ -132,12 +132,17 @@ export class FileActionManager {
     }
 
     apply(patch: Patch[]) {
+        const previousFiles = this._files;
         let newFiles = applyPatches(this._files, patch);
         this._files = new Map(newFiles);
-        return this.commitFileStateChange(newFiles, patch);
+        return this.commitFileStateChange(previousFiles, newFiles, patch);
     }
 
-    commitFileStateChange(newFiles: ReadonlyMap<string, GPXFile>, patch: Patch[]) {
+    commitFileStateChange(
+        previousFiles: ReadonlyMap<string, GPXFile>,
+        newFiles: ReadonlyMap<string, GPXFile>,
+        patch: Patch[]
+    ) {
         let newFileIds: string[] = [],
             updatedFileIds: string[] = [],
             deletedFileIds: string[] = [];
@@ -167,7 +172,7 @@ export class FileActionManager {
         const newFileIdsForDb = newFileIds.filter((id) => changedFileIds.includes(id));
         const updatedSyncKeys = changedFiles.map((file) => getFileSyncKey(file));
         const deletedSyncKeys = deletedFileIds.map((fileId) => {
-            const deletedFile = this._files.get(fileId);
+            const deletedFile = previousFiles.get(fileId);
             return deletedFile ? getFileSyncKey(deletedFile) : fileId;
         });
 
@@ -207,15 +212,17 @@ export class FileActionManager {
     }
 
     applyGlobal(callback: (files: Map<string, GPXFile>) => void) {
+        const previousFiles = this._files;
         const [newFileCollection, patch, inversePatch] = produceWithPatches(this._files, callback);
         this._files = new Map(newFileCollection);
 
         this.storePatches(patch, inversePatch);
 
-        return this.commitFileStateChange(newFileCollection, patch);
+        return this.commitFileStateChange(previousFiles, newFileCollection, patch);
     }
 
     applyToFiles(fileIds: string[], callback: (file: WritableDraft<GPXFile>) => void) {
+        const previousFiles = this._files;
         const [newFileCollection, patch, inversePatch] = produceWithPatches(
             this._files,
             (draft) => {
@@ -231,7 +238,7 @@ export class FileActionManager {
 
         this.storePatches(patch, inversePatch);
 
-        return this.commitFileStateChange(newFileCollection, patch);
+        return this.commitFileStateChange(previousFiles, newFileCollection, patch);
     }
 
     applyToFile(fileId: string, callback: (file: WritableDraft<GPXFile>) => void) {
@@ -244,6 +251,7 @@ export class FileActionManager {
         globalCallback: (files: Map<string, GPXFile>, context?: any) => void,
         context?: any
     ) {
+        const previousFiles = this._files;
         const [newFileCollection, patch, inversePatch] = produceWithPatches(
             this._files,
             (draft) => {
@@ -260,7 +268,7 @@ export class FileActionManager {
 
         this.storePatches(patch, inversePatch);
 
-        return this.commitFileStateChange(newFileCollection, patch);
+        return this.commitFileStateChange(previousFiles, newFileCollection, patch);
     }
 
     async storePatches(patch: Patch[], inversePatch: Patch[]) {
