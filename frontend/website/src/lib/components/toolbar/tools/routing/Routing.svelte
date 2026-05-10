@@ -19,6 +19,8 @@
         Repeat,
         SquareArrowUpLeft,
         SquareArrowOutDownRight,
+        Undo2,
+        Redo2,
     } from '@lucide/svelte';
     import { routingProfiles } from '$lib/components/toolbar/tools/routing/routing';
     import { i18n } from '$lib/i18n.svelte';
@@ -39,6 +41,9 @@
     import { fileActions, getFileIds, newGPXFile } from '$lib/logic/file-actions';
     import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
     import { RoutingControls, routingControls } from './routing-controls';
+
+    const canUndo = fileActionManager.canUndo;
+    const canRedo = fileActionManager.canRedo;
 
     let {
         minimized = $bindable(false),
@@ -96,6 +101,34 @@
     let validSelection = $derived(
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
     );
+
+    function routeBackToStart() {
+        const selected = selection.getOrderedSelection();
+        if (selected.length > 0) {
+            const firstFileId = selected[0].getFileId();
+            const firstFile = fileStateCollection.getFile(firstFileId);
+            if (firstFile) {
+                let start = (() => {
+                    if (selected[0] instanceof ListFileItem) {
+                        return firstFile.trk[0]?.trkseg[0]?.trkpt[0];
+                    } else if (selected[0] instanceof ListTrackItem) {
+                        return firstFile.trk[selected[0].getTrackIndex()]?.trkseg[0]?.trkpt[0];
+                    } else if (selected[0] instanceof ListTrackSegmentItem) {
+                        return firstFile.trk[selected[0].getTrackIndex()]?.trkseg[
+                            selected[0].getSegmentIndex()
+                        ]?.trkpt[0];
+                    }
+                })();
+
+                if (start !== undefined) {
+                    const lastFileId = selected[selected.length - 1].getFileId();
+                    routingControls
+                        .get(lastFileId)
+                        ?.appendAnchorWithCoordinates(start.getCoordinates());
+                }
+            }
+        }
+    }
 
     function appendToSelectedRoute(point: TrackPoint) {
         const selected = selection.getOrderedSelection(false);
@@ -251,6 +284,20 @@
     });
 </script>
 
+{#snippet profileIcon(size: number)}
+    {#if $routingProfile.includes('bike') || $routingProfile.includes('motorbike')}
+        <Bike {size} />
+    {:else if $routingProfile.includes('foot')}
+        <Footprints {size} />
+    {:else if $routingProfile.includes('water')}
+        <Waves {size} />
+    {:else if $routingProfile.includes('railway')}
+        <TrainFront {size} />
+    {:else}
+        <Route {size} />
+    {/if}
+{/snippet}
+
 {#if minimizable && minimized}
     <div class="-m-1.5 -mb-2">
         <Button variant="ghost" size="icon-sm" class="size-6" onclick={() => (minimized = false)}>
@@ -258,7 +305,8 @@
         </Button>
     </div>
 {:else}
-    <div class="flex flex-col gap-3 w-full max-w-80 {className ?? ''}">
+    <!-- Full layout (wider screens) -->
+    <div class="hidden sm:flex flex-col gap-3 w-full max-w-80 {className ?? ''}">
         <div class="flex flex-col gap-3">
             <Label class="justify-between">
                 <span class="flex flex-row items-center gap-1">
@@ -280,15 +328,7 @@
                 <div class="flex flex-col gap-3" in:slide>
                     <Label class="justify-between">
                         <span class="shrink-0 flex flex-row items-center gap-1">
-                            {#if $routingProfile.includes('bike') || $routingProfile.includes('motorbike')}
-                                <Bike size="16" />
-                            {:else if $routingProfile.includes('foot')}
-                                <Footprints size="16" />
-                            {:else if $routingProfile.includes('water')}
-                                <Waves size="16" />
-                            {:else if $routingProfile.includes('railway')}
-                                <TrainFront size="16" />
-                            {/if}
+                            {@render profileIcon(16)}
                             {i18n._('toolbar.routing.activity')}
                         </span>
                         <Select.Root type="single" bind:value={$routingProfile}>
@@ -327,6 +367,24 @@
         </div>
         <div class="flex flex-row flex-wrap justify-center gap-1">
             <ButtonWithTooltip
+                label={i18n._('menu.undo')}
+                variant="outline"
+                class="gap-1 text-xs"
+                disabled={!$canUndo}
+                onclick={() => fileActionManager.undo()}
+            >
+                <Undo2 class="size-3" />{i18n._('menu.undo')}
+            </ButtonWithTooltip>
+            <ButtonWithTooltip
+                label={i18n._('menu.redo')}
+                variant="outline"
+                class="gap-1 text-xs"
+                disabled={!$canRedo}
+                onclick={() => fileActionManager.redo()}
+            >
+                <Redo2 class="size-3" />{i18n._('menu.redo')}
+            </ButtonWithTooltip>
+            <ButtonWithTooltip
                 label={i18n._('toolbar.routing.reverse.tooltip')}
                 variant="outline"
                 class="gap-1 text-xs"
@@ -340,34 +398,7 @@
                 variant="outline"
                 class="gap-1 text-xs"
                 disabled={!validSelection}
-                onclick={() => {
-                    const selected = selection.getOrderedSelection();
-                    if (selected.length > 0) {
-                        const firstFileId = selected[0].getFileId();
-                        const firstFile = fileStateCollection.getFile(firstFileId);
-                        if (firstFile) {
-                            let start = (() => {
-                                if (selected[0] instanceof ListFileItem) {
-                                    return firstFile.trk[0]?.trkseg[0]?.trkpt[0];
-                                } else if (selected[0] instanceof ListTrackItem) {
-                                    return firstFile.trk[selected[0].getTrackIndex()]?.trkseg[0]
-                                        ?.trkpt[0];
-                                } else if (selected[0] instanceof ListTrackSegmentItem) {
-                                    return firstFile.trk[selected[0].getTrackIndex()]?.trkseg[
-                                        selected[0].getSegmentIndex()
-                                    ]?.trkpt[0];
-                                }
-                            })();
-
-                            if (start !== undefined) {
-                                const lastFileId = selected[selected.length - 1].getFileId();
-                                routingControls
-                                    .get(lastFileId)
-                                    ?.appendAnchorWithCoordinates(start.getCoordinates());
-                            }
-                        }
-                    }
-                }}
+                onclick={routeBackToStart}
             >
                 <House class="size-3" />{i18n._('toolbar.routing.route_back_to_start.button')}
             </ButtonWithTooltip>
@@ -394,6 +425,90 @@
             >
                 <SquareArrowUpLeft size="18" />
             </Button>
+        </div>
+    </div>
+
+    <!-- Compact layout (small screens, icon-only) -->
+    <div class="flex sm:hidden flex-col gap-1.5 {className ?? ''}">
+        {#if $routing}
+            <div class="flex flex-row flex-wrap gap-1">
+                <Select.Root type="single" bind:value={$routingProfile}>
+                    <Select.Trigger size="sm" class="h-7 px-1.5 text-xs gap-1 grow">
+                        {@render profileIcon(14)}
+                    </Select.Trigger>
+                    <Select.Content>
+                        {#each Object.keys(routingProfiles) as profile}
+                            <Select.Item value={profile}
+                                >{i18n._(`toolbar.routing.activities.${profile}`)}</Select.Item
+                            >
+                        {/each}
+                    </Select.Content>
+                </Select.Root>
+            </div>
+        {/if}
+        <div class="flex flex-row flex-wrap gap-1">
+            <ButtonWithTooltip
+                label={i18n._('menu.undo')}
+                variant="outline"
+                class="size-7 p-0"
+                disabled={!$canUndo}
+                onclick={() => fileActionManager.undo()}
+            >
+                <Undo2 size="14" />
+            </ButtonWithTooltip>
+            <ButtonWithTooltip
+                label={i18n._('menu.redo')}
+                variant="outline"
+                class="size-7 p-0"
+                disabled={!$canRedo}
+                onclick={() => fileActionManager.redo()}
+            >
+                <Redo2 size="14" />
+            </ButtonWithTooltip>
+            <ButtonWithTooltip
+                label={i18n._('toolbar.routing.reverse.tooltip')}
+                variant="outline"
+                class="size-7 p-0"
+                disabled={!validSelection}
+                onclick={fileActions.reverseSelection}
+            >
+                <ArrowRightLeft size="14" />
+            </ButtonWithTooltip>
+            <ButtonWithTooltip
+                label={i18n._('toolbar.routing.route_back_to_start.tooltip')}
+                variant="outline"
+                class="size-7 p-0"
+                disabled={!validSelection}
+                onclick={routeBackToStart}
+            >
+                <House size="14" />
+            </ButtonWithTooltip>
+            <ButtonWithTooltip
+                label={i18n._('toolbar.routing.round_trip.tooltip')}
+                variant="outline"
+                class="size-7 p-0"
+                disabled={!validSelection}
+                onclick={fileActions.createRoundTripForSelection}
+            >
+                <Repeat size="14" />
+            </ButtonWithTooltip>
+            <ButtonWithTooltip
+                label={i18n._('toolbar.routing.use_routing_tooltip')}
+                variant={$routing ? 'default' : 'outline'}
+                class="size-7 p-0"
+                onclick={() => routing.set(!$routing)}
+            >
+                {#if $routing}
+                    <Route size="14" />
+                {:else}
+                    <RouteOff size="14" />
+                {/if}
+            </ButtonWithTooltip>
+            {#if minimizable}
+                <Button variant="ghost" class="size-7 p-0" onclick={() => (minimized = true)}>
+                    <SquareArrowUpLeft size="14" />
+                </Button>
+            {/if}
         </div>
     </div>
 {/if}

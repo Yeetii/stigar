@@ -1149,6 +1149,9 @@ export class RoutingControls {
         if (e.point.equals(this.draggingStartingPosition)) {
             if (this.draggedAnchorIndex === this.anchors.length) {
                 this.removeTemporaryAnchor();
+            } else if (e.originalEvent instanceof TouchEvent) {
+                // On mobile, a tap (touchstart + touchend without movement) deletes the anchor
+                this.deleteAnchor(this.anchors[this.draggedAnchorIndex]);
             }
             this.draggedAnchorIndex = null;
             return;
