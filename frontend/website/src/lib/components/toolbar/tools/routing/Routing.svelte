@@ -24,7 +24,6 @@
     } from '@lucide/svelte';
     import { routingProfiles } from '$lib/components/toolbar/tools/routing/routing';
     import { i18n } from '$lib/i18n.svelte';
-    import { slide } from 'svelte/transition';
     import {
         ListFileItem,
         ListRootItem,
@@ -306,7 +305,7 @@
     </div>
 {:else}
     <!-- Full layout (wider screens) -->
-    <div class="hidden sm:flex flex-col gap-3 w-full max-w-80 {className ?? ''}">
+    <div class="hidden sm:inline-flex self-start flex-col gap-3 w-fit max-w-80 {className ?? ''}">
         <div class="flex flex-col gap-3">
             <Label class="justify-between">
                 <span class="flex flex-row items-center gap-1">
@@ -324,28 +323,32 @@
                     {/snippet}
                 </Tooltip>
             </Label>
-            {#if $routing}
-                <div class="flex flex-col gap-3" in:slide>
-                    <Label class="justify-between">
-                        <span class="shrink-0 flex flex-row items-center gap-1">
+            <div class="flex flex-col gap-3">
+                <Label class="justify-between">
+                    <span class="shrink-0 flex flex-row items-center gap-1">
+                        {#if $routing}
                             {@render profileIcon(16)}
-                            {i18n._('toolbar.routing.activity')}
-                        </span>
-                        <Select.Root type="single" bind:value={$routingProfile}>
-                            <Select.Trigger class="grow" size="sm">
-                                {i18n._(`toolbar.routing.activities.${$routingProfile}`)}
-                            </Select.Trigger>
-                            <Select.Content>
-                                {#each Object.keys(routingProfiles) as profile}
-                                    <Select.Item value={profile}
-                                        >{i18n._(
-                                            `toolbar.routing.activities.${profile}`
-                                        )}</Select.Item
-                                    >
-                                {/each}
-                            </Select.Content>
-                        </Select.Root>
-                    </Label>
+                        {:else}
+                            <RouteOff size="16" />
+                        {/if}
+                        {i18n._('toolbar.routing.activity')}
+                    </span>
+                    <Select.Root type="single" bind:value={$routingProfile}>
+                        <Select.Trigger size="sm" disabled={!$routing}>
+                            {$routing
+                                ? i18n._(`toolbar.routing.activities.${$routingProfile}`)
+                                : 'Manual'}
+                        </Select.Trigger>
+                        <Select.Content>
+                            {#each Object.keys(routingProfiles) as profile}
+                                <Select.Item value={profile}
+                                    >{i18n._(`toolbar.routing.activities.${profile}`)}</Select.Item
+                                >
+                            {/each}
+                        </Select.Content>
+                    </Select.Root>
+                </Label>
+                {#if $routing}
                     <Label class="justify-between">
                         <span class="flex flex-row gap-1">
                             <TriangleAlert size="16" />
@@ -362,8 +365,8 @@
                             <Switch bind:checked={$preferTrails} />
                         </Label>
                     {/if}
-                </div>
-            {/if}
+                {/if}
+            </div>
         </div>
         <div class="flex flex-row flex-wrap justify-center gap-1">
             <ButtonWithTooltip
@@ -412,7 +415,7 @@
                 <Repeat class="size-3" />{i18n._('toolbar.routing.round_trip.button')}
             </ButtonWithTooltip>
         </div>
-        <div class="w-full flex flex-row gap-2 items-end justify-between">
+        <div class="flex flex-row gap-2 items-end">
             <Button
                 variant="ghost"
                 size="icon-sm"
@@ -428,24 +431,41 @@
         </div>
     </div>
 
-    <!-- Compact layout (small screens, icon-only) -->
+    <!-- Compact layout (small screens, icon-first) -->
     <div class="flex sm:hidden flex-col gap-1.5 {className ?? ''}">
-        {#if $routing}
-            <div class="flex flex-row flex-wrap gap-1">
-                <Select.Root type="single" bind:value={$routingProfile}>
-                    <Select.Trigger size="sm" class="h-7 px-1.5 text-xs gap-1 grow">
+        <div class="flex flex-row items-center gap-2">
+            <Select.Root type="single" bind:value={$routingProfile}>
+                <Select.Trigger
+                    size="sm"
+                    class="h-7 px-1.5 text-xs gap-1 grow min-w-0"
+                    disabled={!$routing}
+                >
+                    {#if $routing}
                         {@render profileIcon(14)}
-                    </Select.Trigger>
-                    <Select.Content>
-                        {#each Object.keys(routingProfiles) as profile}
-                            <Select.Item value={profile}
-                                >{i18n._(`toolbar.routing.activities.${profile}`)}</Select.Item
-                            >
-                        {/each}
-                    </Select.Content>
-                </Select.Root>
-            </div>
-        {/if}
+                    {:else}
+                        <RouteOff size="14" />
+                    {/if}
+                    <span class="truncate"
+                        >{$routing
+                            ? i18n._(`toolbar.routing.activities.${$routingProfile}`)
+                            : 'Manual'}</span
+                    >
+                </Select.Trigger>
+                <Select.Content>
+                    {#each Object.keys(routingProfiles) as profile}
+                        <Select.Item value={profile}
+                            >{i18n._(`toolbar.routing.activities.${profile}`)}</Select.Item
+                        >
+                    {/each}
+                </Select.Content>
+            </Select.Root>
+            <Tooltip label={i18n._('toolbar.routing.use_routing_tooltip')}>
+                <Switch bind:checked={$routing} />
+                {#snippet extra()}
+                    <Shortcut key="F5" />
+                {/snippet}
+            </Tooltip>
+        </div>
         <div class="flex flex-row flex-wrap gap-1">
             <ButtonWithTooltip
                 label={i18n._('menu.undo')}
@@ -491,18 +511,6 @@
                 onclick={fileActions.createRoundTripForSelection}
             >
                 <Repeat size="14" />
-            </ButtonWithTooltip>
-            <ButtonWithTooltip
-                label={i18n._('toolbar.routing.use_routing_tooltip')}
-                variant={$routing ? 'default' : 'outline'}
-                class="size-7 p-0"
-                onclick={() => routing.set(!$routing)}
-            >
-                {#if $routing}
-                    <Route size="14" />
-                {:else}
-                    <RouteOff size="14" />
-                {/if}
             </ButtonWithTooltip>
             {#if minimizable}
                 <Button variant="ghost" class="size-7 p-0" onclick={() => (minimized = true)}>
