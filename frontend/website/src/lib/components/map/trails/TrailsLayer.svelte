@@ -1,219 +1,200 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import type { GeoJSONSource } from 'maplibre-gl';
+    import type maplibregl from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
+    import { config } from '$lib/config';
     import { settings } from '$lib/logic/settings';
     import { visitedPathIds } from '$lib/stores/visited-paths';
-    import { pathsData, loadPathsForBounds } from '$lib/components/map/paths-overlay/paths-overlay';
-    import { TRAILS_MIN_FETCH_ZOOM } from '$lib/components/map/zoom-constants';
+    import { loadHighwaysForBounds } from '$lib/components/map/highways-overlay/highways-overlay';
+    import {
+        HIGHWAYS_RENDER_MIN_ZOOM,
+        HIGHWAYS_TILE_ZOOM,
+    } from '$lib/components/map/zoom-constants';
+    import {
+        buildUnvisitedHighwaysFilter,
+        buildVisitedHighwaysFilter,
+        createVisitedHighwaysStyleDocument,
+        HIGHWAYS_VECTOR_LAYER_IDS,
+        HIGHWAYS_VECTOR_SOURCE_ID,
+    } from './visited-highways-style';
 
-    const sourceId = 'trails';
-    const lineLayerId = 'trails-line';
-    const casingLayerId = 'trails-casing';
-    const emptyData: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+    const styleDocument = createVisitedHighwaysStyleDocument(
+        config.apiUrl,
+        HIGHWAYS_RENDER_MIN_ZOOM
+    );
+    const layerIds = Object.values(HIGHWAYS_VECTOR_LAYER_IDS);
+    const { showHighwaysOverlay, showExploredTrails } = settings;
 
-    const { showPathsOverlay, showExploredTrails } = settings;
-
-    let cachedData: GeoJSON.FeatureCollection = emptyData;
-    let cachedPathsData: GeoJSON.FeatureCollection | null = null;
     let cachedVisitedPathIds: Set<string> | null = null;
-    let cachedShowPathsOverlay: boolean | null = null;
+    let cachedShowHighwaysOverlay: boolean | null = null;
     let cachedShowExploredTrails: boolean | null = null;
-    let cachedVisible = false;
-    let lastAppliedData: GeoJSON.FeatureCollection | null = null;
+    let cachedFilterKey: string | null = null;
+    let attachedMap: maplibregl.Map | null = null;
 
-    function getVisibleData(): GeoJSON.FeatureCollection {
-        const mapInstance = $map;
-        const visible = !!(
-            $showPathsOverlay &&
-            mapInstance &&
-            mapInstance.getZoom() >= TRAILS_MIN_FETCH_ZOOM
-        );
+    function resolveMapInstance(candidate: unknown): maplibregl.Map | null {
         if (
-            cachedPathsData === $pathsData &&
-            cachedVisitedPathIds === $visitedPathIds &&
-            cachedShowPathsOverlay === $showPathsOverlay &&
-            cachedShowExploredTrails === $showExploredTrails &&
-            cachedVisible === visible
+            candidate &&
+            typeof candidate === 'object' &&
+            'getZoom' in candidate &&
+            typeof candidate.getZoom === 'function' &&
+            'getSource' in candidate &&
+            typeof candidate.getSource === 'function'
         ) {
-            return cachedData;
+            return candidate as maplibregl.Map;
         }
 
-        cachedPathsData = $pathsData;
-        cachedVisitedPathIds = $visitedPathIds;
-        cachedShowPathsOverlay = $showPathsOverlay;
-        cachedShowExploredTrails = $showExploredTrails;
-        cachedVisible = visible;
-
-        if (!visible) {
-            cachedData = emptyData;
-            return cachedData;
-        }
-
-        const fc = $pathsData;
-        const visited = $visitedPathIds;
-        const showVisited = $showExploredTrails && visited.size > 0;
-
-        if (!showVisited) {
-            cachedData = fc;
-            return cachedData;
-        }
-
-        cachedData = {
-            ...fc,
-            features: fc.features.map((feature) => {
-                const id = String(feature.id ?? feature.properties?.osmId ?? '');
-                const isVisited = id !== '' && visited.has(id);
-                const properties = feature.properties ?? {};
-                if (properties.visited === isVisited) {
-                    return feature;
-                }
-                return {
-                    ...feature,
-                    properties: {
-                        ...properties,
-                        visited: isVisited,
-                    },
-                };
-            }),
-        };
-
-        return cachedData;
+        return attachedMap ?? $map;
     }
 
-    function ensureLayers() {
-        const mapInstance = $map;
-        if (!mapInstance || !mapInstance.getSource('empty-source')) {
+    function setLayerVisibility(mapInstance: maplibregl.Map, layerId: string, visible: boolean) {
+        if (!mapInstance.getLayer(layerId)) {
             return;
         }
 
-        const data = getVisibleData();
-        const source = mapInstance.getSource(sourceId) as GeoJSONSource | undefined;
-        if (source) {
-            if (lastAppliedData !== data) {
-                source.setData(data);
-                lastAppliedData = data;
-            }
-        } else {
-            mapInstance.addSource(sourceId, {
-                type: 'geojson',
-                data,
-            });
-            lastAppliedData = data;
-        }
-
-        if (!mapInstance.getLayer(casingLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: casingLayerId,
-                    type: 'line',
-                    source: sourceId,
-                    minzoom: TRAILS_MIN_FETCH_ZOOM,
-                    layout: {
-                        'line-cap': 'round',
-                        'line-join': 'round',
-                    },
-                    paint: {
-                        'line-color': [
-                            'case',
-                            ['==', ['get', 'visited'], true],
-                            '#ffffff',
-                            '#fffbeb',
-                        ],
-                        'line-width': ['case', ['==', ['get', 'visited'], true], 6, 4],
-                        'line-opacity': ['case', ['==', ['get', 'visited'], true], 0.6, 0.8],
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(lineLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: lineLayerId,
-                    type: 'line',
-                    source: sourceId,
-                    minzoom: TRAILS_MIN_FETCH_ZOOM,
-                    layout: {
-                        'line-cap': 'round',
-                        'line-join': 'round',
-                    },
-                    paint: {
-                        'line-color': [
-                            'case',
-                            ['==', ['get', 'visited'], true],
-                            '#0d9488',
-                            '#c2410c',
-                        ],
-                        'line-width': ['case', ['==', ['get', 'visited'], true], 4, 2.5],
-                        'line-opacity': ['case', ['==', ['get', 'visited'], true], 0.85, 0.75],
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
+        mapInstance.setLayoutProperty(layerId, 'visibility', visible ? 'visible' : 'none');
     }
 
-    function cleanup() {
+    function syncFilters() {
         const mapInstance = $map;
         if (!mapInstance) {
             return;
         }
 
-        [lineLayerId, casingLayerId].forEach((layerId) => {
+        const visible = Boolean(
+            $showHighwaysOverlay && mapInstance.getZoom() >= HIGHWAYS_RENDER_MIN_ZOOM
+        );
+        const visitedIds = [...$visitedPathIds].sort();
+        const showVisited = $showExploredTrails && visitedIds.length > 0;
+        const filterKey = JSON.stringify({ visible, showVisited, visitedIds });
+        if (
+            cachedVisitedPathIds === $visitedPathIds &&
+            cachedShowHighwaysOverlay === $showHighwaysOverlay &&
+            cachedShowExploredTrails === $showExploredTrails &&
+            cachedFilterKey === filterKey
+        ) {
+            return;
+        }
+
+        cachedVisitedPathIds = $visitedPathIds;
+        cachedShowHighwaysOverlay = $showHighwaysOverlay;
+        cachedShowExploredTrails = $showExploredTrails;
+        cachedFilterKey = filterKey;
+
+        if (mapInstance.getLayer(HIGHWAYS_VECTOR_LAYER_IDS.unvisitedCasing)) {
+            const unvisitedFilter = buildUnvisitedHighwaysFilter(visitedIds, showVisited);
+            const visitedFilter = buildVisitedHighwaysFilter(visitedIds);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.unvisitedCasing, unvisitedFilter);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.unvisitedLine, unvisitedFilter);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing, visitedFilter);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedLine, visitedFilter);
+        }
+
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.unvisitedCasing, visible);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.unvisitedLine, visible);
+        setLayerVisibility(
+            mapInstance,
+            HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing,
+            visible && showVisited
+        );
+        setLayerVisibility(
+            mapInstance,
+            HIGHWAYS_VECTOR_LAYER_IDS.visitedLine,
+            visible && showVisited
+        );
+    }
+
+    function ensureLayers(mapLike: unknown = $map) {
+        const mapInstance = resolveMapInstance(mapLike);
+        if (!mapInstance || !mapInstance.getSource('empty-source')) {
+            return;
+        }
+
+        if (!mapInstance.getSource(HIGHWAYS_VECTOR_SOURCE_ID)) {
+            mapInstance.addSource(
+                HIGHWAYS_VECTOR_SOURCE_ID,
+                styleDocument.sources[
+                    HIGHWAYS_VECTOR_SOURCE_ID
+                ] as maplibregl.VectorSourceSpecification
+            );
+        }
+
+        for (const layer of styleDocument.layers) {
+            if (!mapInstance.getLayer(layer.id)) {
+                mapInstance.addLayer(layer, ANCHOR_LAYER_KEY.tracks);
+            }
+        }
+
+        syncFilters();
+    }
+
+    function cleanup(mapLike: unknown = $map) {
+        const mapInstance = resolveMapInstance(mapLike);
+        if (!mapInstance) {
+            return;
+        }
+
+        layerIds.forEach((layerId) => {
             if (mapInstance.getLayer(layerId)) {
                 mapInstance.removeLayer(layerId);
             }
         });
 
-        if (mapInstance.getSource(sourceId)) {
-            mapInstance.removeSource(sourceId);
+        if (mapInstance.getSource(HIGHWAYS_VECTOR_SOURCE_ID)) {
+            mapInstance.removeSource(HIGHWAYS_VECTOR_SOURCE_ID);
         }
-
-        lastAppliedData = null;
     }
 
-    function loadForCurrentViewport() {
-        const mapInstance = $map;
+    function loadForCurrentViewport(mapLike: unknown = $map) {
+        const mapInstance = resolveMapInstance(mapLike);
         if (!mapInstance) return;
 
         const zoom = mapInstance.getZoom();
-        if (zoom < TRAILS_MIN_FETCH_ZOOM) {
+        if (zoom < HIGHWAYS_TILE_ZOOM) {
             ensureLayers();
             return;
         }
 
         const bounds = mapInstance.getBounds().toArray();
-        loadPathsForBounds([bounds[0] as [number, number], bounds[1] as [number, number]]);
+        loadHighwaysForBounds([bounds[0] as [number, number], bounds[1] as [number, number]]);
         ensureLayers();
     }
 
+    function detachMap(mapInstance: maplibregl.Map | null) {
+        if (!mapInstance) {
+            return;
+        }
+
+        mapInstance.off('style.load', ensureLayers);
+        mapInstance.off('moveend', loadForCurrentViewport);
+        cleanup(mapInstance);
+    }
+
     const unsubscribe = map.subscribe((mapInstance) => {
+        if (attachedMap && attachedMap !== mapInstance) {
+            detachMap(attachedMap);
+        }
+
+        attachedMap = mapInstance;
+
         if (mapInstance) {
             mapInstance.on('style.load', ensureLayers);
             mapInstance.on('moveend', loadForCurrentViewport);
-            ensureLayers();
-            loadForCurrentViewport();
+            ensureLayers(mapInstance);
+            loadForCurrentViewport(mapInstance);
         }
     });
 
     $effect(() => {
-        $showPathsOverlay;
+        $showHighwaysOverlay;
         $showExploredTrails;
-        $pathsData;
         $visitedPathIds;
-        ensureLayers();
+        syncFilters();
     });
 
     onDestroy(() => {
-        const mapInstance = $map;
-        if (mapInstance) {
-            mapInstance.off('style.load', ensureLayers);
-            mapInstance.off('moveend', loadForCurrentViewport);
-        }
+        detachMap(attachedMap);
+        attachedMap = null;
         unsubscribe();
-        cleanup();
     });
 </script>

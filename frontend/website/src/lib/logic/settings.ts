@@ -318,6 +318,24 @@ type RoutingProfile =
     | 'railway';
 type TerrainSource = 'maptiler-dem' | 'mapterhorn';
 type StreetViewSource = 'mapillary' | 'google';
+type DebugOverlaySource =
+    | 'admin'
+    | 'admin-regions'
+    | 'protected'
+    | 'highways'
+    | 'peaks'
+    | 'races-vector';
+
+function normalizeDebugOverlaySource(value: unknown): DebugOverlaySource {
+    if (value === 'paths') {
+        return 'highways';
+    }
+
+    return getValueValidator<DebugOverlaySource>(
+        ['admin', 'admin-regions', 'protected', 'highways', 'peaks', 'races-vector'],
+        'admin'
+    )(value as DebugOverlaySource);
+}
 export type BasemapQuickSwitchKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
 export type BasemapQuickSwitchBindings = Partial<
     Record<BasemapQuickSwitchKey, BasemapId | `custom-${string}` | `extension-${string}`>
@@ -516,10 +534,15 @@ export const settings = {
     ),
     showPeaks: new Setting('showPeaks', true),
     showExploredTrails: new Setting('showExploredTrails', false),
-    showPathsOverlay: new Setting('showPathsOverlay', false),
+    showHighwaysOverlay: new Setting('showPathsOverlay', false),
     showProtectedAreas: new Setting('showProtectedAreas', false),
     showRaces: new Setting('showRaces', false),
     showVisitedCountryRegionFills: new Setting('showVisitedCountryRegionFills', false),
+    debugOverlaySource: new Setting<DebugOverlaySource>(
+        'debugOverlaySource',
+        'admin',
+        normalizeDebugOverlaySource
+    ),
     showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
     showWeatherStations: new Setting('showWeatherStations', true),
     showWebcams: new Setting('showWebcams', true),

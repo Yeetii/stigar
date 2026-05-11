@@ -14,9 +14,9 @@ export const COMPOSITE_BASEMAP_MIN_ZOOM = 5;
 export const PEAKS_TILE_ZOOM = 11;
 export const PEAKS_MIN_FETCH_ZOOM = 6.5;
 
-// Paths / trails
-export const PATHS_TILE_ZOOM = 11;
-export const TRAILS_MIN_FETCH_ZOOM = 9;
+// Highways / trails
+export const HIGHWAYS_TILE_ZOOM = 12;
+export const HIGHWAYS_RENDER_MIN_ZOOM = 10;
 
 // Protected areas
 export const PROTECTED_AREAS_TILE_ZOOM = 8;

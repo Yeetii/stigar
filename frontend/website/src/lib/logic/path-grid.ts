@@ -8,6 +8,8 @@ const GRID_CELL_DEG = 0.005; // ~500 m
 const DEG2RAD = Math.PI / 180;
 const R_EARTH = 6_371_000;
 
+type PathGeometry = GeoJSON.LineString | GeoJSON.MultiLineString;
+
 function haversine(lon1: number, lat1: number, lon2: number, lat2: number): number {
     const dLat = (lat2 - lat1) * DEG2RAD;
     const dLon = (lon2 - lon1) * DEG2RAD;
@@ -35,6 +37,28 @@ function pointToSegmentDist(
 
 export type PathGrid = Map<string, GeoJSON.Feature[]>;
 
+function isPathGeometry(geometry: GeoJSON.Geometry | null | undefined): geometry is PathGeometry {
+    return geometry?.type === 'LineString' || geometry?.type === 'MultiLineString';
+}
+
+function getPathLines(geometry: PathGeometry): number[][][] {
+    return geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
+}
+
+function getPathId(feature: GeoJSON.Feature): string | null {
+    const rawFeatureId = feature.properties?.rawFeatureId;
+    if (typeof rawFeatureId === 'string' && rawFeatureId.length > 0) {
+        return rawFeatureId;
+    }
+
+    const osmId = feature.properties?.osmId;
+    if (typeof osmId === 'string' && osmId.length > 0) {
+        return osmId;
+    }
+
+    return feature.id == null ? null : String(feature.id);
+}
+
 function cellKey(lon: number, lat: number): string {
     return `${Math.floor(lon / GRID_CELL_DEG)},${Math.floor(lat / GRID_CELL_DEG)}`;
 }
@@ -42,19 +66,20 @@ function cellKey(lon: number, lat: number): string {
 export function buildPathGrid(features: GeoJSON.Feature[]): PathGrid {
     const grid: PathGrid = new Map();
     for (const f of features) {
-        if (f.geometry.type !== 'LineString') continue;
-        const coords = (f.geometry as GeoJSON.LineString).coordinates;
+        if (!isPathGeometry(f.geometry)) continue;
         const seen = new Set<string>();
-        for (const c of coords) {
-            const key = cellKey(c[0], c[1]);
-            if (seen.has(key)) continue;
-            seen.add(key);
-            let bucket = grid.get(key);
-            if (!bucket) {
-                bucket = [];
-                grid.set(key, bucket);
+        for (const line of getPathLines(f.geometry)) {
+            for (const coordinate of line) {
+                const key = cellKey(coordinate[0], coordinate[1]);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                let bucket = grid.get(key);
+                if (!bucket) {
+                    bucket = [];
+                    grid.set(key, bucket);
+                }
+                bucket.push(f);
             }
-            bucket.push(f);
         }
     }
     return grid;
@@ -71,20 +96,22 @@ export function nearestPathId(lon: number, lat: number, grid: PathGrid): string 
             const bucket = grid.get(`${cx + dx},${cy + dy}`);
             if (!bucket) continue;
             for (const f of bucket) {
-                const coords = (f.geometry as GeoJSON.LineString).coordinates;
-                for (let i = 0; i < coords.length - 1; i++) {
-                    const d = pointToSegmentDist(
-                        lon,
-                        lat,
-                        coords[i][0],
-                        coords[i][1],
-                        coords[i + 1][0],
-                        coords[i + 1][1]
-                    );
-                    if (d < bestDist) {
-                        bestDist = d;
-                        bestId = String(f.id ?? (f.properties as any)?.osmId ?? '');
-                        if (d < 5) return bestId; // close enough, short-circuit
+                if (!isPathGeometry(f.geometry)) continue;
+                for (const line of getPathLines(f.geometry)) {
+                    for (let i = 0; i < line.length - 1; i++) {
+                        const d = pointToSegmentDist(
+                            lon,
+                            lat,
+                            line[i][0],
+                            line[i][1],
+                            line[i + 1][0],
+                            line[i + 1][1]
+                        );
+                        if (d < bestDist) {
+                            bestDist = d;
+                            bestId = getPathId(f);
+                            if (d < 5) return bestId; // close enough, short-circuit
+                        }
                     }
                 }
             }

@@ -10,17 +10,21 @@
         regionBoundariesData,
         forceRefreshTile,
     } from '$lib/components/map/admin-boundaries/admin-boundaries';
-    import { debugPathsTiles } from '$lib/components/map/paths-overlay/paths-overlay';
+    import {
+        debugHighwayTiles,
+        forceRefreshHighwayTile,
+    } from '$lib/components/map/highways-overlay/highways-overlay';
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
     import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
     import {
         ADMIN_BOUNDARIES_TILE_ZOOM,
         PROTECTED_AREAS_TILE_ZOOM,
-        PATHS_TILE_ZOOM,
+        HIGHWAYS_TILE_ZOOM,
         PEAKS_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
     import { settings } from '$lib/logic/settings';
-    import type maplibregl from 'maplibre-gl';
+    import { HIGHWAYS_VECTOR_LAYER_IDS } from '$lib/components/map/trails/visited-highways-style';
+    import maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
     type TileStatus = 'loaded' | 'pending' | 'unknown';
@@ -30,7 +34,7 @@
         label: string;
         zoom?: number;
         /** Get current tiles (non-reactive snapshot via get()) */
-        getTiles: () => { z?: number; x: number; y: number; status: 'loaded' | 'pending' }[];
+        getTiles: () => { z?: number; x: number; y: number; status: TileStatus }[];
         /** Optional boundary fill data shown when this source is active */
         getBoundaryData?: () => GeoJSON.FeatureCollection;
         /** Optional custom label for loaded tiles. Return null for default [x,y] label. */
@@ -67,7 +71,13 @@
     }
 
     // To add a new debug source: add entry here + add reactive case in activeStoreTiles below
-    type DebugSource = 'admin' | 'admin-regions' | 'protected' | 'paths' | 'peaks' | 'races-vector';
+    type DebugSource =
+        | 'admin'
+        | 'admin-regions'
+        | 'protected'
+        | 'highways'
+        | 'peaks'
+        | 'races-vector';
 
     let visible = $state(false);
     let zoom = $state(0);
@@ -81,6 +91,7 @@
     let sourceCount = $state(0);
     let pixelRatio = $state(typeof window !== 'undefined' ? window.devicePixelRatio : 1);
     let activeSource = $state<DebugSource>('admin');
+    let initializedActiveSource = false;
 
     let mapInstance = $state<maplibregl.Map | null>(null);
     let frameCount = 0;
@@ -130,7 +141,13 @@
     // Force-refresh state
     let refreshingTile = $state<string | null>(null);
     let lastRefreshResult = $state<string | null>(null);
-    let pendingFlush = $state<{ tileKey: string; x: number; y: number } | null>(null);
+    let pendingFlush = $state<{
+        tileKey: string;
+        x: number;
+        y: number;
+        source: DebugSource;
+    } | null>(null);
+    let highwayInfoPopup: maplibregl.Popup | null = null;
     const ADMIN_KEY_STORAGE_KEY = 'debug-admin-key';
     function getAdminKey(): string | null {
         try {
@@ -149,23 +166,46 @@
 
     function confirmFlush() {
         if (!pendingFlush) return;
-        const { tileKey, x, y } = pendingFlush;
+        const { tileKey, x, y, source } = pendingFlush;
         pendingFlush = null;
-
-        let adminKey = getAdminKey();
-        if (!adminKey) {
-            const key = window.prompt('Enter admin key for force-refresh:');
-            if (!key) return;
-            setAdminKey(key);
-            adminKey = key;
-        }
 
         refreshingTile = tileKey;
         lastRefreshResult = null;
 
-        forceRefreshTile(4, x, y, adminKey)
-            .then((fc) => {
-                lastRefreshResult = `✓ ${tileKey} level 4: ${fc.features.length} features`;
+        const refreshPromise = (() => {
+            if (source === 'admin-regions') {
+                let adminKey = getAdminKey();
+                if (!adminKey) {
+                    const key = window.prompt('Enter admin key for force-refresh:');
+                    if (!key) return null;
+                    setAdminKey(key);
+                    adminKey = key;
+                }
+
+                return forceRefreshTile(4, x, y, adminKey).then((fc) => ({
+                    featureCount: fc.features.length,
+                    label: 'level 4',
+                }));
+            }
+
+            if (source === 'highways') {
+                return forceRefreshHighwayTile(x, y).then((fc) => ({
+                    featureCount: fc.features.length,
+                    label: 'highways',
+                }));
+            }
+
+            return null;
+        })();
+
+        if (!refreshPromise) {
+            refreshingTile = null;
+            return;
+        }
+
+        refreshPromise
+            .then(({ featureCount, label }) => {
+                lastRefreshResult = `✓ ${tileKey} ${label}: ${featureCount} features`;
                 refreshDebugOverlay();
             })
             .catch((err) => {
@@ -205,10 +245,11 @@
             zoom: PROTECTED_AREAS_TILE_ZOOM,
             getTiles: () => get(debugProtectedAreasTiles),
         },
-        paths: {
-            label: 'Paths z11',
-            zoom: PATHS_TILE_ZOOM,
-            getTiles: () => get(debugPathsTiles),
+        highways: {
+            label: 'Highways z12',
+            zoom: HIGHWAYS_TILE_ZOOM,
+            getTiles: () => get(debugHighwayTiles),
+            canForceRefresh: true,
         },
         peaks: {
             label: 'Peaks z11',
@@ -231,8 +272,8 @@
                 return $debugRegionTiles;
             case 'protected':
                 return $debugProtectedAreasTiles;
-            case 'paths':
-                return $debugPathsTiles;
+            case 'highways':
+                return $debugHighwayTiles;
             case 'peaks':
                 return $debugPeaksTiles;
             case 'races-vector':
@@ -287,6 +328,10 @@
 
     function onStyleLoad() {
         refreshDebugOverlay();
+        if (mapInstance) {
+            detachHighwayDebugListeners(mapInstance);
+            attachHighwayDebugListeners(mapInstance);
+        }
     }
 
     function onDebugTileClick(e: maplibregl.MapMouseEvent) {
@@ -303,7 +348,88 @@
         const y = Number(yStr);
         if (Number.isNaN(x) || Number.isNaN(y)) return;
 
-        pendingFlush = { tileKey, x, y };
+        pendingFlush = { tileKey, x, y, source: activeSource };
+    }
+
+    function formatDebugValue(value: unknown): string {
+        if (value == null) return 'n/a';
+        if (typeof value === 'object') return JSON.stringify(value);
+        return String(value);
+    }
+
+    function buildHighwayPopupHtml(feature: maplibregl.MapGeoJSONFeature): string | null {
+        const properties = feature.properties ?? {};
+        const rows = [
+            ['rawFeatureId', feature.id],
+            ...Object.entries(properties).sort(([left], [right]) => left.localeCompare(right)),
+        ]
+            .filter(([, value]) => value != null && value !== '')
+            .map(
+                ([label, value]) =>
+                    `<div><strong>${label}:</strong> ${formatDebugValue(value)}</div>`
+            )
+            .join('');
+
+        if (!rows) return null;
+        return `<div style="min-width: 180px"><div><strong>Highway</strong></div>${rows}</div>`;
+    }
+
+    function queryHighwayFeaturesAtPoint(point: maplibregl.PointLike) {
+        if (!mapInstance) return [];
+        const [x, y] = Array.isArray(point) ? point : [point.x, point.y];
+        const hitbox: [maplibregl.PointLike, maplibregl.PointLike] = [
+            [x - 6, y - 6],
+            [x + 6, y + 6],
+        ];
+        return mapInstance.queryRenderedFeatures(hitbox, {
+            layers: Object.values(HIGHWAYS_VECTOR_LAYER_IDS),
+        });
+    }
+
+    function showHighwayInfoPopup(e: maplibregl.MapMouseEvent) {
+        if (!visible || activeSource !== 'highways' || !mapInstance) return;
+
+        const feature = queryHighwayFeaturesAtPoint(e.point).find(
+            (candidate) => candidate.properties?.osmId || candidate.id != null
+        );
+        if (!feature) {
+            highwayInfoPopup?.remove();
+            highwayInfoPopup = null;
+            return;
+        }
+
+        const html = buildHighwayPopupHtml(feature);
+        if (!html) return;
+
+        e.preventDefault();
+
+        highwayInfoPopup?.remove();
+        highwayInfoPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: false })
+            .setLngLat(e.lngLat)
+            .setHTML(html)
+            .addTo(mapInstance);
+    }
+
+    function setHighwayDebugCursor() {
+        if (!mapInstance || !visible || activeSource !== 'highways' || !cursor) return;
+        const hasFeature = queryHighwayFeaturesAtPoint([cursor.x, cursor.y]).length > 0;
+        mapInstance.getCanvas().style.cursor = hasFeature ? 'pointer' : '';
+    }
+
+    function clearHighwayDebugCursor() {
+        if (!mapInstance) return;
+        mapInstance.getCanvas().style.cursor = '';
+    }
+
+    function attachHighwayDebugListeners(m: maplibregl.Map) {
+        m.on('mousedown', showHighwayInfoPopup);
+        m.on('mousemove', setHighwayDebugCursor);
+    }
+
+    function detachHighwayDebugListeners(m: maplibregl.Map) {
+        m.off('mousedown', showHighwayInfoPopup);
+        m.off('mousemove', setHighwayDebugCursor);
+        clearHighwayDebugCursor();
     }
 
     const unsubscribe = map.subscribe((m) => {
@@ -313,6 +439,7 @@
             mapInstance.off('mouseout', onMouseOut);
             mapInstance.off('style.load', onStyleLoad);
             mapInstance.off('click', onDebugTileClick);
+            detachHighwayDebugListeners(mapInstance);
             if (racesVectorListenersAttached) {
                 mapInstance.off('sourcedataloading', handleSourceDataLoading);
                 mapInstance.off('sourcedata', handleSourceData);
@@ -326,6 +453,7 @@
             m.on('mouseout', onMouseOut);
             m.on('style.load', onStyleLoad);
             m.on('click', onDebugTileClick);
+            attachHighwayDebugListeners(m);
             updateFromMap();
         }
     });
@@ -345,6 +473,7 @@
             mapInstance.off('mouseout', onMouseOut);
             mapInstance.off('style.load', onStyleLoad);
             mapInstance.off('click', onDebugTileClick);
+            detachHighwayDebugListeners(mapInstance);
             if (racesVectorListenersAttached) {
                 mapInstance.off('sourcedataloading', handleSourceDataLoading);
                 mapInstance.off('sourcedata', handleSourceData);
@@ -352,6 +481,7 @@
             }
             removeDebugLayers(mapInstance);
         }
+        highwayInfoPopup?.remove();
     });
 
     // --- Debug tile grid ---
@@ -373,12 +503,19 @@
 
     function getActiveTiles(): DebugTile[] {
         const tileZoom = DEBUG_SOURCES[activeSource].zoom;
-        return activeStoreTiles.map((tile) => ({
-            z: tile.z ?? tileZoom,
-            x: tile.x,
-            y: tile.y,
-            status: tile.status,
-        }));
+        return activeStoreTiles.map((tile) => {
+            const z =
+                typeof tile === 'object' && tile && 'z' in tile && typeof tile.z === 'number'
+                    ? tile.z
+                    : tileZoom;
+
+            return {
+                z,
+                x: tile.x,
+                y: tile.y,
+                status: tile.status,
+            };
+        });
     }
 
     function applyTileCap(tiles: DebugTile[]): DebugTile[] {
@@ -447,23 +584,27 @@
     }
 
     function addDebugLayers(m: maplibregl.Map) {
+        let createdSourcesOrLayers = false;
         if (!m.getSource(DEBUG_GRID_SOURCE)) {
             m.addSource(DEBUG_GRID_SOURCE, {
                 type: 'geojson',
                 data: { type: 'FeatureCollection', features: [] },
             });
+            createdSourcesOrLayers = true;
         }
         if (!m.getSource(DEBUG_LABEL_SOURCE)) {
             m.addSource(DEBUG_LABEL_SOURCE, {
                 type: 'geojson',
                 data: { type: 'FeatureCollection', features: [] },
             });
+            createdSourcesOrLayers = true;
         }
         if (!m.getSource(DEBUG_BOUNDARY_FILL_SOURCE)) {
             m.addSource(DEBUG_BOUNDARY_FILL_SOURCE, {
                 type: 'geojson',
                 data: { type: 'FeatureCollection', features: [] },
             });
+            createdSourcesOrLayers = true;
         }
         if (!m.getLayer(DEBUG_BOUNDARY_FILL_LAYER)) {
             m.addLayer({
@@ -475,6 +616,7 @@
                     'fill-opacity': 0.2,
                 },
             });
+            createdSourcesOrLayers = true;
         }
         if (!m.getLayer(DEBUG_GRID_FILL_LAYER)) {
             m.addLayer({
@@ -493,6 +635,7 @@
                     'fill-opacity': 1,
                 },
             });
+            createdSourcesOrLayers = true;
         }
         if (!m.getLayer(DEBUG_GRID_LINE_LAYER)) {
             m.addLayer({
@@ -512,6 +655,7 @@
                     'line-dasharray': [4, 2],
                 },
             });
+            createdSourcesOrLayers = true;
         }
         if (!m.getLayer(DEBUG_LABEL_LAYER)) {
             m.addLayer({
@@ -530,6 +674,13 @@
                     'text-halo-width': 1.5,
                 },
             });
+            createdSourcesOrLayers = true;
+        }
+
+        if (createdSourcesOrLayers) {
+            lastDebugTileKey = '';
+            lastDebugSource = '';
+            lastDebugLabelEnabled = false;
         }
     }
 
@@ -545,6 +696,9 @@
         [DEBUG_GRID_SOURCE, DEBUG_LABEL_SOURCE, DEBUG_BOUNDARY_FILL_SOURCE].forEach((id) => {
             if (m.getSource(id)) m.removeSource(id);
         });
+        lastDebugTileKey = '';
+        lastDebugSource = '';
+        lastDebugLabelEnabled = false;
     }
 
     let lastDebugTileKey = '';
@@ -630,7 +784,20 @@
         }
     });
 
-    const { showVisitedCountryRegionFills } = settings;
+    const { showVisitedCountryRegionFills, debugOverlaySource } = settings;
+
+    $effect(() => {
+        const persistedSource = $debugOverlaySource;
+        if (!initializedActiveSource) {
+            activeSource = persistedSource;
+            initializedActiveSource = true;
+            return;
+        }
+
+        if (persistedSource !== activeSource) {
+            debugOverlaySource.set(activeSource);
+        }
+    });
 
     let previousDebugVisible = false;
     /** Value of `showVisitedCountryRegionFills` before opening the debug overlay (session only). */
@@ -736,11 +903,15 @@
                 {/if}
             </div>
             {#if DEBUG_SOURCES[activeSource].canForceRefresh}
-                <div class="mt-1 text-[10px] text-white/50">Click a tile to force-refresh</div>
+                <div class="mt-1 text-[10px] text-white/50">Click a tile to flush and refetch</div>
             {/if}
             {#if pendingFlush}
                 <div class="mt-1 p-1 rounded bg-white/10 text-[10px]">
-                    <div class="text-orange-300">Flush tile [{pendingFlush.tileKey}] regions?</div>
+                    <div class="text-orange-300">
+                        Flush tile [{pendingFlush.tileKey}] {pendingFlush.source === 'highways'
+                            ? 'highways'
+                            : 'regions'}?
+                    </div>
                     <div class="flex gap-1 mt-1">
                         <button
                             class="px-1.5 py-0.5 rounded bg-orange-500/80 hover:bg-orange-500 text-white"

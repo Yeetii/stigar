@@ -24,7 +24,7 @@ import { get, type Readable, type Writable } from 'svelte/store';
 import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
 import { mode } from 'mode-watcher';
 import { getSlopeColor, getSurfaceCategoryColor } from '$lib/assets/colors';
-import { pathsData } from '$lib/components/map/paths-overlay/paths-overlay';
+import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
 import { visitedPathIds } from '$lib/stores/visited-paths';
 import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
 
@@ -102,7 +102,7 @@ export class ElevationProfile {
             this._elevationFill.subscribe(() => {
                 this.updateFill();
             });
-            pathsData.subscribe(() => {
+            highwaysData.subscribe(() => {
                 if (get(this._elevationFill) === 'unexplored') this.updateData();
             });
             visitedPathIds.subscribe(() => {
@@ -490,7 +490,7 @@ export class ElevationProfile {
         };
 
         // Stamp unexplored flag per point
-        const paths = get(pathsData);
+        const paths = get(highwaysData);
         const visited = get(visitedPathIds);
         if (paths.features.length > 0 && visited.size > 0) {
             const grid = buildPathGrid(paths.features);

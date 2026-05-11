@@ -19,7 +19,7 @@
         loadVisitedRegions,
     } from '$lib/components/map/protected-areas/protected-area-visits';
     import { activeSession } from '$lib/stores/session-store';
-    import { pathsData } from '$lib/components/map/paths-overlay/paths-overlay';
+    import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
     import { visitedPathIds } from '$lib/stores/visited-paths';
     import {
         COUNTRY_MIN_FETCH_ZOOM,
@@ -99,7 +99,7 @@
         const visitedAreaIdSet = new Set(visitedAreasList.map((a) => a.areaId));
         const areas = get(protectedAreasData).features;
         const visitedPaths = get(visitedPathIds);
-        const paths = get(pathsData).features;
+        const paths = get(highwaysData).features;
         const regionsList = get(visitedRegions);
 
         let changed = false;
@@ -343,7 +343,7 @@
         $summitedPeaksData;
         $protectedAreasData;
         $visitedProtectedAreas;
-        $pathsData;
+        $highwaysData;
         $visitedPathIds;
         $visitedRegions;
         scheduleVisitedCountryUpdate();

@@ -7,7 +7,7 @@
  */
 
 import { derived } from 'svelte/store';
-import { pathsData } from '$lib/components/map/paths-overlay/paths-overlay';
+import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
 import { visitedPathIds } from '$lib/stores/visited-paths';
 import { gpxStatistics } from '$lib/logic/statistics';
 import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
@@ -48,6 +48,6 @@ function compute(
 // ---- exported reactive store ----
 
 export const unexploredPercent = derived(
-    [gpxStatistics, pathsData, visitedPathIds],
+    [gpxStatistics, highwaysData, visitedPathIds],
     ([$stats, $paths, $visited]) => compute($stats, $paths, $visited)
 );

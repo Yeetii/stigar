@@ -5,8 +5,14 @@ vi.mock('dexie', () => {
         constructor(_name?: string, _options?: unknown) {}
 
         version(_version: number) {
+            const chain = {
+                stores: () => chain,
+                upgrade: () => chain,
+            };
+
             return {
-                stores: () => this,
+                stores: () => chain,
+                upgrade: () => chain,
             };
         }
     }

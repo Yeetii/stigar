@@ -23,8 +23,8 @@ export class Database extends Dexie {
         { level: number; x: number; y: number; time: number; data: GeoJSON.FeatureCollection },
         [number, number, number]
     >;
-    pathstiles!: Dexie.Table<
-        { x: number; y: number; time: number; data: GeoJSON.FeatureCollection },
+    highwaytiles!: Dexie.Table<
+        { z?: number; x: number; y: number; time: number; payload: ArrayBuffer },
         [number, number]
     >;
 
@@ -56,8 +56,49 @@ export class Database extends Dexie {
             adminboundariestiles: '[level+x+y]',
         });
         this.version(4).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            peakstiles: '[x+y]',
+            peaksdata: 'id,[x+y]',
+            adminboundariestiles: '[level+x+y]',
             pathstiles: '[x+y]',
         });
+        this.version(5)
+            .stores({
+                fileids: ',&fileid',
+                files: '',
+                patches: ',patch',
+                settings: '',
+                overpasstiles: '[query+x+y],[x+y]',
+                overpassdata: '[query+id]',
+                peakstiles: '[x+y]',
+                peaksdata: 'id,[x+y]',
+                adminboundariestiles: '[level+x+y]',
+                pathstiles: '[x+y]',
+            })
+            .upgrade((transaction) => transaction.table('pathstiles').clear());
+        this.version(6)
+            .stores({
+                fileids: ',&fileid',
+                files: '',
+                patches: ',patch',
+                settings: '',
+                overpasstiles: '[query+x+y],[x+y]',
+                overpassdata: '[query+id]',
+                peakstiles: '[x+y]',
+                peaksdata: 'id,[x+y]',
+                adminboundariestiles: '[level+x+y]',
+                pathstiles: '[x+y]',
+                highwaytiles: '[x+y]',
+            })
+            .upgrade(async (transaction) => {
+                await transaction.table('pathstiles').clear();
+                await transaction.table('highwaytiles').clear();
+            });
     }
 }
 

@@ -39,11 +39,17 @@ import { toast } from 'svelte-sonner';
 import { db } from '$lib/db';
 import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
-import { PATHS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import { HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import {
+    decodeHighwayVectorTilePayload,
+    fetchHighwayTile,
+    hasHighwayFeatures,
+    isUsableHighwayTileCacheEntry,
+} from '$lib/components/map/highways-overlay/highway-tiles';
 
 type TileFeature = GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>;
 
-function mergePathFeatures(
+function mergeHighwayFeatures(
     existing: TileFeature[],
     incoming: GeoJSON.FeatureCollection
 ): TileFeature[] {
@@ -71,7 +77,7 @@ function mergePathFeatures(
     return merged;
 }
 
-async function loadPathsForTrackPoints(points: TrackPoint[]): Promise<TileFeature[]> {
+async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFeature[]> {
     let minLon = Infinity;
     let minLat = Infinity;
     let maxLon = -Infinity;
@@ -85,8 +91,8 @@ async function loadPathsForTrackPoints(points: TrackPoint[]): Promise<TileFeatur
         maxLat = Math.max(maxLat, lat);
     }
 
-    const minimum = lngLatToTileIndices(minLon, minLat, PATHS_TILE_ZOOM);
-    const maximum = lngLatToTileIndices(maxLon, maxLat, PATHS_TILE_ZOOM);
+    const minimum = lngLatToTileIndices(minLon, minLat, HIGHWAYS_TILE_ZOOM);
+    const maximum = lngLatToTileIndices(maxLon, maxLat, HIGHWAYS_TILE_ZOOM);
     const xMin = Math.min(minimum.x, maximum.x);
     const xMax = Math.max(minimum.x, maximum.x);
     const yMin = Math.min(minimum.y, maximum.y);
@@ -102,22 +108,35 @@ async function loadPathsForTrackPoints(points: TrackPoint[]): Promise<TileFeatur
     let features: TileFeature[] = [];
     await Promise.all(
         tiles.map(async ({ x, y }) => {
-            const cachedTile = await db.pathstiles.get([x, y]);
-            if (cachedTile) {
-                features = mergePathFeatures(features, cachedTile.data);
-                return;
+            const cachedTile = await db.highwaytiles.get([x, y]);
+            if (isUsableHighwayTileCacheEntry(cachedTile, HIGHWAYS_TILE_ZOOM)) {
+                const cachedData = decodeHighwayVectorTilePayload(
+                    cachedTile.payload,
+                    HIGHWAYS_TILE_ZOOM,
+                    x,
+                    y
+                );
+                if (hasHighwayFeatures(cachedData)) {
+                    features = mergeHighwayFeatures(features, cachedData);
+                    return;
+                }
+
+                void db.highwaytiles.delete([x, y]);
             }
 
-            const response = await fetch(`${config.apiUrl}paths/${x}/${y}?zoom=${PATHS_TILE_ZOOM}`);
-            if (!response.ok) {
-                throw new Error(`Failed to fetch paths tile ${x},${y}: ${response.status}`);
+            const highwayTile = await fetchHighwayTile(config.apiUrl, HIGHWAYS_TILE_ZOOM, x, y);
+            features = mergeHighwayFeatures(features, highwayTile.data);
+            if (hasHighwayFeatures(highwayTile.data)) {
+                void db.highwaytiles
+                    .put({
+                        z: HIGHWAYS_TILE_ZOOM,
+                        x,
+                        y,
+                        time: Date.now(),
+                        payload: highwayTile.payload,
+                    })
+                    .catch((error) => console.error('Failed to cache highway tile', x, y, error));
             }
-
-            const payload = (await response.json()) as GeoJSON.FeatureCollection;
-            features = mergePathFeatures(features, payload);
-            void db.pathstiles
-                .put({ x, y, time: Date.now(), data: payload })
-                .catch((error) => console.error('Failed to cache paths tile', x, y, error));
         })
     );
 
@@ -143,14 +162,18 @@ function setTrackPointSurfaceMetadata(
 
         if (surface && surface !== 'missing') {
             point.setExtension('surface', surface);
-        } else if (point.extensions?.surface !== undefined) {
-            delete point.extensions.surface;
+        } else if (
+            (point.extensions as Record<string, unknown> | undefined)?.surface !== undefined
+        ) {
+            delete (point.extensions as Record<string, unknown>).surface;
         }
 
         if (highway && highway !== 'missing') {
             point.setExtension('highway', highway);
-        } else if (point.extensions?.highway !== undefined) {
-            delete point.extensions.highway;
+        } else if (
+            (point.extensions as Record<string, unknown> | undefined)?.highway !== undefined
+        ) {
+            delete (point.extensions as Record<string, unknown>).highway;
         }
     }
 }
@@ -1251,7 +1274,7 @@ export const fileActions = {
         }
 
         try {
-            const features = await loadPathsForTrackPoints(points);
+            const features = await loadHighwaysForTrackPoints(points);
             if (features.length === 0) {
                 toast.error('No path data found for the selected track.');
                 return;
