@@ -142,11 +142,12 @@
 <LocationEditDialog
     bind:open={createPoiOpen}
     title="Create point of interest"
+    initialCoordinates={`${trackpoint.item.getLatitude().toFixed(6)}, ${trackpoint.item.getLongitude().toFixed(6)}`}
     onSave={(values) => {
         const id = library.createLocation({
             attributes: {
-                lat: trackpoint.item.getLatitude(),
-                lon: trackpoint.item.getLongitude(),
+                lat: values.latitude,
+                lon: values.longitude,
             },
             name: values.name || undefined,
             desc: values.desc || undefined,

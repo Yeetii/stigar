@@ -748,6 +748,7 @@
         title="Edit point of interest"
         initialName={getLocationName(location)}
         initialDesc={location.waypoint.desc ?? ''}
+        initialCoordinates={`${location.waypoint.attributes.lat.toFixed(6)}, ${location.waypoint.attributes.lon.toFixed(6)}`}
         initialSym={location.waypoint.sym ?? ''}
         initialLink={location.waypoint.link?.attributes?.href ?? ''}
         initialImage={location.image ?? ''}
@@ -755,6 +756,7 @@
             library.updateLocationDetails(location.id, {
                 name: values.name,
                 desc: values.desc,
+                coordinates: { lat: values.latitude, lon: values.longitude },
                 sym: values.sym,
                 link: values.link,
                 image: values.image,

@@ -9,11 +9,93 @@
     import { i18n } from '$lib/i18n.svelte';
     import { getSymbolKey, resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
 
+    function parseCoordinates(input: string): { lat: number; lon: number } | null {
+        const trimmed = input.trim();
+        if (!trimmed) return null;
+
+        function dms(deg: number, min: number, sec: number, dir: string): number {
+            const value = deg + min / 60 + sec / 3600;
+            return dir === 'S' || dir === 'W' ? -value : value;
+        }
+
+        function isValidLatLon(lat: number, lon: number) {
+            return (
+                Number.isFinite(lat) &&
+                Number.isFinite(lon) &&
+                lat >= -90 &&
+                lat <= 90 &&
+                lon >= -180 &&
+                lon <= 180
+            );
+        }
+
+        const dmsMatch = trimmed.match(
+            /(\d+)[°d]\s*(\d+)[''′]\s*(\d+(?:[.,]\d+)?)["""″]\s*([NSns])[,;\s]+(\d+)[°d]\s*(\d+)[''′]\s*(\d+(?:[.,]\d+)?)["""″]\s*([EWew])/i
+        );
+        if (dmsMatch) {
+            const lat = dms(
+                +dmsMatch[1],
+                +dmsMatch[2],
+                +dmsMatch[3].replace(',', '.'),
+                dmsMatch[4].toUpperCase()
+            );
+            const lon = dms(
+                +dmsMatch[5],
+                +dmsMatch[6],
+                +dmsMatch[7].replace(',', '.'),
+                dmsMatch[8].toUpperCase()
+            );
+            if (isValidLatLon(lat, lon)) return { lat, lon };
+        }
+
+        const dmMatch = trimmed.match(
+            /(\d+)[°d]\s*(\d+(?:[.,]\d+)?)[''′]\s*([NSns])[,;\s]+(\d+)[°d]\s*(\d+(?:[.,]\d+)?)[''′]\s*([EWew])/i
+        );
+        if (dmMatch) {
+            const lat = dms(
+                +dmMatch[1],
+                +dmMatch[2].replace(',', '.'),
+                0,
+                dmMatch[3].toUpperCase()
+            );
+            const lon = dms(
+                +dmMatch[4],
+                +dmMatch[5].replace(',', '.'),
+                0,
+                dmMatch[6].toUpperCase()
+            );
+            if (isValidLatLon(lat, lon)) return { lat, lon };
+        }
+
+        const decDirMatch = trimmed.match(
+            /([NSns]?)\s*([-+]?\d+(?:[.,]\d+)?)\s*°?\s*([NSns]?)\s*[,;\s]+\s*([EWew]?)\s*([-+]?\d+(?:[.,]\d+)?)\s*°?\s*([EWew]?)/i
+        );
+        if (decDirMatch) {
+            const latDir = (decDirMatch[1] || decDirMatch[3] || '').toUpperCase();
+            const lonDir = (decDirMatch[4] || decDirMatch[6] || '').toUpperCase();
+            let lat = +decDirMatch[2].replace(',', '.');
+            let lon = +decDirMatch[5].replace(',', '.');
+            if (latDir === 'S') lat = -Math.abs(lat);
+            if (lonDir === 'W') lon = -Math.abs(lon);
+            if (isValidLatLon(lat, lon)) return { lat, lon };
+        }
+
+        const parts = trimmed.replace(/[,;]/, ' ').trim().split(/\s+/);
+        if (parts.length >= 2) {
+            const lat = parseFloat(parts[0].replace(',', '.'));
+            const lon = parseFloat(parts[1].replace(',', '.'));
+            if (isValidLatLon(lat, lon)) return { lat, lon };
+        }
+
+        return null;
+    }
+
     let {
         open = $bindable(false),
         title = 'Edit point of interest',
         initialName = '',
         initialDesc = '',
+        initialCoordinates = '',
         initialSym = '',
         initialLink = '',
         initialImage = '',
@@ -24,12 +106,16 @@
         title?: string;
         initialName?: string;
         initialDesc?: string;
+        initialCoordinates?: string;
         initialSym?: string;
         initialLink?: string;
         initialImage?: string;
         onSave: (values: {
             name: string;
             desc: string;
+            coordinates: string;
+            latitude: number;
+            longitude: number;
             sym: string;
             link: string;
             image: string;
@@ -39,6 +125,8 @@
 
     let name = $state('');
     let desc = $state('');
+    let coordinates = $state('');
+    let coordinateError = $state(false);
     let sym = $state('');
     let link = $state('');
     let image = $state('');
@@ -56,6 +144,8 @@
         if (open) {
             name = initialName;
             desc = initialDesc;
+            coordinates = initialCoordinates;
+            coordinateError = false;
             sym = initialSym;
             link = initialLink;
             image = initialImage ?? '';
@@ -63,9 +153,19 @@
     });
 
     function save() {
+        const parsedCoordinates = parseCoordinates(coordinates);
+        if (!parsedCoordinates) {
+            coordinateError = true;
+            return;
+        }
+
+        coordinateError = false;
         onSave({
             name: name.trim(),
             desc: desc.trim(),
+            coordinates: `${parsedCoordinates.lat.toFixed(6)}, ${parsedCoordinates.lon.toFixed(6)}`,
+            latitude: parseFloat(parsedCoordinates.lat.toFixed(6)),
+            longitude: parseFloat(parsedCoordinates.lon.toFixed(6)),
             sym: sym.trim(),
             link: link.trim(),
             image: image.trim(),
@@ -93,6 +193,18 @@
             <div class="flex flex-col gap-1.5">
                 <Label for="loc-desc">{i18n._('menu.metadata.description')}</Label>
                 <Textarea id="loc-desc" bind:value={desc} class="min-h-8 h-16 py-1 px-3 text-sm" />
+            </div>
+            <div class="flex flex-col gap-1.5">
+                <Label for="loc-coordinates">Coordinates</Label>
+                <Input
+                    id="loc-coordinates"
+                    bind:value={coordinates}
+                    class="h-8 font-mono text-xs {coordinateError ? 'border-destructive' : ''}"
+                    onkeydown={(e) => e.key === 'Enter' && save()}
+                />
+                {#if coordinateError}
+                    <p class="text-xs text-destructive">Could not parse coordinates</p>
+                {/if}
             </div>
             <div class="flex flex-col gap-1.5">
                 <Label for="loc-sym">{i18n._('toolbar.waypoint.icon')}</Label>
@@ -155,7 +267,7 @@
                 />
             </div>
         </div>
-        <Dialog.Footer>
+        <Dialog.Footer class="flex-row justify-end">
             {#if onDelete}
                 <Button
                     variant="destructive"
@@ -169,7 +281,6 @@
                     Delete
                 </Button>
             {/if}
-            <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
             <Button onclick={save}>{i18n._('menu.metadata.save')}</Button>
         </Dialog.Footer>
     </Dialog.Content>

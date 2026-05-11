@@ -1,6 +1,6 @@
 <script lang="ts">
     import { Button } from '$lib/components/ui/button/index.js';
-    import * as Tooltip from '$lib/components/ui/tooltip/index.js';
+    import Tooltip from '$lib/components/Tooltip.svelte';
     import type { Snippet } from 'svelte';
 
     const {
@@ -9,7 +9,7 @@
         side = 'top',
         disabled = false,
         class: className = '',
-        children,
+        children: buttonContent,
         onclick,
     }: {
         variant?: 'default' | 'secondary' | 'link' | 'destructive' | 'outline' | 'ghost';
@@ -22,17 +22,16 @@
     } = $props();
 </script>
 
-<Tooltip.Provider>
-    <Tooltip.Root>
-        <Tooltip.Trigger>
-            {#snippet child({ props })}
-                <Button {...props} {variant} class="bg-inherit {className}" {onclick} {disabled}>
-                    {@render children()}
-                </Button>
-            {/snippet}
-        </Tooltip.Trigger>
-        <Tooltip.Content {side}>
-            <span>{label}</span>
-        </Tooltip.Content>
-    </Tooltip.Root>
-</Tooltip.Provider>
+<Tooltip {label} {side} touchHold={true}>
+    {#snippet children({ props, handleClick })}
+        <Button
+            {...props}
+            {variant}
+            class="bg-inherit {className}"
+            onclick={(event) => handleClick(event, onclick)}
+            {disabled}
+        >
+            {@render buttonContent()}
+        </Button>
+    {/snippet}
+</Tooltip>

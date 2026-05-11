@@ -4,7 +4,7 @@
     import { Button } from '$lib/components/ui/button';
     import { ListWaypointItem } from '$lib/components/file-list/file-list';
     import { onDestroy, onMount, untrack } from 'svelte';
-    import { MapPin, CircleX, Pencil } from '@lucide/svelte';
+    import { Check, MapPin, Pencil } from '@lucide/svelte';
     import { selectedWaypoint } from './waypoint';
     import { fileActions } from '$lib/logic/file-actions';
     import { map } from '$lib/components/map/map';
@@ -120,14 +120,28 @@
     }
 
     function applyCoordinateInput() {
+        if (!coordinateInput.trim()) {
+            parseError = false;
+            return false;
+        }
+
         const parsed = parseCoordinates(coordinateInput);
         if (parsed) {
             parseError = false;
             latitude = parseFloat(parsed.lat.toFixed(6));
             longitude = parseFloat(parsed.lon.toFixed(6));
             coordinateInput = `${latitude}, ${longitude}`;
+            return true;
         } else {
             parseError = true;
+            return false;
+        }
+    }
+
+    function submitCoordinateInput() {
+        const didParse = applyCoordinateInput();
+        if (didParse && !$selectedWaypoint) {
+            openEditDialogWithCurrentValues();
         }
     }
 
@@ -154,13 +168,20 @@
     function handleDialogSave(values: {
         name: string;
         desc: string;
+        coordinates: string;
+        latitude: number;
+        longitude: number;
         sym: string;
         link: string;
         image: string;
     }) {
+        coordinateInput = values.coordinates;
+        latitude = values.latitude;
+        longitude = values.longitude;
+
         fileActions.addOrUpdateWaypoint(
             {
-                attributes: { lat: latitude, lon: longitude },
+                attributes: { lat: values.latitude, lon: values.longitude },
                 name: values.name.length > 0 ? values.name : undefined,
                 desc: values.desc.length > 0 ? values.desc : undefined,
                 cmt: values.desc.length > 0 ? values.desc : undefined,
@@ -273,6 +294,7 @@
     title={$selectedWaypoint ? 'Edit point of interest' : 'Create point of interest'}
     initialName={dialogName}
     initialDesc={dialogDesc}
+    initialCoordinates={coordinateInput}
     initialSym={dialogSym}
     initialLink={dialogLink}
     initialImage={dialogImage}
@@ -281,7 +303,7 @@
 
 <div class="flex flex-col gap-3 w-full max-w-96 {props.class ?? ''}">
     <div class="flex flex-col gap-1.5">
-        <Label for="coordinates">Coordinates</Label>
+        <Label for="coordinates">Create waypoint</Label>
         <div class="flex flex-row gap-2">
             <Input
                 id="coordinates"
@@ -290,16 +312,19 @@
                 class="h-8 font-mono text-xs {parseError ? 'border-destructive' : ''}"
                 onkeydown={(e) => {
                     if (e.key === 'Enter') {
-                        applyCoordinateInput();
-                        if (!$selectedWaypoint) {
-                            openEditDialogWithCurrentValues();
-                        }
+                        submitCoordinateInput();
                     }
                 }}
                 onblur={applyCoordinateInput}
             />
-            <Button variant="outline" size="icon" class="shrink-0" onclick={reset}>
-                <CircleX size="16" />
+            <Button
+                variant="outline"
+                size="icon-sm"
+                class="shrink-0"
+                aria-label="Submit coordinates"
+                onclick={submitCoordinateInput}
+            >
+                <Check size="16" class="shrink-0" />
             </Button>
         </div>
         {#if parseError}
@@ -308,7 +333,7 @@
         {#if !$selectedWaypoint}
             <p class="text-xs text-muted-foreground">
                 <MapPin size="12" class="inline-block mb-0.5" />
-                Click on the map to place a point of interest
+                Click on the map or enter coordinates
             </p>
         {/if}
     </div>

@@ -12,7 +12,7 @@
     } from '$lib/stores/session-store';
     import { config } from '$lib/config';
     import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-    import * as Tooltip from '$lib/components/ui/tooltip';
+    import Tooltip from '$lib/components/Tooltip.svelte';
     import StravaRoutesModal from '$lib/components/map/peaks-layer/StravaRoutesModal.svelte';
 
     let minimized = $state(false);
@@ -28,34 +28,28 @@
     <StravaRoutesModal bind:open={routesModalOpen} />
     <CustomControl class="order-2 w-[29px] h-[29px] shrink-0">
         <DropdownMenu.Root bind:open={menuOpen}>
-            <Tooltip.Provider>
-                <Tooltip.Root>
-                    <Tooltip.Trigger>
-                        {#snippet child({ props: tooltipProps })}
-                            <DropdownMenu.Trigger
-                                {...tooltipProps}
-                                class="relative flex h-full w-full items-center justify-center rounded-md bg-inherit p-0 hover:bg-accent"
-                                aria-label="Strava account"
-                            >
-                                <img
-                                    src="/strava/strava_logo_icon_170697.svg"
-                                    alt=""
-                                    aria-hidden="true"
-                                    class="h-4 w-4 shrink-0"
-                                />
-                                <span
-                                    class="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-background"
-                                >
-                                    <CheckCircle size={11} class="text-green-500" />
-                                </span>
-                            </DropdownMenu.Trigger>
-                        {/snippet}
-                    </Tooltip.Trigger>
-                    <Tooltip.Content side="left">
-                        <span>Strava account</span>
-                    </Tooltip.Content>
-                </Tooltip.Root>
-            </Tooltip.Provider>
+            <Tooltip label="Strava account" side="left" touchHold={true}>
+                {#snippet children({ props: tooltipProps, handleClick })}
+                    <DropdownMenu.Trigger
+                        {...tooltipProps}
+                        class="relative flex h-full w-full items-center justify-center rounded-md bg-inherit p-0 hover:bg-accent"
+                        aria-label="Strava account"
+                        onclick={(event) => handleClick(event)}
+                    >
+                        <img
+                            src="/strava/strava_logo_icon_170697.svg"
+                            alt=""
+                            aria-hidden="true"
+                            class="h-4 w-4 shrink-0"
+                        />
+                        <span
+                            class="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-background"
+                        >
+                            <CheckCircle size={11} class="text-green-500" />
+                        </span>
+                    </DropdownMenu.Trigger>
+                {/snippet}
+            </Tooltip>
             <DropdownMenu.Content side="left" align="start" class="w-52">
                 <DropdownMenu.Label class="flex items-center gap-2 pb-2">
                     <User size={14} class="text-muted-foreground shrink-0" />

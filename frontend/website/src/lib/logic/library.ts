@@ -950,7 +950,14 @@ class LibraryStore {
 
     updateLocationDetails(
         locationId: string,
-        updates: { name?: string; desc?: string; sym?: string; link?: string; image?: string }
+        updates: {
+            name?: string;
+            desc?: string;
+            coordinates?: { lat: number; lon: number };
+            sym?: string;
+            link?: string;
+            image?: string;
+        }
     ) {
         this.update((state) => {
             const location = state.locations[locationId];
@@ -964,6 +971,12 @@ class LibraryStore {
                 const desc = updates.desc.trim();
                 location.waypoint.desc = desc || undefined;
                 location.waypoint.cmt = desc || undefined;
+            }
+            if (updates.coordinates !== undefined) {
+                location.waypoint.attributes = {
+                    lat: updates.coordinates.lat,
+                    lon: updates.coordinates.lon,
+                };
             }
             if (updates.sym !== undefined) {
                 location.waypoint.sym = updates.sym.trim() || undefined;
