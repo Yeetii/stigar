@@ -26,6 +26,12 @@ const hoverMarkerSVG = `<svg width="16" height="16" viewBox="0 0 16 16" xmlns="h
   <circle cx="8" cy="8" r="6" fill="#00b8db" stroke="white" stroke-width="1.5"/>
 </svg>`;
 
+export function loadStartEndMarkerIcons(map_: maplibregl.Map) {
+    loadSVGIcon(map_, 'start-marker', startMarkerSVG);
+    loadSVGIcon(map_, 'end-marker', endMarkerSVG);
+    loadSVGIcon(map_, 'hover-marker', hoverMarkerSVG);
+}
+
 export class StartEndMarkers {
     updateBinded: () => void = this.update.bind(this);
     unsubscribes: (() => void)[] = [];
@@ -150,8 +156,6 @@ export class StartEndMarkers {
     loadIcons() {
         const map_ = get(map);
         if (!map_) return;
-        loadSVGIcon(map_, 'start-marker', startMarkerSVG);
-        loadSVGIcon(map_, 'end-marker', endMarkerSVG);
-        loadSVGIcon(map_, 'hover-marker', hoverMarkerSVG);
+        loadStartEndMarkerIcons(map_);
     }
 }

@@ -24,6 +24,7 @@ import { fileActionManager } from '$lib/logic/file-action-manager';
 import { i18n } from '$lib/i18n.svelte';
 import { map } from '$lib/components/map/map';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
+import { loadStartEndMarkerIcons } from '$lib/components/map/gpx-layer/start-end-markers';
 import { MAX_ANCHOR_ZOOM, MIN_ANCHOR_ZOOM } from './simplify';
 
 const { streetViewSource } = settings;
@@ -35,6 +36,7 @@ type AnchorProperties = {
     pointIndex: number;
     anchorIndex: number;
     minZoom: number;
+    icon?: string;
 };
 type Anchor = GeoJSON.Feature<GeoJSON.Point, AnchorProperties>;
 
@@ -191,6 +193,12 @@ export class RoutingControls {
                                 pointIndex: i,
                                 anchorIndex: this.anchors.length,
                                 minZoom: point._data.zoom,
+                                icon:
+                                    i === 0
+                                        ? 'start-marker'
+                                        : i === segment.trkpt.length - 1
+                                          ? 'end-marker'
+                                          : undefined,
                             },
                         };
                         this.layers.get(point._data.zoom)?.anchors.push(anchor);
@@ -291,7 +299,7 @@ export class RoutingControls {
                             type: 'symbol',
                             source: layer.id,
                             layout: {
-                                'icon-image': 'routing-control',
+                                'icon-image': ['coalesce', ['get', 'icon'], 'routing-control'],
                                 'icon-size': 0.25,
                                 'icon-padding': 0,
                                 'icon-allow-overlap': true,
@@ -981,6 +989,8 @@ export class RoutingControls {
             </svg>`,
             _map.getCanvasContainer().offsetWidth > 1000 ? 44 : 72
         );
+
+        loadStartEndMarkerIcons(_map);
     }
 
     suppressNextMapClick() {
