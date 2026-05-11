@@ -392,6 +392,20 @@ function lineStringFilter(): maplibregl.FilterSpecification {
     return ['==', ['geometry-type'], 'LineString'] as maplibregl.FilterSpecification;
 }
 
+function normalizedFeatureIdExpression(): maplibregl.ExpressionSpecification {
+    const rawId = [
+        'to-string',
+        ['coalesce', ['get', 'rawFeatureId'], ['get', 'osmId'], ['id']],
+    ] as maplibregl.ExpressionSpecification;
+
+    return [
+        'case',
+        ['==', ['slice', rawId, 0, 4], 'way:'],
+        ['slice', rawId, 4, ['length', rawId]],
+        rawId,
+    ] as maplibregl.ExpressionSpecification;
+}
+
 function visitedMembershipExpression(visitedIds: string[]): maplibregl.ExpressionSpecification {
     if (visitedIds.length === 0) {
         return ['==', ['geometry-type'], '__never__'] as maplibregl.ExpressionSpecification;
@@ -399,7 +413,7 @@ function visitedMembershipExpression(visitedIds: string[]): maplibregl.Expressio
 
     return [
         'in',
-        ['to-string', ['coalesce', ['get', 'rawFeatureId'], ['get', 'osmId'], ['id']]],
+        normalizedFeatureIdExpression(),
         ['literal', visitedIds],
     ] as maplibregl.ExpressionSpecification;
 }

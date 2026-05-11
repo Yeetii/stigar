@@ -7,10 +7,7 @@
     import { settings } from '$lib/logic/settings';
     import { visitedPathIds } from '$lib/stores/visited-paths';
     import { loadHighwaysForBounds } from '$lib/components/map/highways-overlay/highways-overlay';
-    import {
-        HIGHWAYS_RENDER_MIN_ZOOM,
-        HIGHWAYS_TILE_ZOOM,
-    } from '$lib/components/map/zoom-constants';
+    import { HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
     import {
         buildUnvisitedHighwaysFilter,
         buildVisitedHighwaysFilter,
@@ -150,7 +147,7 @@
         if (!mapInstance) return;
 
         const zoom = mapInstance.getZoom();
-        if (zoom < HIGHWAYS_TILE_ZOOM) {
+        if (zoom < HIGHWAYS_RENDER_MIN_ZOOM) {
             ensureLayers();
             return;
         }

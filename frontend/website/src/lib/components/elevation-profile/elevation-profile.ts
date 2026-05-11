@@ -26,7 +26,7 @@ import { mode } from 'mode-watcher';
 import { getSlopeColor, getSurfaceCategoryColor } from '$lib/assets/colors';
 import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
 import { visitedPathIds } from '$lib/stores/visited-paths';
-import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
+import { buildPathGrid, nearestPathMatch } from '$lib/logic/path-grid';
 
 const { distanceUnits, velocityUnits, temperatureUnits } = settings;
 
@@ -45,6 +45,28 @@ interface ElevationProfilePoint {
     extensions: Record<string, any>;
     coordinates: Coordinates;
     index: number;
+}
+
+function applyHighwayPropertiesToPoint(
+    pointExtensions: Record<string, any>,
+    featureProperties: Record<string, unknown> | undefined
+) {
+    if (!featureProperties) {
+        return;
+    }
+
+    if (pointExtensions.surface == null && typeof featureProperties.surface === 'string') {
+        pointExtensions.surface = featureProperties.surface;
+    }
+    if (pointExtensions.highway == null && typeof featureProperties.highway === 'string') {
+        pointExtensions.highway = featureProperties.highway;
+    }
+    if (pointExtensions.sac_scale == null && typeof featureProperties.sac_scale === 'string') {
+        pointExtensions.sac_scale = featureProperties.sac_scale;
+    }
+    if (pointExtensions.mtb_scale == null && typeof featureProperties.mtb_scale === 'string') {
+        pointExtensions.mtb_scale = featureProperties.mtb_scale;
+    }
 }
 
 export class ElevationProfile {
@@ -492,11 +514,20 @@ export class ElevationProfile {
         // Stamp unexplored flag per point
         const paths = get(highwaysData);
         const visited = get(visitedPathIds);
-        if (paths.features.length > 0 && visited.size > 0) {
+        if (paths.features.length > 0) {
             const grid = buildPathGrid(paths.features);
             for (const pt of datasets[0]) {
-                const id = nearestPathId(pt.coordinates.lon, pt.coordinates.lat, grid);
-                pt.extensions.unexplored = !id || !visited.has(id);
+                const match = nearestPathMatch(pt.coordinates.lon, pt.coordinates.lat, grid);
+                applyHighwayPropertiesToPoint(
+                    pt.extensions,
+                    match.feature?.properties as Record<string, unknown> | undefined
+                );
+
+                if (visited.size > 0) {
+                    pt.extensions.unexplored = !match.id || !visited.has(match.id);
+                } else {
+                    pt.extensions.unexplored = undefined;
+                }
             }
         } else {
             for (const pt of datasets[0]) {

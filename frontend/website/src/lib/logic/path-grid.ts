@@ -37,6 +37,11 @@ function pointToSegmentDist(
 
 export type PathGrid = Map<string, GeoJSON.Feature[]>;
 
+export type PathMatch = {
+    id: string | null;
+    feature: GeoJSON.Feature | null;
+};
+
 function isPathGeometry(geometry: GeoJSON.Geometry | null | undefined): geometry is PathGeometry {
     return geometry?.type === 'LineString' || geometry?.type === 'MultiLineString';
 }
@@ -45,18 +50,35 @@ function getPathLines(geometry: PathGeometry): number[][][] {
     return geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates;
 }
 
+function normalizePathId(value: unknown): string | null {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+        return String(value);
+    }
+
+    if (typeof value !== 'string') {
+        return null;
+    }
+
+    const trimmed = value.trim();
+    if (trimmed.length === 0) {
+        return null;
+    }
+
+    return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+}
+
 function getPathId(feature: GeoJSON.Feature): string | null {
-    const rawFeatureId = feature.properties?.rawFeatureId;
-    if (typeof rawFeatureId === 'string' && rawFeatureId.length > 0) {
+    const rawFeatureId = normalizePathId(feature.properties?.rawFeatureId);
+    if (rawFeatureId) {
         return rawFeatureId;
     }
 
-    const osmId = feature.properties?.osmId;
-    if (typeof osmId === 'string' && osmId.length > 0) {
+    const osmId = normalizePathId(feature.properties?.osmId);
+    if (osmId) {
         return osmId;
     }
 
-    return feature.id == null ? null : String(feature.id);
+    return normalizePathId(feature.id);
 }
 
 function cellKey(lon: number, lat: number): string {
@@ -86,9 +108,14 @@ export function buildPathGrid(features: GeoJSON.Feature[]): PathGrid {
 }
 
 export function nearestPathId(lon: number, lat: number, grid: PathGrid): string | null {
+    return nearestPathMatch(lon, lat, grid).id;
+}
+
+export function nearestPathMatch(lon: number, lat: number, grid: PathGrid): PathMatch {
     const cx = Math.floor(lon / GRID_CELL_DEG);
     const cy = Math.floor(lat / GRID_CELL_DEG);
     let bestDist = MATCH_THRESHOLD_M;
+    let bestFeature: GeoJSON.Feature | null = null;
     let bestId: string | null = null;
 
     for (let dx = -1; dx <= 1; dx++) {
@@ -109,13 +136,17 @@ export function nearestPathId(lon: number, lat: number, grid: PathGrid): string 
                         );
                         if (d < bestDist) {
                             bestDist = d;
+                            bestFeature = f;
                             bestId = getPathId(f);
-                            if (d < 5) return bestId; // close enough, short-circuit
+                            if (d < 5) {
+                                return { id: bestId, feature: bestFeature };
+                            }
                         }
                     }
                 }
             }
         }
     }
-    return bestId;
+
+    return { id: bestId, feature: bestFeature };
 }

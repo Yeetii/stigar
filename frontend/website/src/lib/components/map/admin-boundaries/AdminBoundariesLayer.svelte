@@ -80,6 +80,23 @@
         visitedCountryFeatures.push(country);
     }
 
+    function canonicalPathId(value: unknown): string | null {
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            return String(value);
+        }
+
+        if (typeof value !== 'string') {
+            return null;
+        }
+
+        const trimmed = value.trim();
+        if (trimmed.length === 0) {
+            return null;
+        }
+
+        return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+    }
+
     function updateVisitedCountriesIncremental() {
         const countries = get(countryBoundariesData).features;
         if (countries.length === 0) return false;
@@ -166,7 +183,7 @@
         }
 
         for (const path of paths) {
-            const pathId = path.id != null ? String(path.id) : null;
+            const pathId = canonicalPathId(path.id);
             if (!pathId || !visitedPaths.has(pathId)) continue;
             if (resolvedPathIds.has(pathId)) continue;
             if (unresolvedPathIds.has(pathId)) continue;

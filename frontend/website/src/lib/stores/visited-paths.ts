@@ -14,6 +14,23 @@ export const visitedPathIds = writable<Set<string>>(new Set());
 let loaded = false;
 let loading = false;
 
+function normalizeVisitedPathId(pathId: unknown): string | null {
+    if (typeof pathId === 'number' && Number.isFinite(pathId)) {
+        return String(pathId);
+    }
+
+    if (typeof pathId !== 'string') {
+        return null;
+    }
+
+    const trimmed = pathId.trim();
+    if (trimmed.length === 0) {
+        return null;
+    }
+
+    return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+}
+
 async function loadVisitedPaths(): Promise<void> {
     if (loaded || loading || !get(activeSession)) return;
     loading = true;
@@ -27,8 +44,16 @@ async function loadVisitedPaths(): Promise<void> {
             return;
         }
         if (!response.ok) return;
-        const data: Array<{ pathId: string }> = await response.json();
-        visitedPathIds.set(new Set(data.map((d) => d.pathId)));
+        const data: Array<{ pathId: string | number }> = await response.json();
+        const normalized = new Set<string>();
+        for (const item of data) {
+            const id = normalizeVisitedPathId(item.pathId);
+            if (id) {
+                normalized.add(id);
+            }
+        }
+
+        visitedPathIds.set(normalized);
         loaded = true;
     } catch {
         // ignore — trails still render as unvisited
