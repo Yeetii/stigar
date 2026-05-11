@@ -35,7 +35,7 @@
         visitedProtectedAreasLoading,
         visitedRegions,
         visitedRegionsLoading,
-    } from './protected-areas/protected-area-visits';
+    } from '$lib/stores/visited-areas';
 
     let open = $state(false);
     let showAllProtectedAreas = $state(false);

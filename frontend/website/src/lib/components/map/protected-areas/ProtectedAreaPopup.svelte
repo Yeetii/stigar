@@ -16,7 +16,7 @@
         loadVisitedProtectedAreas,
         visitedProtectedAreas,
         visitedProtectedAreasLoading,
-    } from './protected-area-visits';
+    } from '$lib/stores/visited-areas';
     import { activeSession } from '$lib/stores/session-store';
     import {
         fetchWikidataPoiDetails,

@@ -6,7 +6,7 @@
     import { pointInFeature } from '$lib/components/map/geo';
     import { summitedPeaksData } from '$lib/components/map/peaks-layer/peaks-store';
     import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
-    import { visitedProtectedAreas } from '$lib/components/map/protected-areas/protected-area-visits';
+    import { visitedProtectedAreas } from '$lib/stores/visited-areas';
     import {
         buildProtectedAreaVisitCandidate,
         protectedAreaVisitMatches,

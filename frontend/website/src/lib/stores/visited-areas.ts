@@ -24,6 +24,15 @@ export type VisitedRegion = {
     countryId?: string;
 };
 
+export type VisitedCountry = {
+    areaId: string;
+    name: string;
+    areaType: 'country';
+    timesVisited: number;
+    activityIds: string[];
+    dates: string[];
+};
+
 export type VisitedPath = {
     pathId: string;
     name: string | null;
@@ -37,6 +46,8 @@ export const visitedProtectedAreas = writable<VisitedProtectedArea[]>([]);
 export const visitedProtectedAreasLoading = writable(false);
 export const visitedRegions = writable<VisitedRegion[]>([]);
 export const visitedRegionsLoading = writable(false);
+export const visitedCountries = writable<VisitedCountry[]>([]);
+export const visitedCountriesLoading = writable(false);
 export const visitedPaths = writable<VisitedPath[]>([]);
 export const visitedPathsLoading = writable(false);
 
@@ -47,6 +58,7 @@ activeSession.subscribe((active) => {
 
     visitedProtectedAreas.set([]);
     visitedRegions.set([]);
+    visitedCountries.set([]);
     visitedPaths.set([]);
 });
 
@@ -120,6 +132,41 @@ export async function loadVisitedRegions(force = false) {
         visitedRegions.set(regions);
     } finally {
         visitedRegionsLoading.set(false);
+    }
+}
+
+export async function loadVisitedCountries(force = false) {
+    if (!get(activeSession) || (get(visitedCountriesLoading) && !force)) {
+        return;
+    }
+
+    if (!force && get(visitedCountries).length > 0) {
+        return;
+    }
+
+    visitedCountriesLoading.set(true);
+    try {
+        const response = await fetch(`${config.apiUrl}visitedAreas?areaType=country`, {
+            credentials: 'include',
+        });
+
+        if (response.status === 401) {
+            activeSession.set(false);
+            visitedCountries.set([]);
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch visited countries');
+        }
+
+        const countries = ((await response.json()) as VisitedCountry[]).sort(
+            (left, right) =>
+                right.timesVisited - left.timesVisited || left.name.localeCompare(right.name)
+        );
+        visitedCountries.set(countries);
+    } finally {
+        visitedCountriesLoading.set(false);
     }
 }
 

@@ -26,7 +26,7 @@
         type ProtectedAreaPopupItem,
     } from './protected-area-poi-details';
     import { activeSession } from '$lib/stores/session-store';
-    import { loadVisitedProtectedAreas, visitedProtectedAreas } from './protected-area-visits';
+    import { loadVisitedProtectedAreas, visitedProtectedAreas } from '$lib/stores/visited-areas';
     import { get } from 'svelte/store';
     import { zoomToGeometry } from '$lib/components/map/map-focus';
     import { PROTECTED_AREAS_UNVISITED_MIN_ZOOM } from '$lib/components/map/zoom-constants';
