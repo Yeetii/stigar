@@ -243,6 +243,10 @@ export class RoutingControls {
                         ];
                     }
 
+                    if (this.pointCloseToOtherAnchor(map_.project(coordinates))) {
+                        continue;
+                    }
+
                     this.insertHandles.push({
                         type: 'Feature',
                         geometry: {
@@ -979,6 +983,21 @@ export class RoutingControls {
         );
     }
 
+    suppressNextMapClick() {
+        const canvas = get(map)?.getCanvas();
+        if (!canvas) {
+            return;
+        }
+
+        canvas.addEventListener(
+            'click',
+            (event) => {
+                event.stopPropagation();
+            },
+            { capture: true, once: true }
+        );
+    }
+
     onMouseEnter() {
         mapCursor.notify(MapCursorState.ANCHOR_HOVER, true);
     }
@@ -1065,6 +1084,7 @@ export class RoutingControls {
         this.draggedAnchorIndex = e.features![0].properties.anchorIndex;
         this.draggingStartingPosition = e.point;
 
+        (e.originalEvent as any).__mapLayerHandled = true;
         e.preventDefault();
         _map.dragPan.disable();
 
@@ -1151,6 +1171,9 @@ export class RoutingControls {
                 this.removeTemporaryAnchor();
             } else if (e.originalEvent instanceof TouchEvent) {
                 // On mobile, a tap (touchstart + touchend without movement) deletes the anchor
+                (e.originalEvent as any).__mapLayerHandled = true;
+                this.suppressNextMapClick();
+
                 this.deleteAnchor(this.anchors[this.draggedAnchorIndex]);
             }
             this.draggedAnchorIndex = null;
@@ -1275,6 +1298,10 @@ export class RoutingControls {
     }
 
     temporaryAnchorCloseToOtherAnchor(e: any) {
+        return this.pointCloseToOtherAnchor(e.point);
+    }
+
+    pointCloseToOtherAnchor(point: maplibregl.Point) {
         const map_ = get(map);
         if (!map_) {
             return false;
@@ -1284,7 +1311,7 @@ export class RoutingControls {
         for (let anchor of this.anchors) {
             if (
                 zoom >= anchor.properties.minZoom &&
-                e.point.dist(map_.project(anchor.geometry.coordinates as [number, number])) < 10
+                point.dist(map_.project(anchor.geometry.coordinates as [number, number])) < 10
             ) {
                 return true;
             }
