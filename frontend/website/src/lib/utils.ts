@@ -7,6 +7,7 @@ import maplibregl from 'maplibre-gl';
 import { pointToTile, pointToTileFraction } from '@mapbox/tilebelt';
 import type { GPXStatisticsTree } from '$lib/logic/statistics-tree';
 import { ListTrackSegmentItem } from '$lib/components/file-list/file-list';
+import { buildMapTilerFastlyUrl } from '$lib/maptiler';
 import { PUBLIC_MAPTILER_KEY } from '$env/static/public';
 
 export function cn(...inputs: ClassValue[]) {
@@ -124,7 +125,10 @@ export function getElevation(
 
     let promises = uniqueTiles.map((tile) =>
         fetch(
-            `https://api.maptiler.com/tiles/terrain-rgb-v2/${ELEVATION_ZOOM}/${tile[0]}/${tile[1]}.webp?key=${PUBLIC_MAPTILER_KEY}`,
+            buildMapTilerFastlyUrl(
+                `/tiles/terrain-rgb-v2/${ELEVATION_ZOOM}/${tile[0]}/${tile[1]}.webp`,
+                PUBLIC_MAPTILER_KEY
+            ),
             { cache: 'force-cache' }
         )
             .then((response) => response.blob())

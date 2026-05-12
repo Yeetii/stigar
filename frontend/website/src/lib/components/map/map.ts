@@ -3,6 +3,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { Protocol } from 'pmtiles';
 import { get, writable, type Writable } from 'svelte/store';
 import { settings } from '$lib/logic/settings';
+import { rewriteMapTilerUrl } from '$lib/maptiler';
 import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 
@@ -164,6 +165,9 @@ export class MapLibreGLMap {
             renderWorldCopies: false,
             trackResize: false,
             antialias: false,
+            transformRequest: (url: string) => ({
+                url: rewriteMapTilerUrl(url),
+            }),
         } as maplibregl.MapOptions & { antialias?: boolean };
         const map = new maplibregl.Map(mapOptions);
         (window as Window & { _map?: maplibregl.Map })._map = map;

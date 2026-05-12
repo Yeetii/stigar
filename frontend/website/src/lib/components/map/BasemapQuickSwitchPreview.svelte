@@ -5,6 +5,7 @@
         getBasemapPreviewStyle,
         type PreviewStyleInput,
     } from '$lib/components/map/basemap-quick-switch';
+    import { rewriteMapTilerUrl } from '$lib/maptiler';
 
     let {
         basemapKey,
@@ -112,6 +113,9 @@
             scrollZoom: false,
             touchPitch: false,
             touchZoomRotate: false,
+            transformRequest: (url: string) => ({
+                url: rewriteMapTilerUrl(url),
+            }),
         });
         previewMap.once('load', fitTile);
     });

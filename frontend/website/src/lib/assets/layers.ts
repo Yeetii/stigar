@@ -23,6 +23,7 @@ import {
     Toilet,
 } from 'lucide-static';
 import { type RasterDEMSourceSpecification, type StyleSpecification } from 'maplibre-gl';
+import { buildMapTilerFastlyUrl } from '$lib/maptiler';
 import ignFrTopo from './custom/ign-fr-topo.json';
 import ignFrPlan from './custom/ign-fr-plan.json';
 import ignFrSatellite from './custom/ign-fr-satellite.json';
@@ -58,10 +59,10 @@ export function isAerialBasemap(key: string): boolean {
 }
 
 export const basemaps = {
-    maptilerStreets: `https://api.maptiler.com/maps/streets-v4/style.json?key=${maptilerKeyPlaceHolder}`,
-    maptilerTopo: `https://api.maptiler.com/maps/topo-v4/style.json?key=${maptilerKeyPlaceHolder}`,
-    maptilerOutdoors: `https://api.maptiler.com/maps/outdoor-v4/style.json?key=${maptilerKeyPlaceHolder}`,
-    maptilerSatellite: `https://api.maptiler.com/maps/hybrid-v4/style.json?key=${maptilerKeyPlaceHolder}`,
+    maptilerStreets: buildMapTilerFastlyUrl('/maps/streets-v4/style.json', maptilerKeyPlaceHolder),
+    maptilerTopo: buildMapTilerFastlyUrl('/maps/topo-v4/style.json', maptilerKeyPlaceHolder),
+    maptilerOutdoors: buildMapTilerFastlyUrl('/maps/outdoor-v4/style.json', maptilerKeyPlaceHolder),
+    maptilerSatellite: buildMapTilerFastlyUrl('/maps/hybrid-v4/style.json', maptilerKeyPlaceHolder),
     openStreetMap: {
         version: 8,
         sources: {
@@ -1654,7 +1655,7 @@ export const overpassQueryData: Record<string, OverpassQueryData> = {
 export const terrainSources: { [key: string]: RasterDEMSourceSpecification } = {
     'maptiler-dem': {
         type: 'raster-dem',
-        url: `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${maptilerKeyPlaceHolder}`,
+        url: buildMapTilerFastlyUrl('/tiles/terrain-rgb-v2/tiles.json', maptilerKeyPlaceHolder),
     },
     mapterhorn: {
         type: 'raster-dem',
