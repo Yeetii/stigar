@@ -18,7 +18,9 @@ import {
 import { get } from 'svelte/store';
 import { COMPOSITE_BASEMAP_MIN_ZOOM } from '$lib/components/map/zoom-constants';
 
-export type PreviewStyleInput = string | maplibregl.StyleSpecification | null;
+export type PreviewStyleInput = maplibregl.StyleSpecification | null;
+
+const previewStyleCache = new Map<string, Promise<maplibregl.StyleSpecification>>();
 
 export { COMPOSITE_BASEMAP_MIN_ZOOM };
 
@@ -132,13 +134,37 @@ export function getPreviewTileBounds(
     return [minLng, minLat, maxLng, maxLat];
 }
 
-export function getBasemapPreviewStyle(
+function toPreviewStyle(style: maplibregl.StyleSpecification): maplibregl.StyleSpecification {
+    const previewStyle = structuredClone(style);
+    previewStyle.layers = (previewStyle.layers ?? []).filter((layer) => layer.type !== 'symbol');
+    delete previewStyle.glyphs;
+    delete previewStyle.sprite;
+    return previewStyle;
+}
+
+async function getCachedPreviewStyle(styleUrl: string): Promise<maplibregl.StyleSpecification> {
+    let cached = previewStyleCache.get(styleUrl);
+    if (!cached) {
+        cached = fetch(styleUrl)
+            .then((response) => {
+                if (!response.ok) {
+                    throw new Error(`Preview style fetch failed: ${response.status} ${styleUrl}`);
+                }
+                return response.json();
+            })
+            .then((style) => toPreviewStyle(style as maplibregl.StyleSpecification));
+        previewStyleCache.set(styleUrl, cached);
+    }
+    return structuredClone(await cached);
+}
+
+export async function getBasemapPreviewStyle(
     basemapKey: string,
     zoom: number,
     lng: number,
     lat: number,
     previousResolvedBasemap: string | null = null
-): { resolvedBasemapKey: string; style: PreviewStyleInput } {
+): Promise<{ resolvedBasemapKey: string; style: PreviewStyleInput }> {
     const resolvedBasemapKey = resolveBasemapKeyForView(
         basemapKey,
         zoom,
@@ -151,9 +177,11 @@ export function getBasemapPreviewStyle(
     if (typeof basemapInfo === 'string') {
         return {
             resolvedBasemapKey,
-            style: basemapInfo.includes(maptilerKeyPlaceHolder)
-                ? basemapInfo.replaceAll(maptilerKeyPlaceHolder, PUBLIC_MAPTILER_KEY)
-                : basemapInfo,
+            style: await getCachedPreviewStyle(
+                basemapInfo.includes(maptilerKeyPlaceHolder)
+                    ? basemapInfo.replaceAll(maptilerKeyPlaceHolder, PUBLIC_MAPTILER_KEY)
+                    : basemapInfo
+            ),
         };
     }
 
@@ -163,7 +191,7 @@ export function getBasemapPreviewStyle(
 
     return {
         resolvedBasemapKey,
-        style: structuredClone(basemapInfo),
+        style: toPreviewStyle(basemapInfo),
     };
 }
 

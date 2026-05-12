@@ -26,9 +26,10 @@
     let resolvedBasemapKey: string | null = null;
     let appliedStyleKey = '';
     let appliedTileBoundsKey = '';
+    let previewRequestId = 0;
 
-    function getPreviewState() {
-        const next = getBasemapPreviewStyle(basemapKey, zoom, lng, lat, resolvedBasemapKey);
+    async function getPreviewState() {
+        const next = await getBasemapPreviewStyle(basemapKey, zoom, lng, lat, resolvedBasemapKey);
         return {
             resolvedBasemapKey: next.resolvedBasemapKey,
             style: next.style,
@@ -37,7 +38,6 @@
     }
 
     function getStyleCacheKey(style: PreviewStyleInput) {
-        if (typeof style === 'string') return style;
         if (!style) return 'null';
         return JSON.stringify(style);
     }
@@ -47,7 +47,7 @@
     }
 
     function cloneStyle(style: PreviewStyleInput) {
-        if (typeof style === 'string' || style === null) return style;
+        if (style === null) return style;
         return structuredClone(style);
     }
 
@@ -62,7 +62,9 @@
     async function syncPreview() {
         if (!previewMap) return;
 
-        const next = getPreviewState();
+        const requestId = ++previewRequestId;
+        const next = await getPreviewState();
+        if (!previewMap || requestId !== previewRequestId) return;
         const nextTileBoundsKey = getTileBoundsKey(tileBounds);
         resolvedBasemapKey = next.resolvedBasemapKey;
 
@@ -78,28 +80,23 @@
     }
 
     onMount(() => {
-        const initial = getPreviewState();
-        resolvedBasemapKey = initial.resolvedBasemapKey;
-        appliedStyleKey = initial.styleKey;
         appliedTileBoundsKey = getTileBoundsKey(tileBounds);
 
         previewMap = new maplibregl.Map({
             container,
-            style:
-                cloneStyle(initial.style) ??
-                ({
-                    version: 8,
-                    sources: {},
-                    layers: [
-                        {
-                            id: 'preview-background',
-                            type: 'background',
-                            paint: {
-                                'background-color': '#36536b',
-                            },
+            style: {
+                version: 8,
+                sources: {},
+                layers: [
+                    {
+                        id: 'preview-background',
+                        type: 'background',
+                        paint: {
+                            'background-color': '#36536b',
                         },
-                    ],
-                } satisfies maplibregl.StyleSpecification),
+                    },
+                ],
+            } satisfies maplibregl.StyleSpecification,
             bounds: tileBounds,
             fitBoundsOptions: { padding: 0, animate: false },
             attributionControl: false,
@@ -118,6 +115,7 @@
             }),
         });
         previewMap.once('load', fitTile);
+        void syncPreview();
     });
 
     $effect(() => {
