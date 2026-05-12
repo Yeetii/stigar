@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { settings } from '$lib/logic/settings';
 
 const RAINVIEWER_API_URL = 'https://api.rainviewer.com/public/weather-maps.json';
 
@@ -38,10 +39,10 @@ export type RadarData = {
 export const radarData = writable<RadarData | null>(null);
 export const currentRadarFrameTime = writable<number | null>(null);
 // null = auto-animate; number = user-selected frame index (pauses animation)
-export const manualRadarFrameIndex = writable<number | null>(null);
-export const showWeatherStations = writable(true);
-export const showWebcams = writable(true);
-export const showWeatherRadar = writable(true);
+export const manualRadarFrameIndex = settings.manualRadarFrameIndex;
+export const showWeatherStations = settings.showWeatherStations;
+export const showWebcams = settings.showWebcams;
+export const showWeatherRadar = settings.showWeatherRadar;
 
 // ─── Fetch helpers ────────────────────────────────────────────────────────────
 

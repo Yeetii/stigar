@@ -6,8 +6,8 @@ export const HIGHWAYS_VECTOR_SOURCE_ID = 'trails-highways-vector';
 export const HIGHWAYS_VECTOR_SOURCE_LAYER = 'highways';
 
 export const HIGHWAYS_VECTOR_LAYER_IDS = {
-    unvisitedCasing: 'trails-highways-unvisited-casing',
-    unvisitedLine: 'trails-highways-unvisited-line',
+    baseCasing: 'trails-highways-unvisited-casing',
+    baseLine: 'trails-highways-unvisited-line',
     visitedCasing: 'trails-highways-visited-casing',
     visitedLine: 'trails-highways-visited-line',
 } as const;
@@ -20,6 +20,10 @@ const OUTDOOR_TRACK = 'hsl(0, 0%, 88%)';
 const OUTDOOR_TRACK_OUTLINE = 'hsl(0, 0%, 28%)';
 const OUTDOOR_TRACK_DEFAULT_GRAVEL = 'hsl(0, 0%, 48%)';
 const OUTDOOR_VISITED_OUTLINE = 'hsla(136, 42%, 38%, 0.92)';
+const VISITED_TRANSITION = {
+    duration: 250,
+    delay: 0,
+} as const;
 
 function highwayTypeExpression(): maplibregl.ExpressionSpecification {
     return ['coalesce', ['get', 'highway'], 'missing'] as maplibregl.ExpressionSpecification;
@@ -183,6 +187,30 @@ function trailSurfaceColorExpression(
         surfaceColor,
         fallback,
     ] as maplibregl.ExpressionSpecification;
+}
+
+function baseHighwayLineColorExpression(): maplibregl.ExpressionSpecification {
+    return trailSurfaceColorExpression(
+        OUTDOOR_TRACK_DEFAULT_GRAVEL,
+        OUTDOOR_PATH,
+        highwayColorExpression({
+            motorway: OUTDOOR_ROAD_FILL,
+            trunk: OUTDOOR_ROAD_FILL,
+            primary: OUTDOOR_ROAD_FILL,
+            secondary: OUTDOOR_ROAD_FILL,
+            tertiary: OUTDOOR_ROAD_FILL,
+            residential: OUTDOOR_ROAD_FILL,
+            service: OUTDOOR_ROAD_FILL,
+            track: OUTDOOR_TRACK,
+            path: OUTDOOR_PATH,
+            footway: OUTDOOR_PATH,
+            pedestrian: OUTDOOR_PATH,
+            cycleway: OUTDOOR_PATH,
+            bridleway: OUTDOOR_PATH,
+            steps: OUTDOOR_PATH,
+            missing: OUTDOOR_PATH,
+        })
+    );
 }
 
 function isDashedHighwayExpression(): maplibregl.ExpressionSpecification {
@@ -418,36 +446,40 @@ function visitedMembershipExpression(visitedIds: string[]): maplibregl.Expressio
     ] as maplibregl.ExpressionSpecification;
 }
 
-export function buildVisitedHighwaysFilter(visitedIds: string[]): maplibregl.FilterSpecification {
+export function buildVisibleHighwaysFilter(): maplibregl.FilterSpecification {
     return [
         'all',
         lineStringFilter(),
         visibleHighwayFilter(),
-        visitedMembershipExpression(visitedIds),
     ] as maplibregl.FilterSpecification;
 }
 
-export function buildUnvisitedHighwaysFilter(
+export function buildHiddenHighwaysFilter(): maplibregl.FilterSpecification {
+    return [
+        'all',
+        lineStringFilter(),
+        ['==', ['geometry-type'], '__never__'],
+    ] as maplibregl.FilterSpecification;
+}
+
+export function buildHighwaysLineColorExpression(
     visitedIds: string[],
     showVisited: boolean
-): maplibregl.FilterSpecification {
+): maplibregl.ExpressionSpecification {
+    const baseExpression = baseHighwayLineColorExpression();
     if (!showVisited || visitedIds.length === 0) {
-        return [
-            'all',
-            lineStringFilter(),
-            visibleHighwayFilter(),
-        ] as maplibregl.FilterSpecification;
+        return baseExpression;
     }
 
     return [
-        'all',
-        lineStringFilter(),
-        visibleHighwayFilter(),
-        ['!', visitedMembershipExpression(visitedIds)],
-    ] as maplibregl.FilterSpecification;
+        'case',
+        visitedMembershipExpression(visitedIds),
+        OUTDOOR_VISITED_OUTLINE,
+        baseExpression,
+    ] as maplibregl.ExpressionSpecification;
 }
 
-export function createVisitedHighwaysStyleDocument(
+export function createHighwaysStyleDocument(
     apiUrl: string,
     minzoom = 9
 ): maplibregl.StyleSpecification {
@@ -466,7 +498,7 @@ export function createVisitedHighwaysStyleDocument(
         },
         layers: [
             {
-                id: HIGHWAYS_VECTOR_LAYER_IDS.unvisitedCasing,
+                id: HIGHWAYS_VECTOR_LAYER_IDS.baseCasing,
                 type: 'line',
                 source: HIGHWAYS_VECTOR_SOURCE_ID,
                 'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
@@ -499,7 +531,7 @@ export function createVisitedHighwaysStyleDocument(
                 },
             },
             {
-                id: HIGHWAYS_VECTOR_LAYER_IDS.unvisitedLine,
+                id: HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
                 type: 'line',
                 source: HIGHWAYS_VECTOR_SOURCE_ID,
                 'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
@@ -509,27 +541,8 @@ export function createVisitedHighwaysStyleDocument(
                     'line-join': 'round',
                 },
                 paint: {
-                    'line-color': trailSurfaceColorExpression(
-                        OUTDOOR_TRACK_DEFAULT_GRAVEL,
-                        OUTDOOR_PATH,
-                        highwayColorExpression({
-                            motorway: OUTDOOR_ROAD_FILL,
-                            trunk: OUTDOOR_ROAD_FILL,
-                            primary: OUTDOOR_ROAD_FILL,
-                            secondary: OUTDOOR_ROAD_FILL,
-                            tertiary: OUTDOOR_ROAD_FILL,
-                            residential: OUTDOOR_ROAD_FILL,
-                            service: OUTDOOR_ROAD_FILL,
-                            track: OUTDOOR_TRACK,
-                            path: OUTDOOR_PATH,
-                            footway: OUTDOOR_PATH,
-                            pedestrian: OUTDOOR_PATH,
-                            cycleway: OUTDOOR_PATH,
-                            bridleway: OUTDOOR_PATH,
-                            steps: OUTDOOR_PATH,
-                            missing: OUTDOOR_PATH,
-                        })
-                    ),
+                    'line-color': baseHighwayLineColorExpression(),
+                    'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': highwayDashArrayExpression(),
                     'line-width': highwayWidthExpression(0.9),
                     'line-opacity': 0.92,
@@ -547,6 +560,7 @@ export function createVisitedHighwaysStyleDocument(
                 },
                 paint: {
                     'line-color': OUTDOOR_VISITED_OUTLINE,
+                    'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': ['literal', [1, 0]],
                     'line-width': highwayWidthExpression(1),
                     'line-opacity': 0,
@@ -564,6 +578,7 @@ export function createVisitedHighwaysStyleDocument(
                 },
                 paint: {
                     'line-color': OUTDOOR_VISITED_OUTLINE,
+                    'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': highwayDashArrayExpression(),
                     'line-width': highwayWidthExpression(1),
                     'line-opacity': 1,

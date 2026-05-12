@@ -316,7 +316,7 @@ export class ElevationProfile {
                 grid: {
                     display: false,
                 },
-                reverse: () => id === 'speed' && get(velocityUnits) === 'pace',
+                reverse: id === 'speed' && get(velocityUnits) === 'pace',
                 display: false,
             };
         });
@@ -540,6 +540,7 @@ export class ElevationProfile {
             data.global.distance.total,
             units.distance
         );
+        this._chart.options.scales!.yspeed!.reverse = units.velocity === 'pace';
 
         this.setVisibility();
         this.setFill();

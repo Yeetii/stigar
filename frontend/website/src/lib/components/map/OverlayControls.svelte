@@ -13,12 +13,14 @@
     import SubToggleButton from '$lib/components/map/SubToggleButton.svelte';
     import type { OverlayPackageId } from '$lib/components/map/overlay-quick-switch-config';
     import type { LayerTreeType } from '$lib/assets/layers';
+    import { activeSession } from '$lib/stores/session-store';
     import RaceFiltersPanel from './races/RaceFiltersPanel.svelte';
 
     const {
         activeOverlayPackages,
         currentOverlays,
         currentOverpassQueries,
+        showExploredTrails,
         showWeatherStations,
         showWebcams,
         showWeatherRadar,
@@ -35,6 +37,12 @@
         'waymarkedTrailsHorseRiding',
         'waymarkedTrailsWinter',
     ] as const;
+
+    const VISITED_HIGHWAYS_TOGGLE = {
+        id: 'visitedHighways',
+        hotkey: 'v',
+        label: 'Visited',
+    } as const;
 
     function isTrailEnabled(id: string): boolean {
         const overlays = $currentOverlays;
@@ -67,6 +75,10 @@
                 },
             };
         });
+    }
+
+    function toggleVisitedHighways() {
+        showExploredTrails.set(!$showExploredTrails);
     }
 
     // --- POI categories for the POI package ---
@@ -167,6 +179,15 @@
             packageId: 'weather' as OverlayPackageId,
             action: () => toggleWeatherItem(key),
         })),
+        ...($activeSession
+            ? [
+                  {
+                      code: `Key${VISITED_HIGHWAYS_TOGGLE.hotkey.toUpperCase()}`,
+                      packageId: 'trails' as OverlayPackageId,
+                      action: toggleVisitedHighways,
+                  },
+              ]
+            : []),
         ...Object.entries(TRAIL_HOTKEYS).map(([trailId, key]) => ({
             code: `Key${key.toUpperCase()}`,
             packageId: 'trails' as OverlayPackageId,
@@ -215,6 +236,19 @@
                 class="overlay-controls-row flex flex-row items-center gap-1 overflow-x-auto sm:flex-wrap"
             >
                 {#if activePackages.includes('trails')}
+                    {#if $activeSession}
+                        <SubToggleButton
+                            active={$showExploredTrails}
+                            onclick={toggleVisitedHighways}
+                        >
+                            <span class="opacity-50">({VISITED_HIGHWAYS_TOGGLE.hotkey})</span>
+                            {i18n._(
+                                `layers.label.${VISITED_HIGHWAYS_TOGGLE.id}`,
+                                VISITED_HIGHWAYS_TOGGLE.label
+                            )}
+                        </SubToggleButton>
+                    {/if}
+
                     {#each TRAIL_TYPES as trailId (trailId)}
                         {@const key = TRAIL_HOTKEYS[trailId]}
                         <SubToggleButton

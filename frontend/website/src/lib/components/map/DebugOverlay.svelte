@@ -23,7 +23,7 @@
         PEAKS_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
     import { settings } from '$lib/logic/settings';
-    import { HIGHWAYS_VECTOR_LAYER_IDS } from '$lib/components/map/trails/visited-highways-style';
+    import { HIGHWAYS_VECTOR_LAYER_IDS } from '$lib/components/map/trails/highways-style';
     import maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 

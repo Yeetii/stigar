@@ -9,17 +9,15 @@
     import { loadHighwaysForBounds } from '$lib/components/map/highways-overlay/highways-overlay';
     import { HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
     import {
-        buildUnvisitedHighwaysFilter,
-        buildVisitedHighwaysFilter,
-        createVisitedHighwaysStyleDocument,
+        buildHiddenHighwaysFilter,
+        buildHighwaysLineColorExpression,
+        buildVisibleHighwaysFilter,
+        createHighwaysStyleDocument,
         HIGHWAYS_VECTOR_LAYER_IDS,
         HIGHWAYS_VECTOR_SOURCE_ID,
-    } from './visited-highways-style';
+    } from './highways-style';
 
-    const styleDocument = createVisitedHighwaysStyleDocument(
-        config.apiUrl,
-        HIGHWAYS_RENDER_MIN_ZOOM
-    );
+    const styleDocument = createHighwaysStyleDocument(config.apiUrl, HIGHWAYS_RENDER_MIN_ZOOM);
     const layerIds = Object.values(HIGHWAYS_VECTOR_LAYER_IDS);
     const { showHighwaysOverlay, showExploredTrails } = settings;
 
@@ -78,27 +76,24 @@
         cachedShowExploredTrails = $showExploredTrails;
         cachedFilterKey = filterKey;
 
-        if (mapInstance.getLayer(HIGHWAYS_VECTOR_LAYER_IDS.unvisitedCasing)) {
-            const unvisitedFilter = buildUnvisitedHighwaysFilter(visitedIds, showVisited);
-            const visitedFilter = buildVisitedHighwaysFilter(visitedIds);
-            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.unvisitedCasing, unvisitedFilter);
-            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.unvisitedLine, unvisitedFilter);
-            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing, visitedFilter);
-            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedLine, visitedFilter);
+        if (mapInstance.getLayer(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing)) {
+            const visibleFilter = buildVisibleHighwaysFilter();
+            const hiddenFilter = buildHiddenHighwaysFilter();
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing, visibleFilter);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseLine, visibleFilter);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing, hiddenFilter);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedLine, hiddenFilter);
+            mapInstance.setPaintProperty(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
+                'line-color',
+                buildHighwaysLineColorExpression(visitedIds, showVisited)
+            );
         }
 
-        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.unvisitedCasing, visible);
-        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.unvisitedLine, visible);
-        setLayerVisibility(
-            mapInstance,
-            HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing,
-            visible && showVisited
-        );
-        setLayerVisibility(
-            mapInstance,
-            HIGHWAYS_VECTOR_LAYER_IDS.visitedLine,
-            visible && showVisited
-        );
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseCasing, visible);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLine, visible);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing, false);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.visitedLine, false);
     }
 
     function ensureLayers(mapLike: unknown = $map) {

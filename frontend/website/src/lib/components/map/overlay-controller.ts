@@ -99,7 +99,6 @@ export const OVERLAY_PACKAGES: Record<OverlayPackageId, PackageDefinition> = {
         key: 't',
         applyDefaults: () => {
             settings.showHighwaysOverlay.set(true);
-            settings.showExploredTrails.set(true);
             settings.currentOverlays.update((overlays) => {
                 if (!overlays) return overlays;
                 const inner = overlays.overlays;

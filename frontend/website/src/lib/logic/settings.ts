@@ -547,6 +547,9 @@ export const settings = {
     showWeatherStations: new Setting('showWeatherStations', true),
     showWebcams: new Setting('showWebcams', true),
     showWeatherRadar: new Setting('showWeatherRadar', false),
+    manualRadarFrameIndex: new Setting<number | null>('manualRadarFrameIndex', null, (value) =>
+        typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+    ),
     statshuntersApiKey: new Setting('statshuntersApiKey', ''),
     libraryData: new Setting<any>('libraryData', {
         version: 2,
