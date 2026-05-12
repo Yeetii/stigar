@@ -2,14 +2,24 @@ import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 import maplibregl, { type VectorTileSource } from 'maplibre-gl';
-import { MapPopup } from '$lib/components/map/map-popup';
+import { MapPopup, type PopupItem } from '$lib/components/map/map-popup';
 import { raceDistanceMatchesFilters, raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';
 import { settings } from '$lib/logic/settings';
 import type { RaceFilters } from '$lib/logic/settings';
 import { buildStartFeeConversionExpression } from '$lib/logic/currency';
 import { raceRouteFillColorExpression } from './race-route-colors';
-import { addRaceFeaturesToCache } from './races-store';
+import {
+    addRaceFeaturesToCache,
+    racesCache,
+    setActiveRaceProfileSource,
+    type RaceProfileSource,
+} from './races-store';
+import {
+    getOptionalString,
+    getPreferredRacePopupItemIndex,
+    resolveRaceProfileSource,
+} from './race-profile-resolution';
 
 // =============================================================================
 // Source & layer ids
@@ -140,6 +150,53 @@ const RACE_LABEL_VIEWPORT_TEXT_LAYOUT = {
     'text-rotation-alignment': 'viewport' as const,
 };
 
+/**
+ * Race popups can page through multiple overlapping features by storing them in `items`
+ * and tracking the currently shown entry with `itemIndex`.
+ * This helper normalizes that index and falls back to the root popup item when no list exists.
+ */
+function getActivePopupItem<T>(popupItem: PopupItem<T> | null): PopupItem<T> | null {
+    if (!popupItem) {
+        return null;
+    }
+
+    if (!Array.isArray(popupItem.items) || popupItem.items.length === 0) {
+        return popupItem;
+    }
+
+    const normalizedIndex = Math.min(
+        Math.max(popupItem.itemIndex ?? 0, 0),
+        popupItem.items.length - 1
+    );
+    return popupItem.items[normalizedIndex] ?? popupItem;
+}
+
+function getRaceItemsFromPopupItem(
+    popupItem: PopupItem | null
+): Array<RaceProfileSource & { _type: 'race' }> {
+    return (
+        popupItem?.items
+            ?.map((item) => item.item)
+            .filter(
+                (item): item is RaceProfileSource & { _type: 'race' } => item?._type === 'race'
+            ) ?? []
+    );
+}
+
+function getRaceProfileSourceFromPopupItem(popupItem: PopupItem | null): RaceProfileSource | null {
+    const activePopupItem = getActivePopupItem(popupItem);
+    const activeRace = activePopupItem?.item;
+    if (!activeRace || activeRace._type !== 'race') {
+        return null;
+    }
+
+    return resolveRaceProfileSource(
+        activeRace,
+        getRaceItemsFromPopupItem(popupItem),
+        get(racesCache).values()
+    );
+}
+
 // =============================================================================
 // Filter helpers (vector tiles)
 // =============================================================================
@@ -149,14 +206,18 @@ function buildRaceFilterExpression(filters: RaceFilters, opts?: { distanceAllowI
     if (filters.raceTypes.length > 0) {
         expression.push([
             'any',
-            ...filters.raceTypes.map((type) => ['!=', ['index-of', type, ['get', 'raceType']], -1]),
+            ...filters.raceTypes.map((type) => [
+                '!=',
+                ['index-of', type, ['coalesce', ['get', 'raceType'], '']],
+                -1,
+            ]),
         ]);
     }
     if (filters.dateFrom) {
-        expression.push(['>=', ['get', 'date'], filters.dateFrom]);
+        expression.push(['>=', ['coalesce', ['get', 'date'], ''], filters.dateFrom]);
     }
     if (filters.dateTo) {
-        expression.push(['<=', ['get', 'date'], filters.dateTo]);
+        expression.push(['<=', ['coalesce', ['get', 'date'], ''], filters.dateTo]);
     }
     if (filters.distanceMin != null || filters.distanceMax != null) {
         const ids = opts?.distanceAllowIds ?? [];
@@ -305,6 +366,10 @@ export class RacesLayer {
                 sourceLayer: RACE_SOURCE_LAYER,
             }) as GeoJSON.Feature[];
             addRaceFeaturesToCache(loaded);
+            const popupItem = get(this.popup.item);
+            if (popupItem && this.popup.popup.isOpen()) {
+                setActiveRaceProfileSource(this.getActiveRaceProfileSource(popupItem));
+            }
         } catch {
             // Map not ready
         }
@@ -348,6 +413,11 @@ export class RacesLayer {
         this.map.on('style.load', this.updateBinded);
         this.unsubscribes.push(settings.showRaces.subscribe(this.updateBinded));
         this.unsubscribes.push(raceFilters.subscribe(this.updateBinded));
+        this.unsubscribes.push(
+            this.popup.item.subscribe((popupItem) => {
+                setActiveRaceProfileSource(this.getActiveRaceProfileSource(popupItem));
+            })
+        );
 
         for (const layerId of INTERACTIVE_LAYER_IDS) {
             this.layerEventManager.on('click', layerId, this.handleClickBinded);
@@ -368,6 +438,7 @@ export class RacesLayer {
         this.popup.popup.off('close', this.handlePopupCloseBinded);
         this.unsubscribes.forEach((u) => u());
         this.unsubscribes = [];
+        setActiveRaceProfileSource(null);
 
         for (const layerId of INTERACTIVE_LAYER_IDS) {
             this.layerEventManager.off('click', layerId, this.handleClickBinded);
@@ -750,6 +821,18 @@ export class RacesLayer {
             .map((feature) => {
                 const props = feature.properties;
                 if (!props) return null;
+                const name = getOptionalString(props.name);
+                const website = getOptionalString(props.website);
+                const gpx = getOptionalString(props.gpx);
+                const distance = getOptionalString(props.distance);
+                const country = getOptionalString(props.country);
+                const lastScrapedUtc = getOptionalString(props.lastScrapedUtc);
+                const date = getOptionalString(props.date);
+                const raceType = getOptionalString(props.raceType);
+                const image = getOptionalString(props.image);
+                const logo = getOptionalString(props.logo);
+                const startFee = getOptionalString(props.startFee);
+                const currency = getOptionalString(props.currency);
                 const geometry = feature.geometry;
                 const geometryType =
                     geometry?.type === 'LineString' || geometry?.type === 'Point'
@@ -762,22 +845,22 @@ export class RacesLayer {
                 return {
                     item: {
                         _type: 'race',
-                        name: props.name,
-                        website: props.website,
-                        gpx: props.gpx,
-                        distance: props.distance,
+                        featureId: feature.id ?? props.featureId,
+                        name,
+                        website,
+                        gpx,
+                        distance,
                         elevationGain: props.elevationGain,
-                        country: props.country,
-                        lastScrapedUtc: props.lastScrapedUtc,
-                        date: props.date,
-                        raceType: props.raceType,
+                        country,
+                        lastScrapedUtc,
+                        date,
+                        raceType,
                         geometryType,
                         linestring,
-                        image: props.image,
-                        logo: props.logo,
+                        image,
+                        logo,
                         isUtmb:
-                            typeof props.website === 'string' &&
-                            props.website.toLowerCase().includes('utmb'),
+                            typeof website === 'string' && website.toLowerCase().includes('utmb'),
                         runningStones:
                             props.runningStones != null ? Number(props.runningStones) : undefined,
                         registrationOpen:
@@ -788,8 +871,8 @@ export class RacesLayer {
                         lng: e.lngLat.lng,
                         lat: e.lngLat.lat,
                         lon: e.lngLat.lng,
-                        startFee: props.startFee,
-                        currency: props.currency,
+                        startFee,
+                        currency,
                         itraPoints: props.itraPoints,
                         itraNationalLeague: props.itraNationalLeague,
                     },
@@ -809,11 +892,15 @@ export class RacesLayer {
         if (popupItems.length === 1) {
             this.popup.setItem(popupItems[0], { pinned: true });
         } else {
+            const preferredIndex = getPreferredRacePopupItemIndex(
+                popupItems,
+                get(racesCache).values()
+            );
             this.popup.setItem(
                 {
-                    item: popupItems[0].item,
+                    item: popupItems[preferredIndex].item,
                     items: popupItems,
-                    itemIndex: 0,
+                    itemIndex: preferredIndex,
                 },
                 { pinned: true }
             );
@@ -835,5 +922,10 @@ export class RacesLayer {
 
     handlePopupClose() {
         this.clearHighlight();
+        setActiveRaceProfileSource(null);
+    }
+
+    private getActiveRaceProfileSource(popupItem: PopupItem | null): RaceProfileSource | null {
+        return getRaceProfileSourceFromPopupItem(popupItem);
     }
 }

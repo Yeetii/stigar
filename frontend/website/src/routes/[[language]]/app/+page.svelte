@@ -46,6 +46,10 @@
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
     import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '$lib/logic/statistics';
+    import {
+        activeRaceProfile,
+        addElevationToActiveRaceProfile,
+    } from '$lib/components/map/races/races-store';
     import { getURLForGoogleDriveFile } from '$lib/components/embedding/embedding';
     import { db } from '$lib/db';
     import { fileStateCollection } from '$lib/logic/file-state';
@@ -53,6 +57,7 @@
     import { initOverlayController } from '$lib/components/map/overlay-controller';
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import type maplibregl from 'maplibre-gl';
+    import { derived } from 'svelte/store';
 
     const {
         treeFileView,
@@ -84,6 +89,10 @@
     // Pull controls a touch upward from the raw inset so they sit inside the curved safe area.
     const MOBILE_SAFE_AREA_ADJUSTMENT_PX = 4;
     const MOBILE_TREE_PANEL_MAX_WIDTH = 220;
+    const selectedElevationStatistics = derived(
+        [gpxStatistics, activeRaceProfile],
+        ([$gpxStatistics, $activeRaceProfile]) => $activeRaceProfile?.statistics ?? $gpxStatistics
+    );
     let hasSelectedFileOrRoute = $derived(
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
     );
@@ -92,7 +101,9 @@
             ? Math.min($rightPanelSize, MOBILE_TREE_PANEL_MAX_WIDTH)
             : $rightPanelSize
     );
-    let showBottomPanel = $derived($elevationProfile && hasSelectedFileOrRoute);
+    let showBottomPanel = $derived(
+        $elevationProfile && (hasSelectedFileOrRoute || $activeRaceProfile != null)
+    );
     let bottomPanelOrientation = $derived(
         bottomPanelWidth && bottomPanelWidth >= 540 && showBottomPanel ? 'horizontal' : 'vertical'
     );
@@ -122,6 +133,18 @@
                       : MOBILE_CONTROL_DEFAULT_OFFSET_PX
               }px`
     );
+    let lastActiveRaceProfileKey = $state<string | null>(null);
+
+    $effect(() => {
+        const activeRaceProfileKey = $activeRaceProfile?.key ?? null;
+        if (activeRaceProfileKey === lastActiveRaceProfileKey) {
+            return;
+        }
+
+        lastActiveRaceProfileKey = activeRaceProfileKey;
+        slicedGPXStatistics.set(undefined);
+        hoveredPoint.set(null);
+    });
 
     function measureBottomSafeAreaInset() {
         viewportWidth = window.innerWidth;
@@ -428,32 +451,40 @@
                 >
                     {#if bottomPanelOrientation == 'horizontal'}
                         <GPXStatistics
-                            {gpxStatistics}
+                            gpxStatistics={selectedElevationStatistics}
                             {slicedGPXStatistics}
                             orientation="vertical"
                         />
                         <ElevationProfile
-                            {gpxStatistics}
+                            gpxStatistics={selectedElevationStatistics}
                             {slicedGPXStatistics}
                             {hoveredPoint}
                             {additionalDatasets}
                             {elevationFill}
-                            onRequestElevation={fileActions.addElevationToSelection}
-                            onRecalculateSurface={fileActions.recalculateSurfaceToSelection}
+                            onRequestElevation={$activeRaceProfile
+                                ? addElevationToActiveRaceProfile
+                                : fileActions.addElevationToSelection}
+                            onRecalculateSurface={$activeRaceProfile
+                                ? undefined
+                                : fileActions.recalculateSurfaceToSelection}
                         />
                     {:else}
                         <ElevationProfile
-                            {gpxStatistics}
+                            gpxStatistics={selectedElevationStatistics}
                             {slicedGPXStatistics}
                             {hoveredPoint}
                             {additionalDatasets}
                             {elevationFill}
-                            onRequestElevation={fileActions.addElevationToSelection}
-                            onRecalculateSurface={fileActions.recalculateSurfaceToSelection}
+                            onRequestElevation={$activeRaceProfile
+                                ? addElevationToActiveRaceProfile
+                                : fileActions.addElevationToSelection}
+                            onRecalculateSurface={$activeRaceProfile
+                                ? undefined
+                                : fileActions.recalculateSurfaceToSelection}
                         >
                             {#snippet topOverlay()}
                                 <GPXStatistics
-                                    {gpxStatistics}
+                                    gpxStatistics={selectedElevationStatistics}
                                     {slicedGPXStatistics}
                                     orientation="horizontal"
                                     summaryOnly={true}

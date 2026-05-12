@@ -482,6 +482,21 @@ function setTrackPointSurfaceMetadata(
     applySurfaceMetadata(points.at(-1)!, findBestTrackPointMatch(points.at(-1)!, grid).feature);
 }
 
+export async function applySurfaceMetadataToTrackPoints(points: TrackPoint[]): Promise<boolean> {
+    if (points.length === 0) {
+        return false;
+    }
+
+    const features = await loadHighwaysForTrackPoints(points);
+    if (features.length === 0) {
+        return false;
+    }
+
+    const grid = buildPathGrid(features);
+    setTrackPointSurfaceMetadata(points, grid);
+    return true;
+}
+
 function getSelectedTrackPoints(): TrackPoint[] {
     const points: TrackPoint[] = [];
     selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {

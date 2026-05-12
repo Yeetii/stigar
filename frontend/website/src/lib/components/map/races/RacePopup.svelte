@@ -21,6 +21,7 @@
 
     export type RacePopupItem = {
         _type: 'race';
+        featureId?: string | number;
         name: string;
         website?: string;
         gpx?: string;
@@ -132,6 +133,15 @@
             month: 'short',
             day: 'numeric',
         }).format(date);
+    }
+
+    function handleImageLoad(event: Event) {
+        const image = event.currentTarget;
+        if (!(image instanceof HTMLImageElement)) {
+            return;
+        }
+
+        imageLoadedUrl = image.currentSrc || image.src;
     }
 
     function saveGpxToLibrary() {
@@ -455,8 +465,8 @@
                     class="block h-full w-full object-cover {imageLoading
                         ? 'opacity-0'
                         : 'opacity-100'}"
-                    onload={() => (imageLoadedUrl = race.item.image)}
-                    onerror={() => (imageLoadedUrl = race.item.image)}
+                    onload={handleImageLoad}
+                    onerror={handleImageLoad}
                 />
             </div>
         {/if}
