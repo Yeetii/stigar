@@ -71,7 +71,7 @@ describe('buildGraphHopperCustomModel', () => {
         expect(customModel).toEqual({});
     });
 
-    it('omits saved paths far away from the active route request', () => {
+    it('omits far saved-path preference areas from the active foot route request', () => {
         const customModel = buildGraphHopperCustomModel(
             'foot',
             true,
@@ -93,7 +93,12 @@ describe('buildGraphHopperCustomModel', () => {
             ]
         );
 
-        expect(customModel).toEqual({});
+        expect(customModel.areas).toBeUndefined();
+        expect(customModel.distance_influence).toBe(80);
+        expect(customModel.priority).toEqual([
+            { if: 'road_class == PATH || road_class == TRACK', multiply_by: '0.92' },
+            { if: 'road_class == STEPS || road_class == BRIDLEWAY', multiply_by: '0.9' },
+        ]);
     });
 
     it('supports the GraphHopper hike profile private-road rule', () => {
@@ -113,6 +118,26 @@ describe('buildGraphHopperCustomModel', () => {
                 if: 'foot_road_access == PRIVATE',
                 multiply_by: '0.0',
             },
+        ]);
+    });
+
+    it('nudges the plain foot profile toward paved routes when prefer-trails is off', () => {
+        const customModel = buildGraphHopperCustomModel(
+            'foot',
+            true,
+            false,
+            [],
+            [
+                { lon: 11.5, lat: 48.1 },
+                { lon: 11.51, lat: 48.11 },
+            ]
+        );
+
+        expect(customModel.areas).toBeUndefined();
+        expect(customModel.distance_influence).toBe(80);
+        expect(customModel.priority).toEqual([
+            { if: 'road_class == PATH || road_class == TRACK', multiply_by: '0.92' },
+            { if: 'road_class == STEPS || road_class == BRIDLEWAY', multiply_by: '0.9' },
         ]);
     });
 
@@ -140,10 +165,19 @@ describe('buildGraphHopperCustomModel', () => {
                 if: 'surface == GRAVEL || surface == FINE_GRAVEL || surface == UNPAVED',
                 multiply_by: '1.5',
             },
+            {
+                if: 'surface == ASPHALT || surface == PAVED || surface == CONCRETE',
+                multiply_by: '0.7',
+            },
             { if: 'road_class == PATH', multiply_by: '2.0' },
             { if: 'road_class == FOOTWAY || road_class == STEPS', multiply_by: '1.7' },
             { if: 'road_class == BRIDLEWAY', multiply_by: '1.3' },
             { if: 'road_class == TRACK', multiply_by: '1.2' },
+            {
+                if: 'road_class == PRIMARY || road_class == SECONDARY || road_class == TERTIARY',
+                multiply_by: '0.65',
+            },
+            { if: 'road_class == RESIDENTIAL || road_class == SERVICE', multiply_by: '0.8' },
         ]);
     });
 });

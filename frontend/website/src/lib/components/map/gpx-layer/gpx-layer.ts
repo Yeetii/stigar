@@ -587,11 +587,20 @@ export class GPXLayer {
             get(selection).hasAnyChildren(new ListRootItem(), true, ['waypoints']) &&
             get(selection).hasAnyParent(item)
         ) {
+            (e.originalEvent as any).__mapLayerHandled = true;
             return;
         }
 
+        const currentSelection = get(selection);
+        const clickedInsideSelectedRoute =
+            currentSelection.hasAnyParent(item) ||
+            currentSelection.hasAnyChildren(item, false, ['waypoints']);
+
         if (e.originalEvent.ctrlKey || e.originalEvent.metaKey || e.originalEvent.shiftKey) {
             selection.addSelectItem(item);
+        } else if (clickedInsideSelectedRoute) {
+            (e.originalEvent as any).__mapLayerHandled = true;
+            return;
         } else {
             librarySelection.clear();
             selection.selectItem(item);

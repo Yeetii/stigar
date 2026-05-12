@@ -6,7 +6,7 @@ import { settings } from '$lib/logic/settings';
 import { getElevation } from '$lib/utils';
 import { get } from 'svelte/store';
 
-const { routing, routingProfile, privateRoads, preferTrails } = settings;
+const { routing, routingProfile, privateRoads } = settings;
 
 export type RoutingProfile = {
     engine: 'graphhopper' | 'brouter';
@@ -29,13 +29,14 @@ export const routingProfiles: { [key: string]: RoutingProfile } = {
 
 export function route(points: Coordinates[]): Promise<TrackPoint[]> {
     if (get(routing)) {
-        const profile = routingProfiles[get(routingProfile)];
+        const selectedProfile = get(routingProfile);
+        const profile = routingProfiles[selectedProfile];
         if (profile.engine === 'graphhopper') {
             return getGraphHopperRoute(
                 points,
                 profile.profile,
                 get(privateRoads),
-                get(preferTrails)
+                selectedProfile === 'hike'
             );
         } else {
             return getBRouterRoute(points, profile.profile);
@@ -93,6 +94,7 @@ const ROUTING_PREFERENCE_MAX_DISTANCE_METERS = 2000;
 const FAVORITE_PRIORITY_MULTIPLIER = '6.0';
 const AVOID_PRIORITY_MULTIPLIER = '0.1';
 const ROUTING_PREFERENCE_DISTANCE_INFLUENCE = 1;
+const FOOT_DISTANCE_INFLUENCE = 80;
 
 const graphhopperPrivateAccessConditions: { [key: string]: string } = {
     bike: 'bike_road_access == PRIVATE',
@@ -114,10 +116,24 @@ const preferTrailsPriority: GraphHopperStatement[] = [
         if: 'surface == GRAVEL || surface == FINE_GRAVEL || surface == UNPAVED',
         multiply_by: '1.5',
     },
+    {
+        if: 'surface == ASPHALT || surface == PAVED || surface == CONCRETE',
+        multiply_by: '0.7',
+    },
     { if: 'road_class == PATH', multiply_by: '2.0' },
     { if: 'road_class == FOOTWAY || road_class == STEPS', multiply_by: '1.7' },
     { if: 'road_class == BRIDLEWAY', multiply_by: '1.3' },
     { if: 'road_class == TRACK', multiply_by: '1.2' },
+    {
+        if: 'road_class == PRIMARY || road_class == SECONDARY || road_class == TERTIARY',
+        multiply_by: '0.65',
+    },
+    { if: 'road_class == RESIDENTIAL || road_class == SERVICE', multiply_by: '0.8' },
+];
+
+const footPriority: GraphHopperStatement[] = [
+    { if: 'road_class == PATH || road_class == TRACK', multiply_by: '0.92' },
+    { if: 'road_class == STEPS || road_class == BRIDLEWAY', multiply_by: '0.9' },
 ];
 
 function getMetersPerLongitudeDegree(latitude: number): number {
@@ -378,12 +394,17 @@ export function buildGraphHopperCustomModel(
     routePoints: Coordinates[]
 ): GraphHopperCustomModel {
     const priority: GraphHopperStatement[] = [];
+    const prefersDirectFootRoutes = graphHopperProfile === 'foot' && !preferTrails;
 
     if (!privateRoads && graphhopperPrivateAccessConditions[graphHopperProfile]) {
         priority.push({
             if: graphhopperPrivateAccessConditions[graphHopperProfile],
             multiply_by: '0.0',
         });
+    }
+
+    if (prefersDirectFootRoutes) {
+        priority.push(...footPriority);
     }
 
     if (preferTrails) {
@@ -445,6 +466,8 @@ export function buildGraphHopperCustomModel(
             type: 'FeatureCollection',
             features: preferenceAreas.map((area) => area.feature),
         };
+    } else if (prefersDirectFootRoutes) {
+        customModel.distance_influence = FOOT_DISTANCE_INFLUENCE;
     }
 
     return customModel;

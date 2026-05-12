@@ -27,6 +27,31 @@
     let cachedFilterKey: string | null = null;
     let attachedMap: maplibregl.Map | null = null;
 
+    function getBasemapLabelAnchorId(mapInstance: maplibregl.Map): string | undefined {
+        return mapInstance
+            .getStyle()
+            .layers?.find(
+                (layer) =>
+                    layer.type === 'symbol' &&
+                    (layer.metadata as Record<string, unknown> | undefined)?.[
+                        'trailscope:basemap-managed'
+                    ] === true
+            )?.id;
+    }
+
+    function placeHighwayLayersBelowBasemapLabels(mapInstance: maplibregl.Map) {
+        const basemapLabelAnchorId = getBasemapLabelAnchorId(mapInstance);
+        if (!basemapLabelAnchorId) {
+            return;
+        }
+
+        for (const layer of styleDocument.layers) {
+            if (mapInstance.getLayer(layer.id)) {
+                mapInstance.moveLayer(layer.id, basemapLabelAnchorId);
+            }
+        }
+    }
+
     function resolveMapInstance(candidate: unknown): maplibregl.Map | null {
         if (
             candidate &&
@@ -116,6 +141,8 @@
                 mapInstance.addLayer(layer, ANCHOR_LAYER_KEY.overlays);
             }
         }
+
+        placeHighwayLayersBelowBasemapLabels(mapInstance);
 
         syncFilters();
     }

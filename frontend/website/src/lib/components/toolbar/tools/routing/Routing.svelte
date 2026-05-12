@@ -56,7 +56,7 @@
         class?: string;
     } = $props();
 
-    const { privateRoads, routing, routingProfile, preferTrails, elevationFill } = settings;
+    const { privateRoads, routing, routingProfile, elevationFill } = settings;
     const routingProfileOptions = Object.keys(routingProfiles);
 
     function formatRoutingProfileLabel(profile: string) {
@@ -93,14 +93,6 @@
     $effect(() => {
         if ($routing && $elevationFill === undefined) {
             elevationFill.set('surface');
-        }
-    });
-
-    $effect(() => {
-        if ($routingProfile === 'hike') {
-            preferTrails.set(true);
-        } else if ($routingProfile === 'foot') {
-            preferTrails.set(false);
         }
     });
 

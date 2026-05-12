@@ -465,7 +465,6 @@ export const settings = {
         )
     ),
     privateRoads: new Setting('privateRoads', false),
-    preferTrails: new Setting('preferTrails', false),
     currentBasemap: new Setting<BasemapId>(
         'currentBasemap',
         defaultBasemap,
