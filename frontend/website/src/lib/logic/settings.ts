@@ -38,6 +38,7 @@ export class Setting<V> {
     private _key: string;
     private _value: Writable<V>;
     private _validator?: (value: V) => V;
+    private _hasPersistedValue = false;
 
     constructor(key: string, initial: V, validator?: (value: V) => V) {
         this._key = key;
@@ -51,6 +52,7 @@ export class Setting<V> {
 
         let first = true;
         this._subscription = liveQuery(() => db.settings.get(this._key)).subscribe((value) => {
+            this._hasPersistedValue = value !== undefined;
             if (value === undefined) {
                 if (!first) {
                     this._value.set(value);
@@ -97,6 +99,10 @@ export class Setting<V> {
         this.set(callback(get(this._value)));
     }
 
+    hasPersistedValue() {
+        return this._hasPersistedValue;
+    }
+
     /**
      * Update only the in-memory value without writing to the database.
      * Used by the sync engine after it has already written a value directly
@@ -118,6 +124,7 @@ export class SettingInitOnFirstRead<V> {
     private _value: Writable<V | undefined>;
     private _initial: V;
     private _validator?: (value: V) => V;
+    private _hasPersistedValue = false;
 
     constructor(key: string, initial: V, validator?: (value: V) => V) {
         this._key = key;
@@ -132,6 +139,7 @@ export class SettingInitOnFirstRead<V> {
 
         let first = true;
         this._subscription = liveQuery(() => db.settings.get(this._key)).subscribe((value) => {
+            this._hasPersistedValue = value !== undefined;
             if (value === undefined) {
                 if (first) {
                     this._value.set(this._initial);
@@ -182,6 +190,10 @@ export class SettingInitOnFirstRead<V> {
 
     update(callback: (value: any) => any) {
         this.set(callback(get(this._value)));
+    }
+
+    hasPersistedValue() {
+        return this._hasPersistedValue;
     }
 }
 
