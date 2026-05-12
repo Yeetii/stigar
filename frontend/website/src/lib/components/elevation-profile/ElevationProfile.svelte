@@ -24,7 +24,7 @@
     import { settings } from '$lib/logic/settings';
     import { i18n } from '$lib/i18n.svelte';
     import { ElevationProfile } from '$lib/components/elevation-profile/elevation-profile';
-    import { getSlopeColor, highwayColors, surfaceColors } from '$lib/assets/colors';
+    import { getLegendItems } from '$lib/components/elevation-profile/legend';
 
     const { velocityUnits } = settings;
 
@@ -58,117 +58,18 @@
     let recalculatingSurface = $state(false);
     const topOverlayInset = '2.5rem';
 
-    function stripedBackground(baseColor: string, stripeColor: string) {
-        return `repeating-linear-gradient(45deg, ${baseColor} 0 4px, ${stripeColor} 4px 7px)`;
+    function isHighwayLegendItem(key: string) {
+        return key.startsWith('highway-');
     }
 
-    function getGroupedLegendItems(
-        counts: Record<string, number> | undefined,
-        knownColors: Record<string, string>,
-        labelPrefix: 'surface' | 'highway',
-        styleForColor: (color: string) => string
-    ) {
-        if (!counts) {
-            return [];
-        }
-
-        const knownOrder = Object.keys(knownColors);
-        const grouped = new Map<string, { representative: string; count: number; order: number }>();
-
-        for (const value of Object.keys(counts)) {
-            const count = counts[value];
-            if (count <= 0) {
-                continue;
-            }
-
-            const color = knownColors[value] ?? knownColors.missing;
-            const orderIndex = knownOrder.indexOf(value);
-            const order = orderIndex === -1 ? Number.MAX_SAFE_INTEGER : orderIndex;
-            const existing = grouped.get(color);
-
-            if (
-                !existing ||
-                count > existing.count ||
-                (count === existing.count && order < existing.order)
-            ) {
-                grouped.set(color, { representative: value, count, order });
-            }
-        }
-
-        return [...grouped.entries()]
-            .sort((left, right) => left[1].order - right[1].order)
-            .map(([color, entry]) => ({
-                key: `${labelPrefix}-${color.replace(/[^a-zA-Z0-9]/g, '-')}`,
-                label: i18n._(`toolbar.routing.${labelPrefix}.${entry.representative}`),
-                style: styleForColor(color),
-            }));
-    }
-
-    function getLegendItems(
-        fill: 'slope' | 'surface' | 'highway' | 'unexplored' | undefined,
-        extensions: Record<string, Record<string, number>> | undefined
-    ) {
-        if (fill === 'slope') {
-            return [
-                {
-                    key: 'descent',
-                    label: `${i18n._('quantities.slope')} -`,
-                    style: `background-color: ${getSlopeColor(-20)}`,
-                },
-                {
-                    key: 'flat',
-                    label: `${i18n._('quantities.slope')} 0%`,
-                    style: `background-color: ${getSlopeColor(0)}`,
-                },
-                {
-                    key: 'climb',
-                    label: `${i18n._('quantities.slope')} +`,
-                    style: `background-color: ${getSlopeColor(20)}`,
-                },
-            ];
-        }
-
-        if (fill === 'surface' || fill === 'highway') {
-            const surfaceLegendItems = getGroupedLegendItems(
-                extensions?.surface,
-                surfaceColors,
-                'surface',
-                (color) => `background-color: ${color}`
-            );
-            const highwayLegendItems = getGroupedLegendItems(
-                extensions?.highway,
-                highwayColors,
-                'highway',
-                (color) => `background: ${stripedBackground('#ffffff', color)}`
-            );
-
-            return [...surfaceLegendItems, ...highwayLegendItems];
-        }
-
-        if (fill === 'unexplored') {
-            return [
-                {
-                    key: 'explored',
-                    label: 'Explored',
-                    style: 'background-color: #0d9488',
-                },
-                {
-                    key: 'unexplored',
-                    label: 'Unexplored',
-                    style: 'background-color: #c2410c',
-                },
-                {
-                    key: 'unknown',
-                    label: i18n._('toolbar.routing.surface.unknown'),
-                    style: 'background-color: rgba(128,128,128,0.3)',
-                },
-            ];
-        }
-
-        return [];
-    }
-
-    let legendItems = $derived(getLegendItems($elevationFill, $gpxStatistics?.global.extensions));
+    let legendItems = $derived(
+        getLegendItems(
+            $elevationFill,
+            $gpxStatistics?.global.extensions,
+            $gpxStatistics?.global.distance.total ?? 0,
+            i18n._
+        )
+    );
 
     $effect(() => {
         if ($elevationFill === 'highway') {
@@ -431,13 +332,23 @@
             {/if}
             {#if legendItems.length > 0}
                 <div class="flex flex-col gap-1 grow min-h-0 overflow-y-auto pr-1">
-                    {#each legendItems as item (item.key)}
-                        <div class="flex items-center gap-1">
+                    {#each legendItems as item, index (item.key)}
+                        {#if isHighwayLegendItem(item.key) && index > 0 && !isHighwayLegendItem(legendItems[index - 1].key)}
+                            <div
+                                class="my-0.5 h-px w-full origin-center scale-y-50 bg-border/70"
+                            ></div>
+                        {/if}
+                        <div class="flex items-center gap-1 min-w-0">
                             <span
                                 class="size-3 shrink-0 rounded-sm border border-black/15 shadow-sm"
                                 style={item.style}
                             ></span>
-                            <span class="min-w-0 break-words">{item.label}</span>
+                            <span class="min-w-0 grow break-words">{item.label}</span>
+                            {#if item.percentage}
+                                <span class="shrink-0 tabular-nums text-[9px] text-foreground/80">
+                                    {item.percentage}
+                                </span>
+                            {/if}
                         </div>
                     {/each}
                 </div>

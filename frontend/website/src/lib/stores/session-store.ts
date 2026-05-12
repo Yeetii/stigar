@@ -115,13 +115,13 @@ function normalizeUserProfile(value: UserProfileResponse | null | undefined): Us
                   updatedAtUtc: value.syncStatus.updatedAtUtc ?? null,
               }
             : null,
-                foundTotals: value.foundTotals
-                        ? {
-                                    summitedPeaks: value.foundTotals.summitedPeaks ?? 0,
-                                    visitedPaths: value.foundTotals.visitedPaths ?? 0,
-                                    visitedAreas: value.foundTotals.visitedAreas ?? 0,
-                            }
-                        : null,
+        foundTotals: value.foundTotals
+            ? {
+                  summitedPeaks: value.foundTotals.summitedPeaks ?? 0,
+                  visitedPaths: value.foundTotals.visitedPaths ?? 0,
+                  visitedAreas: value.foundTotals.visitedAreas ?? 0,
+              }
+            : null,
     };
 }
 
