@@ -1,18 +1,16 @@
 <script lang="ts">
     import * as Select from '$lib/components/ui/select';
     import { Switch } from '$lib/components/ui/switch';
-    import { Label } from '$lib/components/ui/label/index.js';
     import { Button } from '$lib/components/ui/button';
     import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
+    import RoutingProfileIcon from '$lib/components/RoutingProfileIcon.svelte';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import Shortcut from '$lib/components/Shortcut.svelte';
     import {
-        Bike,
-        Footprints,
+        Check,
         Waves,
         TrainFront,
-        Route,
-        TriangleAlert,
+        Ban,
         ArrowRightLeft,
         House,
         RouteOff,
@@ -59,6 +57,38 @@
     } = $props();
 
     const { privateRoads, routing, routingProfile, preferTrails, elevationFill } = settings;
+    const routingProfileOptions = Object.keys(routingProfiles);
+
+    function formatRoutingProfileLabel(profile: string) {
+        const key = `toolbar.routing.activities.${profile}`;
+        const translated = i18n._(key);
+        if (translated && translated !== key) {
+            return translated;
+        }
+
+        if (profile === 'foot') {
+            return 'Run';
+        }
+
+        if (profile === 'hike') {
+            return 'Trail run';
+        }
+
+        return profile
+            .split('_')
+            .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+            .join(' ');
+    }
+
+    let widestRoutingProfileLabel = $derived.by(() => {
+        const labels = routingProfileOptions.map((profile) => formatRoutingProfileLabel(profile));
+        labels.push('Manual');
+
+        return labels.reduce(
+            (widest, label) => (label.length > widest.length ? label : widest),
+            ''
+        );
+    });
 
     $effect(() => {
         if ($routing && $elevationFill === undefined) {
@@ -67,7 +97,11 @@
     });
 
     $effect(() => {
-        preferTrails.set($routingProfile === 'foot');
+        if ($routingProfile === 'hike') {
+            preferTrails.set(true);
+        } else if ($routingProfile === 'foot') {
+            preferTrails.set(false);
+        }
     });
 
     $effect(() => {
@@ -284,16 +318,22 @@
 </script>
 
 {#snippet profileIcon(size: number)}
-    {#if $routingProfile.includes('bike') || $routingProfile.includes('motorbike')}
-        <Bike {size} />
-    {:else if $routingProfile.includes('foot')}
-        <Footprints {size} />
-    {:else if $routingProfile.includes('water')}
+    {#if $routingProfile.includes('water')}
         <Waves {size} />
     {:else if $routingProfile.includes('railway')}
         <TrainFront {size} />
     {:else}
-        <Route {size} />
+        <RoutingProfileIcon profile={$routingProfile} {size} />
+    {/if}
+{/snippet}
+
+{#snippet profileOptionIcon(profile: string, size: number)}
+    {#if profile.includes('water')}
+        <Waves {size} />
+    {:else if profile.includes('railway')}
+        <TrainFront {size} />
+    {:else}
+        <RoutingProfileIcon {profile} {size} />
     {/if}
 {/snippet}
 
@@ -304,135 +344,7 @@
         </Button>
     </div>
 {:else}
-    <!-- Full layout (wider screens) -->
-    <div class="hidden sm:inline-flex self-start flex-col gap-3 w-fit max-w-80 {className ?? ''}">
-        <div class="flex flex-col gap-3">
-            <Label class="justify-between">
-                <span class="flex flex-row items-center gap-1">
-                    {#if $routing}
-                        <Route size="16" />
-                    {:else}
-                        <RouteOff size="16" />
-                    {/if}
-                    {i18n._('toolbar.routing.use_routing')}
-                </span>
-                <Tooltip label={i18n._('toolbar.routing.use_routing_tooltip')}>
-                    <Switch bind:checked={$routing} />
-                    {#snippet extra()}
-                        <Shortcut key="F5" />
-                    {/snippet}
-                </Tooltip>
-            </Label>
-            <div class="flex flex-col gap-3">
-                <Label class="justify-between">
-                    <span class="shrink-0 flex flex-row items-center gap-1">
-                        {#if $routing}
-                            {@render profileIcon(16)}
-                        {:else}
-                            <RouteOff size="16" />
-                        {/if}
-                        {i18n._('toolbar.routing.activity')}
-                    </span>
-                    <Select.Root type="single" bind:value={$routingProfile}>
-                        <Select.Trigger size="sm" disabled={!$routing}>
-                            {$routing
-                                ? i18n._(`toolbar.routing.activities.${$routingProfile}`)
-                                : 'Manual'}
-                        </Select.Trigger>
-                        <Select.Content>
-                            {#each Object.keys(routingProfiles) as profile}
-                                <Select.Item value={profile}
-                                    >{i18n._(`toolbar.routing.activities.${profile}`)}</Select.Item
-                                >
-                            {/each}
-                        </Select.Content>
-                    </Select.Root>
-                </Label>
-                {#if $routing}
-                    <Label class="justify-between">
-                        <span class="flex flex-row gap-1">
-                            <TriangleAlert size="16" />
-                            {i18n._('toolbar.routing.allow_private')}
-                        </span>
-                        <Switch bind:checked={$privateRoads} />
-                    </Label>
-                    {#if routingProfiles[$routingProfile]?.engine === 'graphhopper'}
-                        <Label class="justify-between">
-                            <span class="flex flex-row gap-1">
-                                <Footprints size="16" />
-                                {i18n._('toolbar.routing.prefer_trails')}
-                            </span>
-                            <Switch bind:checked={$preferTrails} />
-                        </Label>
-                    {/if}
-                {/if}
-            </div>
-        </div>
-        <div class="flex flex-row flex-wrap justify-center gap-1">
-            <ButtonWithTooltip
-                label={i18n._('menu.undo')}
-                variant="outline"
-                class="gap-1 text-xs"
-                disabled={!$canUndo}
-                onclick={() => fileActionManager.undo()}
-            >
-                <Undo2 class="size-3" />{i18n._('menu.undo')}
-            </ButtonWithTooltip>
-            <ButtonWithTooltip
-                label={i18n._('menu.redo')}
-                variant="outline"
-                class="gap-1 text-xs"
-                disabled={!$canRedo}
-                onclick={() => fileActionManager.redo()}
-            >
-                <Redo2 class="size-3" />{i18n._('menu.redo')}
-            </ButtonWithTooltip>
-            <ButtonWithTooltip
-                label={i18n._('toolbar.routing.reverse.tooltip')}
-                variant="outline"
-                class="gap-1 text-xs"
-                disabled={!validSelection}
-                onclick={fileActions.reverseSelection}
-            >
-                <ArrowRightLeft class="size-3" />{i18n._('toolbar.routing.reverse.button')}
-            </ButtonWithTooltip>
-            <ButtonWithTooltip
-                label={i18n._('toolbar.routing.route_back_to_start.tooltip')}
-                variant="outline"
-                class="gap-1 text-xs"
-                disabled={!validSelection}
-                onclick={routeBackToStart}
-            >
-                <House class="size-3" />{i18n._('toolbar.routing.route_back_to_start.button')}
-            </ButtonWithTooltip>
-            <ButtonWithTooltip
-                label={i18n._('toolbar.routing.round_trip.tooltip')}
-                variant="outline"
-                class="gap-1 text-xs"
-                disabled={!validSelection}
-                onclick={fileActions.createRoundTripForSelection}
-            >
-                <Repeat class="size-3" />{i18n._('toolbar.routing.round_trip.button')}
-            </ButtonWithTooltip>
-        </div>
-        <div class="flex flex-row gap-2 items-end">
-            <Button
-                variant="ghost"
-                size="icon-sm"
-                class="size-6"
-                onclick={() => {
-                    if (minimizable) {
-                        minimized = true;
-                    }
-                }}
-            >
-                <SquareArrowUpLeft size="18" />
-            </Button>
-        </div>
-    </div>
-
-    <!-- Compact layout (small screens, icon-first) -->
-    <div class="flex sm:hidden flex-col gap-1.5 {className ?? ''}">
+    <div class="flex flex-col gap-1.5 {className ?? ''}">
         <div class="flex flex-row items-center gap-2">
             <Select.Root type="single" bind:value={$routingProfile}>
                 <Select.Trigger
@@ -445,17 +357,25 @@
                     {:else}
                         <RouteOff size="14" />
                     {/if}
-                    <span class="truncate"
-                        >{$routing
-                            ? i18n._(`toolbar.routing.activities.${$routingProfile}`)
-                            : 'Manual'}</span
-                    >
+                    <span class="grid min-w-0 flex-1 text-left">
+                        <span class="invisible col-start-1 row-start-1 truncate" aria-hidden="true">
+                            {widestRoutingProfileLabel}
+                        </span>
+                        <span class="col-start-1 row-start-1 truncate"
+                            >{$routing
+                                ? formatRoutingProfileLabel($routingProfile)
+                                : 'Manual'}</span
+                        >
+                    </span>
                 </Select.Trigger>
                 <Select.Content>
-                    {#each Object.keys(routingProfiles) as profile}
-                        <Select.Item value={profile}
-                            >{i18n._(`toolbar.routing.activities.${profile}`)}</Select.Item
-                        >
+                    {#each routingProfileOptions as profile}
+                        <Select.Item value={profile}>
+                            <span class="inline-flex items-center gap-2">
+                                {@render profileOptionIcon(profile, 14)}
+                                <span>{formatRoutingProfileLabel(profile)}</span>
+                            </span>
+                        </Select.Item>
                     {/each}
                 </Select.Content>
             </Select.Root>
@@ -464,6 +384,38 @@
                 {#snippet extra()}
                     <Shortcut key="F5" />
                 {/snippet}
+            </Tooltip>
+            <Tooltip
+                label={$privateRoads
+                    ? i18n._(
+                          'toolbar.routing.allow_private_disable_tooltip',
+                          'Disable routing through private roads'
+                      )
+                    : i18n._(
+                          'toolbar.routing.allow_private_enable_tooltip',
+                          'Enable routing through private roads'
+                      )}
+            >
+                <div class="flex items-center gap-1">
+                    <span
+                        class="relative inline-flex size-4 items-center justify-center"
+                        aria-hidden="true"
+                    >
+                        <Ban size="14" class="text-destructive stroke-[2.5]" />
+                        {#if $privateRoads}
+                            <span
+                                class="absolute -right-1 -top-1 inline-flex size-3.5 items-center justify-center rounded-full bg-white/95 shadow-[0_0_4px_rgba(255,255,255,0.95)]"
+                            >
+                                <Check size="15" class="text-emerald-600 stroke-[3.75]" />
+                            </span>
+                        {/if}
+                    </span>
+                    <Switch
+                        bind:checked={$privateRoads}
+                        disabled={!$routing}
+                        aria-label={i18n._('toolbar.routing.allow_private')}
+                    />
+                </div>
             </Tooltip>
         </div>
         <div class="flex flex-row flex-wrap gap-1">

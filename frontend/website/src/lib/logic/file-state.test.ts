@@ -123,4 +123,49 @@ describe('GPXFileStateCollectionObserver', () => {
             'function'
         );
     });
+
+    it('rehydrates serialized track point times during optimistic updates', () => {
+        const fileId = 'gpx-optimistic-2';
+        const file = createFile(fileId);
+        file.trk[0].trkseg[0].trkpt.push({
+            attributes: { lat: 1, lon: 2 },
+            ele: 3,
+            time: new Date('2024-01-02T03:04:05.000Z'),
+            _data: { index: 0 },
+        } as any);
+
+        fileStateCollection.optimisticallyAdd(fileId, file, fakeDb);
+
+        const plainPatchedFile = {
+            ...file,
+            trk: [
+                {
+                    ...file.trk[0],
+                    trkseg: [
+                        {
+                            ...file.trk[0].trkseg[0],
+                            trkpt: [
+                                {
+                                    attributes: { lat: 1, lon: 2 },
+                                    ele: 3,
+                                    time: '2024-01-02T03:04:05.000Z',
+                                    _data: { index: 0 },
+                                },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        } as any;
+
+        expect(() =>
+            fileStateCollection.optimisticallyUpdate(fileId, plainPatchedFile)
+        ).not.toThrow();
+        expect(fileStateCollection.getFile(fileId)?.trk[0].trkseg[0].trkpt[0].time).toBeInstanceOf(
+            Date
+        );
+        expect(
+            fileStateCollection.getFile(fileId)?.trk[0].trkseg[0].trkpt[0].time?.toISOString()
+        ).toBe('2024-01-02T03:04:05.000Z');
+    });
 });

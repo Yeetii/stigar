@@ -113,7 +113,7 @@
 
         for (const layer of styleDocument.layers) {
             if (!mapInstance.getLayer(layer.id)) {
-                mapInstance.addLayer(layer, ANCHOR_LAYER_KEY.tracks);
+                mapInstance.addLayer(layer, ANCHOR_LAYER_KEY.overlays);
             }
         }
 

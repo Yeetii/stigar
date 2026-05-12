@@ -114,7 +114,8 @@
                 "racing_bike": "Road bike",
                 "gravel_bike": "Gravel bike",
                 "mountain_bike": "Mountain bike",
-                "foot": "Run/hike",
+                "foot": "Run",
+                "hike": "Trail run",
                 "motorbike": "Motorcycle",
                 "water": "Water",
                 "railway": "Railway"

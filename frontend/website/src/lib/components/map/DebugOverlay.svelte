@@ -27,8 +27,14 @@
     import maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
-    type TileStatus = 'loaded' | 'pending' | 'unknown';
-    type DebugTile = { z?: number; x: number; y: number; status: TileStatus };
+    type TileStatus = 'loaded' | 'pending' | 'failed' | 'canceled' | 'unknown';
+    type DebugTile = {
+        z?: number;
+        x: number;
+        y: number;
+        status: TileStatus;
+        featureCount?: number;
+    };
 
     interface DebugSourceConfig {
         label: string;
@@ -138,14 +144,26 @@
         syncRacesVectorTilesStore();
     }
 
+    type RefreshResult = {
+        id: number;
+        message: string;
+        kind: 'success' | 'error';
+    };
+
+    const REFRESH_RESULT_TTL_MS = 8000;
+    const MAX_VISIBLE_REFRESH_RESULTS = 6;
+
     // Force-refresh state
-    let refreshingTile = $state<string | null>(null);
-    let lastRefreshResult = $state<string | null>(null);
+    let refreshingTiles = $state<string[]>([]);
+    let refreshResults = $state<RefreshResult[]>([]);
+    let nextRefreshResultId = 1;
+    const refreshResultTimeouts = new Map<number, number>();
     let pendingFlush = $state<{
         tileKey: string;
         x: number;
         y: number;
         source: DebugSource;
+        currentFeatureCount: number | null;
     } | null>(null);
     let highwayInfoPopup: maplibregl.Popup | null = null;
     const ADMIN_KEY_STORAGE_KEY = 'debug-admin-key';
@@ -164,13 +182,41 @@
         }
     }
 
+    function removeRefreshResult(id: number) {
+        refreshResults = refreshResults.filter((result) => result.id !== id);
+        const timeoutId = refreshResultTimeouts.get(id);
+        if (timeoutId != null) {
+            window.clearTimeout(timeoutId);
+            refreshResultTimeouts.delete(id);
+        }
+    }
+
+    function pushRefreshResult(message: string, kind: RefreshResult['kind']) {
+        const id = nextRefreshResultId++;
+        if (refreshResults.length >= MAX_VISIBLE_REFRESH_RESULTS) {
+            removeRefreshResult(refreshResults[0].id);
+        }
+
+        refreshResults = [...refreshResults, { id, message, kind }];
+        const timeoutId = window.setTimeout(() => removeRefreshResult(id), REFRESH_RESULT_TTL_MS);
+        refreshResultTimeouts.set(id, timeoutId);
+    }
+
+    function addRefreshingTile(tileKey: string) {
+        if (refreshingTiles.includes(tileKey)) return;
+        refreshingTiles = [...refreshingTiles, tileKey];
+    }
+
+    function removeRefreshingTile(tileKey: string) {
+        refreshingTiles = refreshingTiles.filter((key) => key !== tileKey);
+    }
+
     function confirmFlush() {
         if (!pendingFlush) return;
         const { tileKey, x, y, source } = pendingFlush;
         pendingFlush = null;
 
-        refreshingTile = tileKey;
-        lastRefreshResult = null;
+        addRefreshingTile(tileKey);
 
         const refreshPromise = (() => {
             if (source === 'admin-regions') {
@@ -199,20 +245,23 @@
         })();
 
         if (!refreshPromise) {
-            refreshingTile = null;
+            removeRefreshingTile(tileKey);
             return;
         }
 
         refreshPromise
             .then(({ featureCount, label }) => {
-                lastRefreshResult = `✓ ${tileKey} ${label}: ${featureCount} features`;
+                pushRefreshResult(`✓ ${tileKey} ${label}: ${featureCount} features`, 'success');
                 refreshDebugOverlay();
             })
             .catch((err) => {
-                lastRefreshResult = `✗ ${tileKey}: ${err instanceof Error ? err.message : String(err)}`;
+                pushRefreshResult(
+                    `✗ ${tileKey}: ${err instanceof Error ? err.message : String(err)}`,
+                    'error'
+                );
             })
             .finally(() => {
-                refreshingTile = null;
+                removeRefreshingTile(tileKey);
             });
     }
 
@@ -336,9 +385,7 @@
 
     function onDebugTileClick(e: maplibregl.MapMouseEvent) {
         if (!visible || !DEBUG_SOURCES[activeSource].canForceRefresh || !mapInstance) return;
-        const features = mapInstance.queryRenderedFeatures(e.point, {
-            layers: [DEBUG_GRID_FILL_LAYER],
-        });
+        const features = queryDebugTileFeaturesAtPoint(e.point);
         if (features.length === 0) return;
 
         const tileKey = features[0].properties?.key as string | undefined;
@@ -348,7 +395,36 @@
         const y = Number(yStr);
         if (Number.isNaN(x) || Number.isNaN(y)) return;
 
-        pendingFlush = { tileKey, x, y, source: activeSource };
+        const tile = DEBUG_SOURCES[activeSource].getTiles().find((candidate) => {
+            const candidateZ = 'z' in candidate ? candidate.z : undefined;
+            const tileZ =
+                'z' in features[0].properties ? Number(features[0].properties?.z) : undefined;
+            return (
+                candidate.x === x &&
+                candidate.y === y &&
+                (tileZ == null || candidateZ == null || candidateZ === tileZ)
+            );
+        });
+
+        pendingFlush = {
+            tileKey,
+            x,
+            y,
+            source: activeSource,
+            currentFeatureCount:
+                tile && 'featureCount' in tile && typeof tile.featureCount === 'number'
+                    ? tile.featureCount
+                    : tile && 'features' in tile && Array.isArray(tile.features)
+                      ? tile.features.length
+                      : null,
+        };
+    }
+
+    function queryDebugTileFeaturesAtPoint(point: maplibregl.PointLike) {
+        if (!mapInstance) return [];
+        return mapInstance.queryRenderedFeatures(point, {
+            layers: [DEBUG_GRID_FILL_LAYER],
+        });
     }
 
     function formatDebugValue(value: unknown): string {
@@ -388,6 +464,10 @@
 
     function showHighwayInfoPopup(e: maplibregl.MapMouseEvent) {
         if (!visible || activeSource !== 'highways' || !mapInstance) return;
+
+        if (queryDebugTileFeaturesAtPoint(e.point).length > 0) {
+            return;
+        }
 
         const feature = queryHighwayFeaturesAtPoint(e.point).find(
             (candidate) => candidate.properties?.osmId || candidate.id != null
@@ -466,6 +546,10 @@
     onDestroy(() => {
         window.removeEventListener('keydown', onKeyDown);
         cancelAnimationFrame(rafId);
+        for (const timeoutId of refreshResultTimeouts.values()) {
+            window.clearTimeout(timeoutId);
+        }
+        refreshResultTimeouts.clear();
         unsubscribe();
         if (mapInstance) {
             mapInstance.off('render', updateFromMap);
@@ -569,6 +653,10 @@
             let label: string;
             if (t.status === 'pending') {
                 label = `[${z}/${t.x}/${t.y}] ⏳`;
+            } else if (t.status === 'failed') {
+                label = `[${z}/${t.x}/${t.y}] ✗`;
+            } else if (t.status === 'canceled') {
+                label = `[${z}/${t.x}/${t.y}] ⊘`;
             } else if (t.status === 'unknown') {
                 label = `[${z}/${t.x}/${t.y}]`;
             } else {
@@ -628,6 +716,10 @@
                         'case',
                         ['==', ['get', 'status'], 'loaded'],
                         'rgba(34,197,94,0.08)',
+                        ['==', ['get', 'status'], 'canceled'],
+                        'rgba(148,163,184,0.14)',
+                        ['==', ['get', 'status'], 'failed'],
+                        'rgba(248,113,113,0.14)',
                         ['==', ['get', 'status'], 'pending'],
                         'rgba(250,204,21,0.12)',
                         'rgba(148,163,184,0.06)',
@@ -647,6 +739,10 @@
                         'case',
                         ['==', ['get', 'status'], 'loaded'],
                         '#22c55e',
+                        ['==', ['get', 'status'], 'canceled'],
+                        '#94a3b8',
+                        ['==', ['get', 'status'], 'failed'],
+                        '#f87171',
                         ['==', ['get', 'status'], 'pending'],
                         '#facc15',
                         '#94a3b8',
@@ -833,6 +929,10 @@
     function getPendingCount(src: DebugSource) {
         return DEBUG_SOURCES[src].getTiles().filter((t) => t.status === 'pending').length;
     }
+
+    function getFailedCount(src: DebugSource) {
+        return DEBUG_SOURCES[src].getTiles().filter((t) => t.status === 'failed').length;
+    }
 </script>
 
 {#if visible}
@@ -898,6 +998,9 @@
                     <span class="text-yellow-400 ml-1">{getPendingCount(activeSource)} pending</span
                     >
                 {/if}
+                {#if getFailedCount(activeSource) > 0}
+                    <span class="text-red-400 ml-1">{getFailedCount(activeSource)} failed</span>
+                {/if}
                 {#if getTileCount(activeSource) === 0}
                     <span class="text-white/40 ml-1">— no tiles fetched yet</span>
                 {/if}
@@ -912,6 +1015,11 @@
                             ? 'highways'
                             : 'regions'}?
                     </div>
+                    {#if pendingFlush.currentFeatureCount != null}
+                        <div class="mt-0.5 text-white/60">
+                            Current features: {pendingFlush.currentFeatureCount}
+                        </div>
+                    {/if}
                     <div class="flex gap-1 mt-1">
                         <button
                             class="px-1.5 py-0.5 rounded bg-orange-500/80 hover:bg-orange-500 text-white"
@@ -933,18 +1041,24 @@
                     </div>
                 </div>
             {/if}
-            {#if refreshingTile}
-                <div class="mt-1 text-[10px] text-yellow-300">
-                    ⏳ Refreshing {refreshingTile}…
+            {#if refreshingTiles.length > 0}
+                <div class="mt-1 space-y-1">
+                    {#each refreshingTiles as tileKey (tileKey)}
+                        <div class="text-[10px] text-yellow-300">⏳ Refreshing {tileKey}…</div>
+                    {/each}
                 </div>
             {/if}
-            {#if lastRefreshResult}
-                <div
-                    class="mt-1 text-[10px] {lastRefreshResult.startsWith('✓')
-                        ? 'text-green-300'
-                        : 'text-red-300'}"
-                >
-                    {lastRefreshResult}
+            {#if refreshResults.length > 0}
+                <div class="mt-1 space-y-1">
+                    {#each refreshResults as result (result.id)}
+                        <div
+                            class="text-[10px] {result.kind === 'success'
+                                ? 'text-green-300'
+                                : 'text-red-300'}"
+                        >
+                            {result.message}
+                        </div>
+                    {/each}
                 </div>
             {/if}
         </div>

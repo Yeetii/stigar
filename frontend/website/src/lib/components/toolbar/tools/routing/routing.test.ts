@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedPathEntry } from '$lib/logic/library';
-import { buildGraphHopperCustomModel } from './routing';
+import { buildGraphHopperCustomModel, routingProfiles } from './routing';
 
 function createSavedPath(overrides: Partial<SavedPathEntry> = {}): SavedPathEntry {
     return {
@@ -23,6 +23,10 @@ function createSavedPath(overrides: Partial<SavedPathEntry> = {}): SavedPathEntr
 }
 
 describe('buildGraphHopperCustomModel', () => {
+    it('aliases the hike activity to the supported foot profile', () => {
+        expect(routingProfiles.hike).toEqual({ engine: 'graphhopper', profile: 'foot' });
+    });
+
     it('keeps the private-road rule and appends favorite and avoid area preferences', () => {
         const customModel = buildGraphHopperCustomModel(
             'bike',
@@ -90,6 +94,26 @@ describe('buildGraphHopperCustomModel', () => {
         );
 
         expect(customModel).toEqual({});
+    });
+
+    it('supports the GraphHopper hike profile private-road rule', () => {
+        const customModel = buildGraphHopperCustomModel(
+            'hike',
+            false,
+            false,
+            [],
+            [
+                { lon: 11.5, lat: 48.1 },
+                { lon: 11.51, lat: 48.11 },
+            ]
+        );
+
+        expect(customModel.priority).toEqual([
+            {
+                if: 'foot_road_access == PRIVATE',
+                multiply_by: '0.0',
+            },
+        ]);
     });
 
     it('adds prefer-trails priority rules without saved path areas', () => {

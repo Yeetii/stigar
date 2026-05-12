@@ -10,6 +10,14 @@
     const routeFilterLabel = $derived(i18n._('toolbar.routing.activity_filter') ?? 'Route types');
 
     function formatRouteTypeLabel(type: string) {
+        if (type === 'foot') {
+            return 'Run';
+        }
+
+        if (type === 'hike') {
+            return 'Trail run';
+        }
+
         const key = `toolbar.routing.activities.${type}`;
         const translated = i18n._(key);
         if (translated && translated !== key) {

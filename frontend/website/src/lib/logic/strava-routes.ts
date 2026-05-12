@@ -16,7 +16,7 @@ export type StravaRoute = {
     description: string | null;
     distanceMeters: number | null;
     elevationGain: number | null;
-    activityType: 'Bike' | 'Road bike' | 'Gravel bike' | 'Mountain bike' | 'Run/hike';
+    activityType: 'Bike' | 'Road bike' | 'Gravel bike' | 'Mountain bike' | 'Run' | 'Trail run';
     createdAt: string | null;
     updatedAt: string | null;
     private: boolean | null;
@@ -69,6 +69,8 @@ export function routeActivityToStravaType(routeActivity: string | undefined): {
     subType: number;
 } {
     if (routeActivity === 'foot') {
+        return { type: STRAVA_ROUTE_TYPE_RUN, subType: STRAVA_ROUTE_SUB_TYPE_MIXED };
+    } else if (routeActivity === 'hike') {
         return { type: STRAVA_ROUTE_TYPE_RUN, subType: STRAVA_ROUTE_SUB_TYPE_TRAIL };
     } else if (routeActivity === 'mountain_bike') {
         return { type: STRAVA_ROUTE_TYPE_RIDE, subType: STRAVA_ROUTE_SUB_TYPE_MTB };

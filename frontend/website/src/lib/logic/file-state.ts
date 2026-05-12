@@ -6,6 +6,32 @@ import { GPXStatisticsTree, type GPXFileWithStatistics } from '$lib/logic/statis
 import { settings } from '$lib/logic/settings';
 import { get, writable, type Subscriber, type Writable } from 'svelte/store';
 
+function normalizeGpxTimes<T>(value: T): T {
+    if (Array.isArray(value)) {
+        return value.map((item) => normalizeGpxTimes(item)) as T;
+    }
+
+    if (!value || typeof value !== 'object') {
+        return value;
+    }
+
+    const normalizedEntries = Object.entries(value as Record<string, unknown>).map(
+        ([key, entryValue]) => {
+            if (
+                key === 'time' &&
+                (typeof entryValue === 'string' || typeof entryValue === 'number')
+            ) {
+                const parsed = new Date(entryValue);
+                return [key, Number.isNaN(parsed.getTime()) ? entryValue : parsed];
+            }
+
+            return [key, normalizeGpxTimes(entryValue)];
+        }
+    );
+
+    return Object.fromEntries(normalizedEntries) as T;
+}
+
 // Observe a single file from the database, and maintain its statistics
 export class GPXFileState {
     private _fileId: string;
@@ -26,7 +52,7 @@ export class GPXFileState {
                 // to avoid blocking the main thread for 500+ ms per file.
                 const t = setTimeout(() => {
                     this._pendingTimers.splice(this._pendingTimers.indexOf(t), 1);
-                    let file = new GPXFile(value);
+                    let file = new GPXFile(normalizeGpxTimes(value));
                     updateAnchorPoints(file);
                     let statistics = new GPXStatisticsTree(file);
                     this._file.set({ file, statistics });
@@ -41,12 +67,12 @@ export class GPXFileState {
     setFileOptimistic(file: GPXFile) {
         // Undo/redo patches can yield plain nested objects, so rehydrate through GPXFile
         // before cloning and mutating in the optimistic path.
-        const mutableFile = new GPXFile(file).clone();
+        const mutableFile = new GPXFile(normalizeGpxTimes(file)).clone();
         updateAnchorPoints(mutableFile);
-        const prevStats = get(this._file)?.statistics;
+        const statistics = new GPXStatisticsTree(mutableFile);
         this._file.set({
             file: mutableFile,
-            statistics: prevStats ?? new GPXStatisticsTree(mutableFile),
+            statistics,
         });
         const t = setTimeout(() => {
             this._pendingTimers.splice(this._pendingTimers.indexOf(t), 1);

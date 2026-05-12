@@ -40,6 +40,14 @@ export type PathGrid = Map<string, GeoJSON.Feature[]>;
 export type PathMatch = {
     id: string | null;
     feature: GeoJSON.Feature | null;
+    distanceMeters: number | null;
+    nearestId: string | null;
+    nearestFeature: GeoJSON.Feature | null;
+    nearestDistanceMeters: number | null;
+};
+
+type PathMatchOptions = {
+    maxDistanceMeters?: number;
 };
 
 function isPathGeometry(geometry: GeoJSON.Geometry | null | undefined): geometry is PathGeometry {
@@ -81,8 +89,8 @@ function getPathId(feature: GeoJSON.Feature): string | null {
     return normalizePathId(feature.id);
 }
 
-function cellKey(lon: number, lat: number): string {
-    return `${Math.floor(lon / GRID_CELL_DEG)},${Math.floor(lat / GRID_CELL_DEG)}`;
+function cellCoords(lon: number, lat: number): [number, number] {
+    return [Math.floor(lon / GRID_CELL_DEG), Math.floor(lat / GRID_CELL_DEG)];
 }
 
 export function buildPathGrid(features: GeoJSON.Feature[]): PathGrid {
@@ -91,32 +99,58 @@ export function buildPathGrid(features: GeoJSON.Feature[]): PathGrid {
         if (!isPathGeometry(f.geometry)) continue;
         const seen = new Set<string>();
         for (const line of getPathLines(f.geometry)) {
-            for (const coordinate of line) {
-                const key = cellKey(coordinate[0], coordinate[1]);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                let bucket = grid.get(key);
-                if (!bucket) {
-                    bucket = [];
-                    grid.set(key, bucket);
+            for (let index = 0; index < line.length - 1; index++) {
+                const start = line[index];
+                const end = line[index + 1];
+                const [startX, startY] = cellCoords(start[0], start[1]);
+                const [endX, endY] = cellCoords(end[0], end[1]);
+                const minX = Math.min(startX, endX);
+                const maxX = Math.max(startX, endX);
+                const minY = Math.min(startY, endY);
+                const maxY = Math.max(startY, endY);
+
+                for (let x = minX; x <= maxX; x++) {
+                    for (let y = minY; y <= maxY; y++) {
+                        const key = `${x},${y}`;
+                        if (seen.has(key)) continue;
+                        seen.add(key);
+                        let bucket = grid.get(key);
+                        if (!bucket) {
+                            bucket = [];
+                            grid.set(key, bucket);
+                        }
+                        bucket.push(f);
+                    }
                 }
-                bucket.push(f);
             }
         }
     }
     return grid;
 }
 
-export function nearestPathId(lon: number, lat: number, grid: PathGrid): string | null {
-    return nearestPathMatch(lon, lat, grid).id;
+export function nearestPathId(
+    lon: number,
+    lat: number,
+    grid: PathGrid,
+    options?: PathMatchOptions
+): string | null {
+    return nearestPathMatch(lon, lat, grid, options).id;
 }
 
-export function nearestPathMatch(lon: number, lat: number, grid: PathGrid): PathMatch {
+export function nearestPathMatch(
+    lon: number,
+    lat: number,
+    grid: PathGrid,
+    options?: PathMatchOptions
+): PathMatch {
     const cx = Math.floor(lon / GRID_CELL_DEG);
     const cy = Math.floor(lat / GRID_CELL_DEG);
-    let bestDist = MATCH_THRESHOLD_M;
+    let bestDist = options?.maxDistanceMeters ?? MATCH_THRESHOLD_M;
+    let nearestDist = Number.POSITIVE_INFINITY;
     let bestFeature: GeoJSON.Feature | null = null;
     let bestId: string | null = null;
+    let nearestFeature: GeoJSON.Feature | null = null;
+    let nearestId: string | null = null;
 
     for (let dx = -1; dx <= 1; dx++) {
         for (let dy = -1; dy <= 1; dy++) {
@@ -134,12 +168,24 @@ export function nearestPathMatch(lon: number, lat: number, grid: PathGrid): Path
                             line[i + 1][0],
                             line[i + 1][1]
                         );
+                        if (d < nearestDist) {
+                            nearestDist = d;
+                            nearestFeature = f;
+                            nearestId = getPathId(f);
+                        }
                         if (d < bestDist) {
                             bestDist = d;
                             bestFeature = f;
                             bestId = getPathId(f);
                             if (d < 5) {
-                                return { id: bestId, feature: bestFeature };
+                                return {
+                                    id: bestId,
+                                    feature: bestFeature,
+                                    distanceMeters: d,
+                                    nearestId,
+                                    nearestFeature,
+                                    nearestDistanceMeters: nearestDist,
+                                };
                             }
                         }
                     }
@@ -148,5 +194,12 @@ export function nearestPathMatch(lon: number, lat: number, grid: PathGrid): Path
         }
     }
 
-    return { id: bestId, feature: bestFeature };
+    return {
+        id: bestId,
+        feature: bestFeature,
+        distanceMeters: bestFeature ? bestDist : null,
+        nearestId,
+        nearestFeature,
+        nearestDistanceMeters: nearestFeature ? nearestDist : null,
+    };
 }

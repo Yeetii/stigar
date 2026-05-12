@@ -90,16 +90,16 @@
     }
 
     const GARMIN_TYPE_KEY_TO_ROUTE_ACTIVITY: Record<string, string> = {
-        trail_running: 'foot',
+        trail_running: 'hike',
         running: 'foot',
-        hiking: 'foot',
-        walking: 'foot',
+        hiking: 'hike',
+        walking: 'hike',
         gravel_cycling: 'gravel_bike',
         cycling: 'bike',
         mountain_biking: 'mountain_bike',
         road_cycling: 'racing_bike',
-        backcountry_skiing: 'foot',
-        skiing: 'foot',
+        backcountry_skiing: 'hike',
+        skiing: 'hike',
         kayaking: 'water',
         canoeing: 'water',
         swimming: 'water',

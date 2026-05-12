@@ -21,7 +21,12 @@ import {
     isUsableHighwayTileCacheEntry,
 } from '$lib/components/map/highways-overlay/highway-tiles';
 
-export type DebugTileInfo = { x: number; y: number; status: 'loaded' | 'pending' | 'unknown' };
+export type DebugTileInfo = {
+    x: number;
+    y: number;
+    status: 'loaded' | 'pending' | 'failed' | 'canceled' | 'unknown';
+    featureCount: number;
+};
 export const debugHighwayTiles = writable<DebugTileInfo[]>([]);
 
 function refreshDebugHighwayTiles() {
@@ -36,28 +41,37 @@ function refreshDebugHighwayTiles() {
         const [x, y] = key.split(',').map(Number);
         const status = state.scheduledTiles.has(key)
             ? 'pending'
-            : state.cachedTiles.has(key)
-              ? 'loaded'
-              : state.loadedTiles.has(key)
-                ? 'unknown'
-                : 'unknown';
-        tiles.push({ x, y, status });
+            : state.canceledTiles.has(key)
+              ? 'canceled'
+              : state.failedTiles.has(key)
+                ? 'failed'
+                : state.cachedTiles.has(key)
+                  ? 'loaded'
+                  : state.loadedTiles.has(key)
+                    ? 'unknown'
+                    : 'unknown';
+        tiles.push({ x, y, status, featureCount: state.tileData.get(key)?.features.length ?? 0 });
     }
 
     debugHighwayTiles.set(tiles);
 }
 const MAX_CONCURRENT_TILE_REQUESTS = 4;
-const MAX_TILE_SPAN = 6; // max center-priority tiles per dimension we actively fetch
+const MAX_PENDING_TILE_FETCHES = 5;
+const MAX_DESIRED_TILES = 50;
+const MAX_TILE_SPAN = 8; // max center-priority tiles per dimension we consider before capping
 
 type TileRequest = { requestId: number; controller: AbortController };
 
 type HighwaysState = {
     loadedTiles: Set<string>;
     cachedTiles: Set<string>;
+    failedTiles: Set<string>;
+    canceledTiles: Set<string>;
     scheduledTiles: Set<string>;
     activeTileRequests: Map<string, TileRequest>;
     pendingTiles: Array<{ x: number; y: number }>;
     desiredTiles: Set<string>;
+    desiredTileRanks: Map<string, number>;
     tileData: Map<string, GeoJSON.FeatureCollection>;
     activeRequestCount: number;
 };
@@ -69,10 +83,13 @@ function emptyFeatureCollection(): GeoJSON.FeatureCollection {
 const state: HighwaysState = {
     loadedTiles: new Set(),
     cachedTiles: new Set(),
+    failedTiles: new Set(),
+    canceledTiles: new Set(),
     scheduledTiles: new Set(),
     activeTileRequests: new Map(),
     pendingTiles: [],
     desiredTiles: new Set(),
+    desiredTileRanks: new Map(),
     tileData: new Map(),
     activeRequestCount: 0,
 };
@@ -93,6 +110,7 @@ export function loadHighwaysForBounds(bounds: [[number, number], [number, number
     const yMax = Math.max(minimum.y, maximum.y);
 
     state.desiredTiles.clear();
+    state.desiredTileRanks.clear();
     const exceedsTileSpan = xMax - xMin + 1 > MAX_TILE_SPAN || yMax - yMin + 1 > MAX_TILE_SPAN;
 
     const centerX = (xMin + xMax) / 2;
@@ -110,7 +128,11 @@ export function loadHighwaysForBounds(bounds: [[number, number], [number, number
             ((b.x - centerX) ** 2 + (b.y - centerY) ** 2)
     );
 
-    const desiredTiles = exceedsTileSpan ? tiles.slice(0, MAX_TILE_SPAN * MAX_TILE_SPAN) : tiles;
+    const desiredTiles = exceedsTileSpan ? tiles.slice(0, MAX_DESIRED_TILES) : tiles;
+    desiredTiles.forEach(({ x, y }, index) => {
+        state.desiredTileRanks.set(`${x},${y}`, index);
+    });
+
     for (const { x, y } of desiredTiles) {
         state.desiredTiles.add(`${x},${y}`);
         scheduleTile(x, y);
@@ -119,6 +141,7 @@ export function loadHighwaysForBounds(bounds: [[number, number], [number, number
     for (const [key, request] of state.activeTileRequests) {
         if (state.desiredTiles.has(key)) continue;
         state.scheduledTiles.delete(key);
+        state.canceledTiles.add(key);
         request.controller.abort();
     }
 
@@ -126,13 +149,36 @@ export function loadHighwaysForBounds(bounds: [[number, number], [number, number
         const key = `${state.pendingTiles[index].x},${state.pendingTiles[index].y}`;
         if (state.desiredTiles.has(key)) continue;
         state.scheduledTiles.delete(key);
+        state.canceledTiles.add(key);
         state.pendingTiles.splice(index, 1);
     }
+
+    normalizePendingTiles();
+}
+
+function normalizePendingTiles() {
+    state.pendingTiles.sort((left, right) => {
+        const leftRank =
+            state.desiredTileRanks.get(`${left.x},${left.y}`) ?? Number.POSITIVE_INFINITY;
+        const rightRank =
+            state.desiredTileRanks.get(`${right.x},${right.y}`) ?? Number.POSITIVE_INFINITY;
+        return leftRank - rightRank;
+    });
+
+    while (state.pendingTiles.length > MAX_PENDING_TILE_FETCHES) {
+        const removed = state.pendingTiles.pop();
+        if (!removed) break;
+        state.scheduledTiles.delete(`${removed.x},${removed.y}`);
+        state.canceledTiles.add(`${removed.x},${removed.y}`);
+    }
+
+    refreshDebugHighwayTiles();
 }
 
 function scheduleTile(x: number, y: number) {
     const key = `${x},${y}`;
     if (state.loadedTiles.has(key) || state.scheduledTiles.has(key)) return;
+    state.canceledTiles.delete(key);
     state.scheduledTiles.add(key);
     refreshDebugHighwayTiles();
 
@@ -140,6 +186,7 @@ function scheduleTile(x: number, y: number) {
         void startTileFetch(x, y);
     } else {
         state.pendingTiles.push({ x, y });
+        normalizePendingTiles();
     }
 }
 
@@ -154,6 +201,7 @@ function updateHighwaysData() {
 }
 
 function storeTileData(key: string, data: GeoJSON.FeatureCollection, cached = false) {
+    state.canceledTiles.delete(key);
     state.loadedTiles.add(key);
     if (cached) {
         state.cachedTiles.add(key);
@@ -235,17 +283,26 @@ async function startTileFetch(
 
         return loadedData;
     } catch (error) {
-        if (error instanceof DOMException && error.name === 'AbortError') return;
+        if (error instanceof DOMException && error.name === 'AbortError') {
+            state.failedTiles.delete(key);
+            refreshDebugHighwayTiles();
+            return;
+        }
+        state.canceledTiles.delete(key);
         state.loadedTiles.delete(key);
         state.cachedTiles.delete(key);
         state.tileData.delete(key);
         updateHighwaysData();
         refreshDebugHighwayTiles();
+        if (options.forceRefresh) {
+            throw error;
+        }
     } finally {
         const isCurrentRequest = state.activeTileRequests.get(key)?.requestId === requestId;
         if (isCurrentRequest) {
             state.scheduledTiles.delete(key);
             state.activeTileRequests.delete(key);
+            refreshDebugHighwayTiles();
         }
         state.activeRequestCount = Math.max(0, state.activeRequestCount - 1);
         drainPending();
@@ -268,6 +325,8 @@ export async function forceRefreshHighwayTile(x: number, y: number) {
     const wasCached = state.cachedTiles.has(key);
 
     state.scheduledTiles.add(key);
+    state.canceledTiles.delete(key);
+    state.failedTiles.delete(key);
     state.loadedTiles.delete(key);
     state.cachedTiles.delete(key);
     state.tileData.delete(key);
@@ -284,6 +343,7 @@ export async function forceRefreshHighwayTile(x: number, y: number) {
         });
         return refreshed ?? emptyFeatureCollection();
     } catch (error) {
+        state.failedTiles.add(key);
         if (wasLoaded && previousTileData) {
             state.loadedTiles.add(key);
             if (wasCached) {
@@ -298,6 +358,7 @@ export async function forceRefreshHighwayTile(x: number, y: number) {
 }
 
 function drainPending() {
+    normalizePendingTiles();
     while (
         state.activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS &&
         state.pendingTiles.length > 0

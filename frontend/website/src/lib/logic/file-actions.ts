@@ -37,44 +37,333 @@ import { config } from '$lib/config';
 import { buildGPX } from 'gpx';
 import { toast } from 'svelte-sonner';
 import { db } from '$lib/db';
-import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
+import { buildPathGrid, nearestPathMatch, type PathMatch } from '$lib/logic/path-grid';
+import {
+    getHighwayFeaturePathId,
+    mergeHighwayFeatures,
+    type HighwayFeature as TileFeature,
+} from '$lib/logic/surface-recalc';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
 import { HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 import {
-    decodeHighwayVectorTilePayload,
     fetchHighwayTile,
     hasHighwayFeatures,
-    isUsableHighwayTileCacheEntry,
 } from '$lib/components/map/highways-overlay/highway-tiles';
 
-type TileFeature = GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>;
+const SURFACE_RECALC_MATCH_THRESHOLD_M = 50;
+const SURFACE_RECALC_FETCH_BUFFER_M = 150;
+const SURFACE_RECALC_SAMPLE_SPACING_M = 30;
+const SURFACE_RECALC_COMPRESSED_RUN_NEAR_DISTANCE_M = 50;
+const SURFACE_RECALC_COMPRESSED_RUN_MAX_NEAREST_DISTANCE_M = 250;
+const SURFACE_RECALC_COMPRESSED_RUN_MAX_FARTHEST_DISTANCE_M = 50;
+const SURFACE_RECALC_COMPRESSED_RUN_MIN_LENGTH_M = 300;
+const SURFACE_RECALC_COMPRESSED_RUN_LENGTH_DISTANCE_RATIO = 2;
+const SURFACE_RECALC_CONTEXT_BRIDGE_MAX_RUN_LENGTH_M = 800;
+const SURFACE_RECALC_CONTEXT_BRIDGE_MAX_NEAREST_DISTANCE_M = 50;
 
-function mergeHighwayFeatures(
-    existing: TileFeature[],
-    incoming: GeoJSON.FeatureCollection
-): TileFeature[] {
-    const merged = [...existing];
-    const existingIds = new Set(merged.map((feature) => String(feature.id ?? '')));
+type SegmentSurfaceMatch = {
+    match: PathMatch;
+    segmentLengthMeters: number;
+    sampleCount: number;
+    bestSampleIndex: number;
+};
 
-    for (const feature of incoming.features) {
-        if (
-            !feature.geometry ||
-            (feature.geometry.type !== 'LineString' && feature.geometry.type !== 'MultiLineString')
-        ) {
-            continue;
-        }
+type SegmentSurfaceEvaluation = {
+    segmentMatch: SegmentSurfaceMatch;
+    appliedFeature: GeoJSON.Feature | null;
+    bridgedFromNearest: boolean;
+};
 
-        const key = String(feature.id ?? '');
-        if (key !== '' && existingIds.has(key)) {
-            continue;
-        }
-        if (key !== '') {
-            existingIds.add(key);
-        }
-        merged.push(feature as TileFeature);
+function metersToLatitudeDegrees(meters: number) {
+    return meters / 111_320;
+}
+
+function metersToLongitudeDegrees(meters: number, latitude: number) {
+    const cosLatitude = Math.cos((latitude * Math.PI) / 180);
+    if (Math.abs(cosLatitude) < 1e-6) {
+        return metersToLatitudeDegrees(meters);
     }
 
-    return merged;
+    return meters / (111_320 * cosLatitude);
+}
+
+function approximateDistanceMeters(start: Coordinates, end: Coordinates) {
+    const averageLatitude = (start.lat + end.lat) / 2;
+    const latMeters = (end.lat - start.lat) * 111_320;
+    const lonMeters =
+        (end.lon - start.lon) * 111_320 * Math.max(Math.cos((averageLatitude * Math.PI) / 180), 0);
+
+    return Math.hypot(latMeters, lonMeters);
+}
+
+function describeFeature(feature: GeoJSON.Feature | null) {
+    return {
+        surface:
+            typeof feature?.properties?.surface === 'string'
+                ? feature.properties.surface
+                : undefined,
+        highway:
+            typeof feature?.properties?.highway === 'string'
+                ? feature.properties.highway
+                : undefined,
+    };
+}
+
+function shouldBridgeCompressedRun(
+    evaluations: SegmentSurfaceEvaluation[],
+    startIndex: number,
+    endIndex: number
+) {
+    let totalLengthMeters = 0;
+    let nearestDistanceMeters: number | null = null;
+    let farthestNearestDistanceMeters: number | null = null;
+
+    for (let index = startIndex; index <= endIndex; index++) {
+        totalLengthMeters += evaluations[index].segmentMatch.segmentLengthMeters;
+        const distance = evaluations[index].segmentMatch.match.nearestDistanceMeters;
+        if (distance == null) {
+            continue;
+        }
+
+        if (nearestDistanceMeters == null || distance < nearestDistanceMeters) {
+            nearestDistanceMeters = distance;
+        }
+
+        if (farthestNearestDistanceMeters == null || distance > farthestNearestDistanceMeters) {
+            farthestNearestDistanceMeters = distance;
+        }
+    }
+
+    if (nearestDistanceMeters == null || farthestNearestDistanceMeters == null) {
+        return false;
+    }
+
+    if (farthestNearestDistanceMeters > SURFACE_RECALC_COMPRESSED_RUN_MAX_FARTHEST_DISTANCE_M) {
+        return false;
+    }
+
+    if (nearestDistanceMeters <= SURFACE_RECALC_COMPRESSED_RUN_NEAR_DISTANCE_M) {
+        return true;
+    }
+
+    return (
+        nearestDistanceMeters <= SURFACE_RECALC_COMPRESSED_RUN_MAX_NEAREST_DISTANCE_M &&
+        totalLengthMeters >= SURFACE_RECALC_COMPRESSED_RUN_MIN_LENGTH_M &&
+        totalLengthMeters >=
+            nearestDistanceMeters * SURFACE_RECALC_COMPRESSED_RUN_LENGTH_DISTANCE_RATIO
+    );
+}
+
+function bridgeCompressedSurfaceRuns(evaluations: SegmentSurfaceEvaluation[]) {
+    let runStartIndex: number | null = null;
+
+    const applyRunBridge = (startIndex: number, endIndex: number) => {
+        if (!shouldBridgeCompressedRun(evaluations, startIndex, endIndex)) {
+            return;
+        }
+
+        let nearestFeature: GeoJSON.Feature | null = null;
+        let nearestDistanceMeters: number | null = null;
+
+        for (let index = startIndex; index <= endIndex; index++) {
+            const match = evaluations[index].segmentMatch.match;
+            if (match.nearestFeature == null || match.nearestDistanceMeters == null) {
+                continue;
+            }
+
+            if (
+                nearestDistanceMeters == null ||
+                match.nearestDistanceMeters < nearestDistanceMeters
+            ) {
+                nearestDistanceMeters = match.nearestDistanceMeters;
+                nearestFeature = match.nearestFeature;
+            }
+        }
+
+        if (!nearestFeature) {
+            return;
+        }
+
+        for (let index = startIndex; index <= endIndex; index++) {
+            evaluations[index].appliedFeature = nearestFeature;
+            evaluations[index].bridgedFromNearest = true;
+        }
+    };
+
+    for (let index = 0; index < evaluations.length; index++) {
+        const hasDirectMatch = evaluations[index].segmentMatch.match.feature != null;
+        if (!hasDirectMatch) {
+            runStartIndex ??= index;
+            continue;
+        }
+
+        if (runStartIndex != null) {
+            applyRunBridge(runStartIndex, index - 1);
+            runStartIndex = null;
+        }
+    }
+
+    if (runStartIndex != null) {
+        applyRunBridge(runStartIndex, evaluations.length - 1);
+    }
+}
+
+function shouldBridgeFromContext(
+    previousFeature: GeoJSON.Feature | null,
+    nextFeature: GeoJSON.Feature | null,
+    totalLengthMeters: number,
+    farthestNearestDistanceMeters: number | null
+) {
+    if (
+        !previousFeature ||
+        !nextFeature ||
+        totalLengthMeters > SURFACE_RECALC_CONTEXT_BRIDGE_MAX_RUN_LENGTH_M ||
+        farthestNearestDistanceMeters == null ||
+        farthestNearestDistanceMeters > SURFACE_RECALC_CONTEXT_BRIDGE_MAX_NEAREST_DISTANCE_M
+    ) {
+        return false;
+    }
+
+    const previousPathId = getHighwayFeaturePathId(previousFeature);
+    const nextPathId = getHighwayFeaturePathId(nextFeature);
+    if (previousPathId && nextPathId && previousPathId === nextPathId) {
+        return true;
+    }
+
+    const previousDescription = describeFeature(previousFeature);
+    const nextDescription = describeFeature(nextFeature);
+
+    return (
+        previousDescription.surface !== undefined &&
+        previousDescription.surface === nextDescription.surface &&
+        previousDescription.highway !== undefined &&
+        previousDescription.highway === nextDescription.highway
+    );
+}
+
+function bridgeSurfaceRunsFromContext(evaluations: SegmentSurfaceEvaluation[]) {
+    let runStartIndex: number | null = null;
+
+    const applyContextBridge = (startIndex: number, endIndex: number) => {
+        let totalLengthMeters = 0;
+        let farthestNearestDistanceMeters: number | null = null;
+        for (let index = startIndex; index <= endIndex; index++) {
+            totalLengthMeters += evaluations[index].segmentMatch.segmentLengthMeters;
+            const nearestDistanceMeters =
+                evaluations[index].segmentMatch.match.nearestDistanceMeters;
+            if (nearestDistanceMeters == null) {
+                continue;
+            }
+
+            if (
+                farthestNearestDistanceMeters == null ||
+                nearestDistanceMeters > farthestNearestDistanceMeters
+            ) {
+                farthestNearestDistanceMeters = nearestDistanceMeters;
+            }
+        }
+
+        const previousFeature = startIndex > 0 ? evaluations[startIndex - 1].appliedFeature : null;
+        const nextFeature =
+            endIndex + 1 < evaluations.length ? evaluations[endIndex + 1].appliedFeature : null;
+
+        if (
+            !shouldBridgeFromContext(
+                previousFeature,
+                nextFeature,
+                totalLengthMeters,
+                farthestNearestDistanceMeters
+            )
+        ) {
+            return;
+        }
+
+        const appliedFeature = previousFeature ?? nextFeature;
+        for (let index = startIndex; index <= endIndex; index++) {
+            evaluations[index].appliedFeature = appliedFeature;
+        }
+    };
+
+    for (let index = 0; index < evaluations.length; index++) {
+        const hasAppliedFeature = evaluations[index].appliedFeature != null;
+        if (!hasAppliedFeature) {
+            runStartIndex ??= index;
+            continue;
+        }
+
+        if (runStartIndex != null) {
+            applyContextBridge(runStartIndex, index - 1);
+            runStartIndex = null;
+        }
+    }
+
+    if (runStartIndex != null) {
+        applyContextBridge(runStartIndex, evaluations.length - 1);
+    }
+}
+
+function applySurfaceMetadata(point: TrackPoint, feature: GeoJSON.Feature | null) {
+    const surface =
+        typeof feature?.properties?.surface === 'string' ? feature.properties.surface : undefined;
+    const highway =
+        typeof feature?.properties?.highway === 'string' ? feature.properties.highway : undefined;
+
+    if (surface && surface !== 'missing') {
+        point.setExtension('surface', surface);
+    } else if ((point.extensions as Record<string, unknown> | undefined)?.surface !== undefined) {
+        delete (point.extensions as Record<string, unknown>).surface;
+    }
+
+    if (highway && highway !== 'missing') {
+        point.setExtension('highway', highway);
+    } else if ((point.extensions as Record<string, unknown> | undefined)?.highway !== undefined) {
+        delete (point.extensions as Record<string, unknown>).highway;
+    }
+}
+
+function findBestTrackPointMatch(point: TrackPoint, grid: ReturnType<typeof buildPathGrid>) {
+    return nearestPathMatch(point.attributes.lon, point.attributes.lat, grid, {
+        maxDistanceMeters: SURFACE_RECALC_MATCH_THRESHOLD_M,
+    });
+}
+
+function findBestSegmentStartMatch(
+    start: TrackPoint,
+    end: TrackPoint,
+    grid: ReturnType<typeof buildPathGrid>
+): SegmentSurfaceMatch {
+    let bestMatch = findBestTrackPointMatch(start, grid);
+    const segmentLength = approximateDistanceMeters(start.attributes, end.attributes);
+    const sampleCount = Math.max(1, Math.ceil(segmentLength / SURFACE_RECALC_SAMPLE_SPACING_M));
+    let bestSampleIndex = 0;
+
+    for (let sampleIndex = 1; sampleIndex <= sampleCount; sampleIndex++) {
+        const ratio = sampleIndex / sampleCount;
+        const lon = start.attributes.lon + (end.attributes.lon - start.attributes.lon) * ratio;
+        const lat = start.attributes.lat + (end.attributes.lat - start.attributes.lat) * ratio;
+        const match = nearestPathMatch(lon, lat, grid, {
+            maxDistanceMeters: SURFACE_RECALC_MATCH_THRESHOLD_M,
+        });
+
+        if (
+            match.feature &&
+            (bestMatch.distanceMeters == null ||
+                (match.distanceMeters != null && match.distanceMeters < bestMatch.distanceMeters))
+        ) {
+            bestMatch = match;
+            bestSampleIndex = sampleIndex;
+            if (match.distanceMeters != null && match.distanceMeters < 5) {
+                break;
+            }
+        }
+    }
+
+    return {
+        match: bestMatch,
+        segmentLengthMeters: segmentLength,
+        sampleCount,
+        bestSampleIndex,
+    };
 }
 
 async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFeature[]> {
@@ -91,6 +380,15 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
         maxLat = Math.max(maxLat, lat);
     }
 
+    const centerLat = (minLat + maxLat) / 2;
+    const latBuffer = metersToLatitudeDegrees(SURFACE_RECALC_FETCH_BUFFER_M);
+    const lonBuffer = metersToLongitudeDegrees(SURFACE_RECALC_FETCH_BUFFER_M, centerLat);
+
+    minLon -= lonBuffer;
+    maxLon += lonBuffer;
+    minLat -= latBuffer;
+    maxLat += latBuffer;
+
     const minimum = lngLatToTileIndices(minLon, minLat, HIGHWAYS_TILE_ZOOM);
     const maximum = lngLatToTileIndices(maxLon, maxLat, HIGHWAYS_TILE_ZOOM);
     const xMin = Math.min(minimum.x, maximum.x);
@@ -105,27 +403,9 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
         }
     }
 
-    let features: TileFeature[] = [];
-    await Promise.all(
+    const tileDataCollections = await Promise.all(
         tiles.map(async ({ x, y }) => {
-            const cachedTile = await db.highwaytiles.get([x, y]);
-            if (isUsableHighwayTileCacheEntry(cachedTile, HIGHWAYS_TILE_ZOOM)) {
-                const cachedData = decodeHighwayVectorTilePayload(
-                    cachedTile.payload,
-                    HIGHWAYS_TILE_ZOOM,
-                    x,
-                    y
-                );
-                if (hasHighwayFeatures(cachedData)) {
-                    features = mergeHighwayFeatures(features, cachedData);
-                    return;
-                }
-
-                void db.highwaytiles.delete([x, y]);
-            }
-
             const highwayTile = await fetchHighwayTile(config.apiUrl, HIGHWAYS_TILE_ZOOM, x, y);
-            features = mergeHighwayFeatures(features, highwayTile.data);
             if (hasHighwayFeatures(highwayTile.data)) {
                 void db.highwaytiles
                     .put({
@@ -137,45 +417,51 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
                     })
                     .catch((error) => console.error('Failed to cache highway tile', x, y, error));
             }
+
+            return highwayTile.data;
         })
     );
+
+    let features: TileFeature[] = [];
+    for (const tileData of tileDataCollections) {
+        if (!hasHighwayFeatures(tileData)) {
+            continue;
+        }
+
+        features = mergeHighwayFeatures(features, tileData);
+    }
 
     return features;
 }
 
 function setTrackPointSurfaceMetadata(
     points: TrackPoint[],
-    featureById: Map<string, TileFeature>,
     grid: ReturnType<typeof buildPathGrid>
-) {
-    for (const point of points) {
-        const id = nearestPathId(point.attributes.lon, point.attributes.lat, grid);
-        const feature = id ? featureById.get(id) : undefined;
-        const surface =
-            typeof feature?.properties?.surface === 'string'
-                ? feature.properties.surface
-                : undefined;
-        const highway =
-            typeof feature?.properties?.highway === 'string'
-                ? feature.properties.highway
-                : undefined;
-
-        if (surface && surface !== 'missing') {
-            point.setExtension('surface', surface);
-        } else if (
-            (point.extensions as Record<string, unknown> | undefined)?.surface !== undefined
-        ) {
-            delete (point.extensions as Record<string, unknown>).surface;
-        }
-
-        if (highway && highway !== 'missing') {
-            point.setExtension('highway', highway);
-        } else if (
-            (point.extensions as Record<string, unknown> | undefined)?.highway !== undefined
-        ) {
-            delete (point.extensions as Record<string, unknown>).highway;
-        }
+): void {
+    if (points.length === 0) {
+        return;
     }
+
+    const evaluations: SegmentSurfaceEvaluation[] = [];
+
+    for (let index = 0; index < points.length - 1; index++) {
+        const segmentMatch = findBestSegmentStartMatch(points[index], points[index + 1], grid);
+        evaluations.push({
+            segmentMatch,
+            appliedFeature: segmentMatch.match.feature,
+            bridgedFromNearest: false,
+        });
+    }
+
+    bridgeCompressedSurfaceRuns(evaluations);
+    bridgeSurfaceRunsFromContext(evaluations);
+
+    for (let index = 0; index < evaluations.length; index++) {
+        const evaluation = evaluations[index];
+        applySurfaceMetadata(points[index], evaluation.appliedFeature);
+    }
+
+    applySurfaceMetadata(points.at(-1)!, findBestTrackPointMatch(points.at(-1)!, grid).feature);
 }
 
 function getSelectedTrackPoints(): TrackPoint[] {
@@ -423,13 +709,21 @@ function normalizeRouteActivity(value: string | undefined): string | undefined {
     }
 
     if (
-        normalized.includes('foot') ||
+        normalized.includes('trail run') ||
+        normalized.includes('trail_run') ||
+        normalized.includes('trail-run') ||
         normalized.includes('hike') ||
         normalized.includes('walk') ||
         normalized.includes('hiking') ||
-        normalized.includes('running') ||
-        normalized.includes('run') ||
         normalized.includes('trail')
+    ) {
+        return 'hike';
+    }
+
+    if (
+        normalized.includes('foot') ||
+        normalized.includes('running') ||
+        normalized.includes('run')
     ) {
         return 'foot';
     }
@@ -1279,14 +1573,6 @@ export const fileActions = {
                 toast.error('No path data found for the selected track.');
                 return;
             }
-
-            const featureById = new Map<string, TileFeature>();
-            for (const feature of features) {
-                const featureId = String(feature.id ?? feature.properties?.osmId ?? '');
-                if (featureId !== '') {
-                    featureById.set(featureId, feature);
-                }
-            }
             const grid = buildPathGrid(features);
 
             fileActionManager.applyGlobal((draft) => {
@@ -1297,8 +1583,10 @@ export const fileActions = {
                     }
 
                     if (level === ListLevel.FILE) {
-                        file.forEachSegment((segment) => {
-                            setTrackPointSurfaceMetadata(segment.trkpt, featureById, grid);
+                        file.trk.forEach((track) => {
+                            track.trkseg.forEach((segment) => {
+                                setTrackPointSurfaceMetadata(segment.trkpt, grid);
+                            });
                         });
                     } else if (level === ListLevel.TRACK) {
                         const trackIndices = items.map((item) =>
@@ -1306,7 +1594,7 @@ export const fileActions = {
                         );
                         trackIndices.forEach((trackIndex) => {
                             file.trk[trackIndex].trkseg.forEach((segment) => {
-                                setTrackPointSurfaceMetadata(segment.trkpt, featureById, grid);
+                                setTrackPointSurfaceMetadata(segment.trkpt, grid);
                             });
                         });
                     } else if (level === ListLevel.SEGMENT) {
@@ -1317,7 +1605,6 @@ export const fileActions = {
                         segmentIndices.forEach((segmentIndex) => {
                             setTrackPointSurfaceMetadata(
                                 file.trk[trackIndex].trkseg[segmentIndex].trkpt,
-                                featureById,
                                 grid
                             );
                         });

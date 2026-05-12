@@ -63,6 +63,7 @@
 
     let bottomPanelWidth: number | undefined = $state();
     let mapInstance: maplibregl.Map | null = $state(null);
+    let viewportWidth = $state(0);
     let touchStartX = $state<number | null>(null);
     let touchStartY = $state<number | null>(null);
     let touchGestureArmed = $state(false);
@@ -78,8 +79,14 @@
     const MOBILE_CONTROL_DEFAULT_OFFSET_PX = 42;
     // Pull controls a touch upward from the raw inset so they sit inside the curved safe area.
     const MOBILE_SAFE_AREA_ADJUSTMENT_PX = 4;
+    const MOBILE_TREE_PANEL_MAX_WIDTH = 220;
     let hasSelectedFileOrRoute = $derived(
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
+    );
+    let effectiveRightPanelSize = $derived(
+        viewportWidth > 0 && viewportWidth < 640
+            ? Math.min($rightPanelSize, MOBILE_TREE_PANEL_MAX_WIDTH)
+            : $rightPanelSize
     );
     let showBottomPanel = $derived($elevationProfile && hasSelectedFileOrRoute);
     let bottomPanelOrientation = $derived(
@@ -112,6 +119,7 @@
     );
 
     function measureBottomSafeAreaInset() {
+        viewportWidth = window.innerWidth;
         const probe = document.createElement('div');
         probe.style.position = 'absolute';
         probe.style.visibility = 'hidden';
@@ -220,7 +228,7 @@
 
     $effect(() => {
         const bottomPadding = showBottomPanel ? effectiveBottomPanelSize : 0;
-        const rightPadding = $treeFileView ? $rightPanelSize : 0;
+        const rightPadding = $treeFileView ? effectiveRightPanelSize : 0;
 
         if (!mapInstance) return;
 
@@ -248,7 +256,7 @@
         touchStartX = touch.clientX;
         touchStartY = touch.clientY;
         const viewportWidth = window.innerWidth;
-        const panelLeftEdge = viewportWidth - $rightPanelSize;
+        const panelLeftEdge = viewportWidth - effectiveRightPanelSize;
         const canCloseFromPanel = $treeFileView && touch.clientX >= panelLeftEdge;
         touchGestureArmed = canCloseFromPanel;
     }
@@ -327,7 +335,7 @@
 
 <div
     class="fixed flex flex-row w-dvw h-dvh"
-    style:--right-panel-width="{$treeFileView ? $rightPanelSize : 0}px"
+    style:--right-panel-width="{$treeFileView ? effectiveRightPanelSize : 0}px"
     style:--bottom-panel-height="{showBottomPanel ? effectiveBottomPanelSize : 0}px"
     style:--mobile-controls-bottom={mobileControlsBottom}
 >
@@ -451,7 +459,7 @@
             class="absolute top-1/2 z-40 flex h-12 w-6 -translate-y-1/2 items-center justify-center border border-border/80 bg-background/95 text-muted-foreground shadow-sm backdrop-blur transition-[right,color,background-color,transform] hover:bg-accent hover:text-foreground {$treeFileView
                 ? 'translate-x-0 rounded-l-md border-r-0'
                 : 'translate-x-0 rounded-l-md border-r-0'}"
-            style:right={$treeFileView ? `${$rightPanelSize}px` : '0px'}
+            style:right={$treeFileView ? `${effectiveRightPanelSize}px` : '0px'}
             aria-label={$treeFileView
                 ? `${i18n._('menu.hide')} ${i18n._('menu.tree_file_view')}`
                 : i18n._('menu.tree_file_view')}
@@ -469,9 +477,9 @@
         {#if $treeFileView}
             <div
                 class="absolute top-0 right-0 z-30 h-full pointer-events-auto opacity-100"
-                style="width: {$rightPanelSize}px;"
+                style="width: {effectiveRightPanelSize}px;"
             >
-                <LibraryTree class="h-full bg-background/95" style="width: 100%;" />
+                <LibraryTree class="h-full bg-background" style="width: 100%;" />
             </div>
         {/if}
     </div>

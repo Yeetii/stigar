@@ -1,17 +1,8 @@
 <script lang="ts">
     import { Button } from '$lib/components/ui/button';
+    import RoutingProfileIcon from '$lib/components/RoutingProfileIcon.svelte';
     import ItemContextMenu from './ItemContextMenu.svelte';
-    import {
-        MapPin,
-        Waypoints,
-        Eye,
-        EyeOff,
-        Link2,
-        Bike,
-        Footprints,
-        Waves,
-        TrainFront,
-    } from '@lucide/svelte';
+    import { MapPin, Waypoints, Eye, EyeOff, Link2, Waves, TrainFront } from '@lucide/svelte';
     import { ListFileItem, ListLevel, ListWaypointItem, type ListItem } from './file-list';
     import { getContext } from 'svelte';
     import { GPXTreeElement, Track, type AnyGPXTreeElement, Waypoint, GPXFile } from 'gpx';
@@ -86,24 +77,12 @@
 
     const DOUBLE_TAP_THRESHOLD_MS = 350;
 
-    function getRouteActivityIcon(activity: string | undefined) {
-        if (!activity) {
-            return null;
-        }
+    function isWaterRouteActivity(activity: string | undefined) {
+        return activity?.includes('water') ?? false;
+    }
 
-        if (activity === 'foot') {
-            return Footprints;
-        }
-
-        if (activity === 'water') {
-            return Waves;
-        }
-
-        if (activity === 'railway') {
-            return TrainFront;
-        }
-
-        return Bike;
+    function isRailRouteActivity(activity: string | undefined) {
+        return activity?.includes('railway') ?? false;
     }
 
     function handleSelectClick(event: MouseEvent) {
@@ -283,13 +262,22 @@
         >
             {#if item instanceof ListFileItem && node instanceof GPXFile}
                 {#if node._data?.routeActivity}
-                    {@const RouteIcon = getRouteActivityIcon(node._data.routeActivity)}
-                    {#if RouteIcon}
-                        <RouteIcon size="16" class="mx-1 shrink-0" />
+                    {#if isWaterRouteActivity(node._data.routeActivity)}
+                        <Waves size="16" class="mx-1 shrink-0" />
+                    {:else if isRailRouteActivity(node._data.routeActivity)}
+                        <TrainFront size="16" class="mx-1 shrink-0" />
                     {:else if node.trk.length > 0}
-                        <Waypoints size="16" class="mx-1 shrink-0" />
-                    {:else if node.wpt.length > 0}
-                        <MapPin size="16" class="mx-1 shrink-0" />
+                        <RoutingProfileIcon
+                            profile={node._data.routeActivity}
+                            size={16}
+                            class="mx-1 shrink-0"
+                        />
+                    {:else}
+                        <RoutingProfileIcon
+                            profile={node._data.routeActivity}
+                            size={16}
+                            class="mx-1 shrink-0"
+                        />
                     {/if}
                 {:else if node.trk.length > 0}
                     <Waypoints size="16" class="mx-1 shrink-0" />
@@ -314,7 +302,9 @@
             {#if item instanceof ListFileItem && node instanceof GPXFile && node.trk.length > 0}
                 {@const dist = node.getStatistics().global.distance.total}
                 {#if dist > 0}
-                    <span class="shrink-0 text-xs text-muted-foreground mr-1 tabular-nums">
+                    <span
+                        class="hidden shrink-0 text-xs text-muted-foreground mr-1 tabular-nums sm:inline"
+                    >
                         <WithUnits value={dist} type="distance" decimals={0} />
                     </span>
                 {/if}

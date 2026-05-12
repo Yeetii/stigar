@@ -325,6 +325,7 @@ type RoutingProfile =
     | 'gravel_bike'
     | 'mountain_bike'
     | 'foot'
+    | 'hike'
     | 'motorbike'
     | 'water'
     | 'railway';
@@ -455,6 +456,7 @@ export const settings = {
                 'gravel_bike',
                 'mountain_bike',
                 'foot',
+                'hike',
                 'motorbike',
                 'water',
                 'railway',

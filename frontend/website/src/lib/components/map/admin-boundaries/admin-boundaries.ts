@@ -39,6 +39,7 @@ function isCacheStale(fc: GeoJSON.FeatureCollection): boolean {
 
 type LevelState = {
     loadedTiles: Set<string>;
+    failedTiles: Set<string>;
     scheduledTiles: Set<string>;
     activeTileRequests: Map<string, { requestId: number; controller: AbortController }>;
     pendingTiles: Array<{ x: number; y: number }>;
@@ -58,6 +59,7 @@ function emptyFeatureCollection(): GeoJSON.FeatureCollection {
 function createLevelState(): LevelState {
     return {
         loadedTiles: new Set(),
+        failedTiles: new Set(),
         scheduledTiles: new Set(),
         activeTileRequests: new Map(),
         pendingTiles: [],
@@ -86,7 +88,7 @@ export type DebugTileInfo = {
     x: number;
     y: number;
     features: DebugFeatureInfo[];
-    status: 'loaded' | 'pending';
+    status: 'loaded' | 'pending' | 'failed';
 };
 export const debugCountryTiles = writable<DebugTileInfo[]>([]);
 export const debugRegionTiles = writable<DebugTileInfo[]>([]);
@@ -101,6 +103,12 @@ function refreshDebugTiles(level?: AdminLevel) {
             const [x, y] = key.split(',').map(Number);
             const infoKey = `${l}:${key}`;
             tiles.push({ x, y, features: tileFeatureInfo.get(infoKey) ?? [], status: 'loaded' });
+        }
+        for (const key of s.failedTiles) {
+            if (s.loadedTiles.has(key) || s.scheduledTiles.has(key)) continue;
+            const [x, y] = key.split(',').map(Number);
+            const infoKey = `${l}:${key}`;
+            tiles.push({ x, y, features: tileFeatureInfo.get(infoKey) ?? [], status: 'failed' });
         }
         for (const key of s.scheduledTiles) {
             if (s.loadedTiles.has(key)) continue;
@@ -452,36 +460,43 @@ export async function forceRefreshTile(
     void db.adminboundariestiles.delete([level, x, y]).catch(() => {});
 
     // Evict from in-memory loaded set so the tile will be refetched normally next time
+    s.failedTiles.delete(key);
     s.loadedTiles.delete(key);
     tileFeatureInfo.delete(`${level}:${key}`);
 
-    const response = await fetch(
-        `${config.apiUrl}boundaries/${x}/${y}?adminLevel=${level}&forceRefresh=true`,
-        {
-            headers: { 'x-admin-key': adminKey },
+    try {
+        const response = await fetch(
+            `${config.apiUrl}boundaries/${x}/${y}?adminLevel=${level}&forceRefresh=true`,
+            {
+                headers: { 'x-admin-key': adminKey },
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error(
+                `Force-refresh failed for tile ${x},${y} level ${level}: ${response.status} ${response.statusText}`
+            );
         }
-    );
 
-    if (!response.ok) {
-        throw new Error(
-            `Force-refresh failed for tile ${x},${y} level ${level}: ${response.status} ${response.statusText}`
-        );
+        const payload = (await response.json()) as GeoJSON.FeatureCollection;
+
+        // Store fresh data in Dexie and update in-memory state
+        s.loadedTiles.add(key);
+        followPointers(level, payload);
+        recordTileNames(level, key, payload);
+        scheduleMerge(level, payload);
+        refreshDebugTiles(level);
+
+        void db.adminboundariestiles
+            .put({ level, x, y, time: Date.now(), data: payload })
+            .catch((error) =>
+                console.error('Failed to cache force-refreshed tile', level, x, y, error)
+            );
+
+        return payload;
+    } catch (error) {
+        s.failedTiles.add(key);
+        refreshDebugTiles(level);
+        throw error;
     }
-
-    const payload = (await response.json()) as GeoJSON.FeatureCollection;
-
-    // Store fresh data in Dexie and update in-memory state
-    s.loadedTiles.add(key);
-    followPointers(level, payload);
-    recordTileNames(level, key, payload);
-    scheduleMerge(level, payload);
-    refreshDebugTiles(level);
-
-    void db.adminboundariestiles
-        .put({ level, x, y, time: Date.now(), data: payload })
-        .catch((error) =>
-            console.error('Failed to cache force-refreshed tile', level, x, y, error)
-        );
-
-    return payload;
 }

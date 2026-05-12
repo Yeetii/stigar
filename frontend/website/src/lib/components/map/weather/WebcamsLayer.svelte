@@ -213,6 +213,13 @@
             north: bounds.getNorth(),
         });
 
+        // The toggle can change while tile loading is in flight; do not re-render
+        // markers that were explicitly turned off.
+        if (!$showWebcams || $map !== mapInstance) {
+            clearMarkers();
+            return;
+        }
+
         const west = bounds.getWest();
         const east = bounds.getEast();
         const south = bounds.getSouth();

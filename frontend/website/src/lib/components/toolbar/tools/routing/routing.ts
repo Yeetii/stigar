@@ -14,11 +14,14 @@ export type RoutingProfile = {
 };
 
 export const routingProfiles: { [key: string]: RoutingProfile } = {
+    foot: { engine: 'graphhopper', profile: 'foot' },
+    // The proxied GraphHopper backend currently exposes foot but not hike.
+    // Keep the hiking UI activity, but route against the supported foot profile.
+    hike: { engine: 'graphhopper', profile: 'foot' },
     bike: { engine: 'graphhopper', profile: 'bike' },
     racing_bike: { engine: 'graphhopper', profile: 'racingbike' },
     gravel_bike: { engine: 'graphhopper', profile: 'gravelbike' },
     mountain_bike: { engine: 'graphhopper', profile: 'mtb' },
-    foot: { engine: 'graphhopper', profile: 'foot' },
     motorbike: { engine: 'graphhopper', profile: 'motorbike' },
     water: { engine: 'brouter', profile: 'river' },
     railway: { engine: 'brouter', profile: 'rail' },
@@ -97,6 +100,7 @@ const graphhopperPrivateAccessConditions: { [key: string]: string } = {
     gravelbike: 'bike_road_access == PRIVATE',
     mtb: 'bike_road_access == PRIVATE',
     foot: 'foot_road_access == PRIVATE',
+    hike: 'foot_road_access == PRIVATE',
     motorbike: 'road_access == PRIVATE',
 };
 
