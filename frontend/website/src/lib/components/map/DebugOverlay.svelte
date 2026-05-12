@@ -442,12 +442,12 @@
             .filter(([, value]) => value != null && value !== '')
             .map(
                 ([label, value]) =>
-                    `<div><strong>${label}:</strong> ${formatDebugValue(value)}</div>`
+                    `<div class="map-popup-plain__row"><span class="map-popup-plain__label">${label}</span><span class="map-popup-plain__value map-popup-plain__value--mono">${formatDebugValue(value)}</span></div>`
             )
             .join('');
 
         if (!rows) return null;
-        return `<div style="min-width: 180px"><div><strong>Highway</strong></div>${rows}</div>`;
+        return `<div class="map-popup-plain"><div class="map-popup-plain__title">Highway</div><div class="map-popup-plain__rows">${rows}</div></div>`;
     }
 
     function queryHighwayFeaturesAtPoint(point: maplibregl.PointLike) {
@@ -473,8 +473,7 @@
             (candidate) => candidate.properties?.osmId || candidate.id != null
         );
         if (!feature) {
-            highwayInfoPopup?.remove();
-            highwayInfoPopup = null;
+            hideHighwayInfoPopup();
             return;
         }
 
@@ -490,6 +489,31 @@
             .addTo(mapInstance);
     }
 
+    function hideHighwayInfoPopup() {
+        highwayInfoPopup?.remove();
+        highwayInfoPopup = null;
+    }
+
+    function handleHighwayInfoMapClick(e: maplibregl.MapMouseEvent) {
+        if (!visible || activeSource !== 'highways' || !mapInstance) {
+            hideHighwayInfoPopup();
+            return;
+        }
+
+        if (queryDebugTileFeaturesAtPoint(e.point).length > 0) {
+            hideHighwayInfoPopup();
+            return;
+        }
+
+        const feature = queryHighwayFeaturesAtPoint(e.point).find(
+            (candidate) => candidate.properties?.osmId || candidate.id != null
+        );
+
+        if (!feature) {
+            hideHighwayInfoPopup();
+        }
+    }
+
     function setHighwayDebugCursor() {
         if (!mapInstance || !visible || activeSource !== 'highways' || !cursor) return;
         const hasFeature = queryHighwayFeaturesAtPoint([cursor.x, cursor.y]).length > 0;
@@ -503,11 +527,15 @@
 
     function attachHighwayDebugListeners(m: maplibregl.Map) {
         m.on('mousedown', showHighwayInfoPopup);
+        m.on('click', handleHighwayInfoMapClick);
+        m.on('dragstart', hideHighwayInfoPopup);
         m.on('mousemove', setHighwayDebugCursor);
     }
 
     function detachHighwayDebugListeners(m: maplibregl.Map) {
         m.off('mousedown', showHighwayInfoPopup);
+        m.off('click', handleHighwayInfoMapClick);
+        m.off('dragstart', hideHighwayInfoPopup);
         m.off('mousemove', setHighwayDebugCursor);
         clearHighwayDebugCursor();
     }

@@ -1,6 +1,7 @@
 <script lang="ts">
     import GPXLayers from '$lib/components/map/gpx-layer/GPXLayers.svelte';
     import BoxSelect from '$lib/components/map/BoxSelect.svelte';
+    import VisitedHighwaysAreaSelection from '$lib/components/map/VisitedHighwaysAreaSelection.svelte';
     import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
     import LibraryTree from '$lib/components/file-list/LibraryTree.svelte';
     import RootFileTabs from '$lib/components/file-list/RootFileTabs.svelte';
@@ -49,6 +50,7 @@
     import { fileStateCollection } from '$lib/logic/file-state';
     import { map } from '$lib/components/map/map';
     import { initOverlayController } from '$lib/components/map/overlay-controller';
+    import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import type maplibregl from 'maplibre-gl';
 
     const {
@@ -352,6 +354,9 @@
             <StreetViewControl />
             <GPXLayers />
             <BoxSelect />
+            {#if $currentTool === Tool.VISITED_HIGHWAYS_STATS}
+                <VisitedHighwaysAreaSelection />
+            {/if}
             <SavedPathsLayer />
             <LibraryLocationsLayer />
             <AdminBoundariesLayer />

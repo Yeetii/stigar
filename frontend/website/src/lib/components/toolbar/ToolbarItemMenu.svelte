@@ -10,6 +10,7 @@
     import Extract from '$lib/components/toolbar/tools/Extract.svelte';
     import Clean from '$lib/components/toolbar/tools/Clean.svelte';
     import Reduce from '$lib/components/toolbar/tools/reduce/Reduce.svelte';
+    import VisitedHighwaysSelection from '$lib/components/toolbar/tools/VisitedHighwaysSelection.svelte';
     import RoutingControlPopup from '$lib/components/toolbar/tools/routing/RoutingControlPopup.svelte';
     import maplibregl from 'maplibre-gl';
     import { settings } from '$lib/logic/settings';
@@ -46,6 +47,8 @@
                 <Card.Content class="px-2.5">
                     {#if $currentTool === Tool.ROUTING}
                         <Routing {popup} {popupElement} bind:minimized={$minimizeRoutingMenu} />
+                    {:else if $currentTool === Tool.VISITED_HIGHWAYS_STATS}
+                        <VisitedHighwaysSelection />
                     {:else if $currentTool === Tool.SCISSORS}
                         <Scissors />
                     {:else if $currentTool === Tool.WAYPOINT}

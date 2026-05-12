@@ -1,7 +1,7 @@
 <script lang="ts">
     import ToolbarItem from '$lib/components/toolbar/ToolbarItem.svelte';
     import ToolbarItemMenu from '$lib/components/toolbar/ToolbarItemMenu.svelte';
-    import { Tool } from '$lib/components/toolbar/tools';
+    import { Tool, currentTool } from '$lib/components/toolbar/tools';
     import {
         Group,
         CalendarClock,
@@ -14,10 +14,19 @@
     } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
     import { selection } from '$lib/logic/selection';
+    import { settings } from '$lib/logic/settings';
 
     let props: {
         class?: string;
     } = $props();
+
+    const { showExploredTrails } = settings;
+
+    $effect(() => {
+        if (!$showExploredTrails && $currentTool === Tool.VISITED_HIGHWAYS_STATS) {
+            $currentTool = null;
+        }
+    });
 </script>
 
 <div class="flex flex-row w-full items-start pr-12">
@@ -31,6 +40,17 @@
         <ToolbarItem itemTool={Tool.WAYPOINT} label={i18n._('toolbar.waypoint.tooltip')}>
             <MapPin size="18" class="size-4.5" />
         </ToolbarItem>
+        {#if $showExploredTrails}
+            <ToolbarItem
+                itemTool={Tool.VISITED_HIGHWAYS_STATS}
+                label={i18n._(
+                    'toolbar.visited_highways_stats.tooltip',
+                    'Visited highways area stats'
+                )}
+            >
+                <SquareDashedMousePointer size="18" class="size-4.5" />
+            </ToolbarItem>
+        {/if}
         {#if $selection.size > 0}
             <ToolbarItem itemTool={Tool.SCISSORS} label={i18n._('toolbar.scissors.tooltip')}>
                 <Scissors size="18" class="size-4.5" />

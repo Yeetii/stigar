@@ -4,6 +4,7 @@ import { mountOverlay } from '$lib/components/map/overlay-controller';
 export enum Tool {
     ROUTING,
     WAYPOINT,
+    VISITED_HIGHWAYS_STATS,
     SCISSORS,
     TIME,
     MERGE,
@@ -18,7 +19,7 @@ const currentToolStore = writable<Tool | null>(null);
 export const currentTool: Writable<Tool | null> = {
     subscribe: currentToolStore.subscribe,
     set(value) {
-        if (value === Tool.ROUTING) {
+        if (value === Tool.ROUTING || value === Tool.VISITED_HIGHWAYS_STATS) {
             mountOverlay('trails');
         }
 
@@ -27,7 +28,7 @@ export const currentTool: Writable<Tool | null> = {
     update(updater) {
         currentToolStore.update((value) => {
             const nextValue = updater(value);
-            if (nextValue === Tool.ROUTING) {
+            if (nextValue === Tool.ROUTING || nextValue === Tool.VISITED_HIGHWAYS_STATS) {
                 mountOverlay('trails');
             }
 

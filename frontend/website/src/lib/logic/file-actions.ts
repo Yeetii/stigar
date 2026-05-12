@@ -60,6 +60,7 @@ const SURFACE_RECALC_COMPRESSED_RUN_MIN_LENGTH_M = 300;
 const SURFACE_RECALC_COMPRESSED_RUN_LENGTH_DISTANCE_RATIO = 2;
 const SURFACE_RECALC_CONTEXT_BRIDGE_MAX_RUN_LENGTH_M = 800;
 const SURFACE_RECALC_CONTEXT_BRIDGE_MAX_NEAREST_DISTANCE_M = 50;
+const SURFACE_RECALC_MAX_SIMULTANEOUS_HIGHWAY_FETCHES = 2;
 
 type SegmentSurfaceMatch = {
     match: PathMatch;
@@ -403,23 +404,40 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
         }
     }
 
-    const tileDataCollections = await Promise.all(
-        tiles.map(async ({ x, y }) => {
-            const highwayTile = await fetchHighwayTile(config.apiUrl, HIGHWAYS_TILE_ZOOM, x, y);
-            if (hasHighwayFeatures(highwayTile.data)) {
-                void db.highwaytiles
-                    .put({
-                        z: HIGHWAYS_TILE_ZOOM,
-                        x,
-                        y,
-                        time: Date.now(),
-                        payload: highwayTile.payload,
-                    })
-                    .catch((error) => console.error('Failed to cache highway tile', x, y, error));
-            }
+    const tileDataCollections: GeoJSON.FeatureCollection[] = new Array(tiles.length);
+    let nextTileIndex = 0;
 
-            return highwayTile.data;
-        })
+    async function fetchNextTile(): Promise<void> {
+        const currentTileIndex = nextTileIndex;
+        nextTileIndex += 1;
+
+        if (currentTileIndex >= tiles.length) {
+            return;
+        }
+
+        const { x, y } = tiles[currentTileIndex];
+        const highwayTile = await fetchHighwayTile(config.apiUrl, HIGHWAYS_TILE_ZOOM, x, y);
+        if (hasHighwayFeatures(highwayTile.data)) {
+            void db.highwaytiles
+                .put({
+                    z: HIGHWAYS_TILE_ZOOM,
+                    x,
+                    y,
+                    time: Date.now(),
+                    payload: highwayTile.payload,
+                })
+                .catch((error) => console.error('Failed to cache highway tile', x, y, error));
+        }
+
+        tileDataCollections[currentTileIndex] = highwayTile.data;
+        await fetchNextTile();
+    }
+
+    await Promise.all(
+        Array.from(
+            { length: Math.min(SURFACE_RECALC_MAX_SIMULTANEOUS_HIGHWAY_FETCHES, tiles.length) },
+            () => fetchNextTile()
+        )
     );
 
     let features: TileFeature[] = [];
