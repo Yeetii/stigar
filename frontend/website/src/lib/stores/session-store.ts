@@ -4,11 +4,39 @@ import { config } from '$lib/config';
 import { db } from '$lib/db';
 import { isUserSyncSettingKey, SYNC_METADATA_KEY } from '$lib/logic/sync-metadata';
 
+export type UserStravaSyncStatus = {
+    totalActivitiesOnStrava: number | null;
+    syncedActivities: number;
+    processedActivities: {
+        summitedPeaks: number;
+        visitedPaths: number;
+        visitedAreas: number;
+    };
+    updatedAtUtc: string | null;
+};
+
+export type UserFoundTotals = {
+    summitedPeaks: number;
+    visitedPaths: number;
+    visitedAreas: number;
+};
+
 export type UserProfile = {
     userId: string | null;
     username: string | null;
     firstName: string | null;
     lastName: string | null;
+    syncStatus?: UserStravaSyncStatus | null;
+    foundTotals?: UserFoundTotals | null;
+};
+
+type UserProfileResponse = {
+    userId?: string | null;
+    username?: string | null;
+    firstName?: string | null;
+    lastName?: string | null;
+    syncStatus?: UserStravaSyncStatus | null;
+    foundTotals?: UserFoundTotals | null;
 };
 
 function hasSessionCookie() {
@@ -67,6 +95,36 @@ function loadStoredProfile(): UserProfile | null {
     }
 }
 
+function normalizeUserProfile(value: UserProfileResponse | null | undefined): UserProfile | null {
+    if (!value) return null;
+
+    return {
+        userId: value.userId ?? null,
+        username: value.username ?? null,
+        firstName: value.firstName ?? null,
+        lastName: value.lastName ?? null,
+        syncStatus: value.syncStatus
+            ? {
+                  totalActivitiesOnStrava: value.syncStatus.totalActivitiesOnStrava ?? null,
+                  syncedActivities: value.syncStatus.syncedActivities ?? 0,
+                  processedActivities: {
+                      summitedPeaks: value.syncStatus.processedActivities?.summitedPeaks ?? 0,
+                      visitedPaths: value.syncStatus.processedActivities?.visitedPaths ?? 0,
+                      visitedAreas: value.syncStatus.processedActivities?.visitedAreas ?? 0,
+                  },
+                  updatedAtUtc: value.syncStatus.updatedAtUtc ?? null,
+              }
+            : null,
+                foundTotals: value.foundTotals
+                        ? {
+                                    summitedPeaks: value.foundTotals.summitedPeaks ?? 0,
+                                    visitedPaths: value.foundTotals.visitedPaths ?? 0,
+                                    visitedAreas: value.foundTotals.visitedAreas ?? 0,
+                            }
+                        : null,
+    };
+}
+
 function createUserProfileStore() {
     const { subscribe, set } = writable<UserProfile | null>(loadStoredProfile());
 
@@ -86,6 +144,36 @@ function createUserProfileStore() {
 }
 
 export const userProfile = createUserProfileStore();
+
+export async function refreshUserProfile(): Promise<UserProfile | null> {
+    if (!browser) {
+        return null;
+    }
+
+    try {
+        const response = await fetch(`${config.apiUrl}user`, {
+            method: 'GET',
+            credentials: 'include',
+        });
+
+        if (response.status === 401) {
+            userProfile.set(null);
+            activeSession.set(false);
+            return null;
+        }
+
+        if (!response.ok) {
+            throw new Error(`Failed to fetch current user: ${response.status}`);
+        }
+
+        const data = normalizeUserProfile((await response.json()) as UserProfileResponse);
+        userProfile.set(data);
+        activeSession.set(true);
+        return data;
+    } catch {
+        return null;
+    }
+}
 
 async function clearSyncedLocalData(): Promise<void> {
     await db.transaction('rw', db.fileids, db.files, db.patches, db.settings, async () => {

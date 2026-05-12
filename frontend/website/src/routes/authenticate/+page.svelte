@@ -35,6 +35,8 @@
                     username: data.username ?? null,
                     firstName: data.firstName ?? null,
                     lastName: data.lastName ?? null,
+                    syncStatus: data.syncStatus ?? null,
+                    foundTotals: data.foundTotals ?? null,
                 });
             } catch {
                 // Profile data unavailable — login still succeeded

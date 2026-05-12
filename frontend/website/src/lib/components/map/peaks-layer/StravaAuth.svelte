@@ -1,11 +1,20 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { X, CheckCircle, LogOut, Trash2, User, ArrowDownToLine } from '@lucide/svelte';
+    import {
+        X,
+        CheckCircle,
+        LogOut,
+        Trash2,
+        User,
+        ArrowDownToLine,
+        BarChart2,
+    } from '@lucide/svelte';
     import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
     import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
     import {
         activeSession,
         refreshActiveSession,
+        refreshUserProfile,
         userProfile,
         logout,
         deleteAccount,
@@ -14,18 +23,21 @@
     import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import StravaRoutesModal from '$lib/components/map/peaks-layer/StravaRoutesModal.svelte';
+    import StravaStatusModal from '$lib/components/map/peaks-layer/StravaStatusModal.svelte';
 
     let minimized = $state(false);
     let menuOpen = $state(false);
     let routesModalOpen = $state(false);
+    let statusModalOpen = $state(false);
 
     onMount(() => {
-        refreshActiveSession();
+        void Promise.all([refreshActiveSession(), refreshUserProfile()]);
     });
 </script>
 
 {#if $activeSession}
     <StravaRoutesModal bind:open={routesModalOpen} />
+    <StravaStatusModal bind:open={statusModalOpen} />
     <CustomControl class="order-2 w-[29px] h-[29px] shrink-0">
         <DropdownMenu.Root bind:open={menuOpen}>
             <Tooltip label="Strava account" side="left" touchHold={true}>
@@ -58,6 +70,16 @@
                     </span>
                 </DropdownMenu.Label>
                 <DropdownMenu.Separator />
+                <DropdownMenu.Item
+                    class="gap-2 cursor-pointer"
+                    onclick={() => {
+                        menuOpen = false;
+                        statusModalOpen = true;
+                    }}
+                >
+                    <BarChart2 size={14} />
+                    Sync status
+                </DropdownMenu.Item>
                 <DropdownMenu.Item
                     class="gap-2 cursor-pointer"
                     onclick={() => {
