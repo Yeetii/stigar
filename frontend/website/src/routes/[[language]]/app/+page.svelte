@@ -1,6 +1,7 @@
 <script lang="ts">
     import GPXLayers from '$lib/components/map/gpx-layer/GPXLayers.svelte';
     import BoxSelect from '$lib/components/map/BoxSelect.svelte';
+    import CleanAreaSelection from '$lib/components/map/CleanAreaSelection.svelte';
     import VisitedHighwaysAreaSelection from '$lib/components/map/VisitedHighwaysAreaSelection.svelte';
     import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
     import LibraryTree from '$lib/components/file-list/LibraryTree.svelte';
@@ -75,6 +76,7 @@
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
     const MOBILE_ELEVATION_OVERLAY_HEIGHT = 40;
+    const MOBILE_ELEVATION_CONTENT_HEIGHT = 170;
     // Keep the floating mobile menu slightly lifted even without a safe-area inset.
     const MOBILE_MENU_BOTTOM_GAP_PX = 6;
     // Default bottom offset that keeps map controls clear of the mobile bottom toolbar.
@@ -96,7 +98,8 @@
     );
     let effectiveBottomPanelSize = $derived(
         bottomPanelOrientation === 'vertical'
-            ? Math.min($bottomPanelSize, 136) + MOBILE_ELEVATION_OVERLAY_HEIGHT
+            ? Math.min($bottomPanelSize, MOBILE_ELEVATION_CONTENT_HEIGHT) +
+                  MOBILE_ELEVATION_OVERLAY_HEIGHT
             : $bottomPanelSize
     );
     let bottomPanelStyle = $derived(
@@ -354,6 +357,9 @@
             <StreetViewControl />
             <GPXLayers />
             <BoxSelect />
+            {#if $currentTool === Tool.CLEAN}
+                <CleanAreaSelection />
+            {/if}
             {#if $currentTool === Tool.VISITED_HIGHWAYS_STATS}
                 <VisitedHighwaysAreaSelection />
             {/if}
@@ -451,7 +457,7 @@
                                     {slicedGPXStatistics}
                                     orientation="horizontal"
                                     summaryOnly={true}
-                                    class="rounded-md bg-background/85 px-3 py-1 shadow-sm backdrop-blur-sm"
+                                    class="rounded-md bg-background/85 px-2 py-0.5 sm:px-3 sm:py-1 shadow-sm backdrop-blur-sm"
                                 />
                             {/snippet}
                         </ElevationProfile>

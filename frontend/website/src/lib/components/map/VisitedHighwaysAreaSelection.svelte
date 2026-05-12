@@ -8,32 +8,12 @@
     import { computeVisitedHighwaySelectionStats } from '$lib/components/map/visited-highways-selection/visited-highways-selection';
     import { getDistanceWithUnits } from '$lib/units';
     import { i18n } from '$lib/i18n.svelte';
-
-    let isDragging = $state(false);
-    let startClientX = $state(0);
-    let startClientY = $state(0);
-    let currentClientX = $state(0);
-    let currentClientY = $state(0);
-
-    let boxLeft = $derived(Math.min(startClientX, currentClientX));
-    let boxTop = $derived(Math.min(startClientY, currentClientY));
-    let boxWidth = $derived(Math.abs(currentClientX - startClientX));
-    let boxHeight = $derived(Math.abs(currentClientY - startClientY));
-    let persistedBoxRect = $state<{
-        left: number;
-        top: number;
-        width: number;
-        height: number;
-    } | null>(null);
-    let persistedSelectionBounds = $state<{
-        west: number;
-        south: number;
-        east: number;
-        north: number;
-    } | null>(null);
-
-    let canvas: HTMLCanvasElement | null = null;
-    let boxSelectActive = $state(false);
+    import {
+        type RectangleGeographicBounds,
+        type RectangleSelectionResult,
+    } from '$lib/components/map/rectangle-selection';
+    import MapRectangleSelect from '$lib/components/map/MapRectangleSelect.svelte';
+    let persistedSelectionBounds = $state<RectangleGeographicBounds | null>(null);
     let highwayStatsPopup: maplibregl.Popup | null = null;
     const POPUP_EDGE_GAP_PX = 28;
 
@@ -43,32 +23,7 @@
         const popup = highwayStatsPopup;
         highwayStatsPopup = null;
         persistedSelectionBounds = null;
-        persistedBoxRect = null;
         popup?.remove();
-    }
-
-    function updatePersistedBoxRect() {
-        const _map = get(map);
-        if (!_map || !persistedSelectionBounds) {
-            persistedBoxRect = null;
-            return;
-        }
-
-        const northWest = _map.project([
-            persistedSelectionBounds.west,
-            persistedSelectionBounds.north,
-        ]);
-        const southEast = _map.project([
-            persistedSelectionBounds.east,
-            persistedSelectionBounds.south,
-        ]);
-
-        persistedBoxRect = {
-            left: Math.min(northWest.x, southEast.x),
-            top: Math.min(northWest.y, southEast.y),
-            width: Math.abs(southEast.x - northWest.x),
-            height: Math.abs(southEast.y - northWest.y),
-        };
     }
 
     function onMapInteractionStart() {
@@ -218,10 +173,7 @@
 
     function showVisitedHighwayStats(
         _map: maplibregl.Map,
-        x1: number,
-        y1: number,
-        x2: number,
-        y2: number
+        selectionResult: RectangleSelectionResult
     ) {
         const layerId = HIGHWAYS_VECTOR_LAYER_IDS.baseLine;
         if (!_map.getLayer(layerId)) {
@@ -230,171 +182,70 @@
 
         const features = _map.queryRenderedFeatures(
             [
-                [x1, y1],
-                [x2, y2],
+                [selectionResult.pixelBounds.left, selectionResult.pixelBounds.top],
+                [selectionResult.pixelBounds.right, selectionResult.pixelBounds.bottom],
             ],
             { layers: [layerId] }
         );
-
-        const topLeft = _map.unproject([x1, y1]);
-        const bottomRight = _map.unproject([x2, y2]);
-        const selectionBounds = {
-            west: Math.min(topLeft.lng, bottomRight.lng),
-            south: Math.min(topLeft.lat, bottomRight.lat),
-            east: Math.max(topLeft.lng, bottomRight.lng),
-            north: Math.max(topLeft.lat, bottomRight.lat),
-        };
         const stats = computeVisitedHighwaySelectionStats(
             features,
             $visitedPathIds,
-            selectionBounds
+            selectionResult.geographicBounds
         );
         const popupHtml = buildHighwayStatsPopupHtml(stats);
 
         removeHighwayStatsPopup();
-        persistedSelectionBounds = selectionBounds;
-        updatePersistedBoxRect();
+        persistedSelectionBounds = selectionResult.geographicBounds;
 
-        let popup = createHighwayStatsPopup(_map, selectionBounds, popupHtml, 'top');
+        let popup = createHighwayStatsPopup(
+            _map,
+            selectionResult.geographicBounds,
+            popupHtml,
+            'top'
+        );
         const popupRect = popup.getElement().getBoundingClientRect();
         const placement = pickPopupPlacement(
             _map.getContainer().clientWidth,
             _map.getContainer().clientHeight,
-            x1,
-            y1,
-            x2,
-            y2,
+            selectionResult.pixelBounds.left,
+            selectionResult.pixelBounds.top,
+            selectionResult.pixelBounds.right,
+            selectionResult.pixelBounds.bottom,
             popupRect.width,
             popupRect.height
         );
 
         if (placement !== 'top') {
             popup.remove();
-            popup = createHighwayStatsPopup(_map, selectionBounds, popupHtml, placement);
+            popup = createHighwayStatsPopup(
+                _map,
+                selectionResult.geographicBounds,
+                popupHtml,
+                placement
+            );
         }
 
         highwayStatsPopup = popup;
         highwayStatsPopup.on('close', removeHighwayStatsPopup);
     }
 
-    function onMouseDown(e: MouseEvent) {
-        if (e.button !== 0) return;
-
-        removeHighwayStatsPopup();
-
+    function onSelectionComplete(selectionResult: RectangleSelectionResult) {
         const _map = get(map);
-        if (!_map) return;
-
-        startClientX = e.clientX;
-        startClientY = e.clientY;
-        currentClientX = e.clientX;
-        currentClientY = e.clientY;
-        isDragging = true;
-        boxSelectActive = false;
-
-        window.addEventListener('mousemove', onMouseMove, { capture: true });
-        window.addEventListener('mouseup', onMouseUp);
-    }
-
-    function onMouseMove(e: MouseEvent) {
-        if (!isDragging) return;
-        currentClientX = e.clientX;
-        currentClientY = e.clientY;
-
-        if (!boxSelectActive) {
-            const dx = e.clientX - startClientX;
-            const dy = e.clientY - startClientY;
-            if (Math.abs(dx) >= 5 || Math.abs(dy) >= 5) {
-                boxSelectActive = true;
-                const _map = get(map);
-                _map?.dragPan.disable();
-            } else {
-                e.stopPropagation();
-            }
-        }
-    }
-
-    function onMouseUp(e: MouseEvent) {
-        if (!isDragging) return;
-
-        isDragging = false;
-        window.removeEventListener('mousemove', onMouseMove, {
-            capture: true,
-        } as EventListenerOptions);
-        window.removeEventListener('mouseup', onMouseUp);
-
-        const _map = get(map);
-        if (!_map) return;
-
-        if (boxSelectActive) {
-            _map.dragPan.enable();
-            boxSelectActive = false;
-        } else {
+        if (!_map) {
             return;
         }
 
-        const dx = e.clientX - startClientX;
-        const dy = e.clientY - startClientY;
-        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
-
-        const containerRect = _map.getContainer().getBoundingClientRect();
-        const x1 = Math.min(startClientX, e.clientX) - containerRect.left;
-        const y1 = Math.min(startClientY, e.clientY) - containerRect.top;
-        const x2 = Math.max(startClientX, e.clientX) - containerRect.left;
-        const y2 = Math.max(startClientY, e.clientY) - containerRect.top;
-
-        showVisitedHighwayStats(_map, x1, y1, x2, y2);
-        canvas?.addEventListener(
-            'click',
-            (ev) => {
-                ev.stopPropagation();
-            },
-            { capture: true, once: true }
-        );
+        showVisitedHighwayStats(_map, selectionResult);
     }
-
-    map.onLoad((map_) => {
-        canvas = map_.getCanvas();
-        canvas.addEventListener('mousedown', onMouseDown, { capture: true });
-        map_.on('click', onMapInteractionStart);
-        map_.on('dragstart', onMapInteractionStart);
-        map_.on('move', updatePersistedBoxRect);
-    });
 
     onDestroy(() => {
         removeHighwayStatsPopup();
-        if (canvas) {
-            canvas.removeEventListener('mousedown', onMouseDown, {
-                capture: true,
-            } as EventListenerOptions);
-        }
-        const _map = get(map);
-        _map?.off('click', onMapInteractionStart);
-        _map?.off('dragstart', onMapInteractionStart);
-        _map?.off('move', updatePersistedBoxRect);
-        window.removeEventListener('mousemove', onMouseMove, {
-            capture: true,
-        } as EventListenerOptions);
-        window.removeEventListener('mouseup', onMouseUp);
-
-        if (isDragging) {
-            if (boxSelectActive) _map?.dragPan.enable();
-            isDragging = false;
-            boxSelectActive = false;
-        }
     });
 </script>
 
-{#if boxSelectActive && (boxWidth > 2 || boxHeight > 2)}
-    <div
-        class="pointer-events-none fixed z-[9999] border-2 border-blue-500 bg-blue-500/20"
-        style="left: {boxLeft}px; top: {boxTop}px; width: {boxWidth}px; height: {boxHeight}px;"
-    ></div>
-{/if}
-
-{#if persistedBoxRect && !boxSelectActive}
-    <div
-        class="pointer-events-none fixed z-[9998] border-2 border-emerald-400 bg-emerald-400/15 shadow-[0_0_0_1px_rgba(16,185,129,0.15)]"
-        style="left: {persistedBoxRect.left}px; top: {persistedBoxRect.top}px; width: {persistedBoxRect.width}px; height: {persistedBoxRect.height}px;"
-    ></div>
-{/if}
+<MapRectangleSelect
+    showCrosshairCursor={true}
+    persistedBounds={persistedSelectionBounds}
+    onSelectionStart={onMapInteractionStart}
+    {onSelectionComplete}
+/>

@@ -3,13 +3,10 @@
     import { Switch } from '$lib/components/ui/switch';
     import { Button } from '$lib/components/ui/button';
     import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
-    import RoutingProfileIcon from '$lib/components/RoutingProfileIcon.svelte';
     import Tooltip from '$lib/components/Tooltip.svelte';
     import Shortcut from '$lib/components/Shortcut.svelte';
     import {
         Check,
-        Waves,
-        TrainFront,
         Ban,
         ArrowRightLeft,
         House,
@@ -20,7 +17,11 @@
         Undo2,
         Redo2,
     } from '@lucide/svelte';
-    import { routingProfiles } from '$lib/components/toolbar/tools/routing/routing';
+    import {
+        formatRoutingProfileLabel,
+        getRoutingProfileIcon,
+        routingProfileOptions,
+    } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
     import { i18n } from '$lib/i18n.svelte';
     import {
         ListFileItem,
@@ -57,31 +58,11 @@
     } = $props();
 
     const { privateRoads, routing, routingProfile, elevationFill } = settings;
-    const routingProfileOptions = Object.keys(routingProfiles);
-
-    function formatRoutingProfileLabel(profile: string) {
-        const key = `toolbar.routing.activities.${profile}`;
-        const translated = i18n._(key);
-        if (translated && translated !== key) {
-            return translated;
-        }
-
-        if (profile === 'foot') {
-            return 'Run';
-        }
-
-        if (profile === 'hike') {
-            return 'Trail run';
-        }
-
-        return profile
-            .split('_')
-            .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-            .join(' ');
-    }
 
     let widestRoutingProfileLabel = $derived.by(() => {
-        const labels = routingProfileOptions.map((profile) => formatRoutingProfileLabel(profile));
+        const labels = routingProfileOptions.map((profile) =>
+            formatRoutingProfileLabel(profile, i18n._)
+        );
         labels.push('Manual');
 
         return labels.reduce(
@@ -310,23 +291,13 @@
 </script>
 
 {#snippet profileIcon(size: number)}
-    {#if $routingProfile.includes('water')}
-        <Waves {size} />
-    {:else if $routingProfile.includes('railway')}
-        <TrainFront {size} />
-    {:else}
-        <RoutingProfileIcon profile={$routingProfile} {size} />
-    {/if}
+    {@const ProfileIcon = getRoutingProfileIcon($routingProfile)}
+    <ProfileIcon {size} />
 {/snippet}
 
 {#snippet profileOptionIcon(profile: string, size: number)}
-    {#if profile.includes('water')}
-        <Waves {size} />
-    {:else if profile.includes('railway')}
-        <TrainFront {size} />
-    {:else}
-        <RoutingProfileIcon {profile} {size} />
-    {/if}
+    {@const ProfileIcon = getRoutingProfileIcon(profile)}
+    <ProfileIcon {size} />
 {/snippet}
 
 {#if minimizable && minimized}
@@ -355,7 +326,7 @@
                         </span>
                         <span class="col-start-1 row-start-1 truncate"
                             >{$routing
-                                ? formatRoutingProfileLabel($routingProfile)
+                                ? formatRoutingProfileLabel($routingProfile, i18n._)
                                 : 'Manual'}</span
                         >
                     </span>
@@ -365,7 +336,7 @@
                         <Select.Item value={profile}>
                             <span class="inline-flex items-center gap-2">
                                 {@render profileOptionIcon(profile, 14)}
-                                <span>{formatRoutingProfileLabel(profile)}</span>
+                                <span>{formatRoutingProfileLabel(profile, i18n._)}</span>
                             </span>
                         </Select.Item>
                     {/each}

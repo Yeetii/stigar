@@ -11,14 +11,11 @@
     import * as RadioGroup from '$lib/components/ui/radio-group';
     import { Button } from '$lib/components/ui/button';
     import { i18n } from '$lib/i18n.svelte';
-    import { onDestroy, onMount } from 'svelte';
+    import { onDestroy } from 'svelte';
     import { Trash2 } from '@lucide/svelte';
-    import { map } from '$lib/components/map/map';
-    import type { GeoJSONSource } from 'maplibre-gl';
     import { selection } from '$lib/logic/selection';
     import { fileActions } from '$lib/logic/file-actions';
-    import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
+    import { cleanSelectionBounds } from './clean-selection-state';
 
     let props: {
         class?: string;
@@ -27,108 +24,12 @@
     let cleanType = $state(CleanType.INSIDE);
     let deleteTrackpoints = $state(true);
     let deleteWaypoints = $state(true);
-    let rectangleCoordinates: maplibregl.LngLat[] = $state([]);
-
-    $effect(() => {
-        if ($map) {
-            if (rectangleCoordinates.length != 2) {
-                if ($map.getLayer('rectangle')) {
-                    $map.removeLayer('rectangle');
-                }
-            } else {
-                let data: GeoJSON.Feature = {
-                    type: 'Feature',
-                    geometry: {
-                        type: 'Polygon',
-                        coordinates: [
-                            [
-                                [rectangleCoordinates[0].lng, rectangleCoordinates[0].lat],
-                                [rectangleCoordinates[1].lng, rectangleCoordinates[0].lat],
-                                [rectangleCoordinates[1].lng, rectangleCoordinates[1].lat],
-                                [rectangleCoordinates[0].lng, rectangleCoordinates[1].lat],
-                                [rectangleCoordinates[0].lng, rectangleCoordinates[0].lat],
-                            ],
-                        ],
-                    },
-                    properties: {},
-                };
-                let source: GeoJSONSource | undefined = $map.getSource('rectangle');
-                if (source) {
-                    source.setData(data);
-                } else {
-                    $map.addSource('rectangle', {
-                        type: 'geojson',
-                        data: data,
-                    });
-                }
-                if (!$map.getLayer('rectangle')) {
-                    $map.addLayer(
-                        {
-                            id: 'rectangle',
-                            type: 'fill',
-                            source: 'rectangle',
-                            paint: {
-                                'fill-color': 'SteelBlue',
-                                'fill-opacity': 0.5,
-                            },
-                        },
-                        ANCHOR_LAYER_KEY.interactions
-                    );
-                }
-            }
-        }
-    });
-
-    let mousedown = false;
-    function onMouseDown(e: any) {
-        mousedown = true;
-        rectangleCoordinates = [e.lngLat, e.lngLat];
-    }
-
-    function onMouseMove(e: any) {
-        if (mousedown) {
-            rectangleCoordinates[1] = e.lngLat;
-        }
-    }
-
-    function onMouseUp() {
-        mousedown = false;
-    }
-
-    onMount(() => {
-        if ($map) {
-            mapCursor.notify(MapCursorState.TOOL_WITH_CROSSHAIR, true);
-            $map.on('mousedown', onMouseDown);
-            $map.on('mousemove', onMouseMove);
-            $map.on('mouseup', onMouseUp);
-            $map.on('touchstart', onMouseDown);
-            $map.on('touchmove', onMouseMove);
-            $map.on('touchend', onMouseUp);
-            $map.dragPan.disable();
-        }
-    });
-
-    onDestroy(() => {
-        if ($map) {
-            mapCursor.notify(MapCursorState.TOOL_WITH_CROSSHAIR, false);
-            $map.off('mousedown', onMouseDown);
-            $map.off('mousemove', onMouseMove);
-            $map.off('mouseup', onMouseUp);
-            $map.off('touchstart', onMouseDown);
-            $map.off('touchmove', onMouseMove);
-            $map.off('touchend', onMouseUp);
-            $map.dragPan.enable();
-
-            if ($map.getLayer('rectangle')) {
-                $map.removeLayer('rectangle');
-            }
-            if ($map.getSource('rectangle')) {
-                $map.removeSource('rectangle');
-            }
-        }
-    });
 
     let validSelection = $derived($selection.size > 0);
+
+    onDestroy(() => {
+        cleanSelectionBounds.set(null);
+    });
 </script>
 
 <div class="flex flex-col gap-3 w-full max-w-80 items-center {props.class ?? ''}">
@@ -159,24 +60,28 @@
     <Button
         variant="outline"
         class="w-full"
-        disabled={!validSelection || rectangleCoordinates.length != 2}
+        disabled={!validSelection || !$cleanSelectionBounds}
         onclick={() => {
+            if (!$cleanSelectionBounds) {
+                return;
+            }
+
             fileActions.cleanSelection(
                 [
                     {
-                        lat: Math.min(rectangleCoordinates[0].lat, rectangleCoordinates[1].lat),
-                        lon: Math.min(rectangleCoordinates[0].lng, rectangleCoordinates[1].lng),
+                        lat: $cleanSelectionBounds.south,
+                        lon: $cleanSelectionBounds.west,
                     },
                     {
-                        lat: Math.max(rectangleCoordinates[0].lat, rectangleCoordinates[1].lat),
-                        lon: Math.max(rectangleCoordinates[0].lng, rectangleCoordinates[1].lng),
+                        lat: $cleanSelectionBounds.north,
+                        lon: $cleanSelectionBounds.east,
                     },
                 ],
                 cleanType === CleanType.INSIDE,
                 deleteTrackpoints,
                 deleteWaypoints
             );
-            rectangleCoordinates = [];
+            cleanSelectionBounds.set(null);
         }}
     >
         <Trash2 size="16" />

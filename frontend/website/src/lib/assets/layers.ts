@@ -578,7 +578,7 @@ export const overlays: { [key: string]: string | StyleSpecification } = {
                 tileSize: 256,
                 maxzoom: 19,
                 attribution:
-                    'Data <a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap contributors</a>, Style: <a href="http://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA 2.0</a> <a href="http://www.openrailwaymap.org/">OpenRailwayMap</a>',
+                    'Data <a href="https://www.openstreetmap.org/copyright">&copy; OpenStreetMap</a>, Style: <a href="http://creativecommons.org/licenses/by-sa/2.0/">CC-BY-SA 2.0</a> <a href="http://www.openrailwaymap.org/">OpenRailwayMap</a>',
             },
         },
         layers: [

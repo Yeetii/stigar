@@ -33,12 +33,16 @@
     let statistics = $derived(
         $slicedGPXStatistics !== undefined ? $slicedGPXStatistics[0] : $gpxStatistics.global
     );
+
+    let compactSummary = $derived(summaryOnly && orientation === 'horizontal');
 </script>
 
 <Card.Root
     class="h-full {orientation === 'vertical'
         ? 'min-w-40 sm:min-w-44'
-        : 'w-full h-fit my-1'} border-none shadow-none p-0 text-sm sm:text-base bg-transparent {className}"
+        : 'w-full h-fit my-1'} border-none shadow-none p-0 {compactSummary
+        ? 'text-xs sm:text-sm'
+        : 'text-sm sm:text-base'} bg-transparent {className}"
 >
     <Card.Content class="h-full p-0">
         <div
@@ -46,19 +50,25 @@
             bind:clientWidth={panelWidth}
             class="flex {orientation === 'vertical'
                 ? 'flex-col h-full justify-center'
-                : 'flex-row w-full justify-evenly'} gap-4"
+                : 'flex-row w-full justify-evenly'} {compactSummary ? 'gap-2 sm:gap-3' : 'gap-4'}"
         >
             <Tooltip label={i18n._('quantities.distance')}>
-                <span class="flex flex-row items-center">
-                    <Ruler size="16" class="mr-1" />
+                <span class="flex flex-row items-center whitespace-nowrap leading-none">
+                    <Ruler size={compactSummary ? 14 : 16} class={compactSummary ? 'mr-0.5' : 'mr-1'} />
                     <WithUnits value={statistics.distance.total} type="distance" />
                 </span>
             </Tooltip>
             <Tooltip label={i18n._('quantities.elevation_gain_loss')}>
-                <span class="flex flex-row items-center">
-                    <MoveUpRight size="16" class="mr-1" />
+                <span class="flex flex-row items-center whitespace-nowrap leading-none">
+                    <MoveUpRight
+                        size={compactSummary ? 14 : 16}
+                        class={compactSummary ? 'mr-0.5' : 'mr-1'}
+                    />
                     <WithUnits value={statistics.elevation.gain} type="elevation" />
-                    <MoveDownRight size="16" class="mx-1" />
+                    <MoveDownRight
+                        size={compactSummary ? 14 : 16}
+                        class={compactSummary ? 'mx-0.5' : 'mx-1'}
+                    />
                     <WithUnits value={statistics.elevation.loss} type="elevation" />
                 </span>
             </Tooltip>

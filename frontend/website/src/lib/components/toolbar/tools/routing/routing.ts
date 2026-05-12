@@ -5,27 +5,11 @@ import { library, type SavedPathEntry, type SavedPathGeometry } from '$lib/logic
 import { settings } from '$lib/logic/settings';
 import { getElevation } from '$lib/utils';
 import { get } from 'svelte/store';
+import { routingProfiles } from './routing-profile-metadata';
+
+export { routingProfiles } from './routing-profile-metadata';
 
 const { routing, routingProfile, privateRoads } = settings;
-
-export type RoutingProfile = {
-    engine: 'graphhopper' | 'brouter';
-    profile: string;
-};
-
-export const routingProfiles: { [key: string]: RoutingProfile } = {
-    foot: { engine: 'graphhopper', profile: 'foot' },
-    // The proxied GraphHopper backend currently exposes foot but not hike.
-    // Keep the hiking UI activity, but route against the supported foot profile.
-    hike: { engine: 'graphhopper', profile: 'foot' },
-    bike: { engine: 'graphhopper', profile: 'bike' },
-    racing_bike: { engine: 'graphhopper', profile: 'racingbike' },
-    gravel_bike: { engine: 'graphhopper', profile: 'gravelbike' },
-    mountain_bike: { engine: 'graphhopper', profile: 'mtb' },
-    motorbike: { engine: 'graphhopper', profile: 'motorbike' },
-    water: { engine: 'brouter', profile: 'river' },
-    railway: { engine: 'brouter', profile: 'rail' },
-};
 
 export function route(points: Coordinates[]): Promise<TrackPoint[]> {
     if (get(routing)) {

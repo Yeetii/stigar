@@ -28,8 +28,6 @@ import { highwaysData } from '$lib/components/map/highways-overlay/highways-over
 import { visitedPathIds } from '$lib/stores/visited-paths';
 import { buildPathGrid, nearestPathMatch } from '$lib/logic/path-grid';
 
-const ELEVATION_PROFILE_DEBUG = import.meta.env.DEV;
-
 const { distanceUnits, velocityUnits, temperatureUnits } = settings;
 
 Chart.defaults.font.family =
@@ -69,81 +67,6 @@ function applyHighwayPropertiesToPoint(
     if (pointExtensions.mtb_scale == null && typeof featureProperties.mtb_scale === 'string') {
         pointExtensions.mtb_scale = featureProperties.mtb_scale;
     }
-}
-
-function logElevationProfileSurfaceCoverage(points: ElevationProfilePoint[]) {
-    if (!ELEVATION_PROFILE_DEBUG || points.length === 0) {
-        return;
-    }
-
-    const coveredPoints = points.filter(
-        (point) => point.extensions.surface != null || point.extensions.highway != null
-    );
-    const missingRuns: Array<{
-        startIndex: number;
-        endIndex: number;
-        startDistance: number;
-        endDistance: number;
-        pointCount: number;
-    }> = [];
-
-    let runStartIndex: number | null = null;
-    for (let index = 0; index < points.length; index++) {
-        const hasCoverage =
-            points[index].extensions.surface != null || points[index].extensions.highway != null;
-        if (!hasCoverage) {
-            runStartIndex ??= index;
-            continue;
-        }
-
-        if (runStartIndex != null) {
-            missingRuns.push({
-                startIndex: runStartIndex,
-                endIndex: index - 1,
-                startDistance: points[runStartIndex].x,
-                endDistance: points[index - 1].x,
-                pointCount: index - runStartIndex,
-            });
-            runStartIndex = null;
-        }
-    }
-
-    if (runStartIndex != null) {
-        missingRuns.push({
-            startIndex: runStartIndex,
-            endIndex: points.length - 1,
-            startDistance: points[runStartIndex].x,
-            endDistance: points[points.length - 1].x,
-            pointCount: points.length - runStartIndex,
-        });
-    }
-
-    console.info(
-        '[elevation profile] surface coverage',
-        `${coveredPoints.length}/${points.length} points`,
-        `${missingRuns.length} missing runs`
-    );
-
-    if (missingRuns.length > 0) {
-        console.table(
-            missingRuns.slice(0, 25).map((run) => ({
-                startIndex: run.startIndex,
-                endIndex: run.endIndex,
-                startDistance: run.startDistance.toFixed(1),
-                endDistance: run.endDistance.toFixed(1),
-                pointCount: run.pointCount,
-            }))
-        );
-    }
-
-    console.table(
-        points.slice(0, 80).map((point) => ({
-            index: point.index,
-            distance: point.x.toFixed(1),
-            surface: point.extensions.surface,
-            highway: point.extensions.highway,
-        }))
-    );
 }
 
 export class ElevationProfile {
@@ -611,8 +534,6 @@ export class ElevationProfile {
                 pt.extensions.unexplored = undefined;
             }
         }
-
-        logElevationProfileSurfaceCoverage(datasets[0] as ElevationProfilePoint[]);
 
         this._chart.options.scales!.x!['min'] = 0;
         this._chart.options.scales!.x!['max'] = getConvertedDistance(
