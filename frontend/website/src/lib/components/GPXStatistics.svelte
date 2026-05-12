@@ -54,7 +54,10 @@
         >
             <Tooltip label={i18n._('quantities.distance')}>
                 <span class="flex flex-row items-center whitespace-nowrap leading-none">
-                    <Ruler size={compactSummary ? 14 : 16} class={compactSummary ? 'mr-0.5' : 'mr-1'} />
+                    <Ruler
+                        size={compactSummary ? 14 : 16}
+                        class={compactSummary ? 'mr-0.5' : 'mr-1'}
+                    />
                     <WithUnits value={statistics.distance.total} type="distance" />
                 </span>
             </Tooltip>

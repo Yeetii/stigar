@@ -6,9 +6,13 @@
         cleanSelectionBounds.set(null);
     }
 
-    function onSelectionComplete(selectionResult: Parameters<
-        NonNullable<InstanceType<typeof MapRectangleSelect>['$$prop_def']['onSelectionComplete']>
-    >[0]) {
+    function onSelectionComplete(
+        selectionResult: Parameters<
+            NonNullable<
+                InstanceType<typeof MapRectangleSelect>['$$prop_def']['onSelectionComplete']
+            >
+        >[0]
+    ) {
         cleanSelectionBounds.set(selectionResult.geographicBounds);
     }
 </script>
@@ -16,6 +20,6 @@
 <MapRectangleSelect
     showCrosshairCursor={true}
     persistedBounds={$cleanSelectionBounds}
-    onSelectionStart={onSelectionStart}
-    onSelectionComplete={onSelectionComplete}
+    {onSelectionStart}
+    {onSelectionComplete}
 />

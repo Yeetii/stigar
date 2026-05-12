@@ -76,4 +76,4 @@
     }
 </script>
 
-<MapRectangleSelect requireShiftKey={true} allowTouch={false} onSelectionComplete={onSelectionComplete} />
+<MapRectangleSelect requireShiftKey={true} allowTouch={false} {onSelectionComplete} />
