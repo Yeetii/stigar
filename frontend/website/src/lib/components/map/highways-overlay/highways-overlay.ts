@@ -4,16 +4,15 @@
  * API contract
  * ============
  * GET /api/tiles/highways/{z}/{x}/{y}.pbf
- *   Tile zoom is fixed by HIGHWAYS_TILE_ZOOM.
+ *   Tile zoom is determined by the current map zoom level, allowing for multi-zoom highway fetching.
  *
  *   200 OK — Mapbox vector tile payload containing highway LineStrings with OSM tags as properties.
  */
 
 import { config } from '$lib/config';
 import { db } from '$lib/db';
-import { writable } from 'svelte/store';
+import { writable, derived } from 'svelte/store';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
-import { HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 import {
     decodeHighwayVectorTilePayload,
     fetchHighwayTile,
@@ -28,6 +27,9 @@ export type DebugTileInfo = {
     featureCount: number;
 };
 export const debugHighwayTiles = writable<DebugTileInfo[]>([]);
+
+const currentHighwayZoom = writable<number>(12);
+export const highwayCurrentZoom = derived(currentHighwayZoom, (z) => z);
 
 function refreshDebugHighwayTiles() {
     const tiles: DebugTileInfo[] = [];
@@ -57,8 +59,6 @@ function refreshDebugHighwayTiles() {
 }
 const MAX_CONCURRENT_TILE_REQUESTS = 4;
 const MAX_PENDING_TILE_FETCHES = 5;
-const MAX_DESIRED_TILES = 50;
-const MAX_TILE_SPAN = 8; // max center-priority tiles per dimension we consider before capping
 
 type TileRequest = { requestId: number; controller: AbortController };
 
@@ -74,6 +74,7 @@ type HighwaysState = {
     desiredTileRanks: Map<string, number>;
     tileData: Map<string, GeoJSON.FeatureCollection>;
     activeRequestCount: number;
+    currentZoom: number;
 };
 
 function emptyFeatureCollection(): GeoJSON.FeatureCollection {
@@ -92,6 +93,7 @@ const state: HighwaysState = {
     desiredTileRanks: new Map(),
     tileData: new Map(),
     activeRequestCount: 0,
+    currentZoom: 12,
 };
 
 let nextRequestId = 1;
@@ -99,10 +101,32 @@ const DEBUG_ADMIN_KEY_STORAGE_KEY = 'debug-admin-key';
 
 export const highwaysData = writable<GeoJSON.FeatureCollection>(emptyFeatureCollection());
 
-export function loadHighwaysForBounds(bounds: [[number, number], [number, number]]) {
+export function loadHighwaysForBounds(
+    bounds: [[number, number], [number, number]],
+    zoom: number = state.currentZoom
+) {
+    if (zoom !== state.currentZoom) {
+        // Zoom level changed: abort all in-flight requests and clear tile data so
+        // tiles fetched at the old zoom don't bleed through while new ones load.
+        for (const request of state.activeTileRequests.values()) {
+            request.controller.abort();
+        }
+        state.activeTileRequests.clear();
+        state.scheduledTiles.clear();
+        state.pendingTiles.length = 0;
+        state.loadedTiles.clear();
+        state.cachedTiles.clear();
+        state.failedTiles.clear();
+        state.canceledTiles.clear();
+        state.tileData.clear();
+        state.activeRequestCount = 0;
+        updateHighwaysData();
+    }
+    state.currentZoom = zoom;
+    currentHighwayZoom.set(zoom);
     const [[west, south], [east, north]] = bounds;
-    const minimum = lngLatToTileIndices(west, south, HIGHWAYS_TILE_ZOOM);
-    const maximum = lngLatToTileIndices(east, north, HIGHWAYS_TILE_ZOOM);
+    const minimum = lngLatToTileIndices(west, south, zoom);
+    const maximum = lngLatToTileIndices(east, north, zoom);
 
     const xMin = Math.min(minimum.x, maximum.x);
     const xMax = Math.max(minimum.x, maximum.x);
@@ -111,7 +135,6 @@ export function loadHighwaysForBounds(bounds: [[number, number], [number, number
 
     state.desiredTiles.clear();
     state.desiredTileRanks.clear();
-    const exceedsTileSpan = xMax - xMin + 1 > MAX_TILE_SPAN || yMax - yMin + 1 > MAX_TILE_SPAN;
 
     const centerX = (xMin + xMax) / 2;
     const centerY = (yMin + yMax) / 2;
@@ -128,12 +151,11 @@ export function loadHighwaysForBounds(bounds: [[number, number], [number, number
             ((b.x - centerX) ** 2 + (b.y - centerY) ** 2)
     );
 
-    const desiredTiles = exceedsTileSpan ? tiles.slice(0, MAX_DESIRED_TILES) : tiles;
-    desiredTiles.forEach(({ x, y }, index) => {
+    tiles.forEach(({ x, y }, index) => {
         state.desiredTileRanks.set(`${x},${y}`, index);
     });
 
-    for (const { x, y } of desiredTiles) {
+    for (const { x, y } of tiles) {
         state.desiredTiles.add(`${x},${y}`);
         scheduleTile(x, y);
     }
@@ -219,6 +241,7 @@ async function startTileFetch(
     options: { skipCache?: boolean; forceRefresh?: boolean; adminKey?: string | null } = {}
 ) {
     const key = `${x},${y}`;
+    const z = state.currentZoom;
     const controller = new AbortController();
     const requestId = nextRequestId++;
     state.activeRequestCount++;
@@ -228,15 +251,10 @@ async function startTileFetch(
 
     try {
         const now = Date.now();
-        const cachedTile = options.skipCache ? undefined : await db.highwaytiles.get([x, y]);
+        const cachedTile = options.skipCache ? undefined : await db.highwaytiles.get([z, x, y]);
 
-        if (isUsableHighwayTileCacheEntry(cachedTile, HIGHWAYS_TILE_ZOOM, now)) {
-            const cachedData = decodeHighwayVectorTilePayload(
-                cachedTile.payload,
-                HIGHWAYS_TILE_ZOOM,
-                x,
-                y
-            );
+        if (isUsableHighwayTileCacheEntry(cachedTile, z, now)) {
+            const cachedData = decodeHighwayVectorTilePayload(cachedTile.payload, z, x, y);
             if (hasHighwayFeatures(cachedData)) {
                 loadedData = cachedData;
                 if (state.activeTileRequests.get(key)?.requestId === requestId) {
@@ -245,17 +263,13 @@ async function startTileFetch(
                 return loadedData;
             }
 
-            void db.highwaytiles.delete([x, y]);
+            void db.highwaytiles.delete([z, x, y]);
         }
 
-        const highwayTile = await fetchHighwayTile(
-            config.apiUrl,
-            HIGHWAYS_TILE_ZOOM,
-            x,
-            y,
-            controller.signal,
-            { forceRefresh: options.forceRefresh, adminKey: options.adminKey }
-        );
+        const highwayTile = await fetchHighwayTile(config.apiUrl, z, x, y, controller.signal, {
+            forceRefresh: options.forceRefresh,
+            adminKey: options.adminKey,
+        });
         loadedData = highwayTile.data;
 
         if (state.activeTileRequests.get(key)?.requestId === requestId) {
@@ -265,7 +279,7 @@ async function startTileFetch(
         if (hasHighwayFeatures(highwayTile.data)) {
             try {
                 await db.highwaytiles.put({
-                    z: HIGHWAYS_TILE_ZOOM,
+                    z,
                     x,
                     y,
                     time: now,
@@ -277,7 +291,7 @@ async function startTileFetch(
                     refreshDebugHighwayTiles();
                 }
             } catch (error) {
-                console.error('Failed to cache highway tile', x, y, error);
+                console.error('Failed to cache highway tile', z, x, y, error);
             }
         }
 
@@ -333,7 +347,7 @@ export async function forceRefreshHighwayTile(x: number, y: number) {
     updateHighwaysData();
     refreshDebugHighwayTiles();
 
-    await db.highwaytiles.delete([x, y]);
+    await db.highwaytiles.delete([state.currentZoom, x, y]);
 
     try {
         const refreshed = await startTileFetch(x, y, {

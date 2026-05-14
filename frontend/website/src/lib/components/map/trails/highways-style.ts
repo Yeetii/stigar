@@ -1,6 +1,6 @@
 import type maplibregl from 'maplibre-gl';
 import { buildHighwayTileTemplateUrl } from '$lib/components/map/highways-overlay/highway-tiles';
-import { HIGHWAYS_RENDER_MIN_ZOOM, HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import { HIGHWAYS_MAX_ZOOM, HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
 
 export const HIGHWAYS_VECTOR_SOURCE_ID = 'trails-highways-vector';
 export const HIGHWAYS_VECTOR_SOURCE_LAYER = 'highways';
@@ -447,11 +447,7 @@ function visitedMembershipExpression(visitedIds: string[]): maplibregl.Expressio
 }
 
 export function buildVisibleHighwaysFilter(): maplibregl.FilterSpecification {
-    return [
-        'all',
-        lineStringFilter(),
-        visibleHighwayFilter(),
-    ] as maplibregl.FilterSpecification;
+    return ['all', lineStringFilter(), visibleHighwayFilter()] as maplibregl.FilterSpecification;
 }
 
 export function buildHiddenHighwaysFilter(): maplibregl.FilterSpecification {
@@ -490,7 +486,7 @@ export function createHighwaysStyleDocument(
                 type: 'vector',
                 tiles: [buildHighwayTileTemplateUrl(apiUrl)],
                 minzoom: HIGHWAYS_RENDER_MIN_ZOOM,
-                maxzoom: HIGHWAYS_TILE_ZOOM,
+                maxzoom: HIGHWAYS_MAX_ZOOM,
                 promoteId: {
                     [HIGHWAYS_VECTOR_SOURCE_LAYER]: 'osmId',
                 },

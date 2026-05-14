@@ -13,13 +13,13 @@
     import {
         debugHighwayTiles,
         forceRefreshHighwayTile,
+        highwayCurrentZoom,
     } from '$lib/components/map/highways-overlay/highways-overlay';
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
     import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
     import {
         ADMIN_BOUNDARIES_TILE_ZOOM,
         PROTECTED_AREAS_TILE_ZOOM,
-        HIGHWAYS_TILE_ZOOM,
         PEAKS_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
     import { settings } from '$lib/logic/settings';
@@ -83,7 +83,8 @@
         | 'protected'
         | 'highways'
         | 'peaks'
-        | 'races-vector';
+        | 'races-vector'
+        | 'none';
 
     let visible = $state(false);
     let zoom = $state(0);
@@ -96,7 +97,7 @@
     let styleLayerCount = $state(0);
     let sourceCount = $state(0);
     let pixelRatio = $state(typeof window !== 'undefined' ? window.devicePixelRatio : 1);
-    let activeSource = $state<DebugSource>('admin');
+    let activeSource = $state<DebugSource>('none');
     let initializedActiveSource = false;
 
     let mapInstance = $state<maplibregl.Map | null>(null);
@@ -162,7 +163,7 @@
         tileKey: string;
         x: number;
         y: number;
-        source: DebugSource;
+        source: Exclude<DebugSource, 'none'>;
         currentFeatureCount: number | null;
     } | null>(null);
     let highwayInfoPopup: maplibregl.Popup | null = null;
@@ -273,7 +274,7 @@
         node.focus();
     }
 
-    const DEBUG_SOURCES: Record<DebugSource, DebugSourceConfig> = {
+    const DEBUG_SOURCES: Record<Exclude<DebugSource, 'none'>, DebugSourceConfig> = {
         admin: {
             label: 'Countries z6',
             zoom: ADMIN_BOUNDARIES_TILE_ZOOM,
@@ -295,8 +296,8 @@
             getTiles: () => get(debugProtectedAreasTiles),
         },
         highways: {
-            label: 'Highways z12',
-            zoom: HIGHWAYS_TILE_ZOOM,
+            label: 'Highways',
+            zoom: 12,
             getTiles: () => get(debugHighwayTiles),
             canForceRefresh: true,
         },
@@ -327,6 +328,8 @@
                 return $debugPeaksTiles;
             case 'races-vector':
                 return $racesVectorTiles;
+            case 'none':
+                return [];
         }
     });
 
@@ -340,11 +343,21 @@
         const style = mapInstance.getStyle();
         styleLayerCount = style?.layers?.length ?? 0;
         sourceCount = style ? Object.keys(style.sources ?? {}).length : 0;
-        try {
-            renderedFeatureCount = mapInstance.queryRenderedFeatures().length;
-        } catch {
-            renderedFeatureCount = 0;
-        }
+    }
+
+    let featureCountIdleCallback: ReturnType<typeof requestIdleCallback> | undefined;
+    function updateRenderedFeatureCount() {
+        if (!mapInstance || !visible) return;
+        if (featureCountIdleCallback !== undefined) cancelIdleCallback(featureCountIdleCallback);
+        const m = mapInstance;
+        featureCountIdleCallback = requestIdleCallback(() => {
+            featureCountIdleCallback = undefined;
+            try {
+                renderedFeatureCount = m.queryRenderedFeatures().length;
+            } catch {
+                renderedFeatureCount = 0;
+            }
+        });
     }
 
     function onMouseMove(e: maplibregl.MapMouseEvent) {
@@ -384,7 +397,13 @@
     }
 
     function onDebugTileClick(e: maplibregl.MapMouseEvent) {
-        if (!visible || !DEBUG_SOURCES[activeSource].canForceRefresh || !mapInstance) return;
+        if (
+            !visible ||
+            activeSource === 'none' ||
+            !DEBUG_SOURCES[activeSource].canForceRefresh ||
+            !mapInstance
+        )
+            return;
         const features = queryDebugTileFeaturesAtPoint(e.point);
         if (features.length === 0) return;
 
@@ -410,7 +429,7 @@
             tileKey,
             x,
             y,
-            source: activeSource,
+            source: activeSource as Exclude<DebugSource, 'none'>,
             currentFeatureCount:
                 tile && 'featureCount' in tile && typeof tile.featureCount === 'number'
                     ? tile.featureCount
@@ -543,6 +562,7 @@
     const unsubscribe = map.subscribe((m) => {
         if (mapInstance && mapInstance !== m) {
             mapInstance.off('render', updateFromMap);
+            mapInstance.off('idle', updateRenderedFeatureCount);
             mapInstance.off('mousemove', onMouseMove);
             mapInstance.off('mouseout', onMouseOut);
             mapInstance.off('style.load', onStyleLoad);
@@ -557,12 +577,14 @@
         mapInstance = m;
         if (m) {
             m.on('render', updateFromMap);
+            m.on('idle', updateRenderedFeatureCount);
             m.on('mousemove', onMouseMove);
             m.on('mouseout', onMouseOut);
             m.on('style.load', onStyleLoad);
             m.on('click', onDebugTileClick);
             attachHighwayDebugListeners(m);
             updateFromMap();
+            updateRenderedFeatureCount();
         }
     });
 
@@ -574,6 +596,7 @@
     onDestroy(() => {
         window.removeEventListener('keydown', onKeyDown);
         cancelAnimationFrame(rafId);
+        if (featureCountIdleCallback !== undefined) cancelIdleCallback(featureCountIdleCallback);
         for (const timeoutId of refreshResultTimeouts.values()) {
             window.clearTimeout(timeoutId);
         }
@@ -581,6 +604,7 @@
         unsubscribe();
         if (mapInstance) {
             mapInstance.off('render', updateFromMap);
+            mapInstance.off('idle', updateRenderedFeatureCount);
             mapInstance.off('mousemove', onMouseMove);
             mapInstance.off('mouseout', onMouseOut);
             mapInstance.off('style.load', onStyleLoad);
@@ -614,7 +638,9 @@
     }
 
     function getActiveTiles(): DebugTile[] {
-        const tileZoom = DEBUG_SOURCES[activeSource].zoom;
+        if (activeSource === 'none') return [];
+        const tileZoom =
+            activeSource === 'highways' ? $highwayCurrentZoom : DEBUG_SOURCES[activeSource].zoom;
         return activeStoreTiles.map((tile) => {
             const z =
                 typeof tile === 'object' && tile && 'z' in tile && typeof tile.z === 'number'
@@ -670,6 +696,7 @@
         tiles: DebugTile[],
         tileZoom: number
     ): GeoJSON.FeatureCollection {
+        if (activeSource === 'none') return { type: 'FeatureCollection', features: [] };
         const config = DEBUG_SOURCES[activeSource];
         const features: GeoJSON.Feature[] = tiles.map((t) => {
             const z = t.z ?? tileZoom;
@@ -834,7 +861,21 @@
     }
 
     function updateDebugTileData(m: maplibregl.Map, tiles: DebugTile[]) {
-        const tileZoom = DEBUG_SOURCES[activeSource].zoom;
+        if (activeSource === 'none') {
+            // Clear all data when no source is selected
+            const gridSource = m.getSource(DEBUG_GRID_SOURCE) as GeoJSONSource | undefined;
+            const labelSource = m.getSource(DEBUG_LABEL_SOURCE) as GeoJSONSource | undefined;
+            const boundarySource = m.getSource(DEBUG_BOUNDARY_FILL_SOURCE) as
+                | GeoJSONSource
+                | undefined;
+            if (gridSource) gridSource.setData(emptyFc);
+            if (labelSource) labelSource.setData(emptyFc);
+            if (boundarySource) boundarySource.setData(emptyFc);
+            return;
+        }
+
+        const tileZoom =
+            activeSource === 'highways' ? $highwayCurrentZoom : DEBUG_SOURCES[activeSource].zoom;
         const labelEnabled = zoom >= 5.5;
         const cappedTiles = applyTileCap(tiles);
         const currentKey = `${activeSource}|${tileZoom}|${labelEnabled ? 1 : 0}|${buildDebugTileKey(cappedTiles)}`;
@@ -885,10 +926,14 @@
     });
 
     $effect(() => {
-        // Single effect: reacts to active source changes, tile store changes, and boundary data
+        // Single effect: reacts to active source changes, tile store changes, and boundary data.
+        // Only subscribe to boundary stores when those sources are active to avoid unnecessary re-runs.
         const _tiles = activeStoreTiles;
-        const _cd = $countryBoundariesData;
-        const _rd = $regionBoundariesData;
+        const _cd =
+            activeSource === 'admin' || activeSource === 'admin-regions'
+                ? $countryBoundariesData
+                : undefined;
+        const _rd = activeSource === 'admin-regions' ? $regionBoundariesData : undefined;
         if (!visible || !mapInstance) return;
         updateDebugTileData(mapInstance, getActiveTiles());
     });
@@ -946,19 +991,27 @@
         void navigator.clipboard.writeText(`${center.lat.toFixed(6)}, ${center.lng.toFixed(6)}`);
     }
 
+    function toggleSourceSelection(src: Exclude<DebugSource, 'none'>) {
+        activeSource = activeSource === src ? 'none' : src;
+    }
+
     function getTileCount(src: DebugSource) {
+        if (src === 'none') return 0;
         return DEBUG_SOURCES[src].getTiles().length;
     }
 
     function getLoadedCount(src: DebugSource) {
+        if (src === 'none') return 0;
         return DEBUG_SOURCES[src].getTiles().filter((t) => t.status === 'loaded').length;
     }
 
     function getPendingCount(src: DebugSource) {
+        if (src === 'none') return 0;
         return DEBUG_SOURCES[src].getTiles().filter((t) => t.status === 'pending').length;
     }
 
     function getFailedCount(src: DebugSource) {
+        if (src === 'none') return 0;
         return DEBUG_SOURCES[src].getTiles().filter((t) => t.status === 'failed').length;
     }
 </script>
@@ -1009,32 +1062,39 @@
         <div class="mt-2 border-t border-white/20 pt-2">
             <div class="text-white/60 text-[10px] uppercase tracking-wider mb-1">Tile overlay</div>
             <div class="flex flex-wrap gap-1">
-                {#each Object.entries(DEBUG_SOURCES) as [src, { label }]}
+                {#each Object.entries(DEBUG_SOURCES) as [src, source]}
+                    {@const displayLabel =
+                        src === 'highways' ? `Highways z${$highwayCurrentZoom}` : source.label}
                     <button
                         class="px-1.5 py-0.5 rounded text-[10px] border {activeSource === src
                             ? 'bg-white/20 border-white/50 text-white'
                             : 'border-white/20 text-white/60 hover:text-white hover:border-white/40'}"
-                        onclick={() => (activeSource = src as DebugSource)}
+                        onclick={() => toggleSourceSelection(src as Exclude<DebugSource, 'none'>)}
                     >
-                        {label}
+                        {displayLabel}
                     </button>
                 {/each}
             </div>
-            <div class="mt-1 text-[10px]">
-                <span class="text-green-400">{getLoadedCount(activeSource)} loaded</span>
-                {#if getPendingCount(activeSource) > 0}
-                    <span class="text-yellow-400 ml-1">{getPendingCount(activeSource)} pending</span
-                    >
+            {#if activeSource !== 'none'}
+                <div class="mt-1 text-[10px]">
+                    <span class="text-green-400">{getLoadedCount(activeSource)} loaded</span>
+                    {#if getPendingCount(activeSource) > 0}
+                        <span class="text-yellow-400 ml-1"
+                            >{getPendingCount(activeSource)} pending</span
+                        >
+                    {/if}
+                    {#if getFailedCount(activeSource) > 0}
+                        <span class="text-red-400 ml-1">{getFailedCount(activeSource)} failed</span>
+                    {/if}
+                    {#if getTileCount(activeSource) === 0}
+                        <span class="text-white/40 ml-1">— no tiles fetched yet</span>
+                    {/if}
+                </div>
+                {#if DEBUG_SOURCES[activeSource]?.canForceRefresh}
+                    <div class="mt-1 text-[10px] text-white/50">
+                        Click a tile to flush and refetch
+                    </div>
                 {/if}
-                {#if getFailedCount(activeSource) > 0}
-                    <span class="text-red-400 ml-1">{getFailedCount(activeSource)} failed</span>
-                {/if}
-                {#if getTileCount(activeSource) === 0}
-                    <span class="text-white/40 ml-1">— no tiles fetched yet</span>
-                {/if}
-            </div>
-            {#if DEBUG_SOURCES[activeSource].canForceRefresh}
-                <div class="mt-1 text-[10px] text-white/50">Click a tile to flush and refetch</div>
             {/if}
             {#if pendingFlush}
                 <div class="mt-1 p-1 rounded bg-white/10 text-[10px]">

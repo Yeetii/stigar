@@ -175,7 +175,10 @@
         }
 
         const bounds = mapInstance.getBounds().toArray();
-        loadHighwaysForBounds([bounds[0] as [number, number], bounds[1] as [number, number]]);
+        loadHighwaysForBounds(
+            [bounds[0] as [number, number], bounds[1] as [number, number]],
+            Math.round(zoom)
+        );
         ensureLayers();
     }
 

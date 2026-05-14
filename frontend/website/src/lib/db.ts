@@ -24,8 +24,8 @@ export class Database extends Dexie {
         [number, number, number]
     >;
     highwaytiles!: Dexie.Table<
-        { z?: number; x: number; y: number; time: number; payload: ArrayBuffer },
-        [number, number]
+        { z: number; x: number; y: number; time: number; payload: ArrayBuffer },
+        [number, number, number]
     >;
     refinedracecourses!: Dexie.Table<
         { featureId: string; distance?: string; updatedAt: number; gpx: string },
@@ -117,6 +117,24 @@ export class Database extends Dexie {
             highwaytiles: '[x+y]',
             refinedracecourses: '&featureId',
         });
+        this.version(8)
+            .stores({
+                fileids: ',&fileid',
+                files: '',
+                patches: ',patch',
+                settings: '',
+                overpasstiles: '[query+x+y],[x+y]',
+                overpassdata: '[query+id]',
+                peakstiles: '[x+y]',
+                peaksdata: 'id,[x+y]',
+                adminboundariestiles: '[level+x+y]',
+                pathstiles: '[x+y]',
+                highwaytiles: '[z+x+y]',
+                refinedracecourses: '&featureId',
+            })
+            .upgrade(async (transaction) => {
+                await transaction.table('highwaytiles').clear();
+            });
     }
 }
 

@@ -337,7 +337,8 @@ type DebugOverlaySource =
     | 'protected'
     | 'highways'
     | 'peaks'
-    | 'races-vector';
+    | 'races-vector'
+    | 'none';
 
 function normalizeDebugOverlaySource(value: unknown): DebugOverlaySource {
     if (value === 'paths') {
@@ -345,8 +346,8 @@ function normalizeDebugOverlaySource(value: unknown): DebugOverlaySource {
     }
 
     return getValueValidator<DebugOverlaySource>(
-        ['admin', 'admin-regions', 'protected', 'highways', 'peaks', 'races-vector'],
-        'admin'
+        ['admin', 'admin-regions', 'protected', 'highways', 'peaks', 'races-vector', 'none'],
+        'none'
     )(value as DebugOverlaySource);
 }
 export type BasemapQuickSwitchKey = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
@@ -553,7 +554,7 @@ export const settings = {
     showVisitedCountryRegionFills: new Setting('showVisitedCountryRegionFills', false),
     debugOverlaySource: new Setting<DebugOverlaySource>(
         'debugOverlaySource',
-        'admin',
+        'none',
         normalizeDebugOverlaySource
     ),
     showStatshuntersTiles: new Setting('showStatshuntersTiles', false),
