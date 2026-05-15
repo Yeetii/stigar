@@ -3,10 +3,12 @@
     import type maplibregl from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { config } from '$lib/config';
     import { settings } from '$lib/logic/settings';
     import { visitedPathIds } from '$lib/stores/visited-paths';
-    import { loadHighwaysForBounds } from '$lib/components/map/highways-overlay/highways-overlay';
+    import {
+        registerHighwayTileProtocol,
+        attachHighwaysToMap,
+    } from '$lib/components/map/highways-overlay/highways-overlay';
     import { HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
     import {
         buildHiddenHighwaysFilter,
@@ -17,10 +19,11 @@
         HIGHWAYS_VECTOR_SOURCE_ID,
     } from './highways-style';
 
-    const styleDocument = createHighwaysStyleDocument(config.apiUrl, HIGHWAYS_RENDER_MIN_ZOOM);
+    const styleDocument = createHighwaysStyleDocument(HIGHWAYS_RENDER_MIN_ZOOM);
     const layerIds = Object.values(HIGHWAYS_VECTOR_LAYER_IDS);
     const { showHighwaysOverlay, showExploredTrails } = settings;
 
+    let detachHighways: (() => void) | null = null;
     let cachedVisitedPathIds: Set<string> | null = null;
     let cachedShowHighwaysOverlay: boolean | null = null;
     let cachedShowExploredTrails: boolean | null = null;
@@ -128,6 +131,7 @@
         }
 
         if (!mapInstance.getSource(HIGHWAYS_VECTOR_SOURCE_ID)) {
+            registerHighwayTileProtocol();
             mapInstance.addSource(
                 HIGHWAYS_VECTOR_SOURCE_ID,
                 styleDocument.sources[
@@ -164,31 +168,14 @@
         }
     }
 
-    function loadForCurrentViewport(mapLike: unknown = $map) {
-        const mapInstance = resolveMapInstance(mapLike);
-        if (!mapInstance) return;
-
-        const zoom = mapInstance.getZoom();
-        if (zoom < HIGHWAYS_RENDER_MIN_ZOOM) {
-            ensureLayers();
-            return;
-        }
-
-        const bounds = mapInstance.getBounds().toArray();
-        loadHighwaysForBounds(
-            [bounds[0] as [number, number], bounds[1] as [number, number]],
-            Math.round(zoom)
-        );
-        ensureLayers();
-    }
-
     function detachMap(mapInstance: maplibregl.Map | null) {
         if (!mapInstance) {
             return;
         }
 
         mapInstance.off('style.load', ensureLayers);
-        mapInstance.off('moveend', loadForCurrentViewport);
+        detachHighways?.();
+        detachHighways = null;
         cleanup(mapInstance);
     }
 
@@ -201,9 +188,8 @@
 
         if (mapInstance) {
             mapInstance.on('style.load', ensureLayers);
-            mapInstance.on('moveend', loadForCurrentViewport);
+            detachHighways = attachHighwaysToMap(mapInstance);
             ensureLayers(mapInstance);
-            loadForCurrentViewport(mapInstance);
         }
     });
 

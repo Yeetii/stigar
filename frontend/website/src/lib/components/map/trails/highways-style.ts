@@ -1,5 +1,5 @@
 import type maplibregl from 'maplibre-gl';
-import { buildHighwayTileTemplateUrl } from '$lib/components/map/highways-overlay/highway-tiles';
+import { HIGHWAY_TILE_PROTOCOL } from '$lib/components/map/highways-overlay/highway-tiles';
 import { HIGHWAYS_MAX_ZOOM, HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
 
 export const HIGHWAYS_VECTOR_SOURCE_ID = 'trails-highways-vector';
@@ -475,16 +475,13 @@ export function buildHighwaysLineColorExpression(
     ] as maplibregl.ExpressionSpecification;
 }
 
-export function createHighwaysStyleDocument(
-    apiUrl: string,
-    minzoom = 9
-): maplibregl.StyleSpecification {
+export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecification {
     return {
         version: 8,
         sources: {
             [HIGHWAYS_VECTOR_SOURCE_ID]: {
                 type: 'vector',
-                tiles: [buildHighwayTileTemplateUrl(apiUrl)],
+                tiles: [`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}`],
                 minzoom: HIGHWAYS_RENDER_MIN_ZOOM,
                 maxzoom: HIGHWAYS_MAX_ZOOM,
                 promoteId: {

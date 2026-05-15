@@ -3,6 +3,7 @@ import Pbf from 'pbf';
 
 export const HIGHWAYS_TILE_SOURCE_PATH = 'tiles/highways';
 export const HIGHWAYS_TILE_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
+export const HIGHWAY_TILE_PROTOCOL = 'idb-highways';
 
 export type CachedHighwayTile = {
     z?: number;
