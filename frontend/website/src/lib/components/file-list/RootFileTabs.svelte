@@ -74,7 +74,7 @@
 </script>
 
 <div class="pointer-events-none flex flex-col items-start gap-1 px-1">
-    <div class="px-0.5">
+    <div class="pointer-events-auto px-0.5">
         <OverlayControls />
     </div>
     <div class="flex w-full max-w-full items-start">

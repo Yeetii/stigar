@@ -61,13 +61,13 @@
 </script>
 
 {#if entries.length > 0}
-    <div class="flex flex-row gap-1 shrink-0">
+    <div class="pointer-events-auto flex flex-row gap-1 shrink-0">
         {#each entries as entry (entry.key)}
             {@const isActive = ($activeOverlayPackages ?? []).includes(entry.packageId)}
             {@const Icon = PACKAGE_ICONS[entry.packageId]}
             <button
                 type="button"
-                class="relative size-10 shrink-0 overflow-hidden rounded-md bg-background/95 shadow-sm ring-1 backdrop-blur transition-transform hover:scale-[1.05] {isActive
+                class="pointer-events-auto touch-manipulation relative size-10 shrink-0 overflow-hidden rounded-md bg-background/95 shadow-sm ring-1 backdrop-blur transition-transform hover:scale-[1.05] {isActive
                     ? 'ring-primary ring-2'
                     : 'ring-border/80'}"
                 title={`${entry.key.toUpperCase()}: ${OVERLAY_PACKAGE_LABELS[entry.packageId]}`}
