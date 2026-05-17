@@ -24,8 +24,6 @@ export type TileFetcher = {
     clear: () => void;
 };
 
-const MAX_CONCURRENT_FETCHES = 5;
-
 export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
     const queriedTiles = new Set<string>();
     const activeTileRequests = new Map<
@@ -34,15 +32,6 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
     >();
     const features: GeoJSON.Feature[] = [];
     const featureIdSet = new Set<string>();
-    let activeCount = 0;
-    const pendingQueue: Array<() => void> = [];
-
-    function drainQueue() {
-        while (activeCount < MAX_CONCURRENT_FETCHES && pendingQueue.length > 0) {
-            const next = pendingQueue.shift()!;
-            next();
-        }
-    }
 
     // Internal: fetch a single tile
     async function fetchTileInternal(
@@ -52,6 +41,9 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
         signal?: AbortSignal
     ): Promise<void> {
         const key = `${x},${y}`;
+        if (signal?.aborted) {
+            return;
+        }
         if (queriedTiles.has(key)) {
             return;
         }
@@ -73,64 +65,48 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
                 : signal
             : controller?.signal;
 
-        const request = new Promise<void>((resolve, reject) => {
-            const doFetch = () => {
-                activeCount++;
-                (async () => {
-                    try {
-                        if (combinedSignal?.aborted) {
-                            resolve();
-                            return;
-                        }
-                        const url = config.getApiUrl(x, y);
-                        const response = await fetch(url, { signal: combinedSignal });
-                        if (combinedSignal?.aborted) {
-                            resolve();
-                            return;
-                        }
-                        if (!response.ok) {
-                            throw new Error(`Failed to fetch tile ${x},${y}`);
-                        }
-                        if (response.status === 204) {
-                            resolve();
-                            return;
-                        }
+        const request = (async () => {
+            try {
+                if (combinedSignal?.aborted) {
+                    queriedTiles.delete(key);
+                    return;
+                }
+                const url = config.getApiUrl(x, y);
+                const response = await fetch(url, { signal: combinedSignal });
+                if (combinedSignal?.aborted) {
+                    queriedTiles.delete(key);
+                    return;
+                }
+                if (!response.ok) {
+                    throw new Error(`Failed to fetch tile ${x},${y}`);
+                }
+                if (response.status === 204) {
+                    return;
+                }
 
-                        const data: GeoJSON.FeatureCollection = await response.json();
-                        const normalizedFeatures = config.normalizeFeature
-                            ? data.features.map(config.normalizeFeature)
-                            : data.features;
+                const data: GeoJSON.FeatureCollection = await response.json();
+                const normalizedFeatures = config.normalizeFeature
+                    ? data.features.map(config.normalizeFeature)
+                    : data.features;
 
-                        for (const f of normalizedFeatures) {
-                            const featureId = String(f.id ?? '');
-                            if (!featureIdSet.has(featureId)) {
-                                featureIdSet.add(featureId);
-                                features.push(f);
-                            }
-                        }
-                        config.onTileLoaded?.();
-                        resolve();
-                    } catch (err) {
-                        queriedTiles.delete(key);
-                        if (err instanceof DOMException && err.name === 'AbortError') {
-                            resolve();
-                        } else {
-                            reject(err);
-                        }
-                    } finally {
-                        activeCount--;
-                        activeTileRequests.delete(key);
-                        drainQueue();
+                for (const f of normalizedFeatures) {
+                    const featureId = String(f.id ?? '');
+                    if (!featureIdSet.has(featureId)) {
+                        featureIdSet.add(featureId);
+                        features.push(f);
                     }
-                })();
-            };
-
-            if (activeCount < MAX_CONCURRENT_FETCHES) {
-                doFetch();
-            } else {
-                pendingQueue.push(doFetch);
+                }
+                config.onTileLoaded?.();
+            } catch (err) {
+                queriedTiles.delete(key);
+                if (err instanceof DOMException && err.name === 'AbortError') {
+                    return;
+                }
+                throw err;
+            } finally {
+                activeTileRequests.delete(key);
             }
-        });
+        })();
 
         activeTileRequests.set(key, { mode, controller, promise: request });
         return request;
@@ -207,8 +183,6 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
         clear() {
             queriedTiles.clear();
             activeTileRequests.clear();
-            pendingQueue.length = 0;
-            activeCount = 0;
             features.length = 0;
             featureIdSet.clear();
         },

@@ -20,6 +20,7 @@ import {
     buildHighwayTileUrl,
     isUsableHighwayTileCacheEntry,
     HIGHWAY_TILE_PROTOCOL,
+    parseHighwayProtocolTileUrl,
 } from '$lib/components/map/highways-overlay/highway-tiles';
 import {
     HIGHWAYS_VECTOR_SOURCE_ID,
@@ -35,12 +36,7 @@ export function registerHighwayTileProtocol() {
     protocolRegistered = true;
 
     maplibregl.addProtocol(HIGHWAY_TILE_PROTOCOL, async (params, abortController) => {
-        const match = params.url.match(/idb-highways:\/\/(\d+)\/(\d+)\/(\d+)/);
-        if (!match) throw new Error(`Invalid highway tile URL: ${params.url}`);
-
-        const z = Number(match[1]);
-        const x = Number(match[2]);
-        const y = Number(match[3]);
+        const { z, x, y } = parseHighwayProtocolTileUrl(params.url);
         const now = Date.now();
 
         const cached = await db.highwaytiles.get([z, x, y]);

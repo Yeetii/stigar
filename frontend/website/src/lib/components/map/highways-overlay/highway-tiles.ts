@@ -16,6 +16,38 @@ export type HighwayTileResult = {
     data: GeoJSON.FeatureCollection;
 };
 
+export type HighwayProtocolTileCoordinates = {
+    z: number;
+    x: number;
+    y: number;
+};
+
+function normalizeWrappedTileX(x: number, z: number): number {
+    const zoomWidth = 2 ** z;
+    if (!Number.isFinite(zoomWidth) || zoomWidth <= 0) {
+        return x;
+    }
+
+    return ((x % zoomWidth) + zoomWidth) % zoomWidth;
+}
+
+export function parseHighwayProtocolTileUrl(url: string): HighwayProtocolTileCoordinates {
+    const match = url.match(/^idb-highways:\/\/(-?\d+)\/(-?\d+)\/(-?\d+)(?:\?.*)?$/);
+    if (!match) {
+        throw new Error(`Invalid highway tile URL: ${url}`);
+    }
+
+    const z = Number(match[1]);
+    const x = Number(match[2]);
+    const y = Number(match[3]);
+
+    if (!Number.isInteger(z) || !Number.isInteger(x) || !Number.isInteger(y) || z < 0 || y < 0) {
+        throw new Error(`Invalid highway tile coordinates in URL: ${url}`);
+    }
+
+    return { z, x: normalizeWrappedTileX(x, z), y };
+}
+
 function normalizeHighwayOsmId(value: unknown): string | undefined {
     if (typeof value === 'string') {
         return value.startsWith('way:') ? value : `way:${value}`;
