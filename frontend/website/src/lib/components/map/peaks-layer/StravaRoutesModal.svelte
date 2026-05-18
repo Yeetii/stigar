@@ -4,8 +4,9 @@
     import { Button } from '$lib/components/ui/button';
     import { config } from '$lib/config';
     import { loadFiles } from '$lib/logic/file-actions';
-    import { decodePolyline, type StravaRoute } from '$lib/logic/strava-routes';
+    import { type StravaRoute } from '$lib/logic/strava-routes';
     import { toast } from 'svelte-sonner';
+    import StravaPolylinePreview from './StravaPolylinePreview.svelte';
 
     let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -83,35 +84,6 @@
             return dateString;
         }
     }
-
-    const PREVIEW_W = 80;
-    const PREVIEW_H = 64;
-    const PREVIEW_PAD = 4;
-
-    function polylineToSvgPoints(encoded: string): string {
-        const coords = decodePolyline(encoded);
-        if (coords.length === 0) return '';
-        const lngs = coords.map(([, lng]) => lng);
-        const lats = coords.map(([lat]) => lat);
-        const minLng = Math.min(...lngs);
-        const maxLng = Math.max(...lngs);
-        const minLat = Math.min(...lats);
-        const maxLat = Math.max(...lats);
-        const rangeLng = maxLng - minLng || 1e-9;
-        const rangeLat = maxLat - minLat || 1e-9;
-        const usableW = PREVIEW_W - 2 * PREVIEW_PAD;
-        const usableH = PREVIEW_H - 2 * PREVIEW_PAD;
-        const scale = Math.min(usableW / rangeLng, usableH / rangeLat);
-        const offsetX = PREVIEW_PAD + (usableW - rangeLng * scale) / 2;
-        const offsetY = PREVIEW_PAD + (usableH - rangeLat * scale) / 2;
-        return coords
-            .map(([lat, lng]) => {
-                const x = offsetX + (lng - minLng) * scale;
-                const y = PREVIEW_H - offsetY - (lat - minLat) * scale;
-                return `${x.toFixed(1)},${y.toFixed(1)}`;
-            })
-            .join(' ');
-    }
 </script>
 
 <Dialog.Root bind:open>
@@ -150,23 +122,7 @@
                     {#each routes as route (route.id)}
                         <div class="flex items-center gap-3 py-3 px-1">
                             {#if route.summaryPolyline}
-                                <svg
-                                    viewBox="0 0 {PREVIEW_W} {PREVIEW_H}"
-                                    width={PREVIEW_W}
-                                    height={PREVIEW_H}
-                                    class="shrink-0 rounded bg-muted"
-                                    aria-hidden="true"
-                                >
-                                    <polyline
-                                        points={polylineToSvgPoints(route.summaryPolyline)}
-                                        fill="none"
-                                        stroke="currentColor"
-                                        stroke-width="2"
-                                        stroke-linecap="round"
-                                        stroke-linejoin="round"
-                                        class="text-primary"
-                                    />
-                                </svg>
+                                <StravaPolylinePreview encoded={route.summaryPolyline} />
                             {/if}
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1.5">
