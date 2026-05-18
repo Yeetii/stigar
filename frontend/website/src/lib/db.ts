@@ -117,24 +117,39 @@ export class Database extends Dexie {
             highwaytiles: '[x+y]',
             refinedracecourses: '&featureId',
         });
-        this.version(8)
-            .stores({
-                fileids: ',&fileid',
-                files: '',
-                patches: ',patch',
-                settings: '',
-                overpasstiles: '[query+x+y],[x+y]',
-                overpassdata: '[query+id]',
-                peakstiles: '[x+y]',
-                peaksdata: 'id,[x+y]',
-                adminboundariestiles: '[level+x+y]',
-                pathstiles: '[x+y]',
-                highwaytiles: '[z+x+y]',
-                refinedracecourses: '&featureId',
-            })
-            .upgrade(async (transaction) => {
-                await transaction.table('highwaytiles').clear();
-            });
+        // v8 deletes highwaytiles so that v9 can recreate it with the new [z+x+y]
+        // primary key. Dexie cannot change a primary key in place, so the store must
+        // be dropped first. Omitting a table from the parsed schema (by passing null)
+        // causes Dexie to delete it without triggering the "Not yet support for
+        // changing primary key" error.
+        this.version(8).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            peakstiles: '[x+y]',
+            peaksdata: 'id,[x+y]',
+            adminboundariestiles: '[level+x+y]',
+            pathstiles: '[x+y]',
+            highwaytiles: null,
+            refinedracecourses: '&featureId',
+        });
+        this.version(9).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            peakstiles: '[x+y]',
+            peaksdata: 'id,[x+y]',
+            adminboundariestiles: '[level+x+y]',
+            pathstiles: '[x+y]',
+            highwaytiles: '[z+x+y]',
+            refinedracecourses: '&featureId',
+        });
     }
 }
 
