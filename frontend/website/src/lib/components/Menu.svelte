@@ -40,6 +40,7 @@
         ChartArea,
         Maximize,
         Search,
+        Database as DatabaseIcon,
     } from '@lucide/svelte';
     import { map } from '$lib/components/map/map';
     import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
@@ -49,6 +50,7 @@
     import { anySelectedLayer } from '$lib/components/map/layer-control/utils';
     import { defaultOverlays } from '$lib/assets/layers';
     import LayerControlSettings from '$lib/components/map/layer-control/LayerControlSettings.svelte';
+    import CacheManagementModal from '$lib/components/CacheManagementModal.svelte';
     import { ListFileItem, ListTrackItem } from '$lib/components/file-list/file-list';
     import Export from '$lib/components/export/Export.svelte';
     import { mode, setMode } from 'mode-watcher';
@@ -138,6 +140,7 @@
     }
 
     let layerSettingsOpen = $state(false);
+    let cacheManagementOpen = $state(false);
 </script>
 
 <div class="absolute md:top-2 left-0 right-0 z-20 flex flex-row justify-center pointer-events-none">
@@ -547,6 +550,10 @@
                         <Layers size="16" />
                         {i18n._('menu.layers')}
                     </Menubar.Item>
+                    <Menubar.Item onclick={() => (cacheManagementOpen = true)}>
+                        <DatabaseIcon size="16" />
+                        {i18n._('menu.cache_management', 'Cache management...')}
+                    </Menubar.Item>
                 </Menubar.Content>
             </Menubar.Menu>
         </Menubar.Root>
@@ -555,6 +562,7 @@
 
 <Export />
 <LayerControlSettings bind:open={layerSettingsOpen} />
+<CacheManagementModal bind:open={cacheManagementOpen} />
 
 <svelte:window
     on:keydown={(e) => {
