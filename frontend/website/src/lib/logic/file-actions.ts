@@ -417,7 +417,7 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
 
         const { x, y } = tiles[currentTileIndex];
         const highwayTile = await fetchHighwayTile(config.apiUrl, HIGHWAYS_TILE_ZOOM, x, y);
-        if (hasHighwayFeatures(highwayTile.data)) {
+        if (highwayTile.isComplete && hasHighwayFeatures(highwayTile.data)) {
             void db.highwaytiles
                 .put({
                     z: HIGHWAYS_TILE_ZOOM,

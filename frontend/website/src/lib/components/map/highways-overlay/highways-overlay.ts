@@ -19,6 +19,7 @@ import { db } from '$lib/db';
 import {
     buildHighwayTileUrl,
     isUsableHighwayTileCacheEntry,
+    isHighwayTileResponseIncomplete,
     HIGHWAY_TILE_PROTOCOL,
     parseHighwayProtocolTileUrl,
 } from '$lib/components/map/highways-overlay/highway-tiles';
@@ -53,8 +54,9 @@ export function registerHighwayTileProtocol() {
         }
 
         const payload = await response.arrayBuffer();
+        const isComplete = !isHighwayTileResponseIncomplete(response.headers);
 
-        if (payload.byteLength > 0) {
+        if (isComplete && payload.byteLength > 0) {
             db.highwaytiles.put({ z, x, y, time: now, payload }).catch(() => {});
         }
 

@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { parseHighwayProtocolTileUrl } from './highway-tiles';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    fetchHighwayTile,
+    isHighwayTileResponseIncomplete,
+    parseHighwayProtocolTileUrl,
+} from './highway-tiles';
 
 describe('parseHighwayProtocolTileUrl', () => {
     it('parses standard highway protocol tile coordinates', () => {
@@ -38,5 +42,66 @@ describe('parseHighwayProtocolTileUrl', () => {
         expect(() => parseHighwayProtocolTileUrl('idb-highways://5/1/-1')).toThrow(
             /Invalid highway tile coordinates/
         );
+    });
+});
+
+describe('isHighwayTileResponseIncomplete', () => {
+    it('returns true when x-tile-incomplete header is true', () => {
+        const headers = new Headers({ 'x-tile-incomplete': 'true' });
+        expect(isHighwayTileResponseIncomplete(headers)).toBe(true);
+    });
+
+    it('returns true when cache-control is no-store', () => {
+        const headers = new Headers({ 'cache-control': 'no-store' });
+        expect(isHighwayTileResponseIncomplete(headers)).toBe(true);
+    });
+
+    it('returns false when neither incompleteness marker is present', () => {
+        const headers = new Headers({ 'cache-control': 'public,max-age=60' });
+        expect(isHighwayTileResponseIncomplete(headers)).toBe(false);
+    });
+});
+
+describe('fetchHighwayTile', () => {
+    beforeEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('marks tile as incomplete when the API returns x-tile-incomplete=true', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(new Uint8Array(), {
+                        status: 200,
+                        headers: { 'x-tile-incomplete': 'true' },
+                    })
+                )
+            )
+        );
+
+        const result = await fetchHighwayTile('https://example.com/', 8, 1, 2);
+        expect(result.isComplete).toBe(false);
+    });
+
+    it('marks tile as complete by default', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(new Uint8Array(), {
+                        status: 200,
+                        headers: { 'cache-control': 'public,max-age=60' },
+                    })
+                )
+            )
+        );
+
+        const result = await fetchHighwayTile('https://example.com/', 8, 1, 2);
+        expect(result.isComplete).toBe(true);
     });
 });

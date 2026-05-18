@@ -14,6 +14,7 @@ export type CachedHighwayTile = {
 export type HighwayTileResult = {
     payload: ArrayBuffer;
     data: GeoJSON.FeatureCollection;
+    isComplete: boolean;
 };
 
 export type HighwayProtocolTileCoordinates = {
@@ -84,6 +85,16 @@ export function buildHighwayTileTemplateUrl(apiUrl: string) {
 
 export function hasHighwayFeatures(data: GeoJSON.FeatureCollection) {
     return data.features.length > 0;
+}
+
+export function isHighwayTileResponseIncomplete(headers: Headers): boolean {
+    const incompleteHeader = headers.get('x-tile-incomplete');
+    if (incompleteHeader?.trim().toLowerCase() === 'true') {
+        return true;
+    }
+
+    const cacheControl = headers.get('cache-control');
+    return cacheControl?.toLowerCase().includes('no-store') ?? false;
 }
 
 export function isUsableHighwayTileCacheEntry(
@@ -167,8 +178,10 @@ export async function fetchHighwayTile(
     }
 
     const payload = await response.arrayBuffer();
+    const isComplete = !isHighwayTileResponseIncomplete(response.headers);
     return {
         payload,
         data: decodeHighwayVectorTilePayload(payload, z, x, y),
+        isComplete,
     };
 }
