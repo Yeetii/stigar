@@ -11,7 +11,6 @@
         forceRefreshTile,
     } from '$lib/components/map/admin-boundaries/admin-boundaries';
     import {
-        debugHighwayTiles,
         forceRefreshHighwayTile,
         highwayCurrentZoom,
     } from '$lib/components/map/highways-overlay/highways-overlay';
@@ -23,7 +22,10 @@
         PEAKS_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
     import { settings } from '$lib/logic/settings';
-    import { HIGHWAYS_VECTOR_LAYER_IDS } from '$lib/components/map/trails/highways-style';
+    import {
+        HIGHWAYS_VECTOR_LAYER_IDS,
+        HIGHWAYS_VECTOR_SOURCE_ID,
+    } from '$lib/components/map/trails/highways-style';
     import maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
@@ -108,14 +110,18 @@
         Array<{ z: number; x: number; y: number; status: 'loaded' | 'pending' }>
     >([]);
     const racesVectorTileState = new Map<string, 'loaded' | 'pending'>();
+    const highwayVectorTiles = writable<
+        Array<{ z: number; x: number; y: number; status: 'loaded' | 'pending' | 'failed' }>
+    >([]);
+    const highwayVectorTileState = new Map<string, 'loaded' | 'pending' | 'failed'>();
     let racesVectorListenersAttached = false;
+    let highwayVectorListenersAttached = false;
 
-    function racesVectorTileFromEvent(e: any): { z: number; x: number; y: number } | null {
-        const c = e?.coord;
-        if (!c) return null;
-        const z = c?.canonical?.z ?? c?.overscaledZ ?? c?.z;
-        const x = c?.canonical?.x ?? c?.x;
-        const y = c?.canonical?.y ?? c?.y;
+    function sourceTileFromEvent(e: any): { z: number; x: number; y: number } | null {
+        const canonical = e?.coord?.canonical ?? e?.tile?.tileID?.canonical;
+        const z = canonical?.z ?? e?.coord?.overscaledZ ?? e?.coord?.z ?? e?.tile?.tileID?.z;
+        const x = canonical?.x ?? e?.coord?.x ?? e?.tile?.tileID?.x;
+        const y = canonical?.y ?? e?.coord?.y ?? e?.tile?.tileID?.y;
         if (typeof z !== 'number' || typeof x !== 'number' || typeof y !== 'number') return null;
         return { z, x, y };
     }
@@ -131,7 +137,7 @@
 
     function handleSourceDataLoading(e: any) {
         if (e?.sourceId !== 'races') return;
-        const tile = racesVectorTileFromEvent(e);
+        const tile = sourceTileFromEvent(e);
         if (!tile) return;
         racesVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'pending');
         syncRacesVectorTilesStore();
@@ -139,10 +145,43 @@
 
     function handleSourceData(e: any) {
         if (e?.sourceId !== 'races') return;
-        const tile = racesVectorTileFromEvent(e);
+        const tile = sourceTileFromEvent(e);
         if (!tile) return;
         racesVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'loaded');
         syncRacesVectorTilesStore();
+    }
+
+    function syncHighwayVectorTilesStore() {
+        highwayVectorTiles.set(
+            Array.from(highwayVectorTileState.entries()).map(([key, status]) => {
+                const [z, x, y] = key.split('/').map(Number);
+                return { z, x, y, status };
+            })
+        );
+    }
+
+    function handleHighwaySourceDataLoading(e: any) {
+        if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
+        const tile = sourceTileFromEvent(e);
+        if (!tile) return;
+        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'pending');
+        syncHighwayVectorTilesStore();
+    }
+
+    function handleHighwaySourceData(e: any) {
+        if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
+        const tile = sourceTileFromEvent(e);
+        if (!tile) return;
+        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'loaded');
+        syncHighwayVectorTilesStore();
+    }
+
+    function handleHighwaySourceError(e: any) {
+        if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
+        const tile = sourceTileFromEvent(e);
+        if (!tile) return;
+        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'failed');
+        syncHighwayVectorTilesStore();
     }
 
     type RefreshResult = {
@@ -161,6 +200,7 @@
     const refreshResultTimeouts = new Map<number, number>();
     let pendingFlush = $state<{
         tileKey: string;
+        z: number;
         x: number;
         y: number;
         source: Exclude<DebugSource, 'none'>;
@@ -214,7 +254,7 @@
 
     function confirmFlush() {
         if (!pendingFlush) return;
-        const { tileKey, x, y, source } = pendingFlush;
+        const { tileKey, z, x, y, source } = pendingFlush;
         pendingFlush = null;
 
         addRefreshingTile(tileKey);
@@ -236,7 +276,15 @@
             }
 
             if (source === 'highways') {
-                return forceRefreshHighwayTile(x, y).then((fc) => ({
+                let adminKey = getAdminKey();
+                if (!adminKey) {
+                    const key = window.prompt('Enter admin key for highway force-refresh:');
+                    if (!key) return null;
+                    setAdminKey(key);
+                    adminKey = key;
+                }
+
+                return forceRefreshHighwayTile(z, x, y, adminKey).then((fc) => ({
                     featureCount: fc.features.length,
                     label: 'highways',
                 }));
@@ -298,7 +346,7 @@
         highways: {
             label: 'Highways',
             zoom: 12,
-            getTiles: () => get(debugHighwayTiles),
+            getTiles: () => get(highwayVectorTiles),
             canForceRefresh: true,
         },
         peaks: {
@@ -323,7 +371,7 @@
             case 'protected':
                 return $debugProtectedAreasTiles;
             case 'highways':
-                return $debugHighwayTiles;
+                return $highwayVectorTiles;
             case 'peaks':
                 return $debugPeaksTiles;
             case 'races-vector':
@@ -413,6 +461,10 @@
         const x = Number(xStr);
         const y = Number(yStr);
         if (Number.isNaN(x) || Number.isNaN(y)) return;
+        const clickedTileZ = Number(features[0].properties?.z);
+        const fallbackTileZ = activeSource === 'highways' ? $highwayCurrentZoom : undefined;
+        const z = Number.isFinite(clickedTileZ) ? clickedTileZ : fallbackTileZ;
+        if (typeof z !== 'number') return;
 
         const tile = DEBUG_SOURCES[activeSource].getTiles().find((candidate) => {
             const candidateZ = 'z' in candidate ? candidate.z : undefined;
@@ -426,7 +478,8 @@
         });
 
         pendingFlush = {
-            tileKey,
+            tileKey: `${z}/${x}/${y}`,
+            z,
             x,
             y,
             source: activeSource as Exclude<DebugSource, 'none'>,
@@ -573,6 +626,12 @@
                 mapInstance.off('sourcedata', handleSourceData);
                 racesVectorListenersAttached = false;
             }
+            if (highwayVectorListenersAttached) {
+                mapInstance.off('sourcedataloading', handleHighwaySourceDataLoading);
+                mapInstance.off('sourcedata', handleHighwaySourceData);
+                mapInstance.off('error', handleHighwaySourceError);
+                highwayVectorListenersAttached = false;
+            }
         }
         mapInstance = m;
         if (m) {
@@ -614,6 +673,12 @@
                 mapInstance.off('sourcedataloading', handleSourceDataLoading);
                 mapInstance.off('sourcedata', handleSourceData);
                 racesVectorListenersAttached = false;
+            }
+            if (highwayVectorListenersAttached) {
+                mapInstance.off('sourcedataloading', handleHighwaySourceDataLoading);
+                mapInstance.off('sourcedata', handleHighwaySourceData);
+                mapInstance.off('error', handleHighwaySourceError);
+                highwayVectorListenersAttached = false;
             }
             removeDebugLayers(mapInstance);
         }
@@ -950,6 +1015,23 @@
             racesVectorListenersAttached = false;
             racesVectorTileState.clear();
             syncRacesVectorTilesStore();
+        }
+    });
+
+    $effect(() => {
+        if (!mapInstance) return;
+        if (visible && activeSource === 'highways' && !highwayVectorListenersAttached) {
+            mapInstance.on('sourcedataloading', handleHighwaySourceDataLoading);
+            mapInstance.on('sourcedata', handleHighwaySourceData);
+            mapInstance.on('error', handleHighwaySourceError);
+            highwayVectorListenersAttached = true;
+        } else if (highwayVectorListenersAttached && (!visible || activeSource !== 'highways')) {
+            mapInstance.off('sourcedataloading', handleHighwaySourceDataLoading);
+            mapInstance.off('sourcedata', handleHighwaySourceData);
+            mapInstance.off('error', handleHighwaySourceError);
+            highwayVectorListenersAttached = false;
+            highwayVectorTileState.clear();
+            syncHighwayVectorTilesStore();
         }
     });
 

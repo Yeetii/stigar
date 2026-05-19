@@ -13,11 +13,12 @@
  */
 
 import maplibregl from 'maplibre-gl';
-import { writable, derived, get } from 'svelte/store';
+import { writable, derived } from 'svelte/store';
 import { config } from '$lib/config';
 import { db } from '$lib/db';
 import {
     buildHighwayTileUrl,
+    fetchHighwayTile,
     isUsableHighwayTileCacheEntry,
     isHighwayTileResponseIncomplete,
     HIGHWAY_TILE_PROTOCOL,
@@ -177,14 +178,24 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
 // ── Force refresh ────────────────────────────────────────────────────────────
 
 /**
- * Delete a tile from the IndexedDB cache. MapLibre will re-fetch it from the API
- * the next time the tile is requested (e.g. after a pan/zoom).
+ * Force-refresh a highway tile from the backend and replace the local cached payload.
  */
 export async function forceRefreshHighwayTile(
+    z: number,
     x: number,
-    y: number
+    y: number,
+    adminKey: string | null = null
 ): Promise<GeoJSON.FeatureCollection> {
-    const z = get(_currentZoom);
     await db.highwaytiles.delete([z, x, y]);
-    return { type: 'FeatureCollection', features: [] };
+
+    const refreshedTile = await fetchHighwayTile(config.apiUrl, z, x, y, undefined, {
+        forceRefresh: true,
+        adminKey,
+    });
+
+    if (refreshedTile.isComplete && refreshedTile.payload.byteLength > 0) {
+        void db.highwaytiles.put({ z, x, y, time: Date.now(), payload: refreshedTile.payload });
+    }
+
+    return refreshedTile.data;
 }
