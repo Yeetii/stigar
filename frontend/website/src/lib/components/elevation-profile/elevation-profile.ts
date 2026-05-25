@@ -147,6 +147,7 @@ export class ElevationProfile {
                         },
                         align: 'inner',
                         maxRotation: 0,
+                        padding: 0,
                     },
                 },
                 y: {
@@ -155,6 +156,7 @@ export class ElevationProfile {
                         callback: function (value: number | string) {
                             return getElevationWithUnits(value as number, false);
                         },
+                        padding: 0,
                     },
                 },
             },
@@ -180,6 +182,9 @@ export class ElevationProfile {
                 },
                 tooltip: {
                     enabled: () => !this._dragging && !this._panning,
+                    bodyFont: {
+                        size: this._canvas.clientWidth < 500 ? 9 : 12,
+                    },
                     callbacks: {
                         title: () => {
                             return '';
@@ -303,7 +308,9 @@ export class ElevationProfile {
                     },
                 },
             },
-            onResize: () => {
+            onResize: (chart, size) => {
+                const fontSize = size.width < 500 ? 11 : 12;
+                chart.options.plugins!.tooltip!.bodyFont = { size: fontSize };
                 this.updateOverlay();
             },
         };

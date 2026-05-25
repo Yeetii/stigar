@@ -81,7 +81,7 @@
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
     const MOBILE_ELEVATION_OVERLAY_HEIGHT = 40;
-    const MOBILE_ELEVATION_CONTENT_HEIGHT = 170;
+    const MOBILE_ELEVATION_CONTENT_HEIGHT = 70;
     // Keep the floating mobile menu slightly lifted even without a safe-area inset.
     const MOBILE_MENU_BOTTOM_GAP_PX = 6;
     // Default bottom offset that keeps map controls clear of the mobile bottom toolbar.

@@ -56,7 +56,6 @@
     let controlsOpen = $state(false);
     let requestingElevation = $state(false);
     let recalculatingSurface = $state(false);
-    const topOverlayInset = '2.5rem';
 
     function isHighwayLegendItem(key: string) {
         return key.startsWith('highway-');
@@ -122,237 +121,223 @@
     });
 </script>
 
+{#snippet controlsButton()}
+    <Popover.Root bind:open={controlsOpen}>
+        <Popover.Trigger>
+            <ButtonWithTooltip
+                label={i18n._('chart.settings')}
+                variant="default"
+                side="right"
+                class="h-6 w-6 sm:h-[29px] sm:w-[29px] p-0 flex items-center justify-center touch-manipulation border border-border/80 bg-accent/70 text-accent-foreground shadow-sm hover:bg-accent"
+            >
+                <ChartNoAxesColumn size="16" strokeWidth={2.5} />
+            </ButtonWithTooltip>
+        </Popover.Trigger>
+        <Popover.Content class="w-fit p-0 flex flex-col" side="right" align="start" sideOffset={8}>
+            <ToggleGroup.Root
+                class="flex flex-col items-start gap-0 p-1 w-full border-none"
+                type="single"
+                bind:value={$elevationFill}
+            >
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="slope"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $elevationFill === 'slope'}
+                            <Circle class="size-1.5 fill-current text-current" />
+                        {/if}
+                    </div>
+                    <TriangleRight size="15" />
+                    {i18n._('quantities.slope')}
+                </ToggleGroup.Item>
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="surface"
+                    variant="outline"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $elevationFill === 'surface'}
+                            <Circle class="size-1.5 fill-current text-current" />
+                        {/if}
+                    </div>
+                    <BrickWall size="15" />
+                    {i18n._('quantities.surface')}
+                </ToggleGroup.Item>
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="unexplored"
+                    variant="outline"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $elevationFill === 'unexplored'}
+                            <Circle class="size-1.5 fill-current text-current" />
+                        {/if}
+                    </div>
+                    <Compass size="15" />
+                    Unexplored
+                </ToggleGroup.Item>
+            </ToggleGroup.Root>
+            {#if onRequestElevation || onRecalculateSurface}
+                <Separator />
+                <div class="p-1">
+                    {#if onRequestElevation}
+                        <button
+                            class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start items-center hover:bg-accent hover:text-foreground disabled:opacity-50"
+                            type="button"
+                            disabled={requestingElevation}
+                            onclick={handleRequestElevation}
+                        >
+                            <div class="w-6 flex justify-center items-center">
+                                <MountainSnow size="14" />
+                            </div>
+                            {i18n._('toolbar.elevation.button')}
+                        </button>
+                    {/if}
+                    {#if onRecalculateSurface}
+                        <button
+                            class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start items-center hover:bg-accent hover:text-foreground disabled:opacity-50"
+                            type="button"
+                            disabled={recalculatingSurface}
+                            onclick={handleRecalculateSurface}
+                        >
+                            <div class="w-6 flex justify-center items-center">
+                                <RefreshCw
+                                    size="14"
+                                    class={recalculatingSurface ? 'animate-spin' : undefined}
+                                />
+                            </div>
+                            Recalculate surface
+                        </button>
+                    {/if}
+                </div>
+            {/if}
+            <Separator />
+            <ToggleGroup.Root
+                class="flex flex-col items-start gap-0 p-1"
+                type="multiple"
+                bind:value={$additionalDatasets}
+            >
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="speed"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $additionalDatasets.includes('speed')}
+                            <Check size="14" />
+                        {/if}
+                    </div>
+                    <Zap size="15" />
+                    {$velocityUnits === 'speed'
+                        ? i18n._('quantities.speed')
+                        : i18n._('quantities.pace')}
+                </ToggleGroup.Item>
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="hr"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $additionalDatasets.includes('hr')}
+                            <Check size="14" />
+                        {/if}
+                    </div>
+                    <HeartPulse size="15" />
+                    {i18n._('quantities.heartrate')}
+                </ToggleGroup.Item>
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="cad"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $additionalDatasets.includes('cad')}
+                            <Check size="14" />
+                        {/if}
+                    </div>
+                    <Orbit size="15" />
+                    {i18n._('quantities.cadence')}
+                </ToggleGroup.Item>
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="atemp"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $additionalDatasets.includes('atemp')}
+                            <Check size="14" />
+                        {/if}
+                    </div>
+                    <Thermometer size="15" />
+                    {i18n._('quantities.temperature')}
+                </ToggleGroup.Item>
+                <ToggleGroup.Item
+                    class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
+                    value="power"
+                >
+                    <div class="w-6 flex justify-center items-center">
+                        {#if $additionalDatasets.includes('power')}
+                            <Check size="14" />
+                        {/if}
+                    </div>
+                    <SquareActivity size="15" />
+                    {i18n._('quantities.power')}
+                </ToggleGroup.Item>
+            </ToggleGroup.Root>
+        </Popover.Content>
+    </Popover.Root>
+{/snippet}
+
 <div class="h-full grow min-w-0 min-h-0 flex gap-2 items-stretch">
-    <div class="relative grow min-w-0 min-h-0">
+    {#if showControls}
+        <div class="hidden sm:flex flex-col items-start shrink-0 pointer-events-auto">
+            {@render controlsButton()}
+        </div>
+    {/if}
+    <div class="flex flex-col grow min-w-0 min-h-0 overflow-hidden">
         {#if topOverlay}
-            <div class="pointer-events-none absolute inset-x-0 top-0 z-10">
-                <div class="pointer-events-auto">
+            <div class="pointer-events-none shrink-0 flex items-center gap-1 px-1 py-0.5">
+                {#if showControls}
+                    <div class="sm:hidden shrink-0 pointer-events-auto">
+                        {@render controlsButton()}
+                    </div>
+                {/if}
+                <div class="pointer-events-auto min-w-0">
                     {@render topOverlay()}
                 </div>
             </div>
         {/if}
-        <canvas
-            bind:this={overlay}
-            class="w-full h-full absolute z-0 pointer-events-none"
-            style={topOverlay
-                ? `top: ${topOverlayInset}; height: calc(100% - ${topOverlayInset});`
-                : undefined}
-        ></canvas>
-        <canvas
-            bind:this={canvas}
-            class="w-full h-full absolute z-0"
-            style={topOverlay
-                ? `top: ${topOverlayInset}; height: calc(100% - ${topOverlayInset});`
-                : undefined}
-        ></canvas>
+        <div class="relative grow min-w-0 min-h-0">
+            {#if !topOverlay && showControls}
+                <div class="sm:hidden absolute top-1 left-1 z-20 pointer-events-auto">
+                    {@render controlsButton()}
+                </div>
+            {/if}
+            <canvas bind:this={overlay} class="w-full h-full absolute z-0 pointer-events-none"
+            ></canvas>
+            <canvas bind:this={canvas} class="w-full h-full absolute z-0"></canvas>
+        </div>
     </div>
-    {#if legendItems.length > 0 || showControls}
+    {#if legendItems.length > 0}
         <div
             class="w-28 shrink-0 border-l pl-2 flex flex-col gap-2 min-h-0 text-[10px] leading-tight text-muted-foreground"
         >
-            {#if showControls}
-                <div class="pointer-events-auto">
-                    <div>
-                        <Popover.Root bind:open={controlsOpen}>
-                            <Popover.Trigger>
-                                <ButtonWithTooltip
-                                    label={i18n._('chart.settings')}
-                                    variant="default"
-                                    side="left"
-                                    class="h-[29px] w-[29px] p-0 flex items-center justify-center touch-manipulation border border-border/80 bg-accent/70 text-accent-foreground shadow-sm hover:bg-accent"
-                                >
-                                    <ChartNoAxesColumn size="16" strokeWidth={2.5} />
-                                </ButtonWithTooltip>
-                            </Popover.Trigger>
-                            <Popover.Content
-                                class="w-fit p-0 flex flex-col"
-                                side="left"
-                                align="start"
-                                sideOffset={8}
-                            >
-                                <ToggleGroup.Root
-                                    class="flex flex-col items-start gap-0 p-1 w-full border-none"
-                                    type="single"
-                                    bind:value={$elevationFill}
-                                >
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="slope"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $elevationFill === 'slope'}
-                                                <Circle
-                                                    class="size-1.5 fill-current text-current"
-                                                />
-                                            {/if}
-                                        </div>
-                                        <TriangleRight size="15" />
-                                        {i18n._('quantities.slope')}
-                                    </ToggleGroup.Item>
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="surface"
-                                        variant="outline"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $elevationFill === 'surface'}
-                                                <Circle
-                                                    class="size-1.5 fill-current text-current"
-                                                />
-                                            {/if}
-                                        </div>
-                                        <BrickWall size="15" />
-                                        {i18n._('quantities.surface')}
-                                    </ToggleGroup.Item>
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="unexplored"
-                                        variant="outline"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $elevationFill === 'unexplored'}
-                                                <Circle
-                                                    class="size-1.5 fill-current text-current"
-                                                />
-                                            {/if}
-                                        </div>
-                                        <Compass size="15" />
-                                        Unexplored
-                                    </ToggleGroup.Item>
-                                </ToggleGroup.Root>
-                                {#if onRequestElevation || onRecalculateSurface}
-                                    <Separator />
-                                    <div class="p-1">
-                                        {#if onRequestElevation}
-                                            <button
-                                                class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start items-center hover:bg-accent hover:text-foreground disabled:opacity-50"
-                                                type="button"
-                                                disabled={requestingElevation}
-                                                onclick={handleRequestElevation}
-                                            >
-                                                <div class="w-6 flex justify-center items-center">
-                                                    <MountainSnow size="14" />
-                                                </div>
-                                                {i18n._('toolbar.elevation.button')}
-                                            </button>
-                                        {/if}
-                                        {#if onRecalculateSurface}
-                                            <button
-                                                class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start items-center hover:bg-accent hover:text-foreground disabled:opacity-50"
-                                                type="button"
-                                                disabled={recalculatingSurface}
-                                                onclick={handleRecalculateSurface}
-                                            >
-                                                <div class="w-6 flex justify-center items-center">
-                                                    <RefreshCw
-                                                        size="14"
-                                                        class={recalculatingSurface
-                                                            ? 'animate-spin'
-                                                            : undefined}
-                                                    />
-                                                </div>
-                                                Recalculate surface
-                                            </button>
-                                        {/if}
-                                    </div>
-                                {/if}
-                                <Separator />
-                                <ToggleGroup.Root
-                                    class="flex flex-col items-start gap-0 p-1"
-                                    type="multiple"
-                                    bind:value={$additionalDatasets}
-                                >
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="speed"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $additionalDatasets.includes('speed')}
-                                                <Check size="14" />
-                                            {/if}
-                                        </div>
-                                        <Zap size="15" />
-                                        {$velocityUnits === 'speed'
-                                            ? i18n._('quantities.speed')
-                                            : i18n._('quantities.pace')}
-                                    </ToggleGroup.Item>
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="hr"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $additionalDatasets.includes('hr')}
-                                                <Check size="14" />
-                                            {/if}
-                                        </div>
-                                        <HeartPulse size="15" />
-                                        {i18n._('quantities.heartrate')}
-                                    </ToggleGroup.Item>
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="cad"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $additionalDatasets.includes('cad')}
-                                                <Check size="14" />
-                                            {/if}
-                                        </div>
-                                        <Orbit size="15" />
-                                        {i18n._('quantities.cadence')}
-                                    </ToggleGroup.Item>
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="atemp"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $additionalDatasets.includes('atemp')}
-                                                <Check size="14" />
-                                            {/if}
-                                        </div>
-                                        <Thermometer size="15" />
-                                        {i18n._('quantities.temperature')}
-                                    </ToggleGroup.Item>
-                                    <ToggleGroup.Item
-                                        class="p-0 pr-1.5 h-6 w-full gap-1.5 rounded flex justify-start data-[state=on]:bg-background data-[state=on]:hover:bg-accent hover:bg-accent hover:text-foreground"
-                                        value="power"
-                                    >
-                                        <div class="w-6 flex justify-center items-center">
-                                            {#if $additionalDatasets.includes('power')}
-                                                <Check size="14" />
-                                            {/if}
-                                        </div>
-                                        <SquareActivity size="15" />
-                                        {i18n._('quantities.power')}
-                                    </ToggleGroup.Item>
-                                </ToggleGroup.Root>
-                            </Popover.Content>
-                        </Popover.Root>
-                    </div>
-                </div>
-            {/if}
-            {#if legendItems.length > 0}
-                <div class="flex flex-col gap-1 grow min-h-0 overflow-y-auto pr-1">
-                    {#each legendItems as item, index (item.key)}
-                        {#if isHighwayLegendItem(item.key) && index > 0 && !isHighwayLegendItem(legendItems[index - 1].key)}
-                            <div
-                                class="my-0.5 h-px w-full origin-center scale-y-50 bg-border/70"
-                            ></div>
+            <div class="flex flex-col gap-1 grow min-h-0 overflow-y-auto pr-1">
+                {#each legendItems as item, index (item.key)}
+                    {#if isHighwayLegendItem(item.key) && index > 0 && !isHighwayLegendItem(legendItems[index - 1].key)}
+                        <div class="my-0.5 h-px w-full origin-center scale-y-50 bg-border/70"></div>
+                    {/if}
+                    <div class="flex items-center gap-1 min-w-0">
+                        <span
+                            class="size-3 shrink-0 rounded-sm border border-black/15 shadow-sm"
+                            style={item.style}
+                        ></span>
+                        <span class="min-w-0 grow break-words">{item.label}</span>
+                        {#if item.percentage}
+                            <span class="shrink-0 tabular-nums text-[9px] text-foreground/80">
+                                {item.percentage}
+                            </span>
                         {/if}
-                        <div class="flex items-center gap-1 min-w-0">
-                            <span
-                                class="size-3 shrink-0 rounded-sm border border-black/15 shadow-sm"
-                                style={item.style}
-                            ></span>
-                            <span class="min-w-0 grow break-words">{item.label}</span>
-                            {#if item.percentage}
-                                <span class="shrink-0 tabular-nums text-[9px] text-foreground/80">
-                                    {item.percentage}
-                                </span>
-                            {/if}
-                        </div>
-                    {/each}
-                </div>
-            {/if}
+                    </div>
+                {/each}
+            </div>
         </div>
     {/if}
 </div>

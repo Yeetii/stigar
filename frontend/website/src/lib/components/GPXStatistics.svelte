@@ -10,8 +10,18 @@
     import type { Readable } from 'svelte/store';
     import { settings } from '$lib/logic/settings';
     import { unexploredPercent } from '$lib/logic/unexplored';
+    import { secondsToHHMMSS } from '$lib/units';
 
-    const { velocityUnits } = settings;
+    const { velocityUnits, routingProfile } = settings;
+
+    const PROFILE_ESTIMATES: Record<string, { speedKmh: number; climbMh: number }> = {
+        racing_bike: { speedKmh: 25, climbMh: 1000 },
+        bike: { speedKmh: 20, climbMh: 800 },
+        gravel_bike: { speedKmh: 18, climbMh: 700 },
+        mountain_bike: { speedKmh: 12, climbMh: 500 },
+        foot: { speedKmh: 8, climbMh: 400 },
+        hike: { speedKmh: 5, climbMh: 600 },
+    };
 
     let panelHeight: number = $state(0);
     let panelWidth: number = $state(0);
@@ -35,6 +45,16 @@
     );
 
     let compactSummary = $derived(summaryOnly && orientation === 'horizontal');
+
+    let estimatedTime = $derived.by(() => {
+        if (!summaryOnly) return null;
+        const profile = PROFILE_ESTIMATES[$routingProfile];
+        if (!profile || !statistics.distance.total) return null;
+        if (statistics.time.moving > 0) return null;
+        const distKm = statistics.distance.total / 1000;
+        const gainM = statistics.elevation.gain;
+        return Math.round((distKm / profile.speedKmh + gainM / profile.climbMh) * 3600);
+    });
 </script>
 
 <Card.Root
@@ -61,6 +81,17 @@
                     <WithUnits value={statistics.distance.total} type="distance" />
                 </span>
             </Tooltip>
+            {#if estimatedTime !== null}
+                <Tooltip label="Estimated time ({$routingProfile.replace('_', ' ')})">
+                    <span class="flex flex-row items-center whitespace-nowrap leading-none">
+                        <Timer
+                            size={compactSummary ? 14 : 16}
+                            class={compactSummary ? 'mr-0.5' : 'mr-1'}
+                        />
+                        ~{secondsToHHMMSS(estimatedTime)}
+                    </span>
+                </Tooltip>
+            {/if}
             <Tooltip label={i18n._('quantities.elevation_gain_loss')}>
                 <span class="flex flex-row items-center whitespace-nowrap leading-none">
                     <MoveUpRight
