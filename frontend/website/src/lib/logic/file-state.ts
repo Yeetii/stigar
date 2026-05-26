@@ -11,7 +11,7 @@ function normalizeGpxTimes<T>(value: T): T {
         return value.map((item) => normalizeGpxTimes(item)) as T;
     }
 
-    if (!value || typeof value !== 'object') {
+    if (!value || typeof value !== 'object' || value instanceof Date) {
         return value;
     }
 

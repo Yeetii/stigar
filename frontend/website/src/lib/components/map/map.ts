@@ -271,11 +271,15 @@ export class MapLibreGLMap {
         this._map = null;
         this._styleManager?.destroy();
         this._styleManager = null;
+        // Notify subscribers (e.g. layer components) before removing the map so
+        // their cleanup callbacks can call map methods (getLayer, removeLayer, etc.)
+        // on a still-valid instance. Calling remove() first leaves the map in a
+        // destroyed state and causes those calls to throw.
+        this._mapStore.set(null);
+        delete win._map;
         if (mapInstance) {
             mapInstance.remove();
         }
-        this._mapStore.set(null);
-        delete win._map;
         this._unsubscribes.forEach((unsubscribe) => unsubscribe());
         this._unsubscribes = [];
     }

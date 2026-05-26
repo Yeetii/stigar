@@ -76,7 +76,10 @@
     let touchStartY = $state<number | null>(null);
     let touchGestureArmed = $state(false);
     let mapWasDragged = $state(false);
-    let bottomSafeAreaInset = $state(0);
+    // DEV: set to a number (e.g. 34) to simulate iPhone safe-area-inset-bottom without a real device.
+    const DEV_SAFE_AREA_INSET_OVERRIDE: number | null = null;
+    let measuredBottomSafeAreaInset = $state(0);
+    let bottomSafeAreaInset = $derived(DEV_SAFE_AREA_INSET_OVERRIDE ?? measuredBottomSafeAreaInset);
     let teardownOverlayController: (() => void) | undefined;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
@@ -113,9 +116,7 @@
                   MOBILE_ELEVATION_OVERLAY_HEIGHT
             : $bottomPanelSize
     );
-    let bottomPanelStyle = $derived(
-        `height: ${effectiveBottomPanelSize}px; padding-bottom: max(${bottomPanelOrientation === 'horizontal' ? '0.5rem' : '0px'}, env(safe-area-inset-bottom))`
-    );
+    let bottomPanelStyle = $derived(`height: ${effectiveBottomPanelSize}px`);
     let rootFileTabsBottom = $derived(
         showBottomPanel
             ? `${MOBILE_MENU_BOTTOM_GAP_PX}px`
@@ -148,6 +149,10 @@
 
     function measureBottomSafeAreaInset() {
         viewportWidth = window.innerWidth;
+        if (DEV_SAFE_AREA_INSET_OVERRIDE !== null) {
+            measuredBottomSafeAreaInset = DEV_SAFE_AREA_INSET_OVERRIDE;
+            return;
+        }
         const probe = document.createElement('div');
         probe.style.position = 'absolute';
         probe.style.visibility = 'hidden';
@@ -155,7 +160,7 @@
         probe.style.paddingBottom = 'env(safe-area-inset-bottom)';
         document.body.appendChild(probe);
         const measuredInset = Number.parseFloat(getComputedStyle(probe).paddingBottom);
-        bottomSafeAreaInset = Number.isFinite(measuredInset) ? measuredInset : 0;
+        measuredBottomSafeAreaInset = Number.isFinite(measuredInset) ? measuredInset : 0;
         probe.remove();
     }
 
@@ -446,7 +451,7 @@
                     bind:offsetWidth={bottomPanelWidth}
                     class="flex {bottomPanelOrientation == 'vertical'
                         ? 'flex-col'
-                        : 'flex-row pt-2'} gap-1 px-2"
+                        : 'flex-row pt-2'} gap-1 pl-2"
                     style={bottomPanelStyle}
                 >
                     {#if bottomPanelOrientation == 'horizontal'}

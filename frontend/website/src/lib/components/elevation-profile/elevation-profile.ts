@@ -141,6 +141,8 @@ export class ElevationProfile {
             scales: {
                 x: {
                     type: 'linear',
+                    border: { display: false },
+                    grid: { display: false },
                     ticks: {
                         callback: function (value: number | string) {
                             return `${(value as number).toFixed(1).replace(/\.0+$/, '')} ${getDistanceUnits()}`;
@@ -182,9 +184,21 @@ export class ElevationProfile {
                 },
                 tooltip: {
                     enabled: () => !this._dragging && !this._panning,
+                    backgroundColor: 'rgba(15, 15, 15, 0.82)',
+                    bodyColor: 'rgba(255, 255, 255, 0.88)',
+                    borderWidth: 0,
+                    cornerRadius: 7,
+                    caretSize: 4,
+                    caretPadding: 6,
+                    multiKeyBackground: 'rgba(255,255,255,0.15)',
                     bodyFont: {
                         size: this._canvas.clientWidth < 500 ? 9 : 12,
                     },
+                    padding: this._canvas.clientWidth < 500 ? 4 : 6,
+                    bodySpacing: this._canvas.clientWidth < 500 ? 1 : 3,
+                    boxWidth: this._canvas.clientWidth < 500 ? 7 : 9,
+                    boxHeight: this._canvas.clientWidth < 500 ? 7 : 9,
+                    boxPadding: 2,
                     callbacks: {
                         title: () => {
                             return '';
@@ -309,8 +323,14 @@ export class ElevationProfile {
                 },
             },
             onResize: (chart, size) => {
-                const fontSize = size.width < 500 ? 11 : 12;
-                chart.options.plugins!.tooltip!.bodyFont = { size: fontSize };
+                const small = size.width < 500;
+                const tooltip = chart.options.plugins!.tooltip!;
+                tooltip.bodyFont = { size: small ? 9 : 12 };
+                tooltip.padding = small ? 4 : 6;
+                tooltip.bodySpacing = small ? 1 : 3;
+                tooltip.boxWidth = small ? 7 : 9;
+                tooltip.boxHeight = small ? 7 : 9;
+                chart.options.scales!.x!.ticks!.display = !small;
                 this.updateOverlay();
             },
         };

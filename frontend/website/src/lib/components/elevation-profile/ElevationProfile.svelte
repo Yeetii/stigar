@@ -285,9 +285,9 @@
     </Popover.Root>
 {/snippet}
 
-<div class="h-full grow min-w-0 min-h-0 flex gap-2 items-stretch">
+<div class="h-full grow min-w-0 min-h-0 flex items-stretch">
     {#if showControls}
-        <div class="hidden sm:flex flex-col items-start shrink-0 pointer-events-auto">
+        <div class="hidden sm:flex flex-col items-start shrink-0 pr-2 pointer-events-auto">
             {@render controlsButton()}
         </div>
     {/if}
@@ -316,10 +316,11 @@
         </div>
     </div>
     {#if legendItems.length > 0}
+        <div class="w-px shrink-0 bg-border"></div>
         <div
-            class="w-28 shrink-0 border-l pl-2 flex flex-col gap-2 min-h-0 text-[10px] leading-tight text-muted-foreground"
+            class="w-28 sm:w-36 shrink-0 pl-1 sm:pl-2 flex flex-col gap-2 min-h-0 text-[10px] leading-tight text-muted-foreground"
         >
-            <div class="flex flex-col gap-1 grow min-h-0 overflow-y-auto pr-1">
+            <div class="flex flex-col gap-1 grow min-h-0 overflow-y-auto pr-1 pb-3">
                 {#each legendItems as item, index (item.key)}
                     {#if isHighwayLegendItem(item.key) && index > 0 && !isHighwayLegendItem(legendItems[index - 1].key)}
                         <div class="my-0.5 h-px w-full origin-center scale-y-50 bg-border/70"></div>
