@@ -606,6 +606,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     lineStringFilter(),
                     visibleHighwayFilter(),
                     isOnewayExpression(),
+                    ['==', ['get', 'highway'], 'path'],
                 ] as maplibregl.FilterSpecification,
                 layout: {
                     'symbol-placement': 'line',

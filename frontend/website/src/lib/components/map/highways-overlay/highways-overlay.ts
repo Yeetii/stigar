@@ -28,7 +28,7 @@ import {
     HIGHWAYS_VECTOR_SOURCE_ID,
     HIGHWAYS_VECTOR_SOURCE_LAYER,
 } from '$lib/components/map/trails/highways-style';
-import { HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
+import { HIGHWAYS_RENDER_MIN_ZOOM, HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 
 // ── Protocol registration ────────────────────────────────────────────────────
 
@@ -38,6 +38,18 @@ let attachedMapInstance: maplibregl.Map | null = null;
 export function registerHighwayTileProtocol() {
     if (protocolRegistered) return;
     protocolRegistered = true;
+
+    // Debounce the cache bust so that multiple z12 tiles loading at the same time
+    // only trigger a single setTiles call.
+    let bustPending = false;
+    function scheduleBust() {
+        if (bustPending) return;
+        bustPending = true;
+        setTimeout(() => {
+            bustPending = false;
+            bustHighwaysTileCache();
+        }, 0);
+    }
 
     maplibregl.addProtocol(HIGHWAY_TILE_PROTOCOL, async (params, abortController) => {
         const { z, x, y } = parseHighwayProtocolTileUrl(params.url);
@@ -59,8 +71,39 @@ export function registerHighwayTileProtocol() {
         const payload = await response.arrayBuffer();
         const isComplete = !isHighwayTileResponseIncomplete(response.headers);
 
-        if (isComplete && payload.byteLength > 0) {
+        if (z >= HIGHWAYS_TILE_ZOOM && isComplete && payload.byteLength > 0) {
             db.highwaytiles.put({ z, x, y, time: now, payload }).catch(() => {});
+
+            if (z === HIGHWAYS_TILE_ZOOM) {
+                // Check whether any low-zoom ancestor tiles were previously marked
+                // incomplete (IDB entries with a zero-length payload used as persistent
+                // markers). If so, clear the markers and bust MapLibre's tile cache so
+                // those ancestor tiles are re-fetched with the now-available z12 data.
+                const ancestorKeys: [number, number, number][] = [];
+                for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < HIGHWAYS_TILE_ZOOM; tz++) {
+                    const dz = HIGHWAYS_TILE_ZOOM - tz;
+                    ancestorKeys.push([tz, x >> dz, y >> dz]);
+                }
+                const ancestors = await Promise.all(
+                    ancestorKeys.map((k) => db.highwaytiles.get(k))
+                );
+                const incompleteKeys = ancestorKeys.filter((_, i) => ancestors[i] !== undefined);
+                if (incompleteKeys.length > 0) {
+                    db.highwaytiles.bulkDelete(incompleteKeys).catch(() => {});
+                    scheduleBust();
+                }
+            }
+        } else if (z < HIGHWAYS_TILE_ZOOM) {
+            // Persist an empty-payload marker so incomplete low-zoom tiles can be
+            // detected across page reloads when a covering z12 tile later arrives.
+            if (!isComplete && !cached) {
+                db.highwaytiles
+                    .put({ z, x, y, time: now, payload: new ArrayBuffer(0) })
+                    .catch(() => {});
+            } else if (isComplete && cached !== undefined) {
+                // Tile is now complete; remove the stale incomplete marker.
+                db.highwaytiles.delete([z, x, y]).catch(() => {});
+            }
         }
 
         return { data: payload };

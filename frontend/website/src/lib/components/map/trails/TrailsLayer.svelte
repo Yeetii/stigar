@@ -85,9 +85,7 @@
             return;
         }
 
-        const visible = Boolean(
-            $showHighwaysOverlay && mapInstance.getZoom() >= HIGHWAYS_RENDER_MIN_ZOOM
-        );
+        const visible = Boolean($showHighwaysOverlay);
         const visitedIds = [...$visitedPathIds].sort();
         const showVisited = $showExploredTrails && visitedIds.length > 0;
         const filterKey = JSON.stringify({ visible, showVisited, visitedIds });
@@ -112,7 +110,10 @@
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseLine, visibleFilter);
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing, hiddenFilter);
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedLine, hiddenFilter);
-            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.nameLabel, buildHighwaysNameLabelFilter());
+            mapInstance.setFilter(
+                HIGHWAYS_VECTOR_LAYER_IDS.nameLabel,
+                buildHighwaysNameLabelFilter()
+            );
             const lineColor = buildHighwaysLineColorExpression(visitedIds, showVisited);
             mapInstance.setPaintProperty(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
