@@ -19,9 +19,9 @@ import { db } from '$lib/db';
 import {
     buildHighwayTileUrl,
     fetchHighwayTile,
-    isUsableHighwayTileCacheEntry,
     isHighwayTileResponseIncomplete,
     HIGHWAY_TILE_PROTOCOL,
+    HIGHWAYS_TILE_TTL,
     parseHighwayProtocolTileUrl,
 } from '$lib/components/map/highways-overlay/highway-tiles';
 import {
@@ -51,13 +51,72 @@ export function registerHighwayTileProtocol() {
         }, 0);
     }
 
+    const revalidatingTiles = new Set<string>();
+
     maplibregl.addProtocol(HIGHWAY_TILE_PROTOCOL, async (params, abortController) => {
         const { z, x, y } = parseHighwayProtocolTileUrl(params.url);
         const now = Date.now();
 
         const cached = await db.highwaytiles.get([z, x, y]);
-        if (isUsableHighwayTileCacheEntry(cached, z, now)) {
-            return { data: cached.payload };
+        const isFreshEntry =
+            cached !== undefined &&
+            (cached.z == null || cached.z === z) &&
+            cached.payload.byteLength > 0 &&
+            now - cached.time < HIGHWAYS_TILE_TTL;
+
+        if (isFreshEntry && cached !== undefined) {
+            if (cached.isComplete !== false) {
+                // Fast path: fresh complete entry — serve from cache.
+                return { data: cached.payload };
+            }
+
+            // Stale-while-revalidate: incomplete but fresh — serve cached payload
+            // and re-fetch in the background. If the API returns updated or
+            // now-complete data, update IDB and bust MapLibre's tile cache.
+            const stalePayload = cached.payload;
+            const revalKey = `${z},${x},${y}`;
+            if (!revalidatingTiles.has(revalKey)) {
+                revalidatingTiles.add(revalKey);
+                (async () => {
+                    try {
+                        const freshResponse = await fetch(
+                            buildHighwayTileUrl(config.apiUrl, z, x, y)
+                        );
+                        if (!freshResponse.ok) return;
+                        const freshPayload = await freshResponse.arrayBuffer();
+                        const freshIsComplete = !isHighwayTileResponseIncomplete(
+                            freshResponse.headers
+                        );
+                        if (
+                            freshIsComplete ||
+                            freshPayload.byteLength !== stalePayload.byteLength
+                        ) {
+                            db.highwaytiles
+                                .put({
+                                    z,
+                                    x,
+                                    y,
+                                    time: Date.now(),
+                                    payload: freshPayload,
+                                    isComplete: freshIsComplete,
+                                })
+                                .catch(() => {});
+                            // Only bust MapLibre's tile cache when the tile transitions to
+                            // complete. Busting for still-incomplete updates would cause
+                            // MapLibre to re-request all tiles, triggering another round of
+                            // stale-while-revalidate fetches and an infinite loop.
+                            if (freshIsComplete) {
+                                scheduleBust();
+                            }
+                        }
+                    } catch {
+                        // Ignore background revalidation errors.
+                    } finally {
+                        revalidatingTiles.delete(revalKey);
+                    }
+                })().catch(() => {});
+            }
+            return { data: stalePayload };
         }
 
         const response = await fetch(buildHighwayTileUrl(config.apiUrl, z, x, y), {
@@ -79,30 +138,31 @@ export function registerHighwayTileProtocol() {
                 // incomplete (IDB entries with a zero-length payload used as persistent
                 // markers). If so, clear the markers and bust MapLibre's tile cache so
                 // those ancestor tiles are re-fetched with the now-available z12 data.
-                const ancestorKeys: [number, number, number][] = [];
-                for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < HIGHWAYS_TILE_ZOOM; tz++) {
-                    const dz = HIGHWAYS_TILE_ZOOM - tz;
-                    ancestorKeys.push([tz, x >> dz, y >> dz]);
-                }
-                const ancestors = await Promise.all(
-                    ancestorKeys.map((k) => db.highwaytiles.get(k))
-                );
-                const incompleteKeys = ancestorKeys.filter((_, i) => ancestors[i] !== undefined);
-                if (incompleteKeys.length > 0) {
-                    db.highwaytiles.bulkDelete(incompleteKeys).catch(() => {});
-                    scheduleBust();
-                }
+                // Run as fire-and-forget so MapLibre receives the tile data immediately.
+                (async () => {
+                    const ancestorKeys: [number, number, number][] = [];
+                    for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < HIGHWAYS_TILE_ZOOM; tz++) {
+                        const dz = HIGHWAYS_TILE_ZOOM - tz;
+                        ancestorKeys.push([tz, x >> dz, y >> dz]);
+                    }
+                    const ancestors = await Promise.all(
+                        ancestorKeys.map((k) => db.highwaytiles.get(k))
+                    );
+                    const incompleteKeys = ancestorKeys.filter(
+                        (_, i) => ancestors[i] !== undefined
+                    );
+                    if (incompleteKeys.length > 0) {
+                        db.highwaytiles.bulkDelete(incompleteKeys).catch(() => {});
+                        scheduleBust();
+                    }
+                })().catch(() => {});
             }
         } else if (z < HIGHWAYS_TILE_ZOOM) {
-            // Persist an empty-payload marker so incomplete low-zoom tiles can be
-            // detected across page reloads when a covering z12 tile later arrives.
-            if (!isComplete && !cached) {
-                db.highwaytiles
-                    .put({ z, x, y, time: now, payload: new ArrayBuffer(0) })
-                    .catch(() => {});
-            } else if (isComplete && cached !== undefined) {
-                // Tile is now complete; remove the stale incomplete marker.
-                db.highwaytiles.delete([z, x, y]).catch(() => {});
+            if (payload.byteLength > 0) {
+                // Cache low-zoom tiles (complete or incomplete) with their actual payload
+                // so they can be served immediately on subsequent requests. Incomplete
+                // entries trigger stale-while-revalidate the next time they are requested.
+                db.highwaytiles.put({ z, x, y, time: now, payload, isComplete }).catch(() => {});
             }
         }
 

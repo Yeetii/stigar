@@ -9,6 +9,7 @@ export type CachedHighwayTile = {
     z?: number;
     time: number;
     payload: ArrayBuffer;
+    isComplete?: boolean;
 };
 
 export type HighwayTileResult = {
@@ -111,6 +112,11 @@ export function isUsableHighwayTileCacheEntry(
     }
 
     if (tile.payload.byteLength === 0) {
+        return false;
+    }
+
+    // Incomplete entries are served via stale-while-revalidate, not this fast path.
+    if (tile.isComplete === false) {
         return false;
     }
 

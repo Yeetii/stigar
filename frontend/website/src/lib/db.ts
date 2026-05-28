@@ -24,7 +24,14 @@ export class Database extends Dexie {
         [number, number, number]
     >;
     highwaytiles!: Dexie.Table<
-        { z: number; x: number; y: number; time: number; payload: ArrayBuffer },
+        {
+            z: number;
+            x: number;
+            y: number;
+            time: number;
+            payload: ArrayBuffer;
+            isComplete?: boolean;
+        },
         [number, number, number]
     >;
     refinedracecourses!: Dexie.Table<
