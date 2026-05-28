@@ -62,6 +62,10 @@ export const basemaps = {
     maptilerStreets: buildMapTilerFastlyUrl('/maps/streets-v4/style.json', maptilerKeyPlaceHolder),
     maptilerTopo: buildMapTilerFastlyUrl('/maps/topo-v4/style.json', maptilerKeyPlaceHolder),
     maptilerOutdoors: buildMapTilerFastlyUrl('/maps/outdoor-v4/style.json', maptilerKeyPlaceHolder),
+    maptilerOutdoorStripped: buildMapTilerFastlyUrl(
+        '/maps/019e6f85-d9a2-7d2f-9c1e-163ac5539c6d/style.json',
+        maptilerKeyPlaceHolder
+    ),
     maptilerSatellite: buildMapTilerFastlyUrl('/maps/hybrid-v4/style.json', maptilerKeyPlaceHolder),
     openStreetMap: {
         version: 8,
@@ -997,6 +1001,7 @@ export const basemapTree: LayerTreeType = {
             maptilerStreets: true,
             maptilerTopo: true,
             maptilerOutdoors: true,
+            maptilerOutdoorStripped: true,
             maptilerSatellite: true,
             openStreetMap: true,
             openTopoMap: true,
@@ -1209,6 +1214,7 @@ export const defaultBasemapTree: LayerTreeType = {
             maptilerStreets: true,
             maptilerTopo: true,
             maptilerOutdoors: true,
+            maptilerOutdoorStripped: true,
             maptilerSatellite: true,
             openStreetMap: true,
             openTopoMap: true,

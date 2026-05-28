@@ -111,9 +111,18 @@
     >([]);
     const racesVectorTileState = new Map<string, 'loaded' | 'pending'>();
     const highwayVectorTiles = writable<
-        Array<{ z: number; x: number; y: number; status: 'loaded' | 'pending' | 'failed' }>
+        Array<{
+            z: number;
+            x: number;
+            y: number;
+            status: 'loaded' | 'pending' | 'failed';
+            empty: boolean;
+        }>
     >([]);
-    const highwayVectorTileState = new Map<string, 'loaded' | 'pending' | 'failed'>();
+    const highwayVectorTileState = new Map<
+        string,
+        { status: 'loaded' | 'pending' | 'failed'; empty: boolean }
+    >();
     let racesVectorListenersAttached = false;
     let highwayVectorListenersAttached = false;
 
@@ -153,18 +162,46 @@
 
     function syncHighwayVectorTilesStore() {
         highwayVectorTiles.set(
-            Array.from(highwayVectorTileState.entries()).map(([key, status]) => {
+            Array.from(highwayVectorTileState.entries()).map(([key, entry]) => {
                 const [z, x, y] = key.split('/').map(Number);
-                return { z, x, y, status };
+                return { z, x, y, status: entry.status, empty: entry.empty };
             })
         );
+    }
+
+    function checkHighwayTileEmpty(z: number, x: number, y: number) {
+        if (!mapInstance) return;
+        const [west, north] = tileToLngLat(x, y, z);
+        const [east, south] = tileToLngLat(x + 1, y + 1, z);
+        const features = mapInstance.querySourceFeatures(HIGHWAYS_VECTOR_SOURCE_ID, {
+            sourceLayer: HIGHWAYS_VECTOR_SOURCE_LAYER,
+        });
+        const hasFeature = features.some((f) => {
+            const geom = f.geometry as GeoJSON.LineString | GeoJSON.MultiLineString | null;
+            if (!geom) return false;
+            const lines = geom.type === 'MultiLineString' ? geom.coordinates : [geom.coordinates];
+            return lines.some((coords) =>
+                (coords as [number, number][]).some(
+                    ([lng, lat]) => lng >= west && lng <= east && lat >= south && lat <= north
+                )
+            );
+        });
+        const key = `${z}/${x}/${y}`;
+        const entry = highwayVectorTileState.get(key);
+        if (entry && entry.status === 'loaded' && entry.empty !== !hasFeature) {
+            highwayVectorTileState.set(key, { ...entry, empty: !hasFeature });
+            syncHighwayVectorTilesStore();
+        }
     }
 
     function handleHighwaySourceDataLoading(e: any) {
         if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
         const tile = sourceTileFromEvent(e);
         if (!tile) return;
-        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'pending');
+        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, {
+            status: 'pending',
+            empty: false,
+        });
         syncHighwayVectorTilesStore();
     }
 
@@ -172,15 +209,23 @@
         if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
         const tile = sourceTileFromEvent(e);
         if (!tile) return;
-        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'loaded');
+        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, {
+            status: 'loaded',
+            empty: false,
+        });
         syncHighwayVectorTilesStore();
+        // Defer the empty-check so MapLibre has time to make features queryable.
+        setTimeout(() => checkHighwayTileEmpty(tile.z, tile.x, tile.y), 50);
     }
 
     function handleHighwaySourceError(e: any) {
         if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
         const tile = sourceTileFromEvent(e);
         if (!tile) return;
-        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, 'failed');
+        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, {
+            status: 'failed',
+            empty: false,
+        });
         syncHighwayVectorTilesStore();
     }
 
@@ -739,6 +784,7 @@
                     key: `${t.x},${t.y}`,
                     z,
                     status: t.status,
+                    empty: (t as any).empty ?? false,
                 },
                 geometry: {
                     type: 'Polygon',
@@ -835,7 +881,12 @@
                     'fill-color': [
                         'case',
                         ['==', ['get', 'status'], 'loaded'],
-                        'rgba(34,197,94,0.08)',
+                        [
+                            'case',
+                            ['==', ['get', 'empty'], true],
+                            'rgba(251,146,60,0.14)',
+                            'rgba(34,197,94,0.08)',
+                        ],
                         ['==', ['get', 'status'], 'canceled'],
                         'rgba(148,163,184,0.14)',
                         ['==', ['get', 'status'], 'failed'],
@@ -858,7 +909,7 @@
                     'line-color': [
                         'case',
                         ['==', ['get', 'status'], 'loaded'],
-                        '#22c55e',
+                        ['case', ['==', ['get', 'empty'], true], '#fb923c', '#22c55e'],
                         ['==', ['get', 'status'], 'canceled'],
                         '#94a3b8',
                         ['==', ['get', 'status'], 'failed'],
@@ -1021,6 +1072,32 @@
     $effect(() => {
         if (!mapInstance) return;
         if (visible && activeSource === 'highways' && !highwayVectorListenersAttached) {
+            // Seed with tiles already loaded in MapLibre's internal cache so the
+            // debug grid is populated immediately rather than only showing tiles
+            // loaded after the listener is attached.
+            const sourceCache = (mapInstance as any).style?.sourceCaches?.[
+                HIGHWAYS_VECTOR_SOURCE_ID
+            ];
+            const existingTiles: Record<
+                string,
+                { tileID?: { canonical?: { z: number; x: number; y: number } } }
+            > = sourceCache?._tiles ?? {};
+            for (const tile of Object.values(existingTiles)) {
+                const c = tile?.tileID?.canonical;
+                if (c) {
+                    highwayVectorTileState.set(`${c.z}/${c.x}/${c.y}`, {
+                        status: 'loaded',
+                        empty: false,
+                    });
+                }
+            }
+            syncHighwayVectorTilesStore();
+            // Check emptiness for all seeded tiles.
+            for (const tile of Object.values(existingTiles)) {
+                const c = tile?.tileID?.canonical;
+                if (c) setTimeout(() => checkHighwayTileEmpty(c.z, c.x, c.y), 50);
+            }
+
             mapInstance.on('sourcedataloading', handleHighwaySourceDataLoading);
             mapInstance.on('sourcedata', handleHighwaySourceData);
             mapInstance.on('error', handleHighwaySourceError);

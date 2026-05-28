@@ -10,6 +10,8 @@ export const HIGHWAYS_VECTOR_LAYER_IDS = {
     baseLine: 'trails-highways-unvisited-line',
     visitedCasing: 'trails-highways-visited-casing',
     visitedLine: 'trails-highways-visited-line',
+    onewayArrow: 'trails-highways-oneway-arrow',
+    nameLabel: 'trails-highways-name-label',
 } as const;
 
 const SIDEWALK_MIN_ZOOM = 16;
@@ -31,6 +33,46 @@ function highwayTypeExpression(): maplibregl.ExpressionSpecification {
 
 function surfaceTypeExpression(): maplibregl.ExpressionSpecification {
     return ['coalesce', ['get', 'surface'], 'missing'] as maplibregl.ExpressionSpecification;
+}
+
+function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecification {
+    return [
+        'match',
+        surfaceTypeExpression(),
+        'dirt',
+        'hsl(29, 34%, 39%)',
+        'earth',
+        'hsl(28, 32%, 35%)',
+        'ground',
+        'hsl(31, 26%, 43%)',
+        'mud',
+        'hsl(24, 31%, 28%)',
+        'sand',
+        'hsl(33, 38%, 49%)',
+        'clay',
+        'hsl(23, 35%, 36%)',
+        'gravel',
+        OUTDOOR_TRACK_DEFAULT_GRAVEL,
+        'fine_gravel',
+        'hsl(29, 11%, 43%)',
+        'compacted',
+        'hsl(38, 8%, 46%)',
+        'pebblestone',
+        'hsl(0, 0%, 26%)',
+        'rock',
+        'hsl(0, 0%, 26%)',
+        'stone',
+        'hsl(0, 0%, 26%)',
+        'asphalt',
+        'hsl(0, 0%, 100%)',
+        'concrete',
+        'hsl(0, 0%, 82%)',
+        fallback,
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function isOnewayExpression(): maplibregl.ExpressionSpecification {
+    return ['==', ['coalesce', ['get', 'oneway'], ''], 'yes'] as maplibregl.ExpressionSpecification;
 }
 
 function isSidewalkExpression(): maplibregl.ExpressionSpecification {
@@ -106,85 +148,22 @@ function trailSurfaceColorExpression(
     pathDefault: string,
     fallback: maplibregl.ExpressionSpecification
 ): maplibregl.ExpressionSpecification {
-    const surfaceColor = [
-        'match',
-        surfaceTypeExpression(),
-        'gravel',
-        'hsl(0, 0%, 48%)',
-        'fine_gravel',
-        'hsl(0, 0%, 60%)',
-        'compacted',
-        'hsl(0, 0%, 74%)',
-        'pebblestone',
-        'hsl(0, 0%, 54%)',
-        'rock',
-        'hsl(0, 0%, 42%)',
-        'stone',
-        'hsl(0, 0%, 36%)',
-        'asphalt',
-        'hsl(0, 0%, 100%)',
-        'concrete',
-        'hsl(0, 0%, 82%)',
-        'dirt',
-        'hsl(29, 34%, 39%)',
-        'earth',
-        'hsl(28, 32%, 35%)',
-        'ground',
-        'hsl(31, 26%, 43%)',
-        'mud',
-        'hsl(24, 31%, 28%)',
-        'sand',
-        'hsl(33, 38%, 49%)',
-        'clay',
-        'hsl(23, 35%, 36%)',
-        pathDefault,
-    ] as maplibregl.ExpressionSpecification;
+    const trailSurfaceColor = surfaceColorExpression(pathDefault);
+    const trackSurfaceColor = surfaceColorExpression(trackDefault);
 
     return [
         'match',
         highwayTypeExpression(),
         'track',
-        [
-            'match',
-            surfaceTypeExpression(),
-            'dirt',
-            'hsl(30, 28%, 41%)',
-            'earth',
-            'hsl(29, 26%, 37%)',
-            'ground',
-            'hsl(31, 24%, 44%)',
-            'mud',
-            'hsl(24, 27%, 31%)',
-            'sand',
-            'hsl(34, 31%, 54%)',
-            'clay',
-            'hsl(24, 30%, 38%)',
-            'gravel',
-            'hsl(0, 0%, 48%)',
-            'fine_gravel',
-            'hsl(0, 0%, 60%)',
-            'compacted',
-            'hsl(0, 0%, 74%)',
-            'pebblestone',
-            'hsl(0, 0%, 54%)',
-            'rock',
-            'hsl(0, 0%, 42%)',
-            'stone',
-            'hsl(0, 0%, 36%)',
-            'asphalt',
-            'hsl(0, 0%, 100%)',
-            'concrete',
-            'hsl(0, 0%, 82%)',
-            trackDefault,
-        ],
+        trackSurfaceColor,
         'path',
-        surfaceColor,
+        trailSurfaceColor,
         'footway',
-        surfaceColor,
+        trailSurfaceColor,
         'pedestrian',
-        surfaceColor,
+        trailSurfaceColor,
         'bridleway',
-        surfaceColor,
+        trailSurfaceColor,
         fallback,
     ] as maplibregl.ExpressionSpecification;
 }
@@ -346,7 +325,7 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
                     'match',
                     highwayTypeExpression(),
                     'track',
-                    2.8 * scale,
+                    2.4 * scale,
                     'path',
                     2.65 * scale,
                     'footway',
@@ -368,7 +347,7 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
     ] as maplibregl.ExpressionSpecification;
 }
 
-function highwayWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
+function highwayWidthMatchExpression(scale: number): maplibregl.ExpressionSpecification {
     return [
         'match',
         highwayTypeExpression(),
@@ -416,6 +395,20 @@ function highwayWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
     ] as maplibregl.ExpressionSpecification;
 }
 
+function highwayWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
+    // zoom must be the input to the outermost interpolate — camera expressions
+    // cannot be nested inside data expressions like `match`.
+    return [
+        'interpolate',
+        ['linear'],
+        ['zoom'],
+        7,
+        highwayWidthMatchExpression(scale * 0.35),
+        12,
+        highwayWidthMatchExpression(scale),
+    ] as maplibregl.ExpressionSpecification;
+}
+
 function lineStringFilter(): maplibregl.FilterSpecification {
     return ['==', ['geometry-type'], 'LineString'] as maplibregl.FilterSpecification;
 }
@@ -455,6 +448,14 @@ export function buildHiddenHighwaysFilter(): maplibregl.FilterSpecification {
         'all',
         lineStringFilter(),
         ['==', ['geometry-type'], '__never__'],
+    ] as maplibregl.FilterSpecification;
+}
+
+export function buildHighwaysNameLabelFilter(): maplibregl.FilterSpecification {
+    return [
+        'all',
+        lineStringFilter(),
+        ['!=', ['coalesce', ['get', 'name'], ''], ''],
     ] as maplibregl.FilterSpecification;
 }
 
@@ -520,7 +521,18 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     }),
                     'line-dasharray': highwayDashArrayExpression(),
                     'line-width': highwayWidthExpression(1.4),
-                    'line-opacity': ['case', isDashedHighwayExpression(), 0, 0.95],
+                    'line-opacity': [
+                        'step',
+                        ['zoom'],
+                        ['case', isDashedHighwayExpression(), 0, 0.95],
+                        14,
+                        [
+                            'case',
+                            isOnewayExpression(),
+                            0,
+                            ['case', isDashedHighwayExpression(), 0, 0.95],
+                        ],
+                    ],
                 },
             },
             {
@@ -538,7 +550,13 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': highwayDashArrayExpression(),
                     'line-width': highwayWidthExpression(0.9),
-                    'line-opacity': 0.92,
+                    'line-opacity': [
+                        'step',
+                        ['zoom'],
+                        0.92,
+                        14,
+                        ['case', isOnewayExpression(), 0, 0.92],
+                    ],
                 },
             },
             {
@@ -574,7 +592,61 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': highwayDashArrayExpression(),
                     'line-width': highwayWidthExpression(1),
-                    'line-opacity': 1,
+                    'line-opacity': ['step', ['zoom'], 1, 14, ['case', isOnewayExpression(), 0, 1]],
+                },
+            },
+            {
+                id: HIGHWAYS_VECTOR_LAYER_IDS.onewayArrow,
+                type: 'symbol',
+                source: HIGHWAYS_VECTOR_SOURCE_ID,
+                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
+                minzoom: 14,
+                filter: [
+                    'all',
+                    lineStringFilter(),
+                    visibleHighwayFilter(),
+                    isOnewayExpression(),
+                ] as maplibregl.FilterSpecification,
+                layout: {
+                    'symbol-placement': 'line',
+                    'symbol-spacing': ['interpolate', ['linear'], ['zoom'], 9, 4, 18, 20],
+                    'text-field': '›',
+                    'text-font': ['Noto Sans Regular'],
+                    'text-size': ['interpolate', ['linear'], ['zoom'], 9, 10, 18, 20],
+                    'text-rotation-alignment': 'map',
+                    'text-pitch-alignment': 'viewport',
+                    'text-anchor': 'center',
+                    'text-keep-upright': false,
+                    'text-allow-overlap': true,
+                    'text-ignore-placement': true,
+                },
+                paint: {
+                    'text-color': baseHighwayLineColorExpression(),
+                    'text-opacity': 0.92,
+                },
+            },
+            {
+                id: HIGHWAYS_VECTOR_LAYER_IDS.nameLabel,
+                type: 'symbol',
+                source: HIGHWAYS_VECTOR_SOURCE_ID,
+                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
+                minzoom: 14,
+                filter: ['!=', ['coalesce', ['get', 'name'], ''], ''],
+                layout: {
+                    'symbol-placement': 'line',
+                    'text-field': ['get', 'name'],
+                    'text-font': ['Noto Sans Regular'],
+                    'text-size': 11,
+                    'text-max-angle': 30,
+                    'text-pitch-alignment': 'viewport',
+                    'text-allow-overlap': true,
+                    'text-ignore-placement': false,
+                    'text-optional': true,
+                },
+                paint: {
+                    'text-color': 'hsl(0, 0%, 15%)',
+                    'text-halo-color': 'hsla(0, 0%, 100%, 0.85)',
+                    'text-halo-width': 1.5,
                 },
             },
         ],

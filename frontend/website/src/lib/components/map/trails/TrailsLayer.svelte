@@ -13,6 +13,7 @@
     import {
         buildHiddenHighwaysFilter,
         buildHighwaysLineColorExpression,
+        buildHighwaysNameLabelFilter,
         buildVisibleHighwaysFilter,
         createHighwaysStyleDocument,
         HIGHWAYS_VECTOR_LAYER_IDS,
@@ -111,10 +112,17 @@
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseLine, visibleFilter);
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing, hiddenFilter);
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.visitedLine, hiddenFilter);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.nameLabel, buildHighwaysNameLabelFilter());
+            const lineColor = buildHighwaysLineColorExpression(visitedIds, showVisited);
             mapInstance.setPaintProperty(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
                 'line-color',
-                buildHighwaysLineColorExpression(visitedIds, showVisited)
+                lineColor
+            );
+            mapInstance.setPaintProperty(
+                HIGHWAYS_VECTOR_LAYER_IDS.onewayArrow,
+                'text-color',
+                lineColor
             );
         }
 
@@ -122,6 +130,8 @@
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLine, visible);
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing, false);
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.visitedLine, false);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.onewayArrow, visible);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.nameLabel, visible);
     }
 
     function ensureLayers(mapLike: unknown = $map) {

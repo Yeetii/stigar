@@ -28,10 +28,12 @@ import {
     HIGHWAYS_VECTOR_SOURCE_ID,
     HIGHWAYS_VECTOR_SOURCE_LAYER,
 } from '$lib/components/map/trails/highways-style';
+import { HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
 
 // ── Protocol registration ────────────────────────────────────────────────────
 
 let protocolRegistered = false;
+let attachedMapInstance: maplibregl.Map | null = null;
 
 export function registerHighwayTileProtocol() {
     if (protocolRegistered) return;
@@ -105,6 +107,7 @@ function canonicalKey(e: TileDataEvent): string | null {
  * Returns a cleanup function that removes the listeners.
  */
 export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
+    attachedMapInstance = mapInstance;
     const pendingTiles = new Set<string>();
     const failedTiles = new Set<string>();
 
@@ -169,16 +172,45 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     mapInstance.on('error', onError as (e: maplibregl.ErrorEvent) => void);
 
     return () => {
+        if (attachedMapInstance === mapInstance) {
+            attachedMapInstance = null;
+        }
         mapInstance.off('sourcedataloading', onSourceDataLoading);
         mapInstance.off('sourcedata', onSourceData);
         mapInstance.off('error', onError as (e: maplibregl.ErrorEvent) => void);
     };
 }
 
+/**
+ * Bust MapLibre's internal tile cache for the highways source so it re-fetches
+ * all tiles via the protocol handler (which will now read the updated IndexedDB).
+ */
+function bustHighwaysTileCache() {
+    const map = attachedMapInstance;
+    if (!map) return;
+    const source = map.getSource(HIGHWAYS_VECTOR_SOURCE_ID) as
+        | { setTiles: (tiles: string[]) => void }
+        | undefined;
+    source?.setTiles([`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}?t=${Date.now()}`]);
+}
+
 // ── Force refresh ────────────────────────────────────────────────────────────
 
 /**
  * Force-refresh a highway tile from the backend and replace the local cached payload.
+ *
+ * Tile storage and zoom architecture
+ * ===================================
+ * Highway tiles are fetched and cached only at zoom levels up to HIGHWAYS_TILE_ZOOM (12).
+ * Higher zoom levels (13–14) are overzoomed by MapLibre from z12 tiles and are never
+ * stored in IndexedDB.
+ *
+ * Lower zoom tiles (z < 12) are computed by the backend by aggregating z12 shards.
+ * After force-refreshing a z12 tile, the backend can serve freshly computed versions
+ * of any ancestor (lower-zoom) tiles that were previously incomplete. We therefore
+ * evict all ancestor tiles from IndexedDB so the protocol handler re-fetches them.
+ * This only applies to tiles the backend had marked incomplete — already-complete
+ * lower-zoom tiles will continue to be served from their existing server-side cache.
  */
 export async function forceRefreshHighwayTile(
     z: number,
@@ -186,7 +218,13 @@ export async function forceRefreshHighwayTile(
     y: number,
     adminKey: string | null = null
 ): Promise<GeoJSON.FeatureCollection> {
-    await db.highwaytiles.delete([z, x, y]);
+    // Evict the refreshed tile and all ancestor tiles that cover the same area.
+    const ancestorKeys: [number, number, number][] = [[z, x, y]];
+    for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < z; tz++) {
+        const dz = z - tz;
+        ancestorKeys.push([tz, x >> dz, y >> dz]);
+    }
+    await db.highwaytiles.bulkDelete(ancestorKeys);
 
     const refreshedTile = await fetchHighwayTile(config.apiUrl, z, x, y, undefined, {
         forceRefresh: true,
@@ -194,8 +232,9 @@ export async function forceRefreshHighwayTile(
     });
 
     if (refreshedTile.isComplete && refreshedTile.payload.byteLength > 0) {
-        void db.highwaytiles.put({ z, x, y, time: Date.now(), payload: refreshedTile.payload });
+        await db.highwaytiles.put({ z, x, y, time: Date.now(), payload: refreshedTile.payload });
     }
 
+    bustHighwaysTileCache();
     return refreshedTile.data;
 }
