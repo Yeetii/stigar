@@ -274,13 +274,19 @@
         )
             return;
 
-        const container = mapInstance.getContainer();
-        const newCenterPx: [number, number] = [
-            (container.clientWidth + newPadding.left - newPadding.right) / 2,
-            (container.clientHeight + newPadding.top - newPadding.bottom) / 2,
-        ];
-        const visibleCenter = mapInstance.unproject(newCenterPx);
-        mapInstance.jumpTo({ center: visibleCenter, padding: newPadding });
+        // Capture mapInstance to avoid null checks in callback
+        const currentMapInstance = mapInstance;
+
+        // Defer map update to next frame to avoid blocking UI
+        requestAnimationFrame(() => {
+            const container = currentMapInstance.getContainer();
+            const newCenterPx: [number, number] = [
+                (container.clientWidth + newPadding.left - newPadding.right) / 2,
+                (container.clientHeight + newPadding.top - newPadding.bottom) / 2,
+            ];
+            const visibleCenter = currentMapInstance.unproject(newCenterPx);
+            currentMapInstance.jumpTo({ center: visibleCenter, padding: newPadding });
+        });
     });
 
     function handleTouchStart(event: TouchEvent) {
@@ -288,7 +294,6 @@
         const touch = event.touches[0];
         touchStartX = touch.clientX;
         touchStartY = touch.clientY;
-        const viewportWidth = window.innerWidth;
         const panelLeftEdge = viewportWidth - effectiveRightPanelSize;
         const canCloseFromPanel = $treeFileView && touch.clientX >= panelLeftEdge;
         touchGestureArmed = canCloseFromPanel;
@@ -503,7 +508,7 @@
         {/if}
         <button
             type="button"
-            class="absolute top-1/2 z-40 flex h-12 w-6 -translate-y-1/2 items-center justify-center border border-border/80 bg-background/95 text-muted-foreground shadow-sm backdrop-blur transition-[right,color,background-color,transform] hover:bg-accent hover:text-foreground {$treeFileView
+            class="absolute top-1/2 z-40 flex h-12 w-6 -translate-y-1/2 items-center justify-center border border-border/80 bg-background/95 text-muted-foreground shadow-sm backdrop-blur will-change-transform hover:bg-accent hover:text-foreground {$treeFileView
                 ? 'translate-x-0 rounded-l-md border-r-0'
                 : 'translate-x-0 rounded-l-md border-r-0'}"
             style:right={$treeFileView ? `${effectiveRightPanelSize}px` : '0px'}
