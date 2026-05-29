@@ -13,9 +13,7 @@
         LogOut,
         RefreshCw,
         Server,
-        Settings2,
         UsersRound,
-        Waypoints,
     } from '@lucide/svelte';
     import { onMount } from 'svelte';
     import { toast } from 'svelte-sonner';
@@ -24,7 +22,6 @@
     let showAdminKeyDialog = $state(false);
     let keyInputValue = $state('');
     let showKeyPassword = $state(false);
-    let loading = $state(false);
     let refreshingStatus = $state(false);
 
     type ServiceBusQueueStatus = {
@@ -93,52 +90,63 @@
         recentActivities: AdminRecentUserActivityStatus[];
     };
 
-    type AdminJob = {
-        key: 'summits' | 'visitedPaths' | 'visitedAreas' | 'adminBoundaries';
-        label: string;
-        description: string;
-        endpoint: string;
-        method: 'post' | 'delete';
-        icon: typeof Waypoints;
+    type OpenApiDocument = {
+        openapi?: string;
+        swagger?: string;
+        info?: {
+            title?: string;
+            version?: string;
+            description?: string;
+        };
+        servers?: Array<{ url: string }>;
+        paths?: Record<string, Record<string, OpenApiOperation>>;
+        components?: {
+            schemas?: Record<string, unknown>;
+        };
+    };
+
+    type OpenApiParameter = {
+        name: string;
+        in: 'path' | 'query' | 'header' | 'cookie';
+        description?: string;
+        required?: boolean;
+        schema?: Record<string, unknown>;
+    };
+
+    type OpenApiOperation = {
+        summary?: string;
+        description?: string;
+        operationId?: string;
+        tags?: string[];
+        parameters?: OpenApiParameter[];
+        requestBody?: {
+            required?: boolean;
+            content?: Record<string, { schema?: Record<string, unknown> }>;
+        };
+        responses?: Record<string, { description?: string; content?: Record<string, unknown> }>;
+    };
+
+    type OpenApiOperationItem = {
+        key: string;
+        path: string;
+        method: string;
+        operation: OpenApiOperation;
+        tags: string[];
+    };
+
+    type ApiCallResult = {
+        method: string;
+        url: string;
+        ok: boolean;
+        status: number;
+        statusText: string;
+        durationMs: number;
+        contentType: string | null;
+        responseHeaders: Array<[string, string]>;
+        body: string;
     };
 
     const numberFormatter = new Intl.NumberFormat();
-
-    const adminJobs: AdminJob[] = [
-        {
-            key: 'summits',
-            label: 'Queue summit jobs',
-            description:
-                'Queues summit recalculation jobs for the selected user or the current session user.',
-            endpoint: 'manage/queue/summits',
-            method: 'post',
-            icon: Waypoints,
-        },
-        {
-            key: 'visitedPaths',
-            label: 'Queue visited path jobs',
-            description: 'Queues visited path recalculation jobs.',
-            endpoint: 'manage/queue/visitedPaths',
-            method: 'post',
-            icon: Waypoints,
-        },
-        {
-            key: 'visitedAreas',
-            label: 'Queue visited area jobs',
-            description: 'Queues visited area recalculation jobs.',
-            endpoint: 'manage/queue/visitedAreas',
-            method: 'post',
-            icon: Waypoints,
-        },
-        {
-            key: 'adminBoundaries',
-            label: 'Re-enrich admin boundaries',
-            description: 'Queues admin boundary documents for re-enrichment.',
-            endpoint: 'manage/adminBoundaries/reEnrich',
-            method: 'post',
-            icon: Settings2,
-        },
-    ];
 
     const adminStatus = $state<{
         status: 'idle' | 'loading' | 'success' | 'error';
@@ -160,12 +168,37 @@
         data?: AdminUserStats | null;
     }>({ status: 'idle', data: null });
 
+    const openApiState = $state<{
+        status: 'idle' | 'loading' | 'success' | 'error';
+        message?: string;
+        data?: OpenApiDocument | null;
+        sourceUrl?: string;
+    }>({ status: 'idle', data: null, sourceUrl: undefined });
+
+    let apiBrowserSearch = $state('');
+    let selectedApiTag = $state<'All' | string>('All');
+    let selectedOperationKey = $state<string | null>(null);
+    let selectedOperation = $derived(getSelectedOperation());
+
+    let apiCallParamValues = $state<Record<string, string>>({});
+    let apiCallHeaderValues = $state<Record<string, string>>({});
+    let apiCallBody = $state('');
+    let selectedRequestContentType = $state('application/json');
+    let lastInitializedOperationKey = $state<string | null>(null);
+
+    const apiCallState = $state<{
+        status: 'idle' | 'loading' | 'success' | 'error';
+        message?: string;
+        data?: ApiCallResult | null;
+    }>({ status: 'idle', data: null });
+
     onMount(() => {
         // Show dialog if no admin key is set
         if (!$adminKey) {
             showAdminKeyDialog = true;
         } else {
             void refreshAdminData();
+            void loadOpenApiSpec();
         }
     });
 
@@ -180,6 +213,7 @@
         showAdminKeyDialog = false;
         toast.success('Admin key saved');
         void refreshAdminData();
+        void loadOpenApiSpec();
     }
 
     function handleLogout() {
@@ -236,6 +270,406 @@
             `${formatNumber(queue.scheduledMessageCount)} scheduled`,
             `${formatNumber(queue.deadLetterMessageCount)} dead letters`,
         ];
+    }
+
+    function formatApiMethod(method: string) {
+        return method.toUpperCase();
+    }
+
+    function formatApiPath(path: string) {
+        return `${config.apiUrl.replace(/\/$/, '')}${path}`;
+    }
+
+    function candidateOpenApiUrls() {
+        const base = config.apiUrl;
+        return [`${base}openapi/v3.json`, `${base}openapi/v2.json`, `${base}swagger.json`];
+    }
+
+    function isOpenApiDocument(value: unknown): value is OpenApiDocument {
+        if (!value || typeof value !== 'object') {
+            return false;
+        }
+
+        const maybeSpec = value as OpenApiDocument;
+        return Boolean((maybeSpec.openapi || maybeSpec.swagger) && maybeSpec.paths);
+    }
+
+    function getOpenApiOperations() {
+        if (!openApiState.data?.paths) {
+            return [] as OpenApiOperationItem[];
+        }
+
+        const operations: OpenApiOperationItem[] = [];
+
+        for (const [path, methods] of Object.entries(openApiState.data.paths)) {
+            for (const [method, operation] of Object.entries(methods)) {
+                if (!operation || typeof operation !== 'object') {
+                    continue;
+                }
+
+                const normalizedMethod = method.toLowerCase();
+                if (
+                    !['get', 'post', 'put', 'patch', 'delete', 'options', 'head'].includes(
+                        normalizedMethod
+                    )
+                ) {
+                    continue;
+                }
+
+                const tags =
+                    operation.tags && operation.tags.length > 0 ? operation.tags : ['Untagged'];
+                operations.push({
+                    key: `${normalizedMethod}:${path}`,
+                    path,
+                    method: normalizedMethod,
+                    operation,
+                    tags,
+                });
+            }
+        }
+
+        return operations.sort((a, b) => {
+            const byTag = a.tags[0].localeCompare(b.tags[0]);
+            if (byTag !== 0) {
+                return byTag;
+            }
+
+            const byPath = a.path.localeCompare(b.path);
+            if (byPath !== 0) {
+                return byPath;
+            }
+
+            return a.method.localeCompare(b.method);
+        });
+    }
+
+    function getApiTags() {
+        const tags = new Set<string>();
+
+        for (const operation of getOpenApiOperations()) {
+            for (const tag of operation.tags) {
+                tags.add(tag);
+            }
+        }
+
+        return ['All', ...Array.from(tags).sort()] as const;
+    }
+
+    function getFilteredApiOperations() {
+        const query = apiBrowserSearch.trim().toLowerCase();
+        return getOpenApiOperations().filter((item) => {
+            const tagMatch = selectedApiTag === 'All' || item.tags.includes(selectedApiTag);
+            if (!tagMatch) {
+                return false;
+            }
+
+            if (!query) {
+                return true;
+            }
+
+            return [
+                item.path,
+                item.method,
+                item.operation.summary,
+                item.operation.description,
+                item.operation.operationId,
+                ...item.tags,
+            ]
+                .filter(Boolean)
+                .some((value) => String(value).toLowerCase().includes(query));
+        });
+    }
+
+    function getSelectedOperation() {
+        if (!selectedOperationKey) {
+            return null;
+        }
+
+        return (
+            getOpenApiOperations().find((operation) => operation.key === selectedOperationKey) ??
+            null
+        );
+    }
+
+    function toJson(value: unknown) {
+        return JSON.stringify(value, null, 2);
+    }
+
+    function resolveSchema(schema?: Record<string, unknown>) {
+        if (!schema) {
+            return schema;
+        }
+
+        const reference = schema.$ref;
+        if (typeof reference !== 'string') {
+            return schema;
+        }
+
+        const match = reference.match(/^#\/components\/schemas\/(.+)$/);
+        if (!match) {
+            return schema;
+        }
+
+        return openApiState.data?.components?.schemas?.[match[1]] ?? schema;
+    }
+
+    function getParameterKey(parameter: OpenApiParameter) {
+        return `${parameter.in}:${parameter.name}`;
+    }
+
+    function getParameterInputId(parameter: OpenApiParameter) {
+        return `api-call-${getParameterKey(parameter).replace(/[^a-z0-9_-]/gi, '-')}`;
+    }
+
+    function getParametersByLocation(
+        operationItem: OpenApiOperationItem,
+        location: OpenApiParameter['in']
+    ) {
+        return (operationItem.operation.parameters ?? []).filter(
+            (parameter) => parameter.in === location
+        );
+    }
+
+    function getRequestContentTypes(operationItem: OpenApiOperationItem) {
+        return Object.keys(operationItem.operation.requestBody?.content ?? {});
+    }
+
+    function setParameterValue(parameter: OpenApiParameter, value: string) {
+        const key = getParameterKey(parameter);
+
+        if (parameter.in === 'header') {
+            apiCallHeaderValues[key] = value;
+            return;
+        }
+
+        apiCallParamValues[key] = value;
+    }
+
+    function getParameterValue(parameter: OpenApiParameter) {
+        const key = getParameterKey(parameter);
+        return parameter.in === 'header'
+            ? (apiCallHeaderValues[key] ?? '')
+            : (apiCallParamValues[key] ?? '');
+    }
+
+    function getDefaultRequestContentType(operationItem: OpenApiOperationItem) {
+        return getRequestContentTypes(operationItem)[0] ?? 'application/json';
+    }
+
+    function buildApiRequestUrl(operationItem: OpenApiOperationItem) {
+        let resolvedPath = operationItem.path;
+
+        for (const parameter of getParametersByLocation(operationItem, 'path')) {
+            const value = getParameterValue(parameter).trim();
+            if (parameter.required && !value) {
+                throw new Error(`Missing required path parameter: ${parameter.name}`);
+            }
+
+            resolvedPath = resolvedPath.replaceAll(
+                `{${parameter.name}}`,
+                encodeURIComponent(value)
+            );
+        }
+
+        const url = new URL(formatApiPath(resolvedPath));
+
+        for (const parameter of getParametersByLocation(operationItem, 'query')) {
+            const value = getParameterValue(parameter).trim();
+            if (parameter.required && !value) {
+                throw new Error(`Missing required query parameter: ${parameter.name}`);
+            }
+
+            if (value) {
+                url.searchParams.set(parameter.name, value);
+            }
+        }
+
+        return url.toString();
+    }
+
+    function getRequestPreviewUrl() {
+        if (!selectedOperation) {
+            return '';
+        }
+
+        try {
+            return buildApiRequestUrl(selectedOperation);
+        } catch {
+            return formatApiPath(selectedOperation.path);
+        }
+    }
+
+    function buildApiRequestHeaders(operationItem: OpenApiOperationItem) {
+        const headers: Record<string, string> = {};
+
+        for (const parameter of getParametersByLocation(operationItem, 'header')) {
+            let value = getParameterValue(parameter).trim();
+
+            if (!value && parameter.name.toLowerCase() === 'x-admin-key' && $adminKey) {
+                value = $adminKey;
+            }
+
+            if (parameter.required && !value) {
+                throw new Error(`Missing required header: ${parameter.name}`);
+            }
+
+            if (value) {
+                headers[parameter.name] = value;
+            }
+        }
+
+        const hasRequestBody = getRequestContentTypes(operationItem).length > 0;
+        const requestMethod = operationItem.method.toUpperCase();
+        if (
+            hasRequestBody &&
+            !['GET', 'HEAD'].includes(requestMethod) &&
+            apiCallBody.trim() &&
+            selectedRequestContentType
+        ) {
+            headers['Content-Type'] = selectedRequestContentType;
+        }
+
+        return headers;
+    }
+
+    function formatResponseBody(rawBody: string, contentType: string | null) {
+        if (!rawBody) {
+            return '';
+        }
+
+        if (contentType?.includes('application/json')) {
+            try {
+                return JSON.stringify(JSON.parse(rawBody), null, 2);
+            } catch {
+                return rawBody;
+            }
+        }
+
+        return rawBody;
+    }
+
+    async function callSelectedOperation() {
+        if (!selectedOperation) {
+            return;
+        }
+
+        apiCallState.status = 'loading';
+        apiCallState.message = undefined;
+        apiCallState.data = null;
+
+        try {
+            const method = selectedOperation.method.toUpperCase();
+            const url = buildApiRequestUrl(selectedOperation);
+            const headers = buildApiRequestHeaders(selectedOperation);
+            const shouldSendBody =
+                getRequestContentTypes(selectedOperation).length > 0 &&
+                !['GET', 'HEAD'].includes(method) &&
+                apiCallBody.trim().length > 0;
+
+            const startedAt = performance.now();
+            const response = await fetch(url, {
+                method,
+                headers,
+                credentials: 'include',
+                body: shouldSendBody ? apiCallBody : undefined,
+            });
+            const durationMs = Math.round(performance.now() - startedAt);
+
+            const rawBody = await response.text();
+            const contentType = response.headers.get('content-type');
+
+            apiCallState.status = 'success';
+            apiCallState.data = {
+                method,
+                url,
+                ok: response.ok,
+                status: response.status,
+                statusText: response.statusText,
+                durationMs,
+                contentType,
+                responseHeaders: Array.from(response.headers.entries()),
+                body: formatResponseBody(rawBody, contentType),
+            };
+        } catch (error) {
+            apiCallState.status = 'error';
+            apiCallState.message = error instanceof Error ? error.message : 'Unknown error';
+        }
+    }
+
+    $effect(() => {
+        const currentOperation = selectedOperation;
+        const operationKey = selectedOperation?.key ?? null;
+        if (!operationKey || !currentOperation || operationKey === lastInitializedOperationKey) {
+            return;
+        }
+
+        const initialParams: Record<string, string> = {};
+        const initialHeaders: Record<string, string> = {};
+
+        for (const parameter of currentOperation.operation.parameters ?? []) {
+            const key = getParameterKey(parameter);
+
+            if (parameter.in === 'header') {
+                initialHeaders[key] =
+                    parameter.name.toLowerCase() === 'x-admin-key' && $adminKey ? $adminKey : '';
+            } else {
+                initialParams[key] = '';
+            }
+        }
+
+        apiCallParamValues = initialParams;
+        apiCallHeaderValues = initialHeaders;
+        selectedRequestContentType = getDefaultRequestContentType(currentOperation);
+        apiCallBody = selectedRequestContentType.includes('json') ? '{}' : '';
+
+        apiCallState.status = 'idle';
+        apiCallState.message = undefined;
+        apiCallState.data = null;
+        lastInitializedOperationKey = operationKey;
+    });
+
+    async function loadOpenApiSpec() {
+        openApiState.status = 'loading';
+        openApiState.message = undefined;
+        openApiState.data = null;
+        openApiState.sourceUrl = undefined;
+
+        let lastError = 'Unable to load OpenAPI specification';
+
+        for (const candidateUrl of candidateOpenApiUrls()) {
+            try {
+                const response = await fetch(candidateUrl, {
+                    method: 'GET',
+                    headers: {
+                        Accept: 'application/json',
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const payload = (await response.json()) as unknown;
+                if (!isOpenApiDocument(payload)) {
+                    throw new Error('Response was not a valid OpenAPI document');
+                }
+
+                openApiState.status = 'success';
+                openApiState.data = payload;
+                openApiState.sourceUrl = candidateUrl;
+
+                const operations = getOpenApiOperations();
+                selectedOperationKey = operations.length > 0 ? operations[0].key : null;
+                selectedApiTag = 'All';
+
+                return;
+            } catch (error) {
+                lastError = error instanceof Error ? error.message : 'Unknown error';
+            }
+        }
+
+        openApiState.status = 'error';
+        openApiState.message = `Could not fetch OpenAPI JSON from ${candidateOpenApiUrls().join(', ')}. ${lastError}`;
     }
 
     function totalActiveQueueMessages() {
@@ -360,33 +794,6 @@
             adminStatus.status = 'error';
             adminStatus.message = error instanceof Error ? error.message : 'Unknown error';
             toast.error(`Error: ${adminStatus.message}`);
-        }
-    }
-
-    async function triggerAdminJob(job: AdminJob) {
-        if (!$adminKey) {
-            toast.error('Admin key not set');
-            return;
-        }
-
-        loading = true;
-        try {
-            const response = await fetch(`${config.apiUrl}${job.endpoint}`, {
-                method: job.method.toUpperCase(),
-                headers: adminHeaders(),
-            });
-
-            if (!response.ok) {
-                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-            }
-
-            const result = (await response.json()) as number;
-            toast.success(`${job.label} queued: ${result}`);
-            await refreshAdminData();
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : `Failed to run ${job.label}`);
-        } finally {
-            loading = false;
         }
     }
 
@@ -1014,36 +1421,452 @@
             </div>
 
             <div class="border rounded-lg p-6">
-                <h2 class="text-2xl font-semibold mb-2">Jobs</h2>
-                <p class="text-sm text-muted-foreground mb-4">
-                    Trigger the admin job queues exposed by the backend.
-                </p>
+                <div class="flex items-start justify-between gap-4 mb-4">
+                    <div>
+                        <h2 class="text-2xl font-semibold">API Browser</h2>
+                        <p class="text-sm text-muted-foreground">
+                            OpenAPI-backed endpoint explorer for the backend service.
+                        </p>
+                    </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onclick={loadOpenApiSpec}
+                        disabled={openApiState.status === 'loading'}
+                    >
+                        <RefreshCw class="w-4 h-4 mr-2" />
+                        Refresh Spec
+                    </Button>
+                </div>
 
-                <div class="grid gap-3 md:grid-cols-2">
-                    {#each adminJobs as job}
-                        <div class="rounded-lg border p-4">
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <div class="flex items-center gap-2 font-medium">
-                                        <job.icon class="h-4 w-4" />
-                                        {job.label}
-                                    </div>
-                                    <p class="mt-1 text-sm text-muted-foreground">
-                                        {job.description}
-                                    </p>
-                                </div>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    onclick={() => triggerAdminJob(job)}
-                                    disabled={loading}
-                                >
-                                    Run
-                                </Button>
+                {#if openApiState.status === 'loading'}
+                    <div class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+                        Loading OpenAPI spec...
+                    </div>
+                {:else if openApiState.status === 'error'}
+                    <div
+                        class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
+                    >
+                        <div class="font-medium">Could not load API specification</div>
+                        <p class="mt-1">{openApiState.message}</p>
+                    </div>
+                {:else if openApiState.status === 'success' && openApiState.data}
+                    <div class="space-y-4">
+                        <div
+                            class="rounded-lg border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm dark:border-slate-800 dark:bg-slate-900/50"
+                        >
+                            <div class="font-medium">
+                                {openApiState.data.info?.title ?? 'API'}
+                                <span class="text-muted-foreground">
+                                    v{openApiState.data.info?.version ?? 'unknown'}
+                                </span>
+                            </div>
+                            <div class="mt-1 text-xs text-muted-foreground break-all">
+                                Spec source: {openApiState.sourceUrl}
                             </div>
                         </div>
-                    {/each}
-                </div>
+
+                        <div class="grid gap-3 md:grid-cols-[2fr_1fr]">
+                            <Input
+                                placeholder="Search paths, methods, tags, summaries..."
+                                bind:value={apiBrowserSearch}
+                            />
+
+                            <select
+                                class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                bind:value={selectedApiTag}
+                            >
+                                {#each getApiTags() as tag}
+                                    <option value={tag}>{tag}</option>
+                                {/each}
+                            </select>
+                        </div>
+
+                        <div class="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
+                            <div class="space-y-2 max-h-[40rem] overflow-y-auto pr-1">
+                                {#if getFilteredApiOperations().length === 0}
+                                    <div
+                                        class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                                    >
+                                        No operations match your filters.
+                                    </div>
+                                {:else}
+                                    {#each getFilteredApiOperations() as item}
+                                        <button
+                                            type="button"
+                                            class={`w-full rounded-lg border p-3 text-left transition ${selectedOperationKey === item.key ? 'border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/30' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700'}`}
+                                            onclick={() => (selectedOperationKey = item.key)}
+                                        >
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span
+                                                    class={`rounded px-2 py-0.5 text-xs font-semibold uppercase ${item.method === 'get' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200' : item.method === 'post' ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200' : item.method === 'put' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200' : item.method === 'patch' ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200' : item.method === 'delete' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
+                                                >
+                                                    {formatApiMethod(item.method)}
+                                                </span>
+                                                {#each item.tags as tag}
+                                                    <span
+                                                        class="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                    >
+                                                        {tag}
+                                                    </span>
+                                                {/each}
+                                            </div>
+
+                                            <div class="mt-2 break-all font-mono text-xs">
+                                                {item.path}
+                                            </div>
+
+                                            {#if item.operation.summary}
+                                                <p class="mt-2 text-sm text-muted-foreground">
+                                                    {item.operation.summary}
+                                                </p>
+                                            {/if}
+                                        </button>
+                                    {/each}
+                                {/if}
+                            </div>
+
+                            <div
+                                class="rounded-xl border border-slate-200 bg-slate-50/80 p-4 self-start xl:sticky xl:top-24 max-h-[40rem] overflow-y-auto dark:border-slate-800 dark:bg-slate-900/60"
+                            >
+                                {#if selectedOperation}
+                                    <div class="space-y-4 text-sm">
+                                        <div>
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                <span
+                                                    class={`rounded px-2 py-0.5 text-xs font-semibold uppercase ${selectedOperation.method === 'get' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200' : selectedOperation.method === 'post' ? 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-200' : selectedOperation.method === 'put' ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200' : selectedOperation.method === 'patch' ? 'bg-violet-100 text-violet-800 dark:bg-violet-950/60 dark:text-violet-200' : selectedOperation.method === 'delete' ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}
+                                                >
+                                                    {formatApiMethod(selectedOperation.method)}
+                                                </span>
+                                                <span class="break-all font-mono text-xs">
+                                                    {selectedOperation.path}
+                                                </span>
+                                            </div>
+                                            {#if selectedOperation.operation.summary}
+                                                <h3 class="mt-2 text-lg font-semibold">
+                                                    {selectedOperation.operation.summary}
+                                                </h3>
+                                            {/if}
+                                            {#if selectedOperation.operation.description}
+                                                <p
+                                                    class="mt-1 text-muted-foreground whitespace-pre-wrap"
+                                                >
+                                                    {selectedOperation.operation.description}
+                                                </p>
+                                            {/if}
+                                        </div>
+
+                                        <div class="rounded-md border bg-background p-3">
+                                            <div
+                                                class="text-xs uppercase tracking-wide text-muted-foreground"
+                                            >
+                                                URL
+                                            </div>
+                                            <div class="mt-1 break-all font-mono text-xs">
+                                                {formatApiPath(selectedOperation.path)}
+                                            </div>
+                                        </div>
+
+                                        <div class="rounded-md border bg-background p-3 space-y-3">
+                                            <div class="flex items-center justify-between gap-3">
+                                                <h4 class="font-semibold">Try request</h4>
+                                                <Button
+                                                    size="sm"
+                                                    onclick={callSelectedOperation}
+                                                    disabled={apiCallState.status === 'loading'}
+                                                >
+                                                    {apiCallState.status === 'loading'
+                                                        ? 'Calling...'
+                                                        : 'Call API'}
+                                                </Button>
+                                            </div>
+
+                                            <div class="rounded bg-muted p-2">
+                                                <div
+                                                    class="text-[11px] uppercase text-muted-foreground"
+                                                >
+                                                    Request URL
+                                                </div>
+                                                <div class="mt-1 break-all font-mono text-[11px]">
+                                                    {getRequestPreviewUrl()}
+                                                </div>
+                                            </div>
+
+                                            {#if getParametersByLocation(selectedOperation, 'path').length > 0}
+                                                <div class="space-y-2">
+                                                    <div class="text-xs font-medium">
+                                                        Path params
+                                                    </div>
+                                                    {#each getParametersByLocation(selectedOperation, 'path') as parameter}
+                                                        <div class="grid gap-1">
+                                                            <label
+                                                                class="text-xs text-muted-foreground"
+                                                                for={getParameterInputId(parameter)}
+                                                            >
+                                                                {parameter.name}{parameter.required
+                                                                    ? ' (required)'
+                                                                    : ''}
+                                                            </label>
+                                                            <Input
+                                                                id={getParameterInputId(parameter)}
+                                                                value={getParameterValue(parameter)}
+                                                                oninput={(event) =>
+                                                                    setParameterValue(
+                                                                        parameter,
+                                                                        event.currentTarget.value
+                                                                    )}
+                                                                placeholder={parameter.name}
+                                                            />
+                                                        </div>
+                                                    {/each}
+                                                </div>
+                                            {/if}
+
+                                            {#if getParametersByLocation(selectedOperation, 'query').length > 0}
+                                                <div class="space-y-2">
+                                                    <div class="text-xs font-medium">
+                                                        Query params
+                                                    </div>
+                                                    {#each getParametersByLocation(selectedOperation, 'query') as parameter}
+                                                        <div class="grid gap-1">
+                                                            <label
+                                                                class="text-xs text-muted-foreground"
+                                                                for={getParameterInputId(parameter)}
+                                                            >
+                                                                {parameter.name}{parameter.required
+                                                                    ? ' (required)'
+                                                                    : ''}
+                                                            </label>
+                                                            <Input
+                                                                id={getParameterInputId(parameter)}
+                                                                value={getParameterValue(parameter)}
+                                                                oninput={(event) =>
+                                                                    setParameterValue(
+                                                                        parameter,
+                                                                        event.currentTarget.value
+                                                                    )}
+                                                                placeholder={parameter.name}
+                                                            />
+                                                        </div>
+                                                    {/each}
+                                                </div>
+                                            {/if}
+
+                                            {#if getParametersByLocation(selectedOperation, 'header').length > 0}
+                                                <div class="space-y-2">
+                                                    <div class="text-xs font-medium">Headers</div>
+                                                    {#each getParametersByLocation(selectedOperation, 'header') as parameter}
+                                                        <div class="grid gap-1">
+                                                            <label
+                                                                class="text-xs text-muted-foreground"
+                                                                for={getParameterInputId(parameter)}
+                                                            >
+                                                                {parameter.name}{parameter.required
+                                                                    ? ' (required)'
+                                                                    : ''}
+                                                            </label>
+                                                            <Input
+                                                                id={getParameterInputId(parameter)}
+                                                                value={getParameterValue(parameter)}
+                                                                oninput={(event) =>
+                                                                    setParameterValue(
+                                                                        parameter,
+                                                                        event.currentTarget.value
+                                                                    )}
+                                                                placeholder={parameter.name}
+                                                            />
+                                                        </div>
+                                                    {/each}
+                                                </div>
+                                            {/if}
+
+                                            {#if getRequestContentTypes(selectedOperation).length > 0 && !['get', 'head'].includes(selectedOperation.method)}
+                                                <div class="space-y-2">
+                                                    <div class="text-xs font-medium">
+                                                        Request body
+                                                    </div>
+                                                    {#if getRequestContentTypes(selectedOperation).length > 1}
+                                                        <select
+                                                            class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                                            bind:value={selectedRequestContentType}
+                                                        >
+                                                            {#each getRequestContentTypes(selectedOperation) as contentType}
+                                                                <option value={contentType}>
+                                                                    {contentType}
+                                                                </option>
+                                                            {/each}
+                                                        </select>
+                                                    {:else}
+                                                        <div
+                                                            class="rounded bg-muted px-2 py-1 text-[11px]"
+                                                        >
+                                                            {selectedRequestContentType}
+                                                        </div>
+                                                    {/if}
+                                                    <textarea
+                                                        class="min-h-36 w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
+                                                        bind:value={apiCallBody}
+                                                        placeholder="Request payload"
+                                                    ></textarea>
+                                                </div>
+                                            {/if}
+
+                                            {#if apiCallState.status === 'error'}
+                                                <div
+                                                    class="rounded border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+                                                >
+                                                    {apiCallState.message}
+                                                </div>
+                                            {/if}
+
+                                            {#if apiCallState.status === 'success' && apiCallState.data}
+                                                <div class="space-y-2">
+                                                    <div
+                                                        class="flex flex-wrap items-center gap-2 text-xs"
+                                                    >
+                                                        <span
+                                                            class={`rounded px-2 py-1 font-semibold ${apiCallState.data.ok ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'}`}
+                                                        >
+                                                            {apiCallState.data.status}
+                                                            {apiCallState.data.statusText}
+                                                        </span>
+                                                        <span class="rounded bg-muted px-2 py-1">
+                                                            {apiCallState.data.durationMs} ms
+                                                        </span>
+                                                    </div>
+                                                    <div class="rounded bg-muted p-2">
+                                                        <div
+                                                            class="text-[11px] uppercase text-muted-foreground"
+                                                        >
+                                                            Response headers
+                                                        </div>
+                                                        <pre
+                                                            class="mt-1 overflow-x-auto text-[11px]">{toJson(
+                                                                Object.fromEntries(
+                                                                    apiCallState.data
+                                                                        .responseHeaders
+                                                                )
+                                                            )}</pre>
+                                                    </div>
+                                                    <div class="rounded bg-muted p-2">
+                                                        <div
+                                                            class="text-[11px] uppercase text-muted-foreground"
+                                                        >
+                                                            Response body
+                                                        </div>
+                                                        <pre
+                                                            class="mt-1 overflow-x-auto text-[11px]">{apiCallState
+                                                                .data.body ||
+                                                                '(empty response body)'}</pre>
+                                                    </div>
+                                                </div>
+                                            {/if}
+                                        </div>
+
+                                        {#if selectedOperation.operation.parameters && selectedOperation.operation.parameters.length > 0}
+                                            <div class="space-y-2">
+                                                <h4 class="font-semibold">Parameters</h4>
+                                                <div class="space-y-2">
+                                                    {#each selectedOperation.operation.parameters as parameter}
+                                                        <div
+                                                            class="rounded-md border bg-background p-3"
+                                                        >
+                                                            <div class="flex items-center gap-2">
+                                                                <span class="font-medium">
+                                                                    {parameter.name}
+                                                                </span>
+                                                                <span
+                                                                    class="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                                                >
+                                                                    {parameter.in}
+                                                                </span>
+                                                                {#if parameter.required}
+                                                                    <span
+                                                                        class="rounded-full bg-rose-100 px-2 py-0.5 text-[11px] text-rose-700 dark:bg-rose-950/60 dark:text-rose-200"
+                                                                    >
+                                                                        required
+                                                                    </span>
+                                                                {/if}
+                                                            </div>
+                                                            {#if parameter.description}
+                                                                <p
+                                                                    class="mt-1 text-xs text-muted-foreground"
+                                                                >
+                                                                    {parameter.description}
+                                                                </p>
+                                                            {/if}
+                                                            {#if parameter.schema}
+                                                                <pre
+                                                                    class="mt-2 overflow-x-auto rounded bg-muted p-2 text-[11px]">{toJson(
+                                                                        parameter.schema
+                                                                    )}</pre>
+                                                            {/if}
+                                                        </div>
+                                                    {/each}
+                                                </div>
+                                            </div>
+                                        {/if}
+
+                                        {#if selectedOperation.operation.requestBody?.content}
+                                            <div class="space-y-2">
+                                                <h4 class="font-semibold">Request body</h4>
+                                                {#each Object.entries(selectedOperation.operation.requestBody.content) as [contentType, content]}
+                                                    <div
+                                                        class="rounded-md border bg-background p-3"
+                                                    >
+                                                        <div class="font-medium">{contentType}</div>
+                                                        {#if content.schema}
+                                                            <pre
+                                                                class="mt-2 overflow-x-auto rounded bg-muted p-2 text-[11px]">{toJson(
+                                                                    resolveSchema(content.schema)
+                                                                )}</pre>
+                                                        {/if}
+                                                    </div>
+                                                {/each}
+                                            </div>
+                                        {/if}
+
+                                        {#if selectedOperation.operation.responses}
+                                            <div class="space-y-2">
+                                                <h4 class="font-semibold">Responses</h4>
+                                                {#each Object.entries(selectedOperation.operation.responses) as [status, response]}
+                                                    <div
+                                                        class="rounded-md border bg-background p-3"
+                                                    >
+                                                        <div class="font-medium">{status}</div>
+                                                        {#if response.description}
+                                                            <p
+                                                                class="mt-1 text-xs text-muted-foreground"
+                                                            >
+                                                                {response.description}
+                                                            </p>
+                                                        {/if}
+                                                        {#if response.content}
+                                                            <pre
+                                                                class="mt-2 overflow-x-auto rounded bg-muted p-2 text-[11px]">{toJson(
+                                                                    response.content
+                                                                )}</pre>
+                                                        {/if}
+                                                    </div>
+                                                {/each}
+                                            </div>
+                                        {/if}
+                                    </div>
+                                {:else}
+                                    <div
+                                        class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                                    >
+                                        Select an endpoint to inspect details.
+                                    </div>
+                                {/if}
+                            </div>
+                        </div>
+                    </div>
+                {:else}
+                    <div class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+                        OpenAPI data is not loaded yet.
+                    </div>
+                {/if}
             </div>
         </div>
     {/if}
