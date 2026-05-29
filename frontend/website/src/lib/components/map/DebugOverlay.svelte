@@ -14,6 +14,7 @@
         forceRefreshHighwayTile,
         highwayCurrentZoom,
     } from '$lib/components/map/highways-overlay/highways-overlay';
+    import { adminKey } from '$lib/stores/admin-key-store';
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
     import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
     import {
@@ -25,6 +26,7 @@
     import {
         HIGHWAYS_VECTOR_LAYER_IDS,
         HIGHWAYS_VECTOR_SOURCE_ID,
+        HIGHWAYS_VECTOR_SOURCE_LAYER,
     } from '$lib/components/map/trails/highways-style';
     import maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
@@ -252,21 +254,6 @@
         currentFeatureCount: number | null;
     } | null>(null);
     let highwayInfoPopup: maplibregl.Popup | null = null;
-    const ADMIN_KEY_STORAGE_KEY = 'debug-admin-key';
-    function getAdminKey(): string | null {
-        try {
-            return localStorage.getItem(ADMIN_KEY_STORAGE_KEY);
-        } catch {
-            return null;
-        }
-    }
-    function setAdminKey(key: string) {
-        try {
-            localStorage.setItem(ADMIN_KEY_STORAGE_KEY, key);
-        } catch {
-            /* ignore */
-        }
-    }
 
     function removeRefreshResult(id: number) {
         refreshResults = refreshResults.filter((result) => result.id !== id);
@@ -306,30 +293,30 @@
 
         const refreshPromise = (() => {
             if (source === 'admin-regions') {
-                let adminKey = getAdminKey();
-                if (!adminKey) {
+                let currentAdminKey = get(adminKey);
+                if (!currentAdminKey) {
                     const key = window.prompt('Enter admin key for force-refresh:');
                     if (!key) return null;
-                    setAdminKey(key);
-                    adminKey = key;
+                    adminKey.set(key);
+                    currentAdminKey = key;
                 }
 
-                return forceRefreshTile(4, x, y, adminKey).then((fc) => ({
+                return forceRefreshTile(4, x, y, currentAdminKey).then((fc) => ({
                     featureCount: fc.features.length,
                     label: 'level 4',
                 }));
             }
 
             if (source === 'highways') {
-                let adminKey = getAdminKey();
-                if (!adminKey) {
+                let currentAdminKey = get(adminKey);
+                if (!currentAdminKey) {
                     const key = window.prompt('Enter admin key for highway force-refresh:');
                     if (!key) return null;
-                    setAdminKey(key);
-                    adminKey = key;
+                    adminKey.set(key);
+                    currentAdminKey = key;
                 }
 
-                return forceRefreshHighwayTile(z, x, y, adminKey).then((fc) => ({
+                return forceRefreshHighwayTile(z, x, y, currentAdminKey).then((fc) => ({
                     featureCount: fc.features.length,
                     label: 'highways',
                 }));
