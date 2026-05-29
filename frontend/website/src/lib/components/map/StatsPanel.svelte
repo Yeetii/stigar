@@ -109,7 +109,7 @@
     }
 
     function getPathLastVisited(path: VisitedPath) {
-        const lastVisited = path.dates.at(-1);
+        const lastVisited = path.last ?? path.first;
         return lastVisited ? formatDate(lastVisited) : null;
     }
 

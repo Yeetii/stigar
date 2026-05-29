@@ -14,9 +14,14 @@ export const visitedPathIds = writable<Set<string>>(new Set());
 let loaded = false;
 let loading = false;
 
+const INT64_MIN = -(1n << 63n);
+const INT64_MAX = (1n << 63n) - 1n;
+const UINT64_MAX = (1n << 64n) - 1n;
+const UINT64_MOD = 1n << 64n;
+
 function normalizeVisitedPathId(pathId: unknown): string | null {
-    if (typeof pathId === 'number' && Number.isFinite(pathId)) {
-        return String(pathId);
+    if (typeof pathId === 'bigint') {
+        return pathId.toString();
     }
 
     if (typeof pathId !== 'string') {
@@ -29,6 +34,42 @@ function normalizeVisitedPathId(pathId: unknown): string | null {
     }
 
     return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+}
+
+function normalizeVisitedOsmId(osmId: unknown): string | null {
+    if (typeof osmId !== 'string') {
+        return null;
+    }
+
+    const trimmed = osmId.trim();
+    if (trimmed.length === 0) {
+        return null;
+    }
+
+    return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+}
+
+function addVisitedPathIdVariants(target: Set<string>, id: string): void {
+    target.add(id);
+
+    if (!/^-?\d+$/.test(id)) {
+        return;
+    }
+
+    const numericId = BigInt(id);
+
+    // Some vector-tile stacks expose uint64 hashes as signed int64 values.
+    // Add both representations so frontend matching works regardless of encoding.
+    if (numericId >= 0n && numericId <= UINT64_MAX) {
+        if (numericId > INT64_MAX) {
+            target.add((numericId - UINT64_MOD).toString());
+        }
+        return;
+    }
+
+    if (numericId >= INT64_MIN && numericId < 0n) {
+        target.add((numericId + UINT64_MOD).toString());
+    }
 }
 
 async function loadVisitedPaths(): Promise<void> {
@@ -44,12 +85,17 @@ async function loadVisitedPaths(): Promise<void> {
             return;
         }
         if (!response.ok) return;
-        const data: Array<{ pathId: string | number }> = await response.json();
+        const data: Array<{ pathId: unknown; osmId?: unknown }> = await response.json();
         const normalized = new Set<string>();
         for (const item of data) {
             const id = normalizeVisitedPathId(item.pathId);
             if (id) {
-                normalized.add(id);
+                addVisitedPathIdVariants(normalized, id);
+            }
+
+            const osmId = normalizeVisitedOsmId(item.osmId);
+            if (osmId) {
+                normalized.add(osmId);
             }
         }
 

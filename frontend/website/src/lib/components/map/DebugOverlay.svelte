@@ -98,6 +98,10 @@
     let cursor = $state<{ lng: number; lat: number; x: number; y: number } | null>(null);
     let fps = $state(0);
     let renderedFeatureCount = $state(0);
+    let renderedFeatureCountCapped = $state(false);
+    let renderedFeatureCountExact = $state<number | null>(null);
+    let renderedFeatureCountCapZoom = $state<number | null>(null);
+    const RENDERED_FEATURE_COUNT_CAP = 2000;
     let styleLayerCount = $state(0);
     let sourceCount = $state(0);
     let pixelRatio = $state(typeof window !== 'undefined' ? window.devicePixelRatio : 1);
@@ -415,7 +419,18 @@
 
     function updateFromMap() {
         if (!mapInstance || !visible) return;
-        zoom = mapInstance.getZoom();
+        const nextZoom = mapInstance.getZoom();
+        if (
+            renderedFeatureCountCapped &&
+            renderedFeatureCountCapZoom != null &&
+            Math.abs(nextZoom - renderedFeatureCountCapZoom) >= 0.05
+        ) {
+            // Resume auto counting after a meaningful zoom change.
+            renderedFeatureCountCapped = false;
+            renderedFeatureCountExact = null;
+            renderedFeatureCountCapZoom = null;
+        }
+        zoom = nextZoom;
         const c = mapInstance.getCenter();
         center = { lng: c.lng, lat: c.lat };
         bearing = mapInstance.getBearing();
@@ -428,16 +443,40 @@
     let featureCountIdleCallback: ReturnType<typeof requestIdleCallback> | undefined;
     function updateRenderedFeatureCount() {
         if (!mapInstance || !visible) return;
+        if (renderedFeatureCountCapped) return;
         if (featureCountIdleCallback !== undefined) cancelIdleCallback(featureCountIdleCallback);
         const m = mapInstance;
         featureCountIdleCallback = requestIdleCallback(() => {
             featureCountIdleCallback = undefined;
             try {
-                renderedFeatureCount = m.queryRenderedFeatures().length;
+                const count = m.queryRenderedFeatures().length;
+                if (count > RENDERED_FEATURE_COUNT_CAP) {
+                    renderedFeatureCount = RENDERED_FEATURE_COUNT_CAP;
+                    renderedFeatureCountCapped = true;
+                    renderedFeatureCountExact = null;
+                    renderedFeatureCountCapZoom = zoom;
+                } else {
+                    renderedFeatureCount = count;
+                    renderedFeatureCountCapped = false;
+                    renderedFeatureCountExact = null;
+                    renderedFeatureCountCapZoom = null;
+                }
             } catch {
                 renderedFeatureCount = 0;
+                renderedFeatureCountCapped = false;
+                renderedFeatureCountExact = null;
+                renderedFeatureCountCapZoom = null;
             }
         });
+    }
+
+    function countRenderedFeaturesExactly() {
+        if (!mapInstance || !visible) return;
+        try {
+            renderedFeatureCountExact = mapInstance.queryRenderedFeatures().length;
+        } catch {
+            renderedFeatureCountExact = null;
+        }
     }
 
     function onMouseMove(e: maplibregl.MapMouseEvent) {
@@ -539,9 +578,17 @@
 
     function buildHighwayPopupHtml(feature: maplibregl.MapGeoJSONFeature): string | null {
         const properties = feature.properties ?? {};
+        const debugRows: Array<[string, unknown]> = [
+            ['pathId', properties.pathId],
+            ['rawFeatureId', properties.rawFeatureId],
+            ['osmId', properties.osmId],
+            ['feature.id', feature.id],
+        ];
         const rows = [
-            ['rawFeatureId', feature.id],
-            ...Object.entries(properties).sort(([left], [right]) => left.localeCompare(right)),
+            ...debugRows,
+            ...Object.entries(properties)
+                .filter(([key]) => !['pathId', 'rawFeatureId', 'osmId'].includes(key))
+                .sort(([left], [right]) => left.localeCompare(right)),
         ]
             .filter(([, value]) => value != null && value !== '')
             .map(
@@ -574,7 +621,11 @@
         }
 
         const feature = queryHighwayFeaturesAtPoint(e.point).find(
-            (candidate) => candidate.properties?.osmId || candidate.id != null
+            (candidate) =>
+                candidate.properties?.pathId ||
+                candidate.properties?.rawFeatureId ||
+                candidate.properties?.osmId ||
+                candidate.id != null
         );
         if (!feature) {
             hideHighwayInfoPopup();
@@ -610,7 +661,11 @@
         }
 
         const feature = queryHighwayFeaturesAtPoint(e.point).find(
-            (candidate) => candidate.properties?.osmId || candidate.id != null
+            (candidate) =>
+                candidate.properties?.pathId ||
+                candidate.properties?.rawFeatureId ||
+                candidate.properties?.osmId ||
+                candidate.id != null
         );
 
         if (!feature) {
@@ -1188,7 +1243,30 @@
             <span class="text-white/60">dpr</span><span>{pixelRatio}</span>
             <span class="text-white/60">layers</span><span>{styleLayerCount}</span>
             <span class="text-white/60">sources</span><span>{sourceCount}</span>
-            <span class="text-white/60">features</span><span>{renderedFeatureCount}</span>
+            <span class="text-white/60">features</span>
+            <button
+                class="text-left {renderedFeatureCountCapped
+                    ? 'hover:underline text-orange-300'
+                    : ''}"
+                onclick={() => {
+                    if (renderedFeatureCountCapped) {
+                        countRenderedFeaturesExactly();
+                    }
+                }}
+                title={renderedFeatureCountCapped
+                    ? `Auto-count capped at ${RENDERED_FEATURE_COUNT_CAP}. Click for exact count.`
+                    : ''}
+            >
+                {#if renderedFeatureCountCapped}
+                    {#if renderedFeatureCountExact != null}
+                        {renderedFeatureCountExact}
+                    {:else}
+                        {RENDERED_FEATURE_COUNT_CAP}+
+                    {/if}
+                {:else}
+                    {renderedFeatureCount}
+                {/if}
+            </button>
             <span class="text-white/60">map</span><span>{$basemapDebugInfo.selectedBasemap}</span>
             <span class="text-white/60">active map</span><span
                 >{$basemapDebugInfo.activeBasemap}</span

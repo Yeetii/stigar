@@ -416,7 +416,7 @@ function lineStringFilter(): maplibregl.FilterSpecification {
 function normalizedFeatureIdExpression(): maplibregl.ExpressionSpecification {
     const rawId = [
         'to-string',
-        ['coalesce', ['get', 'rawFeatureId'], ['get', 'osmId'], ['id']],
+        ['coalesce', ['get', 'osmId'], ['get', 'pathId'], ['get', 'rawFeatureId'], ''],
     ] as maplibregl.ExpressionSpecification;
 
     return [
@@ -485,9 +485,6 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 tiles: [`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}`],
                 minzoom: HIGHWAYS_RENDER_MIN_ZOOM,
                 maxzoom: HIGHWAYS_MAX_ZOOM,
-                promoteId: {
-                    [HIGHWAYS_VECTOR_SOURCE_LAYER]: 'osmId',
-                },
             },
         },
         layers: [

@@ -38,9 +38,58 @@ export type VisitedPath = {
     name: string | null;
     type: string | null;
     timesVisited: number;
-    activityIds: string[];
-    dates: string[];
+    first: string | null;
+    last: string | null;
+    osmId: string | null;
 };
+
+type RawVisitedPath = {
+    pathId?: unknown;
+    name?: unknown;
+    type?: unknown;
+    timesVisited?: unknown;
+    first?: unknown;
+    last?: unknown;
+    osmId?: unknown;
+};
+
+function normalizeOptionalString(value: unknown): string | null {
+    if (typeof value !== 'string') {
+        return null;
+    }
+
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeVisitedPath(raw: unknown): VisitedPath | null {
+    if (!raw || typeof raw !== 'object') {
+        return null;
+    }
+
+    const candidate = raw as RawVisitedPath;
+    const pathId = normalizeOptionalString(candidate.pathId);
+    if (!pathId) {
+        return null;
+    }
+
+    const first = normalizeOptionalString(candidate.first);
+    const last = normalizeOptionalString(candidate.last);
+    const timesVisited =
+        typeof candidate.timesVisited === 'number' && Number.isFinite(candidate.timesVisited)
+            ? candidate.timesVisited
+            : 0;
+
+    return {
+        pathId,
+        name: normalizeOptionalString(candidate.name),
+        type: normalizeOptionalString(candidate.type),
+        timesVisited,
+        first,
+        last,
+        osmId: normalizeOptionalString(candidate.osmId),
+    };
+}
 
 export const visitedProtectedAreas = writable<VisitedProtectedArea[]>([]);
 export const visitedProtectedAreasLoading = writable(false);
@@ -195,11 +244,15 @@ export async function loadVisitedPaths(force = false) {
             throw new Error('Failed to fetch visited paths');
         }
 
-        const paths = ((await response.json()) as VisitedPath[]).sort(
-            (left, right) =>
-                right.timesVisited - left.timesVisited ||
-                (left.name ?? left.pathId).localeCompare(right.name ?? right.pathId)
-        );
+        const rawPaths = await response.json();
+        const paths = (Array.isArray(rawPaths) ? rawPaths : [])
+            .map(normalizeVisitedPath)
+            .filter((path): path is VisitedPath => path !== null)
+            .sort(
+                (left, right) =>
+                    right.timesVisited - left.timesVisited ||
+                    (left.name ?? left.pathId).localeCompare(right.name ?? right.pathId)
+            );
         visitedPaths.set(paths);
     } finally {
         visitedPathsLoading.set(false);

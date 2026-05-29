@@ -1,8 +1,8 @@
 export type HighwayFeature = GeoJSON.Feature<GeoJSON.LineString | GeoJSON.MultiLineString>;
 
 function normalizePathId(value: unknown) {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-        return String(value);
+    if (typeof value === 'bigint') {
+        return value.toString();
     }
 
     if (typeof value !== 'string') {
@@ -23,6 +23,7 @@ export function getHighwayFeaturePathId(feature: GeoJSON.Feature | null) {
     }
 
     return (
+        normalizePathId(feature.properties?.pathId) ??
         normalizePathId(feature.properties?.rawFeatureId) ??
         normalizePathId(feature.properties?.osmId) ??
         normalizePathId(feature.id)

@@ -107,11 +107,13 @@ describe('path-grid', () => {
         expect(nearestPathId(18.02, 59.0001, grid)).toBe('987');
     });
 
-    it('normalizes numeric feature IDs to strings', () => {
+    it('uses explicit pathId properties for matching', () => {
         const feature: GeoJSON.Feature<GeoJSON.LineString> = {
             type: 'Feature',
             id: 789,
-            properties: {},
+            properties: {
+                pathId: '789',
+            },
             geometry: {
                 type: 'LineString',
                 coordinates: [

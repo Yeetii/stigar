@@ -59,8 +59,8 @@ function getPathLines(geometry: PathGeometry): number[][][] {
 }
 
 function normalizePathId(value: unknown): string | null {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-        return String(value);
+    if (typeof value === 'bigint') {
+        return value.toString();
     }
 
     if (typeof value !== 'string') {
@@ -76,6 +76,11 @@ function normalizePathId(value: unknown): string | null {
 }
 
 function getPathId(feature: GeoJSON.Feature): string | null {
+    const pathId = normalizePathId(feature.properties?.pathId);
+    if (pathId) {
+        return pathId;
+    }
+
     const rawFeatureId = normalizePathId(feature.properties?.rawFeatureId);
     if (rawFeatureId) {
         return rawFeatureId;

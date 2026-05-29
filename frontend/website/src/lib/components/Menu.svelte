@@ -586,8 +586,13 @@
             e.preventDefault();
         } else if (e.key === 'c' && (e.metaKey || e.ctrlKey)) {
             if (!targetInput) {
-                selection.copySelection();
-                e.preventDefault();
+                const hasTextSelection = Boolean(window.getSelection()?.toString());
+                if (hasTextSelection) {
+                    return;
+                }
+                if (selection.copySelection()) {
+                    e.preventDefault();
+                }
             }
         } else if (e.key === 'x' && (e.metaKey || e.ctrlKey)) {
             if (!targetInput) {

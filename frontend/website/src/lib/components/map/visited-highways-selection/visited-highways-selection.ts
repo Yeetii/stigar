@@ -45,8 +45,8 @@ type AggregatedHighway = {
 };
 
 function normalizePathId(value: unknown): string | null {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-        return String(value);
+    if (typeof value === 'bigint') {
+        return value.toString();
     }
 
     if (typeof value !== 'string') {
@@ -63,8 +63,9 @@ function normalizePathId(value: unknown): string | null {
 
 function resolveFeatureId(feature: FeatureLike): string | null {
     return (
-        normalizePathId(feature.properties?.rawFeatureId) ??
         normalizePathId(feature.properties?.osmId) ??
+        normalizePathId(feature.properties?.pathId) ??
+        normalizePathId(feature.properties?.rawFeatureId) ??
         normalizePathId(feature.id)
     );
 }

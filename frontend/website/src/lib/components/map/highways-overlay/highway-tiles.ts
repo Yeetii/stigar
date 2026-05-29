@@ -50,12 +50,27 @@ export function parseHighwayProtocolTileUrl(url: string): HighwayProtocolTileCoo
     return { z, x: normalizeWrappedTileX(x, z), y };
 }
 
+function normalizeHighwayPathId(value: unknown): string | undefined {
+    if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (trimmed.length === 0) {
+            return undefined;
+        }
+        return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+    }
+    if (typeof value === 'bigint') {
+        return value.toString();
+    }
+    return undefined;
+}
+
 function normalizeHighwayOsmId(value: unknown): string | undefined {
     if (typeof value === 'string') {
-        return value.startsWith('way:') ? value : `way:${value}`;
-    }
-    if (typeof value === 'number' && Number.isFinite(value)) {
-        return `way:${value}`;
+        const trimmed = value.trim();
+        if (trimmed.length === 0) {
+            return undefined;
+        }
+        return trimmed.startsWith('way:') ? trimmed : `way:${trimmed}`;
     }
     return undefined;
 }
@@ -140,15 +155,17 @@ export function decodeHighwayVectorTilePayload(
                 continue;
             }
 
-            const rawFeatureId = normalizeHighwayOsmId(
-                feature.properties?.rawFeatureId ?? feature.properties?.osmId ?? feature.id
+            const pathId = normalizeHighwayPathId(
+                feature.properties?.pathId ?? feature.properties?.rawFeatureId ?? feature.id
             );
-            const osmId = normalizeHighwayOsmId(feature.properties?.osmId ?? rawFeatureId);
+            const rawFeatureId = pathId;
+            const osmId = normalizeHighwayOsmId(feature.properties?.osmId);
             features.push({
                 ...feature,
                 id: rawFeatureId ?? osmId ?? feature.id,
                 properties: {
                     ...feature.properties,
+                    pathId,
                     rawFeatureId,
                     osmId,
                     sourceLayer: layerName,
