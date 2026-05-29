@@ -42,6 +42,15 @@ let fitBoundsOptions: maplibregl.MapOptions['fitBoundsOptions'] = {
 };
 
 const GLOBE_INTRO_MAX_ZOOM = 1.25;
+const MAP_VIEW_STORAGE_KEY = 'trailscope.mapView.v1';
+
+type PersistedMapView = {
+    lng: number;
+    lat: number;
+    zoom: number;
+    bearing: number;
+    pitch: number;
+};
 
 function hasUrlHashMapPosition(hashOption: boolean | string): boolean {
     if (!hashOption) return false;
@@ -67,6 +76,34 @@ function hasUrlHashMapPosition(hashOption: boolean | string): boolean {
     return true;
 }
 
+function isValidPersistedMapView(value: unknown): value is PersistedMapView {
+    if (!value || typeof value !== 'object') return false;
+    const candidate = value as Partial<PersistedMapView>;
+    const numbers = [
+        candidate.lng,
+        candidate.lat,
+        candidate.zoom,
+        candidate.bearing,
+        candidate.pitch,
+    ];
+    if (numbers.some((v) => typeof v !== 'number' || Number.isNaN(v) || !Number.isFinite(v))) {
+        return false;
+    }
+
+    return (
+        candidate.lng! >= -180 &&
+        candidate.lng! <= 180 &&
+        candidate.lat! >= -90 &&
+        candidate.lat! <= 90 &&
+        candidate.zoom! >= 0 &&
+        candidate.zoom! <= 24 &&
+        candidate.bearing! >= -360 &&
+        candidate.bearing! <= 360 &&
+        candidate.pitch! >= 0 &&
+        candidate.pitch! <= 90
+    );
+}
+
 export class MapLibreGLMap {
     private _maptilerKey: string = '';
     private _map: maplibregl.Map | null = null;
@@ -87,6 +124,12 @@ export class MapLibreGLMap {
     private _stopGlobeSpinBinded = (): void => this.stopOpeningGlobeSpin();
     private _globeSpinFrameBinded = (ts: number): void => this.runGlobeSpinFrame(ts);
     private _tryStartGlobeIntroBinded: ((map_: maplibregl.Map) => void) | null = null;
+    private _persistMapViewBinded = (): void => this.persistMapView();
+    private _visibilityChangeBinded = (): void => {
+        if (document.visibilityState === 'hidden') {
+            this.persistMapView();
+        }
+    };
 
     subscribe(run: (value: maplibregl.Map | null) => void, invalidate?: () => void) {
         return this._mapStore.subscribe(run, invalidate);
@@ -128,12 +171,16 @@ export class MapLibreGLMap {
             } catch {}
         }
 
+        const hasHashPosition = hasUrlHashMapPosition(hash);
+        const persistedPos = !hmrPos && !hasHashPosition ? this.loadPersistedMapView() : null;
+
         this._globeIntroEnabled =
             !hmrPos &&
+            !persistedPos &&
             !isLowPowerDevice &&
             globeIntro &&
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
-            !hasUrlHashMapPosition(hash);
+            !hasHashPosition;
         this._globeIntroStarted = false;
         this._maptilerKey = maptilerKey;
         this._styleManager = new StyleManager(this._mapStore, this._maptilerKey);
@@ -155,10 +202,12 @@ export class MapLibreGLMap {
             },
             center: hmrPos
                 ? ([hmrPos.lng, hmrPos.lat] as [number, number])
-                : ([0, 20] as [number, number]),
-            zoom: hmrPos ? hmrPos.zoom : 0,
-            bearing: hmrPos ? hmrPos.bearing : 0,
-            pitch: hmrPos ? hmrPos.pitch : 0,
+                : persistedPos
+                  ? ([persistedPos.lng, persistedPos.lat] as [number, number])
+                  : ([0, 20] as [number, number]),
+            zoom: hmrPos ? hmrPos.zoom : (persistedPos?.zoom ?? 0),
+            bearing: hmrPos ? hmrPos.bearing : (persistedPos?.bearing ?? 0),
+            pitch: hmrPos ? hmrPos.pitch : (persistedPos?.pitch ?? 0),
             hash,
             boxZoom: false,
             maxPitch: 90,
@@ -229,6 +278,10 @@ export class MapLibreGLMap {
         });
         map.on('style.load', () => this.resize());
         map.on('style.load', this.callOnLoadBinded);
+        map.on('moveend', this._persistMapViewBinded);
+
+        window.addEventListener('pagehide', this._persistMapViewBinded);
+        document.addEventListener('visibilitychange', this._visibilityChangeBinded);
 
         this._unsubscribes.push(
             distanceUnits.subscribe((units) => {
@@ -238,8 +291,13 @@ export class MapLibreGLMap {
     }
 
     destroy() {
+        this.persistMapView();
         this.stopOpeningGlobeSpin();
         this._globeIntroEnabled = false;
+
+        this._map?.off('moveend', this._persistMapViewBinded);
+        window.removeEventListener('pagehide', this._persistMapViewBinded);
+        document.removeEventListener('visibilitychange', this._visibilityChangeBinded);
 
         if (this._resizeFrame !== null) {
             cancelAnimationFrame(this._resizeFrame);
@@ -381,6 +439,36 @@ export class MapLibreGLMap {
         this._globeSpinActive = false;
         this._globeIntroStarted = false;
         this._globeSpinLastTs = 0;
+    }
+
+    private loadPersistedMapView(): PersistedMapView | null {
+        try {
+            const raw = localStorage.getItem(MAP_VIEW_STORAGE_KEY);
+            if (!raw) return null;
+            const parsed: unknown = JSON.parse(raw);
+            return isValidPersistedMapView(parsed) ? parsed : null;
+        } catch {
+            return null;
+        }
+    }
+
+    private persistMapView() {
+        if (!this._map || this._globeSpinActive) return;
+
+        try {
+            const center = this._map.getCenter();
+            const payload: PersistedMapView = {
+                lng: center.lng,
+                lat: center.lat,
+                zoom: this._map.getZoom(),
+                bearing: this._map.getBearing(),
+                pitch: this._map.getPitch(),
+            };
+
+            localStorage.setItem(MAP_VIEW_STORAGE_KEY, JSON.stringify(payload));
+        } catch {
+            // Ignore persistence errors (private mode/quota/security restrictions).
+        }
     }
 }
 

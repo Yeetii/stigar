@@ -33,72 +33,12 @@ export type VisitedCountry = {
     dates: string[];
 };
 
-export type VisitedPath = {
-    pathId: string;
-    name: string | null;
-    type: string | null;
-    timesVisited: number;
-    first: string | null;
-    last: string | null;
-    osmId: string | null;
-};
-
-type RawVisitedPath = {
-    pathId?: unknown;
-    name?: unknown;
-    type?: unknown;
-    timesVisited?: unknown;
-    first?: unknown;
-    last?: unknown;
-    osmId?: unknown;
-};
-
-function normalizeOptionalString(value: unknown): string | null {
-    if (typeof value !== 'string') {
-        return null;
-    }
-
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : null;
-}
-
-function normalizeVisitedPath(raw: unknown): VisitedPath | null {
-    if (!raw || typeof raw !== 'object') {
-        return null;
-    }
-
-    const candidate = raw as RawVisitedPath;
-    const pathId = normalizeOptionalString(candidate.pathId);
-    if (!pathId) {
-        return null;
-    }
-
-    const first = normalizeOptionalString(candidate.first);
-    const last = normalizeOptionalString(candidate.last);
-    const timesVisited =
-        typeof candidate.timesVisited === 'number' && Number.isFinite(candidate.timesVisited)
-            ? candidate.timesVisited
-            : 0;
-
-    return {
-        pathId,
-        name: normalizeOptionalString(candidate.name),
-        type: normalizeOptionalString(candidate.type),
-        timesVisited,
-        first,
-        last,
-        osmId: normalizeOptionalString(candidate.osmId),
-    };
-}
-
 export const visitedProtectedAreas = writable<VisitedProtectedArea[]>([]);
 export const visitedProtectedAreasLoading = writable(false);
 export const visitedRegions = writable<VisitedRegion[]>([]);
 export const visitedRegionsLoading = writable(false);
 export const visitedCountries = writable<VisitedCountry[]>([]);
 export const visitedCountriesLoading = writable(false);
-export const visitedPaths = writable<VisitedPath[]>([]);
-export const visitedPathsLoading = writable(false);
 
 activeSession.subscribe((active) => {
     if (active) {
@@ -108,7 +48,6 @@ activeSession.subscribe((active) => {
     visitedProtectedAreas.set([]);
     visitedRegions.set([]);
     visitedCountries.set([]);
-    visitedPaths.set([]);
 });
 
 export async function loadVisitedProtectedAreas(force = false) {
@@ -217,52 +156,4 @@ export async function loadVisitedCountries(force = false) {
     } finally {
         visitedCountriesLoading.set(false);
     }
-}
-
-export async function loadVisitedPaths(force = false) {
-    if (!get(activeSession) || (get(visitedPathsLoading) && !force)) {
-        return;
-    }
-
-    if (!force && get(visitedPaths).length > 0) {
-        return;
-    }
-
-    visitedPathsLoading.set(true);
-    try {
-        const response = await fetch(`${config.apiUrl}visitedPaths`, {
-            credentials: 'include',
-        });
-
-        if (response.status === 401) {
-            activeSession.set(false);
-            visitedPaths.set([]);
-            return;
-        }
-
-        if (!response.ok) {
-            throw new Error('Failed to fetch visited paths');
-        }
-
-        const rawPaths = await response.json();
-        const paths = (Array.isArray(rawPaths) ? rawPaths : [])
-            .map(normalizeVisitedPath)
-            .filter((path): path is VisitedPath => path !== null)
-            .sort(
-                (left, right) =>
-                    right.timesVisited - left.timesVisited ||
-                    (left.name ?? left.pathId).localeCompare(right.name ?? right.pathId)
-            );
-        visitedPaths.set(paths);
-    } finally {
-        visitedPathsLoading.set(false);
-    }
-}
-
-export function getVisitedPathName(path: VisitedPath): string {
-    return path.name ?? path.pathId;
-}
-
-export function getVisitedPathSummary(path: VisitedPath): string {
-    return path.type ?? '';
 }

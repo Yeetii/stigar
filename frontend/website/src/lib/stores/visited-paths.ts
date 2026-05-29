@@ -19,23 +19,6 @@ const INT64_MAX = (1n << 63n) - 1n;
 const UINT64_MAX = (1n << 64n) - 1n;
 const UINT64_MOD = 1n << 64n;
 
-function normalizeVisitedPathId(pathId: unknown): string | null {
-    if (typeof pathId === 'bigint') {
-        return pathId.toString();
-    }
-
-    if (typeof pathId !== 'string') {
-        return null;
-    }
-
-    const trimmed = pathId.trim();
-    if (trimmed.length === 0) {
-        return null;
-    }
-
-    return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
-}
-
 function normalizeVisitedOsmId(osmId: unknown): string | null {
     if (typeof osmId !== 'string') {
         return null;
@@ -85,17 +68,12 @@ async function loadVisitedPaths(): Promise<void> {
             return;
         }
         if (!response.ok) return;
-        const data: Array<{ pathId: unknown; osmId?: unknown }> = await response.json();
+        const data: Array<{ osmId?: unknown }> = await response.json();
         const normalized = new Set<string>();
         for (const item of data) {
-            const id = normalizeVisitedPathId(item.pathId);
-            if (id) {
-                addVisitedPathIdVariants(normalized, id);
-            }
-
             const osmId = normalizeVisitedOsmId(item.osmId);
             if (osmId) {
-                normalized.add(osmId);
+                addVisitedPathIdVariants(normalized, osmId);
             }
         }
 

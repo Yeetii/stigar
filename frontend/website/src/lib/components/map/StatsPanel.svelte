@@ -23,19 +23,21 @@
     } from './peaks-layer/peaks-store';
     import { protectedAreasData } from './protected-areas/protected-areas';
     import {
-        getVisitedPathName,
-        getVisitedPathSummary,
-        loadVisitedPaths,
         loadVisitedRegions,
-        type VisitedPath,
         loadVisitedProtectedAreas,
-        visitedPaths,
-        visitedPathsLoading,
         visitedProtectedAreas,
         visitedProtectedAreasLoading,
         visitedRegions,
         visitedRegionsLoading,
     } from '$lib/stores/visited-areas';
+    import {
+        getVisitedPathName,
+        getVisitedPathSummary,
+        loadVisitedPaths,
+        type VisitedPath,
+        visitedPaths,
+        visitedPathsLoading,
+    } from '$lib/stores/visited-path-stats';
 
     let open = $state(false);
     let showAllProtectedAreas = $state(false);
@@ -147,12 +149,12 @@
         return match?.feature;
     }
 
-    function findExploredTrailFeature(pathId: string) {
+    function findExploredTrailFeature(osmId: string) {
         return get(exploredTrailsData).features.find(
             (candidate) =>
-                idsMatch(candidate.id, pathId) ||
-                idsMatch(candidate.properties?.id, pathId) ||
-                idsMatch(candidate.properties?.osmId, pathId)
+                idsMatch(candidate.id, osmId) ||
+                idsMatch(candidate.properties?.id, osmId) ||
+                idsMatch(candidate.properties?.osmId, osmId)
         );
     }
 
@@ -187,13 +189,13 @@
         }
     }
 
-    async function focusPath(pathId: string) {
+    async function focusPath(osmId: string) {
         showExploredTrails.set(true);
 
-        let feature = findExploredTrailFeature(pathId);
+        let feature = findExploredTrailFeature(osmId);
         if (!feature) {
             await loadExploredTrails();
-            feature = findExploredTrailFeature(pathId);
+            feature = findExploredTrailFeature(osmId);
         }
 
         const mapInstance = get(map);
@@ -580,12 +582,12 @@
                                     </p>
                                 {:else}
                                     <ol class="flex flex-col gap-2 text-sm">
-                                        {#each topVisitedPaths as path, index (path.pathId ?? index)}
+                                        {#each topVisitedPaths as path, index (path.osmId ?? index)}
                                             <li>
                                                 <button
                                                     type="button"
                                                     class="w-full rounded-md border px-3 py-2 text-left transition-colors hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                                    onclick={() => focusPath(path.pathId)}
+                                                    onclick={() => focusPath(path.osmId)}
                                                 >
                                                     <div
                                                         class="flex items-start justify-between gap-3"

@@ -72,7 +72,9 @@ function normalizePathId(value: unknown): string | null {
         return null;
     }
 
-    return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+    const withoutWayPrefix = trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+    const compositeIdSuffix = withoutWayPrefix.match(/-(\d+)$/)?.[1];
+    return compositeIdSuffix ?? withoutWayPrefix;
 }
 
 function getPathId(feature: GeoJSON.Feature): string | null {

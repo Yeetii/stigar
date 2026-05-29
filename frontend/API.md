@@ -166,12 +166,12 @@ All paths the current user has visited.
 
 ```ts
 Array<{
-    pathId: string; // OSM way ID — join against /paths/{x}/{y} features
+    osmId: string | null; // OSM way ID; matching is performed against feature osmId
     name: string | null; // OSM name tag, if present
     type: string | null; // OSM highway tag, e.g. "path", "footway", "track"
     timesVisited: number;
-    activityIds: string[]; // sorted ascending
-    dates: string[]; // ISO 8601, sorted ascending by activity start date
+    first: string | null; // ISO 8601 of first visit
+    last: string | null; // ISO 8601 of most recent visit
 }>;
 ```
 

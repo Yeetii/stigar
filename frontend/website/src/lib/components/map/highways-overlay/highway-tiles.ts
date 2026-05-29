@@ -56,7 +56,12 @@ function normalizeHighwayPathId(value: unknown): string | undefined {
         if (trimmed.length === 0) {
             return undefined;
         }
-        return trimmed.startsWith('way:') ? trimmed.slice('way:'.length) : trimmed;
+
+        const withoutWayPrefix = trimmed.startsWith('way:')
+            ? trimmed.slice('way:'.length)
+            : trimmed;
+        const compositeIdSuffix = withoutWayPrefix.match(/-(\d+)$/)?.[1];
+        return compositeIdSuffix ?? withoutWayPrefix;
     }
     if (typeof value === 'bigint') {
         return value.toString();
@@ -70,7 +75,13 @@ function normalizeHighwayOsmId(value: unknown): string | undefined {
         if (trimmed.length === 0) {
             return undefined;
         }
-        return trimmed.startsWith('way:') ? trimmed : `way:${trimmed}`;
+
+        const withoutWayPrefix = trimmed.startsWith('way:')
+            ? trimmed.slice('way:'.length)
+            : trimmed;
+        const compositeIdSuffix = withoutWayPrefix.match(/-(\d+)$/)?.[1];
+        const normalized = compositeIdSuffix ?? withoutWayPrefix;
+        return `way:${normalized}`;
     }
     return undefined;
 }
@@ -155,11 +166,14 @@ export function decodeHighwayVectorTilePayload(
                 continue;
             }
 
+            const osmId = normalizeHighwayOsmId(feature.properties?.osmId ?? feature.id);
             const pathId = normalizeHighwayPathId(
-                feature.properties?.pathId ?? feature.properties?.rawFeatureId ?? feature.id
+                feature.properties?.pathId ??
+                    feature.properties?.rawFeatureId ??
+                    osmId ??
+                    feature.id
             );
             const rawFeatureId = pathId;
-            const osmId = normalizeHighwayOsmId(feature.properties?.osmId);
             features.push({
                 ...feature,
                 id: rawFeatureId ?? osmId ?? feature.id,
