@@ -42,6 +42,8 @@
     type AdminStatus = {
         serviceBusQueues: ServiceBusQueueStatus[];
         cosmosContainers: CosmosContainerStatus[];
+        provisionedThroughput: number | null;
+        liveRuPerSecond: number | null;
     };
 
     type AdminUserStatus = {
@@ -608,6 +610,62 @@
                                             </div>
                                         </div>
                                     {/each}
+                                </div>
+
+                                <!-- Live RU/s bar -->
+                                <div class="mt-4 rounded-md border bg-background p-3">
+                                    <div class="mb-2 flex items-center justify-between text-xs">
+                                        <span class="font-medium text-muted-foreground"
+                                            >Live RU/s</span
+                                        >
+                                        {#if adminStatus.data.liveRuPerSecond !== null}
+                                            <span
+                                                class="font-semibold text-amber-700 dark:text-amber-300"
+                                            >
+                                                {adminStatus.data.liveRuPerSecond.toFixed(1)} RU/s
+                                                {#if adminStatus.data.provisionedThroughput}
+                                                    / {adminStatus.data.provisionedThroughput.toLocaleString()}
+                                                    provisioned
+                                                {/if}
+                                            </span>
+                                        {:else}
+                                            <span class="text-muted-foreground">Not configured</span
+                                            >
+                                        {/if}
+                                    </div>
+                                    {#if adminStatus.data.liveRuPerSecond !== null && adminStatus.data.provisionedThroughput}
+                                        {@const pct = Math.min(
+                                            (adminStatus.data.liveRuPerSecond /
+                                                adminStatus.data.provisionedThroughput) *
+                                                100,
+                                            100
+                                        )}
+                                        <div
+                                            class="h-2 overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950/40"
+                                        >
+                                            <div
+                                                class="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-600 transition-all duration-500"
+                                                style="width: {pct}%"
+                                            ></div>
+                                        </div>
+                                    {:else if adminStatus.data.liveRuPerSecond !== null}
+                                        <div
+                                            class="h-2 overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950/40"
+                                        >
+                                            <div
+                                                class="h-full w-full rounded-full bg-gradient-to-r from-amber-200 to-amber-400 opacity-60"
+                                            ></div>
+                                        </div>
+                                        <p class="mt-1 text-xs text-muted-foreground">
+                                            Serverless — no fixed throughput cap
+                                        </p>
+                                    {:else}
+                                        <p class="text-xs text-muted-foreground">
+                                            Set <code class="font-mono"
+                                                >CosmosAccountResourceId</code
+                                            > in app settings to enable.
+                                        </p>
+                                    {/if}
                                 </div>
                             </div>
                         </div>
