@@ -27,6 +27,7 @@ import { getSlopeColor, getSurfaceCategoryColor } from '$lib/assets/colors';
 import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
 import { visitedPathIds } from '$lib/stores/visited-paths';
 import { buildPathGrid, nearestPathMatch } from '$lib/logic/path-grid';
+import { findClosestHoveredElevationPoint } from '$lib/components/elevation-profile/hover-highlight';
 
 const { distanceUnits, velocityUnits, temperatureUnits } = settings;
 
@@ -108,6 +109,10 @@ export class ElevationProfile {
             });
             this._slicedGPXStatistics.subscribe(() => {
                 this.updateOverlay();
+            });
+            this._hoveredPoint.subscribe(() => {
+                this.updateOverlay();
+                this.syncHoveredPointTooltip();
             });
             distanceUnits.subscribe(() => {
                 this.updateData();
@@ -573,6 +578,7 @@ export class ElevationProfile {
         this.setFill();
 
         this._chart.update();
+        this.syncHoveredPointTooltip();
     }
 
     updateDataVisibility() {
@@ -609,6 +615,7 @@ export class ElevationProfile {
         }
         this.setFill();
         this._chart.update();
+        this.syncHoveredPointTooltip();
     }
 
     setFill() {
@@ -646,41 +653,103 @@ export class ElevationProfile {
         this._overlay.style.width = `${this._overlay.width}px`;
         this._overlay.style.height = `${this._overlay.height}px`;
 
+        const overlayContext = this._overlay.getContext('2d');
+        if (!overlayContext) {
+            return;
+        }
+
+        overlayContext.clearRect(0, 0, this._overlay.width, this._overlay.height);
+
         const slicedGPXStatistics = get(this._slicedGPXStatistics);
         if (slicedGPXStatistics) {
             let startIndex = slicedGPXStatistics[1];
             let endIndex = slicedGPXStatistics[2];
 
             // Draw selection rectangle
-            let selectionContext = this._overlay.getContext('2d');
-            if (selectionContext) {
-                selectionContext.fillStyle = mode.current === 'dark' ? 'white' : 'black';
-                selectionContext.globalAlpha = mode.current === 'dark' ? 0.2 : 0.1;
-                selectionContext.clearRect(0, 0, this._overlay.width, this._overlay.height);
+            overlayContext.save();
+            overlayContext.fillStyle = mode.current === 'dark' ? 'white' : 'black';
+            overlayContext.globalAlpha = mode.current === 'dark' ? 0.2 : 0.1;
 
-                const gpxStatistics = get(this._gpxStatistics);
-                let startPixel = this._chart.scales.x.getPixelForValue(
-                    getConvertedDistance(
-                        gpxStatistics.getTrackPoint(startIndex)?.distance.total ?? 0
-                    )
-                );
-                let endPixel = this._chart.scales.x.getPixelForValue(
-                    getConvertedDistance(gpxStatistics.getTrackPoint(endIndex)?.distance.total ?? 0)
-                );
+            const gpxStatistics = get(this._gpxStatistics);
+            let startPixel = this._chart.scales.x.getPixelForValue(
+                getConvertedDistance(gpxStatistics.getTrackPoint(startIndex)?.distance.total ?? 0)
+            );
+            let endPixel = this._chart.scales.x.getPixelForValue(
+                getConvertedDistance(gpxStatistics.getTrackPoint(endIndex)?.distance.total ?? 0)
+            );
 
-                selectionContext.fillRect(
-                    startPixel,
-                    this._chart.chartArea.top,
-                    endPixel - startPixel,
-                    this._chart.chartArea.height
-                );
-            }
-        } else if (this._overlay) {
-            let selectionContext = this._overlay.getContext('2d');
-            if (selectionContext) {
-                selectionContext.clearRect(0, 0, this._overlay.width, this._overlay.height);
-            }
+            overlayContext.fillRect(
+                startPixel,
+                this._chart.chartArea.top,
+                endPixel - startPixel,
+                this._chart.chartArea.height
+            );
+            overlayContext.restore();
         }
+
+        const hoveredProfilePoint = findClosestHoveredElevationPoint(
+            (
+                (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? []
+            ).filter((point) => point?.coordinates != null),
+            get(this._hoveredPoint)
+        );
+        if (!hoveredProfilePoint) {
+            return;
+        }
+
+        const hoverX = this._chart.scales.x.getPixelForValue(hoveredProfilePoint.x);
+        const hoverY = this._chart.scales.y.getPixelForValue(hoveredProfilePoint.y);
+
+        overlayContext.save();
+        overlayContext.strokeStyle = '#00b8db';
+        overlayContext.fillStyle = '#00b8db';
+        overlayContext.lineWidth = 1.5;
+        overlayContext.setLineDash([4, 4]);
+        overlayContext.beginPath();
+        overlayContext.moveTo(hoverX, this._chart.chartArea.top);
+        overlayContext.lineTo(hoverX, this._chart.chartArea.bottom);
+        overlayContext.stroke();
+        overlayContext.setLineDash([]);
+        overlayContext.beginPath();
+        overlayContext.arc(hoverX, hoverY, 4, 0, Math.PI * 2);
+        overlayContext.fill();
+        overlayContext.restore();
+    }
+
+    syncHoveredPointTooltip() {
+        if (!this._chart) {
+            return;
+        }
+
+        const tooltip = this._chart.tooltip;
+        const hoveredProfilePoint = findClosestHoveredElevationPoint(
+            (
+                (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? []
+            ).filter((point) => point?.coordinates != null),
+            this._dragging || this._panning ? null : get(this._hoveredPoint)
+        );
+
+        if (!hoveredProfilePoint) {
+            this._chart.setActiveElements([]);
+            tooltip?.setActiveElements([], { x: 0, y: 0 });
+            this._chart.update('none');
+            return;
+        }
+
+        const activeElements = [
+            {
+                datasetIndex: 0,
+                index: hoveredProfilePoint.index,
+            },
+        ];
+        const position = {
+            x: this._chart.scales.x.getPixelForValue(hoveredProfilePoint.x),
+            y: this._chart.scales.y.getPixelForValue(hoveredProfilePoint.y),
+        };
+
+        this._chart.setActiveElements(activeElements);
+        tooltip?.setActiveElements(activeElements, position);
+        this._chart.update('none');
     }
 
     slopeFillCallback(context: ScriptableLineSegmentContext & { p0: { raw: any } }) {

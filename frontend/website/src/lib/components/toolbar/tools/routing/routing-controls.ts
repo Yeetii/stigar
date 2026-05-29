@@ -25,6 +25,7 @@ import { i18n } from '$lib/i18n.svelte';
 import { map } from '$lib/components/map/map';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import { loadStartEndMarkerIcons } from '$lib/components/map/gpx-layer/start-end-markers';
+import { hoveredPoint } from '$lib/logic/statistics';
 import { MAX_ANCHOR_ZOOM, MIN_ANCHOR_ZOOM } from './simplify';
 
 const { streetViewSource } = settings;
@@ -389,6 +390,7 @@ export class RoutingControls {
         const layerEventManager = map.layerEventManager;
 
         this.active = false;
+        hoveredPoint.set(null);
 
         map_?.off('style.load', this.updateControlsBinded);
         map_?.off('click', this.appendAnchorBinded);
@@ -1237,6 +1239,7 @@ export class RoutingControls {
         }
 
         if (get(streetViewEnabled)) {
+            hoveredPoint.set(null);
             return;
         }
 
@@ -1249,8 +1252,14 @@ export class RoutingControls {
                 )
             )
         ) {
+            hoveredPoint.set(null);
             return;
         }
+
+        hoveredPoint.set({
+            lat: e.lngLat.lat,
+            lon: e.lngLat.lng,
+        });
 
         if (this.temporaryAnchorCloseToOtherAnchor(e)) {
             return;
@@ -1299,6 +1308,11 @@ export class RoutingControls {
             this.removeTemporaryAnchor();
             return;
         }
+
+        hoveredPoint.set({
+            lat: e.lngLat.lat,
+            lon: e.lngLat.lng,
+        });
 
         // Update the position of the temporary anchor
         this.moveAnchorFeature(this.anchors.length, {
@@ -1379,6 +1393,7 @@ export class RoutingControls {
         }
         map_?.off('mousemove', this.updateTemporaryAnchorBinded);
         mapCursor.notify(MapCursorState.ANCHOR_HOVER, false);
+        hoveredPoint.set(null);
         this.temporaryAnchor = null;
     }
 }

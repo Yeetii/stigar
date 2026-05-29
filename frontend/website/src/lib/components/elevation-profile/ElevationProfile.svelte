@@ -310,7 +310,7 @@
                     {@render controlsButton()}
                 </div>
             {/if}
-            <canvas bind:this={overlay} class="w-full h-full absolute z-0 pointer-events-none"
+            <canvas bind:this={overlay} class="w-full h-full absolute z-10 pointer-events-none"
             ></canvas>
             <canvas bind:this={canvas} class="w-full h-full absolute z-0"></canvas>
         </div>
