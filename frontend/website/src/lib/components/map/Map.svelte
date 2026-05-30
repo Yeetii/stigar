@@ -224,7 +224,7 @@
 
     div :global(.maplibregl-ctrl-bottom-right) {
         right: var(--right-panel-width, 0px);
-        bottom: var(--bottom-panel-height, 0px);
+        bottom: calc(var(--bottom-panel-height, 0px) + var(--map-controls-lift, 0px));
     }
 
     div :global(.maplibregl-ctrl-bottom-left),
@@ -245,16 +245,50 @@
         flex-shrink: 0;
     }
 
+    div :global(.maplibregl-ctrl-bottom-left > .maplibregl-ctrl-scale) {
+        order: 0;
+    }
+
+    div :global(.maplibregl-ctrl-bottom-left > .trailscope-visited-scale) {
+        order: 1;
+    }
+
     div :global(.maplibregl-ctrl-bottom-left) {
-        bottom: var(--bottom-panel-height, 0px);
+        bottom: calc(var(--bottom-panel-height, 0px) + var(--map-controls-lift, 0px));
     }
 
     .horizontal :global(.maplibregl-ctrl-bottom-left) {
-        bottom: var(--mobile-controls-bottom, 42px);
+        bottom: calc(var(--mobile-controls-bottom, 42px) + var(--map-controls-lift, 0px));
     }
 
     .horizontal :global(.maplibregl-ctrl-bottom-right) {
-        bottom: var(--mobile-controls-bottom, 42px);
+        bottom: calc(var(--mobile-controls-bottom, 42px) + var(--map-controls-lift, 0px));
+    }
+
+    div :global(.trailscope-visited-scale) {
+        @apply bg-background;
+        @apply text-foreground;
+        @apply border border-border/70;
+        @apply shadow-sm;
+        min-width: 100px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 3px 7px;
+    }
+
+    div :global(.trailscope-visited-scale__bar) {
+        height: 6px;
+        border-radius: 2px;
+        border: 1px solid rgba(15, 23, 42, 0.35);
+    }
+
+    div :global(.trailscope-visited-scale__labels) {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 2px;
+        font-size: 10px;
+        line-height: 1;
     }
 
     div :global(.maplibregl-ctrl-attrib) {

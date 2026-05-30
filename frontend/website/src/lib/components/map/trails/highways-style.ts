@@ -8,8 +8,6 @@ export const HIGHWAYS_VECTOR_SOURCE_LAYER = 'highways';
 export const HIGHWAYS_VECTOR_LAYER_IDS = {
     baseCasing: 'trails-highways-unvisited-casing',
     baseLine: 'trails-highways-unvisited-line',
-    visitedCasing: 'trails-highways-visited-casing',
-    visitedLine: 'trails-highways-visited-line',
     onewayArrow: 'trails-highways-oneway-arrow',
     nameLabel: 'trails-highways-name-label',
 } as const;
@@ -21,7 +19,6 @@ const OUTDOOR_PATH = 'hsl(31, 28%, 42%)';
 const OUTDOOR_TRACK = 'hsl(0, 0%, 88%)';
 const OUTDOOR_TRACK_OUTLINE = 'hsl(0, 0%, 28%)';
 const OUTDOOR_TRACK_DEFAULT_GRAVEL = 'hsl(0, 0%, 48%)';
-const OUTDOOR_VISITED_OUTLINE = 'hsla(136, 42%, 38%, 0.92)';
 const VISITED_TRANSITION = {
     duration: 250,
     delay: 0,
@@ -413,42 +410,8 @@ function lineStringFilter(): maplibregl.FilterSpecification {
     return ['==', ['geometry-type'], 'LineString'] as maplibregl.FilterSpecification;
 }
 
-function normalizedFeatureIdExpression(): maplibregl.ExpressionSpecification {
-    const rawId = [
-        'to-string',
-        ['coalesce', ['get', 'osmId'], ['get', 'pathId'], ['get', 'rawFeatureId'], ''],
-    ] as maplibregl.ExpressionSpecification;
-
-    return [
-        'case',
-        ['==', ['slice', rawId, 0, 4], 'way:'],
-        ['slice', rawId, 4, ['length', rawId]],
-        rawId,
-    ] as maplibregl.ExpressionSpecification;
-}
-
-function visitedMembershipExpression(visitedIds: string[]): maplibregl.ExpressionSpecification {
-    if (visitedIds.length === 0) {
-        return ['==', ['geometry-type'], '__never__'] as maplibregl.ExpressionSpecification;
-    }
-
-    return [
-        'in',
-        normalizedFeatureIdExpression(),
-        ['literal', visitedIds],
-    ] as maplibregl.ExpressionSpecification;
-}
-
 export function buildVisibleHighwaysFilter(): maplibregl.FilterSpecification {
     return ['all', lineStringFilter(), visibleHighwayFilter()] as maplibregl.FilterSpecification;
-}
-
-export function buildHiddenHighwaysFilter(): maplibregl.FilterSpecification {
-    return [
-        'all',
-        lineStringFilter(),
-        ['==', ['geometry-type'], '__never__'],
-    ] as maplibregl.FilterSpecification;
 }
 
 export function buildHighwaysNameLabelFilter(): maplibregl.FilterSpecification {
@@ -459,20 +422,83 @@ export function buildHighwaysNameLabelFilter(): maplibregl.FilterSpecification {
     ] as maplibregl.FilterSpecification;
 }
 
+// Paint expression key used to store visit count via setFeatureState.
+export const VISIT_COUNT_STATE_KEY = 'visitCount';
+
+/**
+ * Builds the line-color paint expression for the highway baseLine layer.
+ *
+ * When showVisited is true the expression reads per-feature visit counts from
+ * feature state (set via map.setFeatureState) and maps them to the magma
+ * colour scale. This avoids encoding thousands of IDs directly in the
+ * expression, keeping the per-feature evaluation O(1).
+ *
+ * maxVisitCount must be the pre-computed maximum across all visited paths so
+ * the log scale is baked in once rather than rebuilt on every toggle.
+ */
 export function buildHighwaysLineColorExpression(
-    visitedIds: string[],
+    maxVisitCount: number,
     showVisited: boolean
 ): maplibregl.ExpressionSpecification {
     const baseExpression = baseHighwayLineColorExpression();
-    if (!showVisited || visitedIds.length === 0) {
+    if (!showVisited || maxVisitCount === 0) {
         return baseExpression;
     }
 
+    const maxVisitForScale = Math.max(1, maxVisitCount);
+    const stopByVisitCount = new Map<number, string>();
+    const colorStops = [
+        { t: 0, color: '#000004' },
+        { t: 0.22, color: '#3b0f70' },
+        { t: 0.44, color: '#8c2981' },
+        { t: 0.66, color: '#de4968' },
+        { t: 0.84, color: '#fe9f6d' },
+        { t: 1, color: '#fcfdbf' },
+    ] as const;
+
+    const logScale = Math.log1p(maxVisitForScale);
+    for (const stop of colorStops) {
+        const visitCount =
+            maxVisitForScale <= 1
+                ? 1
+                : Math.max(
+                      1,
+                      Math.min(maxVisitForScale, Math.round(Math.expm1(logScale * stop.t)))
+                  );
+        stopByVisitCount.set(visitCount, stop.color);
+    }
+
+    // Skip the first two near-black stops for the minimum so 1-visit paths
+    // use the third stop (#8c2981) and are distinguishable from the near-black
+    // used for 0-visit (unvisited) highways.
+    stopByVisitCount.set(1, colorStops[2].color);
+    stopByVisitCount.set(maxVisitForScale, colorStops[colorStops.length - 1].color);
+
+    const interpolatedStops = [...stopByVisitCount.entries()].sort((a, b) => a[0] - b[0]);
+
+    // Feature-state expression: O(1) per feature — MapLibre looks up the
+    // pre-set visitCount state rather than scanning a match list.
+    const visitCountState = [
+        'coalesce',
+        ['feature-state', VISIT_COUNT_STATE_KEY],
+        0,
+    ] as maplibregl.ExpressionSpecification;
+
+    const visitedColorExpression: maplibregl.ExpressionSpecification =
+        interpolatedStops.length === 1
+            ? (interpolatedStops[0][1] as unknown as maplibregl.ExpressionSpecification)
+            : ([
+                  'interpolate',
+                  ['linear'],
+                  visitCountState,
+                  ...interpolatedStops.flatMap(([visitCount, color]) => [visitCount, color]),
+              ] as unknown as maplibregl.ExpressionSpecification);
+
     return [
         'case',
-        visitedMembershipExpression(visitedIds),
-        OUTDOOR_VISITED_OUTLINE,
-        baseExpression,
+        ['>', visitCountState, 0],
+        visitedColorExpression,
+        '#000004',
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -485,6 +511,9 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 tiles: [`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}`],
                 minzoom: HIGHWAYS_RENDER_MIN_ZOOM,
                 maxzoom: HIGHWAYS_MAX_ZOOM,
+                // Promote osmId so setFeatureState can target features by their
+                // OSM way ID string without needing a separate numeric tile ID.
+                promoteId: { [HIGHWAYS_VECTOR_SOURCE_LAYER]: 'osmId' },
             },
         },
         layers: [
@@ -554,42 +583,6 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         14,
                         ['case', isOnewayExpression(), 0, 0.92],
                     ],
-                },
-            },
-            {
-                id: HIGHWAYS_VECTOR_LAYER_IDS.visitedCasing,
-                type: 'line',
-                source: HIGHWAYS_VECTOR_SOURCE_ID,
-                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
-                minzoom,
-                layout: {
-                    'line-cap': 'round',
-                    'line-join': 'round',
-                },
-                paint: {
-                    'line-color': OUTDOOR_VISITED_OUTLINE,
-                    'line-color-transition': VISITED_TRANSITION,
-                    'line-dasharray': ['literal', [1, 0]],
-                    'line-width': highwayWidthExpression(1),
-                    'line-opacity': 0,
-                },
-            },
-            {
-                id: HIGHWAYS_VECTOR_LAYER_IDS.visitedLine,
-                type: 'line',
-                source: HIGHWAYS_VECTOR_SOURCE_ID,
-                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
-                minzoom,
-                layout: {
-                    'line-cap': 'round',
-                    'line-join': 'round',
-                },
-                paint: {
-                    'line-color': OUTDOOR_VISITED_OUTLINE,
-                    'line-color-transition': VISITED_TRANSITION,
-                    'line-dasharray': highwayDashArrayExpression(),
-                    'line-width': highwayWidthExpression(1),
-                    'line-opacity': ['step', ['zoom'], 1, 14, ['case', isOnewayExpression(), 0, 1]],
                 },
             },
             {

@@ -6,8 +6,91 @@ import { settings } from '$lib/logic/settings';
 import { rewriteMapTilerUrl } from '$lib/maptiler';
 import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
+import { visitedPathVisitCounts } from '$lib/stores/visited-paths';
 
-const { distanceUnits } = settings;
+const { distanceUnits, showExploredTrails, activeOverlayPackages } = settings;
+
+const VISITED_MAGMA_STOPS = [
+    { t: 0, color: '#000004' },
+    { t: 0.22, color: '#3b0f70' },
+    { t: 0.44, color: '#8c2981' },
+    { t: 0.66, color: '#de4968' },
+    { t: 0.84, color: '#fe9f6d' },
+    { t: 1, color: '#fcfdbf' },
+] as const;
+
+function buildVisitedGradientCss(): string {
+    const magmaStops = VISITED_MAGMA_STOPS.map((stop) => `${stop.color} ${stop.t * 100}%`).join(
+        ', '
+    );
+    return `linear-gradient(to right, #000004 0%, ${magmaStops})`;
+}
+
+function getMaxVisitedCount(visitCounts: Map<string, number>): number {
+    let max = 0;
+    for (const count of visitCounts.values()) {
+        if (count > max) {
+            max = count;
+        }
+    }
+    return max;
+}
+
+class VisitedHighwaysScaleControl implements maplibregl.IControl {
+    private _container: HTMLDivElement | null = null;
+    private _minLabel: HTMLSpanElement | null = null;
+    private _maxLabel: HTMLSpanElement | null = null;
+
+    onAdd(): HTMLElement {
+        const container = document.createElement('div');
+        container.className = 'maplibregl-ctrl trailscope-visited-scale';
+
+        const bar = document.createElement('div');
+        bar.className = 'trailscope-visited-scale__bar';
+        bar.style.background = buildVisitedGradientCss();
+
+        const labels = document.createElement('div');
+        labels.className = 'trailscope-visited-scale__labels';
+
+        const minLabel = document.createElement('span');
+        minLabel.textContent = '0';
+
+        const maxLabel = document.createElement('span');
+        maxLabel.textContent = '0';
+
+        labels.appendChild(minLabel);
+        labels.appendChild(maxLabel);
+        container.appendChild(bar);
+        container.appendChild(labels);
+
+        this._container = container;
+        this._minLabel = minLabel;
+        this._maxLabel = maxLabel;
+        return container;
+    }
+
+    onRemove(): void {
+        this._container?.parentNode?.removeChild(this._container);
+        this._container = null;
+        this._minLabel = null;
+        this._maxLabel = null;
+    }
+
+    update(maxVisitedCount: number, visible: boolean): void {
+        if (!this._container || !this._minLabel || !this._maxLabel) {
+            return;
+        }
+
+        this._container.style.display = visible ? 'flex' : 'none';
+        if (!visible) {
+            return;
+        }
+
+        const clampedMax = Math.max(0, Math.floor(maxVisitedCount));
+        this._minLabel.textContent = '0';
+        this._maxLabel.textContent = String(clampedMax);
+    }
+}
 
 class SearchButtonControl implements maplibregl.IControl {
     private _container: HTMLElement | null = null;
@@ -244,6 +327,16 @@ export class MapLibreGLMap {
             unit: get(distanceUnits),
         });
         map.addControl(scaleControl);
+        const visitedScaleControl = new VisitedHighwaysScaleControl();
+        map.addControl(visitedScaleControl, 'bottom-left');
+
+        const updateVisitedScaleControl = () => {
+            const trailsActive = (get(activeOverlayPackages) ?? []).includes('trails');
+            const visible = trailsActive && get(showExploredTrails);
+            visitedScaleControl.update(getMaxVisitedCount(get(visitedPathVisitCounts)), visible);
+        };
+
+        updateVisitedScaleControl();
         map.on('load', () => {
             this._map = map;
             this._mapStore.set(map);
@@ -286,6 +379,15 @@ export class MapLibreGLMap {
         this._unsubscribes.push(
             distanceUnits.subscribe((units) => {
                 scaleControl.setUnit(units);
+            }),
+            showExploredTrails.subscribe(() => {
+                updateVisitedScaleControl();
+            }),
+            activeOverlayPackages.subscribe(() => {
+                updateVisitedScaleControl();
+            }),
+            visitedPathVisitCounts.subscribe(() => {
+                updateVisitedScaleControl();
             })
         );
     }

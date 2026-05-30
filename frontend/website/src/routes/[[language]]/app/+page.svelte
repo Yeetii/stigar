@@ -376,6 +376,7 @@
     style:--right-panel-width="{$treeFileView ? effectiveRightPanelSize : 0}px"
     style:--bottom-panel-height="{showBottomPanel ? effectiveBottomPanelSize : 0}px"
     style:--mobile-controls-bottom={mobileControlsBottom}
+    style:--map-controls-lift={$activeOverlayPackages?.length ? '36px' : '0px'}
 >
     <div class="grow h-full min-w-0 relative">
         <div class="absolute inset-0">
