@@ -6,6 +6,12 @@ export type TileFetcherConfig = {
     normalizeFeature?: (f: GeoJSON.Feature) => GeoJSON.Feature;
     ttlMs?: number;
     onTileLoaded?: () => void;
+    /**
+     * Maximum number of concurrent network fetches. When omitted (default) there
+     * is no frontend cap and requests are issued immediately. Set this to a small
+     * number (e.g. 6) to reduce fan-out lag when many tiles are requested at once.
+     */
+    maxConcurrency?: number;
 };
 
 export type TileFetcher = {
@@ -32,6 +38,43 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
     >();
     const features: GeoJSON.Feature[] = [];
     const featureIdSet = new Set<string>();
+
+    // Per-fetcher concurrency semaphore (only active when maxConcurrency is set).
+    let activeCount = 0;
+    const waitingQueue: Array<() => void> = [];
+
+    function acquireSlot(signal: AbortSignal | undefined): Promise<void> {
+        const max = config.maxConcurrency;
+        if (max === undefined || activeCount < max) {
+            activeCount++;
+            return Promise.resolve();
+        }
+        return new Promise<void>((resolve, reject) => {
+            function tryResolve() {
+                signal?.removeEventListener('abort', onAbort);
+                resolve();
+            }
+            function onAbort() {
+                const idx = waitingQueue.indexOf(tryResolve);
+                if (idx >= 0) {
+                    waitingQueue.splice(idx, 1);
+                }
+                reject(new DOMException('Aborted', 'AbortError'));
+            }
+            waitingQueue.push(tryResolve);
+            signal?.addEventListener('abort', onAbort, { once: true });
+        });
+    }
+
+    function releaseSlot(): void {
+        // Transfer the slot to the next waiting request, or decrement if none.
+        while (waitingQueue.length > 0) {
+            const next = waitingQueue.shift()!;
+            next();
+            return;
+        }
+        activeCount--;
+    }
 
     // Internal: fetch a single tile
     async function fetchTileInternal(
@@ -66,7 +109,18 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
             : controller?.signal;
 
         const request = (async () => {
+            let slotAcquired = false;
             try {
+                if (combinedSignal?.aborted) {
+                    queriedTiles.delete(key);
+                    return;
+                }
+
+                if (config.maxConcurrency !== undefined) {
+                    await acquireSlot(combinedSignal);
+                    slotAcquired = true;
+                }
+
                 if (combinedSignal?.aborted) {
                     queriedTiles.delete(key);
                     return;
@@ -105,6 +159,9 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
                 throw err;
             } finally {
                 activeTileRequests.delete(key);
+                if (slotAcquired) {
+                    releaseSlot();
+                }
             }
         })();
 

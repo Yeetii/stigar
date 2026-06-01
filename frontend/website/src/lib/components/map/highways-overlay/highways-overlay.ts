@@ -53,11 +53,58 @@ export function registerHighwayTileProtocol() {
 
     const revalidatingTiles = new Set<string>();
 
+    // Limit simultaneous network fetches so rapid zoom changes don't fan out
+    // into dozens of in-flight requests, each of which still costs a browser
+    // connection slot and JS overhead even when the abort signal fires.
+    const MAX_CONCURRENT_TILE_FETCHES = 6;
+    let activeNetworkFetches = 0;
+    const networkFetchQueue: Array<() => void> = [];
+
+    function acquireFetchSlot(signal: AbortSignal): Promise<void> {
+        if (activeNetworkFetches < MAX_CONCURRENT_TILE_FETCHES) {
+            activeNetworkFetches++;
+            return Promise.resolve();
+        }
+        return new Promise<void>((resolve, reject) => {
+            function tryResolve() {
+                signal.removeEventListener('abort', onAbort);
+                resolve();
+            }
+            function onAbort() {
+                const idx = networkFetchQueue.indexOf(tryResolve);
+                if (idx >= 0) {
+                    networkFetchQueue.splice(idx, 1);
+                }
+                reject(new DOMException('Aborted', 'AbortError'));
+            }
+            networkFetchQueue.push(tryResolve);
+            signal.addEventListener('abort', onAbort, { once: true });
+        });
+    }
+
+    function releaseFetchSlot(): void {
+        // Transfer the slot to the next queued request, or decrement if empty.
+        while (networkFetchQueue.length > 0) {
+            const next = networkFetchQueue.shift()!;
+            next();
+            return;
+        }
+        activeNetworkFetches--;
+    }
+
     maplibregl.addProtocol(HIGHWAY_TILE_PROTOCOL, async (params, abortController) => {
         const { z, x, y } = parseHighwayProtocolTileUrl(params.url);
         const now = Date.now();
 
         const cached = await db.highwaytiles.get([z, x, y]);
+
+        // Short-circuit if MapLibre cancelled this tile while the IDB lookup ran
+        // (e.g. the user zoomed past this zoom level). Prevents starting a network
+        // fetch for a tile that is no longer needed.
+        if (abortController.signal.aborted) {
+            throw new DOMException('Aborted', 'AbortError');
+        }
+
         const isFreshEntry =
             cached !== undefined &&
             (cached.z == null || cached.z === z) &&
@@ -119,54 +166,79 @@ export function registerHighwayTileProtocol() {
             return { data: stalePayload };
         }
 
-        const response = await fetch(buildHighwayTileUrl(config.apiUrl, z, x, y), {
-            signal: abortController.signal,
-        });
+        // Throttle concurrent network fetches so rapid zoom changes don't spawn
+        // dozens of in-flight requests. Queued requests respect the abort signal
+        // and are dropped without fetching if MapLibre cancels them first.
+        let fetchSlotAcquired = false;
+        try {
+            await acquireFetchSlot(abortController.signal);
+            fetchSlotAcquired = true;
 
-        if (!response.ok) {
-            throw new Error(`Highway tile ${z}/${x}/${y}: ${response.status}`);
-        }
-
-        const payload = await response.arrayBuffer();
-        const isComplete = !isHighwayTileResponseIncomplete(response.headers);
-
-        if (z >= HIGHWAYS_TILE_ZOOM && isComplete && payload.byteLength > 0) {
-            db.highwaytiles.put({ z, x, y, time: now, payload }).catch(() => {});
-
-            if (z === HIGHWAYS_TILE_ZOOM) {
-                // Check whether any low-zoom ancestor tiles were previously marked
-                // incomplete (IDB entries with a zero-length payload used as persistent
-                // markers). If so, clear the markers and bust MapLibre's tile cache so
-                // those ancestor tiles are re-fetched with the now-available z12 data.
-                // Run as fire-and-forget so MapLibre receives the tile data immediately.
-                (async () => {
-                    const ancestorKeys: [number, number, number][] = [];
-                    for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < HIGHWAYS_TILE_ZOOM; tz++) {
-                        const dz = HIGHWAYS_TILE_ZOOM - tz;
-                        ancestorKeys.push([tz, x >> dz, y >> dz]);
-                    }
-                    const ancestors = await Promise.all(
-                        ancestorKeys.map((k) => db.highwaytiles.get(k))
-                    );
-                    const incompleteKeys = ancestorKeys.filter(
-                        (_, i) => ancestors[i] !== undefined
-                    );
-                    if (incompleteKeys.length > 0) {
-                        db.highwaytiles.bulkDelete(incompleteKeys).catch(() => {});
-                        scheduleBust();
-                    }
-                })().catch(() => {});
+            // Re-check after potentially waiting in the queue.
+            if (abortController.signal.aborted) {
+                throw new DOMException('Aborted', 'AbortError');
             }
-        } else if (z < HIGHWAYS_TILE_ZOOM) {
-            if (payload.byteLength > 0) {
-                // Cache low-zoom tiles (complete or incomplete) with their actual payload
-                // so they can be served immediately on subsequent requests. Incomplete
-                // entries trigger stale-while-revalidate the next time they are requested.
-                db.highwaytiles.put({ z, x, y, time: now, payload, isComplete }).catch(() => {});
+
+            const response = await fetch(buildHighwayTileUrl(config.apiUrl, z, x, y), {
+                signal: abortController.signal,
+            });
+
+            if (!response.ok) {
+                throw new Error(`Highway tile ${z}/${x}/${y}: ${response.status}`);
+            }
+
+            const payload = await response.arrayBuffer();
+            const isComplete = !isHighwayTileResponseIncomplete(response.headers);
+
+            // Release the slot as soon as the body is consumed so queued requests
+            // can start; the remaining work is purely local (IDB writes, bust).
+            releaseFetchSlot();
+            fetchSlotAcquired = false;
+
+            if (z >= HIGHWAYS_TILE_ZOOM && isComplete && payload.byteLength > 0) {
+                db.highwaytiles.put({ z, x, y, time: now, payload }).catch(() => {});
+
+                if (z === HIGHWAYS_TILE_ZOOM) {
+                    // Check whether any low-zoom ancestor tiles were previously marked
+                    // incomplete (IDB entries with a zero-length payload used as persistent
+                    // markers). If so, clear the markers and bust MapLibre's tile cache so
+                    // those ancestor tiles are re-fetched with the now-available z12 data.
+                    // Run as fire-and-forget so MapLibre receives the tile data immediately.
+                    (async () => {
+                        const ancestorKeys: [number, number, number][] = [];
+                        for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < HIGHWAYS_TILE_ZOOM; tz++) {
+                            const dz = HIGHWAYS_TILE_ZOOM - tz;
+                            ancestorKeys.push([tz, x >> dz, y >> dz]);
+                        }
+                        const ancestors = await Promise.all(
+                            ancestorKeys.map((k) => db.highwaytiles.get(k))
+                        );
+                        const incompleteKeys = ancestorKeys.filter(
+                            (_, i) => ancestors[i] !== undefined
+                        );
+                        if (incompleteKeys.length > 0) {
+                            db.highwaytiles.bulkDelete(incompleteKeys).catch(() => {});
+                            scheduleBust();
+                        }
+                    })().catch(() => {});
+                }
+            } else if (z < HIGHWAYS_TILE_ZOOM) {
+                if (payload.byteLength > 0) {
+                    // Cache low-zoom tiles (complete or incomplete) with their actual payload
+                    // so they can be served immediately on subsequent requests. Incomplete
+                    // entries trigger stale-while-revalidate the next time they are requested.
+                    db.highwaytiles
+                        .put({ z, x, y, time: now, payload, isComplete })
+                        .catch(() => {});
+                }
+            }
+
+            return { data: payload };
+        } finally {
+            if (fetchSlotAcquired) {
+                releaseFetchSlot();
             }
         }
-
-        return { data: payload };
     });
 }
 
