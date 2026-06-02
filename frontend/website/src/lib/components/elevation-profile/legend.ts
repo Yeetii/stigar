@@ -4,7 +4,7 @@ type LegendFill = 'slope' | 'surface' | 'highway' | 'unexplored' | undefined;
 type LegendCounts = Record<string, Record<string, number>> | undefined;
 type Translate = (key: string, fallback?: string) => string;
 const UNKNOWN_KEY = 'unknown';
-const UNKNOWN_LEGEND_COLOR = '#ffffff';
+const UNKNOWN_LEGEND_COLOR = surfaceColors.missing;
 
 export interface LegendItem {
     key: string;

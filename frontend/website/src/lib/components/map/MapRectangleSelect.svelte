@@ -214,10 +214,14 @@
         if (requireShiftKey && !event.shiftKey) return;
 
         onSelectionStart?.();
-        selectionState = beginRectangleInteraction(selectionState, {
-            x: event.clientX,
-            y: event.clientY,
-        }, 'mouse');
+        selectionState = beginRectangleInteraction(
+            selectionState,
+            {
+                x: event.clientX,
+                y: event.clientY,
+            },
+            'mouse'
+        );
         syncClientRectFromSelection();
         isDragging = true;
         boxSelectActive = false;
@@ -261,10 +265,14 @@
 
         const touch = event.touches[0];
         onSelectionStart?.();
-        selectionState = beginRectangleInteraction(selectionState, {
-            x: touch.clientX,
-            y: touch.clientY,
-        }, 'touch');
+        selectionState = beginRectangleInteraction(
+            selectionState,
+            {
+                x: touch.clientX,
+                y: touch.clientY,
+            },
+            'touch'
+        );
         startClientX = touch.clientX;
         startClientY = touch.clientY;
         currentClientX = touch.clientX;

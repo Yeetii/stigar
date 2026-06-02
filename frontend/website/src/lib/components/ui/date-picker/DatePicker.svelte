@@ -22,9 +22,11 @@
         onchange?: (date: DateValue | undefined) => void;
     } = $props();
 
-    const df = $derived(new DateFormatter(locale, {
-        dateStyle: 'long',
-    }));
+    const df = $derived(
+        new DateFormatter(locale, {
+            dateStyle: 'long',
+        })
+    );
 
     let contentRef = $state<HTMLElement | null>(null);
     let open = $state(false);
@@ -52,7 +54,9 @@
             bind:value
             onValueChange={(v) => {
                 onchange(v);
-                requestAnimationFrame(() => { open = false; });
+                requestAnimationFrame(() => {
+                    open = false;
+                });
             }}
         />
     </Popover.Content>

@@ -364,7 +364,8 @@
                     {/if}
                     <button
                         type="button"
-                        class="flex items-center gap-1 min-w-0 text-left rounded-sm w-full px-0.5 py-0.5 hover:bg-accent/40 {selectedLegendKey === item.key
+                        class="flex items-center gap-1 min-w-0 text-left rounded-sm w-full px-0.5 py-0.5 hover:bg-accent/40 {selectedLegendKey ===
+                        item.key
                             ? 'bg-accent/50'
                             : ''}"
                         onmouseenter={() => {

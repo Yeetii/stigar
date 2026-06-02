@@ -737,7 +737,8 @@ export class ElevationProfile {
             return;
         }
 
-        const points = (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? [];
+        const points =
+            (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? [];
         if (points.length < 2) {
             return;
         }

@@ -1,69 +1,77 @@
+export const missingColor = '#f5f5f5';
 export const surfaceColors: { [key: string]: string } = {
-    missing: '#d1d1d1',
-    paved: '#8c8c8c',
-    unpaved: '#6b443a',
-    asphalt: '#8c8c8c',
-    concrete: '#8c8c8c',
-    cobblestone: '#ffd991',
-    paving_stones: '#8c8c8c',
-    sett: '#ffd991',
-    metal: '#8c8c8c',
-    wood: '#6b443a',
-    compacted: '#ffffa8',
-    fine_gravel: '#ffffa8',
-    gravel: '#ffffa8',
-    pebblestone: '#ffffa8',
-    rock: '#ffd991',
-    dirt: '#ffffa8',
-    ground: '#6b443a',
-    earth: '#6b443a',
-    mud: '#6b443a',
-    sand: '#ffffc4',
-    grass: '#61b55c',
-    grass_paver: '#61b55c',
-    clay: '#6b443a',
-    stone: '#ffd991',
-};
+    missing: missingColor,
 
-export function getSurfaceColor(surface: string): string {
-    return surfaceColors[surface] ? surfaceColors[surface] : surfaceColors.missing;
-}
+    paved: '#c8cdd2',
+    asphalt: '#a8b0b8',
+    concrete: '#d8dde0',
+    metal: '#e0e4e8',
+    stone: '#b8bec5',
+    rock: '#a0a8b0',
+    wood: '#e8c8a0',
+
+    compacted: '#f5e898',
+    fine_gravel: '#f0d880',
+    gravel: '#e8c870',
+    unpaved: '#f2df90',
+
+    cobblestone: '#a8e8d8',
+    pebblestone: '#90d8c8',
+    paving_stones: '#78c8b8',
+    sett: '#60b8a8',
+
+    sand: '#faf0b0',
+
+    dirt: '#f0b898',
+    ground: '#f0b898',
+    earth: '#f0b898',
+    mud: '#c87858',
+    clay: '#eaa888',
+
+    grass: '#b0e8a8',
+    grass_paver: '#c0f0b0',
+};
 
 export const highwayColors: { [key: string]: string } = {
-    missing: '#d1d1d1',
-    motorway: '#ff4d33',
-    motorway_link: '#ff4d33',
-    trunk: '#ff5e4d',
-    trunk_link: '#ff947f',
-    primary: '#ff6e5c',
-    primary_link: '#ff6e5c',
-    secondary: '#ff8d7b',
-    secondary_link: '#ff8d7b',
-    tertiary: '#ffd75f',
-    tertiary_link: '#ffd75f',
-    unclassified: '#f1f2a5',
-    road: '#f1f2a5',
-    residential: '#73b2ff',
-    living_street: '#73b2ff',
-    service: '#9c9cd9',
-    track: '#a8e381',
-    footway: '#a8e381',
-    path: '#a8e381',
-    pedestrian: '#a8e381',
-    cycleway: '#9de2ff',
-    construction: '#e09a4a',
-    bridleway: '#946f43',
-    raceway: '#ff0000',
-    rest_area: '#9c9cd9',
-    services: '#9c9cd9',
-    corridor: '#474747',
-    elevator: '#474747',
-    steps: '#474747',
-    bus_stop: '#8545a3',
-    busway: '#8545a3',
-    via_ferrata: '#474747',
-};
+    missing: missingColor,
 
+    motorway: '#f09090',
+    motorway_link: '#f8a0a0',
+    trunk: '#f0a880',
+    trunk_link: '#f8b890',
+
+    primary: '#f0c870',
+    primary_link: '#f5d080',
+    secondary: '#e8d878',
+    secondary_link: '#f0e088',
+
+    tertiary: '#c8e870',
+    tertiary_link: '#d0f080',
+
+    unclassified: '#a0b8f0',
+    road: '#90a8e8',
+    residential: '#8098e0',
+    living_street: '#98a8f0',
+    service: '#a0a8d0',
+
+    cycleway: '#80d8f0',
+    track: '#68c8e0',
+
+    footway: '#88d898',
+    path: '#70c880',
+    pedestrian: '#a0e8b0',
+
+    construction: '#f0c060',
+    bridleway: '#d0a888',
+    rest_area: '#c0a8f0',
+    services: '#b098e8',
+    corridor: '#a0b0d8',
+    elevator: '#9098c0',
+    steps: '#9098c0',
+    via_ferrata: '#9098c0',
+    bus_stop: '#e098f0',
+    busway: '#d080e0',
+};
 export const sacScaleColors: { [key: string]: string } = {
     hiking: '#007700',
     mountain_hiking: '#1843ad',
@@ -154,6 +162,10 @@ function getCachedPattern(
     return patterns[patternId];
 }
 
+export function getSurfaceColor(surface: string): string {
+    return surfaceColors[surface] ? surfaceColors[surface] : surfaceColors.missing;
+}
+
 export function getSurfaceCategoryColor(surface?: string, highway?: string) {
     const surfaceColor = getSurfaceColor(surface ?? 'missing');
     if (!highway || highway === 'missing' || highway === 'unknown') {
@@ -163,7 +175,7 @@ export function getSurfaceCategoryColor(surface?: string, highway?: string) {
     const highwayColor = highwayColors[highway] ? highwayColors[highway] : highwayColors.missing;
     if (!surface || surface === 'missing' || surface === 'unknown') {
         const patternId = `surface-category-transparent-${highwayColor}`;
-        return getCachedPattern(patternId, 'rgba(0, 0, 0, 0)', highwayColor, undefined, 12, 3);
+        return getCachedPattern(patternId, surfaceColors.missing, highwayColor, undefined, 12, 3);
     }
 
     const patternId = `surface-category-${surfaceColor}-${highwayColor}`;

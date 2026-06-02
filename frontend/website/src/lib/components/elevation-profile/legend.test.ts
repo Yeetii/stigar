@@ -25,31 +25,31 @@ describe('getLegendItems', () => {
             {
                 key: 'surface-asphalt',
                 label: 'toolbar.routing.surface.asphalt',
-                style: 'background-color: #8c8c8c',
+                style: 'background-color: #a8b0b8',
                 percentage: '60.0%',
             },
             {
                 key: 'surface-paved',
                 label: 'toolbar.routing.surface.paved',
-                style: 'background-color: #8c8c8c',
+                style: 'background-color: #c8cdd2',
                 percentage: '20.0%',
             },
             {
                 key: 'surface-unknown',
                 label: 'toolbar.routing.surface.unknown',
-                style: 'background-color: #ffffff',
+                style: 'background-color: #f5f5f5',
                 percentage: '20.0%',
             },
             {
                 key: 'highway-track',
                 label: 'toolbar.routing.highway.track',
-                style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #a8e381 4px 7px)',
+                style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #68c8e0 4px 7px)',
                 percentage: '50.0%',
             },
             {
                 key: 'highway-footway',
                 label: 'toolbar.routing.highway.footway',
-                style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #a8e381 4px 7px)',
+                style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #88d898 4px 7px)',
                 percentage: '50.0%',
             },
         ]);
@@ -65,13 +65,13 @@ describe('getLegendItems', () => {
             {
                 key: 'surface-unknown',
                 label: 'toolbar.routing.surface.unknown',
-                style: 'background-color: #ffffff',
+                style: 'background-color: #f5f5f5',
                 percentage: '100.0%',
             },
             {
                 key: 'highway-unknown',
                 label: 'toolbar.routing.highway.unknown',
-                style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #ffffff 4px 7px)',
+                style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #f5f5f5 4px 7px)',
                 percentage: '100.0%',
             },
         ]);
