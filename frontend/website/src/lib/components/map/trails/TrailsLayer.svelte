@@ -13,6 +13,7 @@
     import {
         buildHighwaysLineColorExpression,
         buildHighwaysNameLabelFilter,
+        buildSolidHighwaysFilter,
         buildVisibleHighwaysFilter,
         createHighwaysStyleDocument,
         HIGHWAYS_VECTOR_LAYER_IDS,
@@ -145,7 +146,7 @@
                 cachedAppliedLineColor = lineColor;
                 mapInstance.setFilter(
                     HIGHWAYS_VECTOR_LAYER_IDS.baseCasing,
-                    buildVisibleHighwaysFilter()
+                    buildSolidHighwaysFilter()
                 );
                 mapInstance.setFilter(
                     HIGHWAYS_VECTOR_LAYER_IDS.baseLine,

@@ -393,14 +393,18 @@ function highwayWidthMatchExpression(scale: number): maplibregl.ExpressionSpecif
 }
 
 function highwayWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
-    // zoom must be the input to the outermost interpolate — camera expressions
+    // zoom must be the input to the outermost step — camera expressions
     // cannot be nested inside data expressions like `match`.
+    // step is cheaper than interpolate during zoom animation because it avoids
+    // continuous floating-point blending between stops at every rendered frame.
     return [
-        'interpolate',
-        ['linear'],
+        'step',
         ['zoom'],
-        7,
         highwayWidthMatchExpression(scale * 0.35),
+        9,
+        highwayWidthMatchExpression(scale * 0.5),
+        11,
+        highwayWidthMatchExpression(scale * 0.75),
         12,
         highwayWidthMatchExpression(scale),
     ] as maplibregl.ExpressionSpecification;
@@ -412,6 +416,20 @@ function lineStringFilter(): maplibregl.FilterSpecification {
 
 export function buildVisibleHighwaysFilter(): maplibregl.FilterSpecification {
     return ['all', lineStringFilter(), visibleHighwayFilter()] as maplibregl.FilterSpecification;
+}
+
+/**
+ * Filter for the casing layer: only solid (non-dashed) highway features.
+ * Dashed highways (paths, tracks, etc.) have casing opacity 0 and are excluded
+ * here to avoid processing them in the casing draw pass entirely.
+ */
+export function buildSolidHighwaysFilter(): maplibregl.FilterSpecification {
+    return [
+        'all',
+        lineStringFilter(),
+        visibleHighwayFilter(),
+        ['!', isDashedHighwayExpression()],
+    ] as maplibregl.FilterSpecification;
 }
 
 export function buildHighwaysNameLabelFilter(): maplibregl.FilterSpecification {
@@ -523,9 +541,10 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 source: HIGHWAYS_VECTOR_SOURCE_ID,
                 'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
                 minzoom,
+                filter: buildSolidHighwaysFilter(),
                 layout: {
-                    'line-cap': 'round',
-                    'line-join': 'round',
+                    'line-cap': 'butt',
+                    'line-join': 'bevel',
                 },
                 paint: {
                     'line-color': highwayColorExpression({
@@ -547,17 +566,15 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     }),
                     'line-dasharray': highwayDashArrayExpression(),
                     'line-width': highwayWidthExpression(1.4),
+                    // Dashed highways are excluded by the layer filter above, so
+                    // we only need to hide the casing for oneway roads at zoom 14+
+                    // (where the onewayArrow symbol takes over).
                     'line-opacity': [
                         'step',
                         ['zoom'],
-                        ['case', isDashedHighwayExpression(), 0, 0.95],
+                        0.95,
                         14,
-                        [
-                            'case',
-                            isOnewayExpression(),
-                            0,
-                            ['case', isDashedHighwayExpression(), 0, 0.95],
-                        ],
+                        ['case', isOnewayExpression(), 0, 0.95],
                     ],
                 },
             },
@@ -568,8 +585,8 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
                 minzoom,
                 layout: {
-                    'line-cap': 'round',
-                    'line-join': 'round',
+                    'line-cap': 'butt',
+                    'line-join': 'bevel',
                 },
                 paint: {
                     'line-color': baseHighwayLineColorExpression(),
