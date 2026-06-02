@@ -19,7 +19,7 @@
         Compass,
         RefreshCw,
     } from '@lucide/svelte';
-    import type { Readable, Writable } from 'svelte/store';
+    import { writable, type Readable, type Writable } from 'svelte/store';
     import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
     import { settings } from '$lib/logic/settings';
     import { i18n } from '$lib/i18n.svelte';
@@ -56,9 +56,34 @@
     let controlsOpen = $state(false);
     let requestingElevation = $state(false);
     let recalculatingSurface = $state(false);
+    let selectedLegendKey = $state<string | null>(null);
+    let hoveredLegendKey = $state<string | null>(null);
+    const highlightedLegendKey = writable<string | null>(null);
 
     function isHighwayLegendItem(key: string) {
         return key.startsWith('highway-');
+    }
+
+    function isSurfaceOrHighwayLegendItem(key: string) {
+        return key.startsWith('surface-') || key.startsWith('highway-');
+    }
+
+    function clearLegendHighlight() {
+        selectedLegendKey = null;
+        hoveredLegendKey = null;
+    }
+
+    function toggleLegendKey(key: string) {
+        if (!isSurfaceOrHighwayLegendItem(key)) {
+            return;
+        }
+        selectedLegendKey = selectedLegendKey === key ? null : key;
+    }
+
+    function handleLegendContainerClick(event: MouseEvent) {
+        if (event.target === event.currentTarget) {
+            clearLegendHighlight();
+        }
     }
 
     let legendItems = $derived(
@@ -69,6 +94,16 @@
             i18n._
         )
     );
+
+    $effect(() => {
+        highlightedLegendKey.set(hoveredLegendKey ?? selectedLegendKey);
+    });
+
+    $effect(() => {
+        if (selectedLegendKey && !legendItems.some((item) => item.key === selectedLegendKey)) {
+            clearLegendHighlight();
+        }
+    });
 
     $effect(() => {
         if ($elevationFill === 'highway') {
@@ -110,7 +145,8 @@
             additionalDatasets,
             elevationFill,
             canvas,
-            overlay
+            overlay,
+            highlightedLegendKey
         );
     });
 
@@ -319,13 +355,28 @@
         <div class="w-px shrink-0 bg-border"></div>
         <div
             class="w-28 sm:w-36 shrink-0 pl-1 sm:pl-2 flex flex-col gap-2 min-h-0 text-[10px] leading-tight text-muted-foreground"
+            onclick={handleLegendContainerClick}
         >
             <div class="flex flex-col gap-1 grow min-h-0 overflow-y-auto pr-1 pb-3">
                 {#each legendItems as item, index (item.key)}
                     {#if isHighwayLegendItem(item.key) && index > 0 && !isHighwayLegendItem(legendItems[index - 1].key)}
                         <div class="my-0.5 h-px w-full origin-center scale-y-50 bg-border/70"></div>
                     {/if}
-                    <div class="flex items-center gap-1 min-w-0">
+                    <button
+                        type="button"
+                        class="flex items-center gap-1 min-w-0 text-left rounded-sm w-full px-0.5 py-0.5 hover:bg-accent/40 {selectedLegendKey === item.key
+                            ? 'bg-accent/50'
+                            : ''}"
+                        onmouseenter={() => {
+                            if (isSurfaceOrHighwayLegendItem(item.key)) {
+                                hoveredLegendKey = item.key;
+                            }
+                        }}
+                        onmouseleave={() => {
+                            hoveredLegendKey = null;
+                        }}
+                        onclick={() => toggleLegendKey(item.key)}
+                    >
                         <span
                             class="size-3 shrink-0 rounded-sm border border-black/15 shadow-sm"
                             style={item.style}
@@ -336,7 +387,7 @@
                                 {item.percentage}
                             </span>
                         {/if}
-                    </div>
+                    </button>
                 {/each}
             </div>
         </div>

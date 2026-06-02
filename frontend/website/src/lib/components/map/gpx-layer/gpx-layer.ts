@@ -39,6 +39,7 @@ import {
 } from '$lib/logic/library';
 import type { Waypoint } from 'gpx';
 import { mapContextMenuRequest } from '$lib/stores/map-context-menu.svelte';
+import { hoveredPoint } from '$lib/logic/statistics';
 
 const colors = [
     '#ff0000',
@@ -526,9 +527,18 @@ export class GPXLayer {
     layerOnMouseLeave() {
         mapCursor.notify(MapCursorState.SCISSORS, false);
         mapCursor.notify(MapCursorState.LAYER_HOVER, false);
+        if (this.selected && get(currentTool) !== Tool.ROUTING) {
+            hoveredPoint.set(null);
+        }
     }
 
     layerOnMouseMove(e: any) {
+        if (this.selected && get(currentTool) !== Tool.ROUTING) {
+            hoveredPoint.set({
+                lat: e.lngLat.lat,
+                lon: e.lngLat.lng,
+            });
+        }
         if (e.originalEvent.altKey) {
             let trackIndex = e.features[0].properties.trackIndex;
             let segmentIndex = e.features[0].properties.segmentIndex;

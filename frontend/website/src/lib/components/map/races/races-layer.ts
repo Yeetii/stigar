@@ -20,6 +20,7 @@ import {
     getPreferredRacePopupItemIndex,
     resolveRaceProfileSource,
 } from './race-profile-resolution';
+import { hoveredPoint } from '$lib/logic/statistics';
 
 // =============================================================================
 // Source & layer ids
@@ -356,8 +357,10 @@ export class RacesLayer {
     updateBinded = this.update.bind(this);
     handleClickBinded = this.handleClick.bind(this);
     handleMouseEnterBinded = this.handleMouseEnter.bind(this);
+    handleMouseMoveBinded = this.handleMouseMove.bind(this);
     handleMouseLeaveBinded = this.handleMouseLeave.bind(this);
     handlePopupCloseBinded = this.handlePopupClose.bind(this);
+    private _selectedRaceKey: string | null = null;
     private readonly handleMoveEndBound = () => this.updateBounds();
     private readonly onRacesSourceDataBound = (e: maplibregl.MapSourceDataEvent) => {
         if (e.sourceId !== SOURCE_ID || !e.isSourceLoaded) return;
@@ -422,6 +425,7 @@ export class RacesLayer {
         for (const layerId of INTERACTIVE_LAYER_IDS) {
             this.layerEventManager.on('click', layerId, this.handleClickBinded);
             this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded);
+            this.layerEventManager.on('mousemove', layerId, this.handleMouseMoveBinded);
             this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded);
         }
 
@@ -443,8 +447,11 @@ export class RacesLayer {
         for (const layerId of INTERACTIVE_LAYER_IDS) {
             this.layerEventManager.off('click', layerId, this.handleClickBinded);
             this.layerEventManager.off('mouseenter', layerId, this.handleMouseEnterBinded);
+            this.layerEventManager.off('mousemove', layerId, this.handleMouseMoveBinded);
             this.layerEventManager.off('mouseleave', layerId, this.handleMouseLeaveBinded);
         }
+        hoveredPoint.set(null);
+        this._selectedRaceKey = null;
 
         try {
             if (this.map.getLayer(LEGACY_RACE_LINE_LABEL_LAYER_ID)) {
@@ -884,6 +891,7 @@ export class RacesLayer {
 
         const firstFeature = features[0];
         const props = firstFeature.properties;
+        this._selectedRaceKey = this.getRaceFeatureKey(firstFeature);
         if (props) {
             const featureId = String(firstFeature.id ?? props.name ?? '');
             this.setHighlight(props.name ?? featureId);
@@ -915,17 +923,40 @@ export class RacesLayer {
         if (name) this.setHover(name);
     }
 
+    handleMouseMove(e: maplibregl.MapLayerMouseEvent) {
+        if (!this._selectedRaceKey) {
+            hoveredPoint.set(null);
+            return;
+        }
+        const activeFeature = e.features?.[0];
+        if (!activeFeature || this.getRaceFeatureKey(activeFeature) !== this._selectedRaceKey) {
+            hoveredPoint.set(null);
+            return;
+        }
+        hoveredPoint.set({
+            lat: e.lngLat.lat,
+            lon: e.lngLat.lng,
+        });
+    }
+
     handleMouseLeave() {
         this.map.getCanvas().style.cursor = '';
         this.clearHover();
+        hoveredPoint.set(null);
     }
 
     handlePopupClose() {
         this.clearHighlight();
         setActiveRaceProfileSource(null);
+        hoveredPoint.set(null);
+        this._selectedRaceKey = null;
     }
 
     private getActiveRaceProfileSource(popupItem: PopupItem | null): RaceProfileSource | null {
         return getRaceProfileSourceFromPopupItem(popupItem);
+    }
+
+    private getRaceFeatureKey(feature: maplibregl.MapGeoJSONFeature): string {
+        return String(feature.id ?? feature.properties?.name ?? '');
     }
 }

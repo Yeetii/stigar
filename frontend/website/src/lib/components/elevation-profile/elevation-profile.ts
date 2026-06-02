@@ -83,6 +83,7 @@ export class ElevationProfile {
     private _hoveredPoint: Writable<Coordinates | null>;
     private _additionalDatasets: Readable<string[]>;
     private _elevationFill: Readable<'slope' | 'surface' | 'highway' | 'unexplored' | undefined>;
+    private _highlightedLegendKey: Readable<string | null>;
 
     constructor(
         gpxStatistics: Readable<GPXStatisticsGroup>,
@@ -91,13 +92,15 @@ export class ElevationProfile {
         additionalDatasets: Readable<string[]>,
         elevationFill: Readable<'slope' | 'surface' | 'highway' | 'unexplored' | undefined>,
         canvas: HTMLCanvasElement,
-        overlay: HTMLCanvasElement
+        overlay: HTMLCanvasElement,
+        highlightedLegendKey: Readable<string | null>
     ) {
         this._gpxStatistics = gpxStatistics;
         this._slicedGPXStatistics = slicedGPXStatistics;
         this._hoveredPoint = hoveredPoint;
         this._additionalDatasets = additionalDatasets;
         this._elevationFill = elevationFill;
+        this._highlightedLegendKey = highlightedLegendKey;
         this._canvas = canvas;
         this._overlay = overlay;
 
@@ -129,6 +132,9 @@ export class ElevationProfile {
             });
             this._elevationFill.subscribe(() => {
                 this.updateFill();
+            });
+            this._highlightedLegendKey.subscribe(() => {
+                this.updateOverlay();
             });
             highwaysData.subscribe(() => {
                 if (get(this._elevationFill) === 'unexplored') this.updateData();
@@ -690,6 +696,8 @@ export class ElevationProfile {
             overlayContext.restore();
         }
 
+        this.drawHighlightedLegendSegments(overlayContext);
+
         const hoveredProfilePoint = findClosestHoveredElevationPoint(
             (
                 (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? []
@@ -717,6 +725,69 @@ export class ElevationProfile {
         overlayContext.arc(hoverX, hoverY, 4, 0, Math.PI * 2);
         overlayContext.fill();
         overlayContext.restore();
+    }
+
+    private drawHighlightedLegendSegments(overlayContext: CanvasRenderingContext2D) {
+        if (!this._chart) {
+            return;
+        }
+
+        const highlightedLegendKey = get(this._highlightedLegendKey);
+        if (!highlightedLegendKey) {
+            return;
+        }
+
+        const points = (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? [];
+        if (points.length < 2) {
+            return;
+        }
+
+        overlayContext.save();
+        overlayContext.strokeStyle = '#00b8db';
+        overlayContext.lineWidth = 4;
+        overlayContext.globalAlpha = 0.85;
+        overlayContext.lineCap = 'round';
+
+        for (let i = 0; i < points.length - 1; i++) {
+            const point = points[i];
+            const nextPoint = points[i + 1];
+            if (
+                !this.matchesLegendItem(point, highlightedLegendKey) ||
+                !Number.isFinite(point.x) ||
+                !Number.isFinite(point.y) ||
+                !Number.isFinite(nextPoint.x) ||
+                !Number.isFinite(nextPoint.y)
+            ) {
+                continue;
+            }
+
+            const x1 = this._chart.scales.x.getPixelForValue(point.x);
+            const y1 = this._chart.scales.y.getPixelForValue(point.y);
+            const x2 = this._chart.scales.x.getPixelForValue(nextPoint.x);
+            const y2 = this._chart.scales.y.getPixelForValue(nextPoint.y);
+            overlayContext.beginPath();
+            overlayContext.moveTo(x1, y1);
+            overlayContext.lineTo(x2, y2);
+            overlayContext.stroke();
+        }
+
+        overlayContext.restore();
+    }
+
+    private matchesLegendItem(point: ElevationProfilePoint, legendKey: string): boolean {
+        if (legendKey.startsWith('surface-')) {
+            const value = point.extensions.surface ? String(point.extensions.surface) : 'unknown';
+            return `surface-${this.toLegendKeyValue(value)}` === legendKey;
+        }
+        if (legendKey.startsWith('highway-')) {
+            const value = point.extensions.highway ? String(point.extensions.highway) : 'unknown';
+            return `highway-${this.toLegendKeyValue(value)}` === legendKey;
+        }
+        return false;
+    }
+
+    private toLegendKeyValue(value: string): string {
+        return value.replace(/[^a-zA-Z0-9]/g, '-');
     }
 
     setHoveredPoint(point: Coordinates | null) {
