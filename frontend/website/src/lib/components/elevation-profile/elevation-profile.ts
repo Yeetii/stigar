@@ -76,6 +76,7 @@ export class ElevationProfile {
     private _overlay: HTMLCanvasElement;
     private _dragging = false;
     private _panning = false;
+    private _syncingHoveredPointTooltip = false;
 
     private _gpxStatistics: Readable<GPXStatisticsGroup>;
     private _slicedGPXStatistics: Writable<[GPXGlobalStatistics, number, number] | undefined>;
@@ -211,10 +212,12 @@ export class ElevationProfile {
                         label: (context: TooltipItem<'line'>) => {
                             let point = context.raw as ElevationProfilePoint;
                             if (context.datasetIndex === 0) {
-                                if (this._dragging) {
-                                    this._hoveredPoint.set(null);
-                                } else {
-                                    this._hoveredPoint.set(point.coordinates);
+                                if (!this._syncingHoveredPointTooltip) {
+                                    if (this._dragging) {
+                                        this.setHoveredPoint(null);
+                                    } else {
+                                        this.setHoveredPoint(point.coordinates);
+                                    }
                                 }
                                 return `${i18n._('quantities.elevation')}: ${getElevationWithUnits(point.y, false)}`;
                             } else if (context.datasetIndex === 1) {
@@ -365,7 +368,7 @@ export class ElevationProfile {
                     events: ['mouseout'],
                     afterEvent: (chart: Chart, args: { event: ChartEvent }) => {
                         if (args.event.type === 'mouseout') {
-                            this._hoveredPoint.set(null);
+                            this.setHoveredPoint(null);
                         }
                     },
                 },
@@ -716,40 +719,60 @@ export class ElevationProfile {
         overlayContext.restore();
     }
 
+    setHoveredPoint(point: Coordinates | null) {
+        const currentPoint = get(this._hoveredPoint);
+        if (
+            currentPoint === point ||
+            (currentPoint != null &&
+                point != null &&
+                currentPoint.lat === point.lat &&
+                currentPoint.lon === point.lon)
+        ) {
+            return;
+        }
+        this._hoveredPoint.set(point);
+    }
+
     syncHoveredPointTooltip() {
         if (!this._chart) {
             return;
         }
 
-        const tooltip = this._chart.tooltip;
-        const hoveredProfilePoint = findClosestHoveredElevationPoint(
-            (
-                (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? []
-            ).filter((point) => point?.coordinates != null),
-            this._dragging || this._panning ? null : get(this._hoveredPoint)
-        );
+        this._syncingHoveredPointTooltip = true;
+        try {
+            const tooltip = this._chart.tooltip;
+            const hoveredProfilePoint = findClosestHoveredElevationPoint(
+                (
+                    (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ??
+                    []
+                ).filter((point) => point?.coordinates != null),
+                this._dragging || this._panning ? null : get(this._hoveredPoint)
+            );
 
-        if (!hoveredProfilePoint) {
-            this._chart.setActiveElements([]);
-            tooltip?.setActiveElements([], { x: 0, y: 0 });
+            if (!hoveredProfilePoint) {
+                this._chart.setActiveElements([]);
+                tooltip?.setActiveElements([], { x: 0, y: 0 });
+                this._chart.update('none');
+                return;
+            }
+
+            const activeElements = [
+                {
+                    datasetIndex: 0,
+                    index: hoveredProfilePoint.index,
+                },
+            ];
+            const position = {
+                x: this._chart.scales.x.getPixelForValue(hoveredProfilePoint.x),
+                y: this._chart.scales.y.getPixelForValue(hoveredProfilePoint.y),
+            };
+
+            this._chart.setActiveElements(activeElements);
+            tooltip?.setActiveElements(activeElements, position);
             this._chart.update('none');
-            return;
+        } finally {
+            this._syncingHoveredPointTooltip = false;
         }
-
-        const activeElements = [
-            {
-                datasetIndex: 0,
-                index: hoveredProfilePoint.index,
-            },
-        ];
-        const position = {
-            x: this._chart.scales.x.getPixelForValue(hoveredProfilePoint.x),
-            y: this._chart.scales.y.getPixelForValue(hoveredProfilePoint.y),
-        };
-
-        this._chart.setActiveElements(activeElements);
-        tooltip?.setActiveElements(activeElements, position);
-        this._chart.update('none');
     }
 
     slopeFillCallback(context: ScriptableLineSegmentContext & { p0: { raw: any } }) {
