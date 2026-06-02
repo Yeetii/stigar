@@ -230,7 +230,13 @@ export class MapLibreGLMap {
             'deviceMemory' in navigator
                 ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
                 : undefined;
+        // Touch devices with a coarse pointer are mobile phones/tablets. Even
+        // high-end phones throttle under sustained 3D/globe rendering and run
+        // noticeably hot, so we treat them as low-power and use flat Mercator.
+        const isMobileDevice =
+            window.matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
         const isLowPowerDevice =
+            isMobileDevice ||
             window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
             (deviceMemory !== undefined && deviceMemory <= 2) ||
             (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
