@@ -294,6 +294,22 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         _currentZoom.set(Math.round(mapInstance.getZoom()));
     }
 
+    // Debounce refreshHighwaysData so that rapid tile-load events during zooming
+    // (which fire isSourceLoaded on every batch) don't call the expensive
+    // querySourceFeatures on every event. 150 ms is enough to coalesce a full
+    // zoom gesture while staying imperceptible for the elevation-profile and
+    // unexplored consumers that read this data.
+    let refreshDebounceTimer: ReturnType<typeof setTimeout> | null = null;
+    function scheduleRefreshHighwaysData() {
+        if (refreshDebounceTimer !== null) {
+            clearTimeout(refreshDebounceTimer);
+        }
+        refreshDebounceTimer = setTimeout(() => {
+            refreshDebounceTimer = null;
+            refreshHighwaysData();
+        }, 150);
+    }
+
     function refreshDebugTiles() {
         const tiles: DebugTileInfo[] = [];
         for (const key of pendingTiles) {
@@ -327,7 +343,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             failedTiles.delete(key);
         }
         if (ev.isSourceLoaded) {
-            refreshHighwaysData();
+            scheduleRefreshHighwaysData();
             refreshDebugTiles();
         }
     }
@@ -347,6 +363,10 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     mapInstance.on('error', onError as (e: maplibregl.ErrorEvent) => void);
 
     return () => {
+        if (refreshDebounceTimer !== null) {
+            clearTimeout(refreshDebounceTimer);
+            refreshDebounceTimer = null;
+        }
         if (attachedMapInstance === mapInstance) {
             attachedMapInstance = null;
         }
