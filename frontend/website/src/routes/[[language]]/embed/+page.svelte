@@ -14,7 +14,11 @@
         if (options === null) {
             return;
         }
-        options = JSON.parse(options);
+        try {
+            options = JSON.parse(options);
+        } catch {
+            return;
+        }
         if (options === null) {
             return;
         }

@@ -21,7 +21,6 @@
     import { map } from '$lib/components/map/map';
     import { fetchNearestTrail } from '$lib/components/map/trail-marking/trail-marking';
     import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
-    import { tick } from 'svelte';
     import { library, locationRef } from '$lib/logic/library';
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';

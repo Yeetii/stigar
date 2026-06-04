@@ -3,13 +3,7 @@
     import * as ContextMenu from '$lib/components/ui/context-menu';
     import Shortcut from '$lib/components/Shortcut.svelte';
     import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
-    import {
-        library,
-        getLocationName,
-        getFolderMoveTargets,
-        getLocationIdFromRef,
-        isLocationRef,
-    } from '$lib/logic/library';
+    import { library, getLocationName, getFolderMoveTargets } from '$lib/logic/library';
     import {
         librarySelection,
         libraryCopied,
@@ -30,7 +24,6 @@
         FileStack,
         Copy,
         ClipboardCopy,
-        ClipboardPaste,
         Scissors,
         Trash2,
         Check,

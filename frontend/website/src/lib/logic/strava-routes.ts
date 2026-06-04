@@ -53,14 +53,6 @@ export function decodePolyline(encoded: string): [number, number][] {
     return coords;
 }
 
-const SUB_TYPE_NAMES: Record<number, string> = {
-    [STRAVA_ROUTE_SUB_TYPE_ROAD]: 'Road',
-    [STRAVA_ROUTE_SUB_TYPE_MTB]: 'MTB',
-    [STRAVA_ROUTE_SUB_TYPE_CROSS]: 'Cross',
-    [STRAVA_ROUTE_SUB_TYPE_TRAIL]: 'Trail',
-    [STRAVA_ROUTE_SUB_TYPE_MIXED]: 'Mixed',
-};
-
 /**
  * Maps the app's internal route activity string to Strava type/subType numbers.
  */

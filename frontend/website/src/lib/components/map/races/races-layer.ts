@@ -361,6 +361,8 @@ export class RacesLayer {
     handleMouseLeaveBinded = this.handleMouseLeave.bind(this);
     handlePopupCloseBinded = this.handlePopupClose.bind(this);
     private _selectedRaceKey: string | null = null;
+    /** Cache key used to skip redundant applyRaceFilters calls on idle/sourcedata. */
+    private _lastAppliedDistanceFilterKey: string | null = null;
     private readonly handleMoveEndBound = () => this.updateBounds();
     private readonly onRacesSourceDataBound = (e: maplibregl.MapSourceDataEvent) => {
         if (e.sourceId !== SOURCE_ID || !e.isSourceLoaded) return;
@@ -378,6 +380,9 @@ export class RacesLayer {
         }
         const filters = get(raceFilters);
         if (filters.distanceMin == null && filters.distanceMax == null) return;
+        // New tiles may bring new features into the allow-list; clear the cache so
+        // the filter expression is rebuilt with the updated source feature set.
+        this._lastAppliedDistanceFilterKey = null;
         try {
             this.applyRaceFilters(filters);
         } catch {
@@ -387,6 +392,10 @@ export class RacesLayer {
     private readonly onMapIdleBound = () => {
         const filters = get(raceFilters);
         if (filters.distanceMin == null && filters.distanceMax == null) return;
+        // Skip if the distance bounds haven't changed since the last apply — MapLibre
+        // already has the correct filter expression and idle fires on every pan/zoom.
+        const key = `${filters.distanceMin}:${filters.distanceMax}`;
+        if (key === this._lastAppliedDistanceFilterKey) return;
         try {
             this.applyRaceFilters(filters);
         } catch {
@@ -803,6 +812,11 @@ export class RacesLayer {
         setLayerFilterIfPresent(this.map, LAYER_IDS.pointLabels, pointFilter);
         setLayerFilterIfPresent(this.map, LAYER_IDS.hover, hiddenInteraction);
         setLayerFilterIfPresent(this.map, LAYER_IDS.highlight, hiddenInteraction);
+
+        this._lastAppliedDistanceFilterKey =
+            filters.distanceMin != null || filters.distanceMax != null
+                ? `${filters.distanceMin}:${filters.distanceMax}`
+                : null;
     }
 
     updateBounds() {

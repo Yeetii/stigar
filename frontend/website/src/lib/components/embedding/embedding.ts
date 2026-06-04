@@ -118,7 +118,15 @@ export function convertOldEmbeddingOptions(options: URLSearchParams): any {
         ids: [],
     };
     if (options.has('state')) {
-        let state = JSON.parse(options.get('state')!);
+        let state: { ids?: unknown[]; urls?: unknown[] } = {};
+        try {
+            const parsed = JSON.parse(options.get('state')!);
+            if (parsed && typeof parsed === 'object') {
+                state = parsed as { ids?: unknown[]; urls?: unknown[] };
+            }
+        } catch {
+            // Ignore malformed state param
+        }
         if (state.ids) {
             newOptions.ids.push(...state.ids);
         }

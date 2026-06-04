@@ -42,8 +42,6 @@
     let dragPanDisabledForSelection = $state(false);
     let startClientX = $state(0);
     let startClientY = $state(0);
-    let currentClientX = $state(0);
-    let currentClientY = $state(0);
     let currentBoxRect = $state<ClientRect | null>(null);
     let persistedBoxRect = $state<ClientRect | null>(null);
     let selectionState = $state(createRectangleSelectionState());
@@ -72,8 +70,6 @@
         const [start, end] = selectionState.rectangleCoordinates;
         startClientX = start.x;
         startClientY = start.y;
-        currentClientX = end.x;
-        currentClientY = end.y;
         currentBoxRect = hasRectangleArea(selectionState.rectangleCoordinates)
             ? buildRectFromPoints(start, end)
             : null;
@@ -275,8 +271,6 @@
         );
         startClientX = touch.clientX;
         startClientY = touch.clientY;
-        currentClientX = touch.clientX;
-        currentClientY = touch.clientY;
         currentBoxRect = null;
         isDragging = true;
         boxSelectActive = false;

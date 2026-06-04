@@ -119,23 +119,34 @@
         settings.connectToDatabase(db);
         teardownOverlayController = initOverlayController();
         fileStateCollection.connectToDatabase(db).then(() => {
-            let files: string[] = JSON.parse(page.url.searchParams.get('files') || '[]');
-            let ids: string[] = JSON.parse(page.url.searchParams.get('ids') || '[]');
+            let files: string[] = [];
+            let ids: string[] = [];
+            try {
+                files = JSON.parse(page.url.searchParams.get('files') || '[]');
+                ids = JSON.parse(page.url.searchParams.get('ids') || '[]');
+            } catch {
+                // Ignore malformed URL params
+            }
             let urls: string[] = files.concat(ids.map(getURLForGoogleDriveFile));
 
             if (urls.length > 0) {
-                let downloads: Promise<File | null>[] = [];
-                urls.forEach((url) => {
-                    downloads.push(
-                        fetch(url)
-                            .then((response) => response.blob())
-                            .then((blob) => new File([blob], url.split('/').pop() ?? ''))
-                    );
-                });
+                const downloads: Promise<File | null>[] = urls.map((url) =>
+                    fetch(url)
+                        .then((response) => {
+                            if (!response.ok) return null;
+                            return response.blob();
+                        })
+                        .then((blob) =>
+                            blob ? new File([blob], url.split('/').pop() ?? '') : null
+                        )
+                        .catch(() => null)
+                );
 
-                Promise.all(downloads).then((files) => {
-                    loadFiles(files.filter((file) => file !== null));
-                });
+                Promise.all(downloads)
+                    .then((files) => {
+                        loadFiles(files.filter((file) => file !== null));
+                    })
+                    .catch(() => {});
             }
         });
     });

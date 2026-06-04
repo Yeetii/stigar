@@ -31,23 +31,18 @@
         ListWaypointItem,
         type ListItem,
     } from './file-list';
-    import { GPXTreeElement, Track, type AnyGPXTreeElement, GPXFile, Waypoint } from 'gpx';
+    import { GPXTreeElement, type AnyGPXTreeElement, Waypoint } from 'gpx';
     import { i18n } from '$lib/i18n.svelte';
     import MetadataDialog from './metadata/MetadataDialog.svelte';
     import StyleDialog from './style/StyleDialog.svelte';
-    import { selection, copied, cut } from '$lib/logic/selection';
+    import { selection, copied } from '$lib/logic/selection';
     import { fileActions, pasteSelection, syncFileToGarmin } from '$lib/logic/file-actions';
     import { allHidden } from '$lib/logic/hidden';
     import { boundsManager } from '$lib/logic/bounds';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { allowedPastes } from './sortable-file-list';
     import { librarySelection } from './library-selection';
-    import {
-        getFolderMoveTargets,
-        getLinkedLocationsForFile,
-        getLocationName,
-        library,
-    } from '$lib/logic/library';
+    import { getFolderMoveTargets, getLocationName, library } from '$lib/logic/library';
     import { activeSession, userProfile } from '$lib/stores/session-store';
     import type { Snippet } from 'svelte';
 
