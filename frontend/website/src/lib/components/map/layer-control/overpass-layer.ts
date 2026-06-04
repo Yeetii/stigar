@@ -120,9 +120,15 @@ export class OverpassLayer {
                     ANCHOR_LAYER_KEY.overpass
                 );
 
-                this.layerEventManager.on('mouseenter', 'overpass', this.onMouseEnterBinded);
-                this.layerEventManager.on('mouseleave', 'overpass', this.onMouseLeaveBinded);
-                this.layerEventManager.on('click', 'overpass', this.onClickBinded);
+                this.layerEventManager.on('mouseenter', 'overpass', this.onMouseEnterBinded, {
+                    blockInRoutingMode: true,
+                });
+                this.layerEventManager.on('mouseleave', 'overpass', this.onMouseLeaveBinded, {
+                    blockInRoutingMode: true,
+                });
+                this.layerEventManager.on('click', 'overpass', this.onClickBinded, {
+                    blockInRoutingMode: true,
+                });
             }
         } catch (_error) {
             // No reliable way to check if the map is ready to add sources and layers

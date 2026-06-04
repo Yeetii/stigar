@@ -478,9 +478,15 @@
             }
 
             for (const layerId of clickableFillLayerIds) {
-                map.layerEventManager?.on('click', layerId, handleAreaClick);
-                map.layerEventManager?.on('mouseenter', layerId, handleMouseEnter);
-                map.layerEventManager?.on('mouseleave', layerId, handleMouseLeave);
+                map.layerEventManager?.on('click', layerId, handleAreaClick, {
+                    blockInRoutingMode: true,
+                });
+                map.layerEventManager?.on('mouseenter', layerId, handleMouseEnter, {
+                    blockInRoutingMode: true,
+                });
+                map.layerEventManager?.on('mouseleave', layerId, handleMouseLeave, {
+                    blockInRoutingMode: true,
+                });
             }
 
             mapInstance.on('style.load', ensureLayers);

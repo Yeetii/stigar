@@ -81,15 +81,27 @@ export class PeaksLayer {
         this.unsubscribes.push(peakGroups.subscribe(this.updateBinded));
 
         for (const layerId of [...UNSUMMITED_PEAK_LAYER_IDS, LAYER_IDS.summitedPeaks]) {
-            this.layerEventManager.on('click', layerId, this.handlePeakClickBinded);
-            this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded);
-            this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded);
+            this.layerEventManager.on('click', layerId, this.handlePeakClickBinded, {
+                blockInRoutingMode: true,
+            });
+            this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded, {
+                blockInRoutingMode: true,
+            });
+            this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded, {
+                blockInRoutingMode: true,
+            });
         }
 
         for (const layerId of [LAYER_IDS.peaksClusters, LAYER_IDS.summitedPeaksClusters]) {
-            this.layerEventManager.on('click', layerId, this.handleClusterClickBinded);
-            this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded);
-            this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded);
+            this.layerEventManager.on('click', layerId, this.handleClusterClickBinded, {
+                blockInRoutingMode: true,
+            });
+            this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded, {
+                blockInRoutingMode: true,
+            });
+            this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded, {
+                blockInRoutingMode: true,
+            });
         }
 
         this.update();

@@ -320,9 +320,15 @@
             }
 
             for (const id of Object.values(LAYER_IDS)) {
-                map.layerEventManager?.on('click', id, handleStationClick);
-                map.layerEventManager?.on('mouseenter', id, handleMouseEnter);
-                map.layerEventManager?.on('mouseleave', id, handleMouseLeave);
+                map.layerEventManager?.on('click', id, handleStationClick, {
+                    blockInRoutingMode: true,
+                });
+                map.layerEventManager?.on('mouseenter', id, handleMouseEnter, {
+                    blockInRoutingMode: true,
+                });
+                map.layerEventManager?.on('mouseleave', id, handleMouseLeave, {
+                    blockInRoutingMode: true,
+                });
             }
 
             moveEndHandler = () => {

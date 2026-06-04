@@ -6,6 +6,8 @@
     import { settings } from '$lib/logic/settings';
     import { initWeatherStore } from './weather-store';
     import { createTileFetcher } from '../tile-fetcher';
+    import { get } from 'svelte/store';
+    import { currentTool, Tool } from '$lib/components/toolbar/tools';
 
     const { showWebcams } = settings;
 
@@ -113,6 +115,7 @@
             pDownY = e.clientY;
         });
         element.addEventListener('click', (event) => {
+            if (get(currentTool) === Tool.ROUTING) return;
             if (Math.hypot(event.clientX - pDownX, event.clientY - pDownY) > 5) return;
             event.stopPropagation();
             if (expandedElement && expandedElement !== element) {
@@ -164,6 +167,7 @@
                 const [lng, lat] = (f.geometry as GeoJSON.Point).coordinates;
                 const props = (f.properties ?? {}) as WebcamProps;
                 const { element, inner, timestamp } = createMarkerElement(props, zoom);
+                if (get(currentTool) === Tool.ROUTING) element.style.pointerEvents = 'none';
                 const marker = new maplibregl.Marker({ element, anchor: 'bottom' })
                     .setLngLat([lng, lat])
                     .addTo(mapInstance);
@@ -274,6 +278,13 @@
         }
     });
 
+    const unsubscribeTool = currentTool.subscribe((tool) => {
+        const isRouting = tool === Tool.ROUTING;
+        for (const { marker } of markerMap.values()) {
+            (marker.getElement() as HTMLElement).style.pointerEvents = isRouting ? 'none' : '';
+        }
+    });
+
     onDestroy(() => {
         if (attachedMap) {
             if (moveEndHandler) attachedMap.off('moveend', moveEndHandler);
@@ -283,5 +294,6 @@
         clearMarkers();
         webcamFetcher.clear();
         unsubscribe();
+        unsubscribeTool();
     });
 </script>

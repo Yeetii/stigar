@@ -1,4 +1,6 @@
 import maplibregl from 'maplibre-gl';
+import { get } from 'svelte/store';
+import { currentTool, Tool } from '$lib/components/toolbar/tools';
 
 type MapLayerMouseEventListener = (e: maplibregl.MapLayerMouseEvent) => void;
 type MapLayerTouchEventListener = (e: maplibregl.MapLayerTouchEvent) => void;
@@ -23,10 +25,13 @@ type MapLayerListener = {
 
 type MapLayerHandlerRegistry = Partial<Record<MapLayerEventType, (e: any) => void>>;
 
+const ROUTING_BLOCKED_EVENTS = new Set<MapLayerEventType>(['click', 'mouseenter', 'mouseleave']);
+
 export class MapLayerEventManager {
     private _map: maplibregl.Map;
     private _listeners: Record<string, MapLayerListener> = {};
     private _mapHandlers: Record<string, MapLayerHandlerRegistry> = {};
+    private _routingBlockedLayers: Set<string> = new Set();
 
     constructor(map: maplibregl.Map) {
         this._map = map;
@@ -35,8 +40,12 @@ export class MapLayerEventManager {
     on(
         eventType: MapLayerEventType,
         layerId: string,
-        listener: MapLayerMouseEventListener | MapLayerTouchEventListener
+        listener: MapLayerMouseEventListener | MapLayerTouchEventListener,
+        options?: { blockInRoutingMode?: boolean }
     ) {
+        if (options?.blockInRoutingMode) {
+            this._routingBlockedLayers.add(layerId);
+        }
         if (!this._listeners[layerId]) {
             this._listeners[layerId] = {
                 mousemoves: [],
@@ -115,6 +124,7 @@ export class MapLayerEventManager {
         if (isEmpty) {
             delete this._listeners[layerId];
             delete this._mapHandlers[layerId];
+            this._routingBlockedLayers.delete(layerId);
         }
     }
 
@@ -123,6 +133,14 @@ export class MapLayerEventManager {
         layerId: string,
         event: maplibregl.MapMouseEvent | maplibregl.MapTouchEvent
     ) {
+        if (
+            ROUTING_BLOCKED_EVENTS.has(eventType) &&
+            this._routingBlockedLayers.has(layerId) &&
+            get(currentTool) === Tool.ROUTING
+        ) {
+            return;
+        }
+
         const layerListeners = this._listeners[layerId];
         if (!layerListeners) return;
 

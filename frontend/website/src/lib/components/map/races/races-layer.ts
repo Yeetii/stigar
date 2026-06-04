@@ -432,10 +432,16 @@ export class RacesLayer {
         );
 
         for (const layerId of INTERACTIVE_LAYER_IDS) {
-            this.layerEventManager.on('click', layerId, this.handleClickBinded);
-            this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded);
+            this.layerEventManager.on('click', layerId, this.handleClickBinded, {
+                blockInRoutingMode: true,
+            });
+            this.layerEventManager.on('mouseenter', layerId, this.handleMouseEnterBinded, {
+                blockInRoutingMode: true,
+            });
             this.layerEventManager.on('mousemove', layerId, this.handleMouseMoveBinded);
-            this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded);
+            this.layerEventManager.on('mouseleave', layerId, this.handleMouseLeaveBinded, {
+                blockInRoutingMode: true,
+            });
         }
 
         this.popup.popup.on('close', this.handlePopupCloseBinded);
