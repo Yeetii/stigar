@@ -3,10 +3,9 @@
     import BoxSelect from '$lib/components/map/BoxSelect.svelte';
     import CleanAreaSelection from '$lib/components/map/CleanAreaSelection.svelte';
     import VisitedHighwaysAreaSelection from '$lib/components/map/VisitedHighwaysAreaSelection.svelte';
-    import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
+    import ElevationPanel from '$lib/components/elevation-profile/ElevationPanel.svelte';
     import LibraryTree from '$lib/components/file-list/LibraryTree.svelte';
-    import RootFileTabs from '$lib/components/file-list/RootFileTabs.svelte';
-    import GPXStatistics from '$lib/components/GPXStatistics.svelte';
+    import MapQuickControls from '$lib/components/file-list/MapQuickControls.svelte';
     import Map from '$lib/components/map/Map.svelte';
     import Menu from '$lib/components/Menu.svelte';
     import Toolbar from '$lib/components/toolbar/Toolbar.svelte';
@@ -35,21 +34,15 @@
     import WeatherStationsLayer from '$lib/components/map/weather/WeatherStationsLayer.svelte';
     import WebcamsLayer from '$lib/components/map/weather/WebcamsLayer.svelte';
     import WeatherRadarLayer from '$lib/components/map/weather/WeatherRadarLayer.svelte';
-    import Resizer from '$lib/components/Resizer.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
-    import { ListRootItem } from '$lib/components/file-list/file-list';
     import { i18n } from '$lib/i18n.svelte';
     import { settings } from '$lib/logic/settings';
-    import { fileActions, loadFiles } from '$lib/logic/file-actions';
+    import { loadFiles } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
     import { librarySelection } from '$lib/components/file-list/library-selection';
     import { onDestroy, onMount } from 'svelte';
     import { page } from '$app/state';
-    import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '$lib/logic/statistics';
-    import {
-        activeRaceProfile,
-        addElevationToActiveRaceProfile,
-    } from '$lib/components/map/races/races-store';
+
     import { getURLForGoogleDriveFile } from '$lib/components/embedding/embedding';
     import { db } from '$lib/db';
     import { fileStateCollection } from '$lib/logic/file-state';
@@ -57,19 +50,8 @@
     import { initOverlayController } from '$lib/components/map/overlay-controller';
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import type maplibregl from 'maplibre-gl';
-    import { derived } from 'svelte/store';
+    const { treeFileView, rightPanelSize, activeOverlayPackages } = settings;
 
-    const {
-        treeFileView,
-        elevationProfile,
-        bottomPanelSize,
-        rightPanelSize,
-        additionalDatasets,
-        elevationFill,
-        activeOverlayPackages,
-    } = settings;
-
-    let bottomPanelWidth: number | undefined = $state();
     let mapInstance: maplibregl.Map | null = $state(null);
     let viewportWidth = $state(0);
     let touchStartX = $state<number | null>(null);
@@ -83,8 +65,6 @@
     let teardownOverlayController: (() => void) | undefined;
     const SWIPE_THRESHOLD_PX = 64;
     const SWIPE_DIRECTION_RATIO = 1.2;
-    const MOBILE_ELEVATION_OVERLAY_HEIGHT = 40;
-    const MOBILE_ELEVATION_CONTENT_HEIGHT = 70;
     // Keep the floating mobile menu slightly lifted even without a safe-area inset.
     const MOBILE_MENU_BOTTOM_GAP_PX = 6;
     // Default bottom offset that keeps map controls clear of the mobile bottom toolbar.
@@ -92,32 +72,14 @@
     // Pull controls a touch upward from the raw inset so they sit inside the curved safe area.
     const MOBILE_SAFE_AREA_ADJUSTMENT_PX = 4;
     const MOBILE_TREE_PANEL_MAX_WIDTH = 220;
-    const selectedElevationStatistics = derived(
-        [gpxStatistics, activeRaceProfile],
-        ([$gpxStatistics, $activeRaceProfile]) => $activeRaceProfile?.statistics ?? $gpxStatistics
-    );
-    let hasSelectedFileOrRoute = $derived(
-        $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
-    );
     let effectiveRightPanelSize = $derived(
         viewportWidth > 0 && viewportWidth < 640
             ? Math.min($rightPanelSize, MOBILE_TREE_PANEL_MAX_WIDTH)
             : $rightPanelSize
     );
-    let showBottomPanel = $derived(
-        $elevationProfile && (hasSelectedFileOrRoute || $activeRaceProfile != null)
-    );
-    let bottomPanelOrientation = $derived(
-        bottomPanelWidth && bottomPanelWidth >= 540 && showBottomPanel ? 'horizontal' : 'vertical'
-    );
-    let effectiveBottomPanelSize = $derived(
-        bottomPanelOrientation === 'vertical'
-            ? Math.min($bottomPanelSize, MOBILE_ELEVATION_CONTENT_HEIGHT) +
-                  MOBILE_ELEVATION_OVERLAY_HEIGHT
-            : $bottomPanelSize
-    );
-    let bottomPanelStyle = $derived(`height: ${effectiveBottomPanelSize}px`);
-    let rootFileTabsBottom = $derived(
+    let showBottomPanel = $state(false);
+    let effectiveBottomPanelSize = $state(0);
+    let mapQuickControlsBottom = $derived(
         showBottomPanel
             ? `${MOBILE_MENU_BOTTOM_GAP_PX}px`
             : `max(${MOBILE_MENU_BOTTOM_GAP_PX}px, ${bottomSafeAreaInset}px)`
@@ -134,19 +96,6 @@
                       : MOBILE_CONTROL_DEFAULT_OFFSET_PX
               }px`
     );
-    let lastActiveRaceProfileKey = $state<string | null>(null);
-
-    $effect(() => {
-        const activeRaceProfileKey = $activeRaceProfile?.key ?? null;
-        if (activeRaceProfileKey === lastActiveRaceProfileKey) {
-            return;
-        }
-
-        lastActiveRaceProfileKey = activeRaceProfileKey;
-        slicedGPXStatistics.set(undefined);
-        hoveredPoint.set(null);
-    });
-
     function measureBottomSafeAreaInset() {
         viewportWidth = window.innerWidth;
         if (DEV_SAFE_AREA_INSET_OVERRIDE !== null) {
@@ -434,79 +383,12 @@
             <MapItemContextMenu />
             <MapLocationContextMenu />
             <Toaster richColors />
-            <div
-                class="pointer-events-none absolute left-0 z-30 w-full"
-                style:bottom={rootFileTabsBottom}
-                style:margin-bottom={showBottomPanel ? `${effectiveBottomPanelSize}px` : '0px'}
-            >
-                <RootFileTabs />
-            </div>
+            <MapQuickControls
+                bottom={mapQuickControlsBottom}
+                marginBottom={showBottomPanel ? `${effectiveBottomPanelSize}px` : '0px'}
+            />
+            <ElevationPanel bind:showBottomPanel bind:effectiveBottomPanelSize />
         </div>
-        {#if showBottomPanel}
-            <div
-                class="absolute bottom-0 left-0 z-20 flex flex-col bg-background/95"
-                style:right="var(--right-panel-width, 0px)"
-            >
-                <Resizer
-                    orientation="row"
-                    bind:after={$bottomPanelSize}
-                    minAfter={100}
-                    maxAfter={300}
-                />
-                <div
-                    bind:offsetWidth={bottomPanelWidth}
-                    class="flex {bottomPanelOrientation == 'vertical'
-                        ? 'flex-col'
-                        : 'flex-row pt-2'} gap-1 pl-2"
-                    style={bottomPanelStyle}
-                >
-                    {#if bottomPanelOrientation == 'horizontal'}
-                        <GPXStatistics
-                            gpxStatistics={selectedElevationStatistics}
-                            {slicedGPXStatistics}
-                            orientation="vertical"
-                        />
-                        <ElevationProfile
-                            gpxStatistics={selectedElevationStatistics}
-                            {slicedGPXStatistics}
-                            {hoveredPoint}
-                            {additionalDatasets}
-                            {elevationFill}
-                            onRequestElevation={$activeRaceProfile
-                                ? addElevationToActiveRaceProfile
-                                : fileActions.addElevationToSelection}
-                            onRecalculateSurface={$activeRaceProfile
-                                ? undefined
-                                : fileActions.recalculateSurfaceToSelection}
-                        />
-                    {:else}
-                        <ElevationProfile
-                            gpxStatistics={selectedElevationStatistics}
-                            {slicedGPXStatistics}
-                            {hoveredPoint}
-                            {additionalDatasets}
-                            {elevationFill}
-                            onRequestElevation={$activeRaceProfile
-                                ? addElevationToActiveRaceProfile
-                                : fileActions.addElevationToSelection}
-                            onRecalculateSurface={$activeRaceProfile
-                                ? undefined
-                                : fileActions.recalculateSurfaceToSelection}
-                        >
-                            {#snippet topOverlay()}
-                                <GPXStatistics
-                                    gpxStatistics={selectedElevationStatistics}
-                                    {slicedGPXStatistics}
-                                    orientation="horizontal"
-                                    summaryOnly={true}
-                                    class="rounded-md bg-background/85 px-2 py-0.5 sm:px-3 sm:py-1 shadow-sm backdrop-blur-sm"
-                                />
-                            {/snippet}
-                        </ElevationProfile>
-                    {/if}
-                </div>
-            </div>
-        {/if}
         <button
             type="button"
             class="absolute top-1/2 z-40 flex h-12 w-6 -translate-y-1/2 items-center justify-center border border-border/80 bg-background/95 text-muted-foreground shadow-sm backdrop-blur will-change-transform hover:bg-accent hover:text-foreground {$treeFileView
