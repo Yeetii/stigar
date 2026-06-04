@@ -17,10 +17,10 @@
     const PROFILE_ESTIMATES: Record<string, { speedKmh: number; climbMh: number }> = {
         racing_bike: { speedKmh: 25, climbMh: 1000 },
         bike: { speedKmh: 20, climbMh: 800 },
-        gravel_bike: { speedKmh: 18, climbMh: 700 },
+        gravel_bike: { speedKmh: 17, climbMh: 700 },
         mountain_bike: { speedKmh: 12, climbMh: 500 },
-        foot: { speedKmh: 8, climbMh: 400 },
-        hike: { speedKmh: 5, climbMh: 600 },
+        foot: { speedKmh: 9, climbMh: 400 },
+        hike: { speedKmh: 6.5, climbMh: 600 },
     };
 
     let panelHeight: number = $state(0);
