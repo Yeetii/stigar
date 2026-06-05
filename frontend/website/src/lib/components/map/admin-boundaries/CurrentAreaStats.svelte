@@ -15,48 +15,30 @@
     import { WORLD_MAX_ZOOM, REGION_SWITCH_ZOOM } from '$lib/components/map/zoom-constants';
 
     let zoom = $state(0);
-    let cursor = $state<{ lng: number; lat: number } | null>(null);
+    let mapCenter = $state<{ lng: number; lat: number } | null>(null);
     let mapInstance: maplibregl.Map | null = null;
-    let cursorTimer: ReturnType<typeof setTimeout> | undefined;
 
     function onZoomOrMove() {
         if (!mapInstance) return;
         zoom = mapInstance.getZoom();
-    }
-
-    function onMouseMove(e: maplibregl.MapMouseEvent) {
-        if (cursorTimer != null) clearTimeout(cursorTimer);
-        cursorTimer = setTimeout(() => {
-            cursor = { lng: e.lngLat.lng, lat: e.lngLat.lat };
-        }, 150);
-    }
-
-    function onMouseOut() {
-        if (cursorTimer != null) clearTimeout(cursorTimer);
-        cursor = null;
+        const center = mapInstance.getCenter();
+        mapCenter = { lng: center.lng, lat: center.lat };
     }
 
     const unsubscribe = map.subscribe((m) => {
         if (mapInstance && mapInstance !== m) {
             mapInstance.off('move', onZoomOrMove);
-            mapInstance.off('mousemove', onMouseMove);
-            mapInstance.off('mouseout', onMouseOut);
         }
         mapInstance = m;
         if (m) {
             m.on('move', onZoomOrMove);
-            m.on('mousemove', onMouseMove);
-            m.on('mouseout', onMouseOut);
             onZoomOrMove();
         }
     });
 
     onDestroy(() => {
-        if (cursorTimer != null) clearTimeout(cursorTimer);
         if (mapInstance) {
             mapInstance.off('move', onZoomOrMove);
-            mapInstance.off('mousemove', onMouseMove);
-            mapInstance.off('mouseout', onMouseOut);
         }
         unsubscribe();
     });
@@ -66,14 +48,15 @@
     const sourceData = $derived(showRegion ? $regionBoundariesData : $countryBoundariesData);
 
     const containingFeature = $derived.by(() => {
-        if (showWorld || !cursor) return null;
+        if (showWorld || !mapCenter) return null;
         for (const feature of sourceData.features) {
-            if (pointInFeature(cursor.lng, cursor.lat, feature)) return feature;
+            if (pointInFeature(mapCenter.lng, mapCenter.lat, feature)) return feature;
         }
         return null;
     });
 
     const showWorldStats = $derived(showWorld);
+    const isCountryLevel = $derived(!showWorld && !showRegion && containingFeature != null);
     const hasTarget = $derived(showWorld || containingFeature != null);
 
     const name = $derived(
@@ -193,6 +176,81 @@
 
     const areaMetrics = $derived.by(() => {
         if (!showWorldStats) {
+            // If at country level, aggregate stats from all regions in that country
+            if (isCountryLevel) {
+                const countryCode = (
+                    containingFeature?.properties as Record<string, unknown> | undefined
+                )?.countryCode as string | undefined;
+                if (!countryCode) {
+                    return parseSingleAreaMetrics(
+                        (containingFeature?.properties ?? {}) as Record<string, unknown>
+                    );
+                }
+
+                let totalPeaks = 0;
+                let hasPeaks = false;
+                let tallest: TallestPeak | null = null;
+                let nationalParks = 0;
+                let natureReserves = 0;
+                let protectedAreas = 0;
+                let hasPaCounts = false;
+
+                for (const feature of $regionBoundariesData.features) {
+                    const props = (feature.properties ?? {}) as Record<string, unknown>;
+                    if (props.isPointer) continue;
+                    if (props.countryCode !== countryCode) continue;
+
+                    if (typeof props.totalPeaksWithin === 'number') {
+                        totalPeaks += props.totalPeaksWithin;
+                        hasPeaks = true;
+                    }
+                    const tallestRaw = props.tallestPeakWithin as
+                        | Record<string, unknown>
+                        | null
+                        | undefined;
+                    if (
+                        tallestRaw &&
+                        typeof tallestRaw === 'object' &&
+                        typeof tallestRaw.name === 'string' &&
+                        typeof tallestRaw.elevation === 'number' &&
+                        (tallest === null || (tallestRaw.elevation as number) > tallest.elevation)
+                    ) {
+                        tallest = {
+                            id: String(tallestRaw.id ?? ''),
+                            name: tallestRaw.name as string,
+                            elevation: tallestRaw.elevation as number,
+                            lat: Number(tallestRaw.lat),
+                            lng: Number(tallestRaw.lng),
+                        };
+                    }
+                    const paCounts = props.protectedAreaCounts as
+                        | Record<string, number>
+                        | null
+                        | undefined;
+                    if (paCounts && typeof paCounts === 'object') {
+                        nationalParks += paCounts.nationalParks ?? 0;
+                        natureReserves += paCounts.natureReserves ?? 0;
+                        protectedAreas += paCounts.protectedAreas ?? 0;
+                        hasPaCounts = true;
+                    }
+                }
+
+                const protectedAreaCounts = hasPaCounts
+                    ? { nationalParks, natureReserves, protectedAreas }
+                    : null;
+                const totalProtectedAreas = hasPaCounts
+                    ? nationalParks + natureReserves + protectedAreas
+                    : null;
+
+                return {
+                    totalPeaks: hasPeaks ? totalPeaks : null,
+                    tallest,
+                    totalProtectedAreas,
+                    protectedAreaCounts,
+                };
+            }
+
+            // For regions or other non-world cases, use containing feature's own data
             return parseSingleAreaMetrics(
                 (containingFeature?.properties ?? {}) as Record<string, unknown>
             );
