@@ -23,7 +23,11 @@ function compute(
     if (paths.features.length === 0 || stats.global.distance.total === 0) return null;
     if (visited.size === 0) return null;
 
+    const _t0 = performance.now();
     const grid = buildPathGrid(paths.features);
+    console.debug(
+        `[highways] buildPathGrid: ${paths.features.length} features in ${(performance.now() - _t0).toFixed(1)}ms`
+    );
     let exploredDist = 0;
     let prevDist = 0;
 

@@ -6,7 +6,6 @@ import { settings } from '$lib/logic/settings';
 import { rewriteMapTilerUrl } from '$lib/maptiler';
 import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import { visitedPathVisitCounts } from '$lib/stores/visited-paths';
 
 const { distanceUnits, showExploredTrails, activeOverlayPackages } = settings;
 
@@ -24,16 +23,6 @@ function buildVisitedGradientCss(): string {
         ', '
     );
     return `linear-gradient(to right, #000004 0%, ${magmaStops})`;
-}
-
-function getMaxVisitedCount(visitCounts: Map<string, number>): number {
-    let max = 0;
-    for (const count of visitCounts.values()) {
-        if (count > max) {
-            max = count;
-        }
-    }
-    return max;
 }
 
 class VisitedHighwaysScaleControl implements maplibregl.IControl {
@@ -339,7 +328,7 @@ export class MapLibreGLMap {
         const updateVisitedScaleControl = () => {
             const trailsActive = (get(activeOverlayPackages) ?? []).includes('trails');
             const visible = trailsActive && get(showExploredTrails);
-            visitedScaleControl.update(getMaxVisitedCount(get(visitedPathVisitCounts)), visible);
+            visitedScaleControl.update(500, visible);
         };
 
         updateVisitedScaleControl();
@@ -390,9 +379,6 @@ export class MapLibreGLMap {
                 updateVisitedScaleControl();
             }),
             activeOverlayPackages.subscribe(() => {
-                updateVisitedScaleControl();
-            }),
-            visitedPathVisitCounts.subscribe(() => {
                 updateVisitedScaleControl();
             })
         );

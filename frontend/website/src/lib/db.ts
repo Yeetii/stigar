@@ -34,6 +34,15 @@ export class Database extends Dexie {
         },
         [number, number, number]
     >;
+    visitedtiles!: Dexie.Table<
+        {
+            x: number;
+            y: number;
+            time: number;
+            data: Array<{ osmId: string; timesVisited: number }>;
+        },
+        [number, number]
+    >;
     refinedracecourses!: Dexie.Table<
         { featureId: string; distance?: string; updatedAt: number; gpx: string },
         string
@@ -156,6 +165,21 @@ export class Database extends Dexie {
             pathstiles: '[x+y]',
             highwaytiles: '[z+x+y]',
             refinedracecourses: '&featureId',
+        });
+        this.version(10).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            peakstiles: '[x+y]',
+            peaksdata: 'id,[x+y]',
+            adminboundariestiles: '[level+x+y]',
+            pathstiles: '[x+y]',
+            highwaytiles: '[z+x+y]',
+            refinedracecourses: '&featureId',
+            visitedtiles: '[x+y]',
         });
     }
 }

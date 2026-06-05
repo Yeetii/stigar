@@ -175,8 +175,11 @@
         _map: maplibregl.Map,
         selectionResult: RectangleSelectionResult
     ) {
-        const layerId = HIGHWAYS_VECTOR_LAYER_IDS.baseLine;
-        if (!_map.getLayer(layerId)) {
+        const layerIds = [
+            HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
+            HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
+        ].filter((id) => _map.getLayer(id));
+        if (layerIds.length === 0) {
             return;
         }
 
@@ -185,7 +188,7 @@
                 [selectionResult.pixelBounds.left, selectionResult.pixelBounds.top],
                 [selectionResult.pixelBounds.right, selectionResult.pixelBounds.bottom],
             ],
-            { layers: [layerId] }
+            { layers: layerIds }
         );
         const stats = computeVisitedHighwaySelectionStats(
             features,

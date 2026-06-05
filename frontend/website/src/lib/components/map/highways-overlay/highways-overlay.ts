@@ -13,7 +13,7 @@
  */
 
 import maplibregl from 'maplibre-gl';
-import { writable, derived } from 'svelte/store';
+import { writable, derived, get } from 'svelte/store';
 import { config } from '$lib/config';
 import { db } from '$lib/db';
 import {
@@ -26,9 +26,13 @@ import {
 } from '$lib/components/map/highways-overlay/highway-tiles';
 import {
     HIGHWAYS_VECTOR_SOURCE_ID,
-    HIGHWAYS_VECTOR_SOURCE_LAYER,
+    HIGHWAYS_VECTOR_LAYER_IDS,
+    HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
+    VISIT_COUNT_STATE_KEY,
 } from '$lib/components/map/trails/highways-style';
 import { HIGHWAYS_RENDER_MIN_ZOOM, HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import { visitedPathVisitCounts } from '$lib/stores/visited-paths';
+import { loadVisitedTilesForViewport } from './visited-tiles';
 
 // ── Protocol registration ────────────────────────────────────────────────────
 
@@ -287,11 +291,47 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     const failedTiles = new Set<string>();
 
     function refreshHighwaysData() {
-        const features = mapInstance.querySourceFeatures(HIGHWAYS_VECTOR_SOURCE_ID, {
-            sourceLayer: HIGHWAYS_VECTOR_SOURCE_LAYER,
-        });
+        // Kick off visited tile loads for the current viewport (no-ops for
+        // already-loaded tiles, so cheap after warm-up).
+        loadVisitedTilesForViewport(mapInstance);
+
+        const layerIds = [
+            HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
+            HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
+        ].filter((id) => mapInstance.getLayer(id) != null);
+        const features =
+            layerIds.length > 0
+                ? mapInstance.queryRenderedFeatures(undefined, { layers: layerIds })
+                : [];
         highwaysData.set({ type: 'FeatureCollection', features });
         _currentZoom.set(Math.round(mapInstance.getZoom()));
+
+        // Populate the visited-path GeoJSON overlay for this viewport.
+        // Using a GeoJSON source avoids setFeatureState on the vector source,
+        // eliminating the per-feature state-lookup cost during tile buffer builds.
+        const counts = get(visitedPathVisitCounts);
+        const visitedSource = mapInstance.getSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID);
+        if (counts.size > 0 && visitedSource?.type === 'geojson') {
+            const visitedFeatures: GeoJSON.Feature[] = [];
+            for (const f of features) {
+                const osmId = String(f.properties?.osmId ?? '');
+                if (osmId && counts.has(osmId)) {
+                    visitedFeatures.push({
+                        type: 'Feature',
+                        id: f.id,
+                        geometry: f.geometry,
+                        properties: {
+                            ...f.properties,
+                            [VISIT_COUNT_STATE_KEY]: counts.get(osmId)!,
+                        },
+                    });
+                }
+            }
+            (visitedSource as maplibregl.GeoJSONSource).setData({
+                type: 'FeatureCollection',
+                features: visitedFeatures,
+            });
+        }
     }
 
     // Debounce refreshHighwaysData so that rapid tile-load events during zooming
@@ -358,6 +398,12 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         }
     }
 
+    // Re-query the visited overlay whenever the visit count store changes
+    // (once at startup when the API response arrives).
+    const unsubVisitCounts = visitedPathVisitCounts.subscribe(() => {
+        scheduleRefreshHighwaysData();
+    });
+
     mapInstance.on('sourcedataloading', onSourceDataLoading);
     mapInstance.on('sourcedata', onSourceData);
     mapInstance.on('error', onError as (e: maplibregl.ErrorEvent) => void);
@@ -367,6 +413,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             clearTimeout(refreshDebounceTimer);
             refreshDebounceTimer = null;
         }
+        unsubVisitCounts();
         if (attachedMapInstance === mapInstance) {
             attachedMapInstance = null;
         }

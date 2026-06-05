@@ -4,12 +4,15 @@ import { HIGHWAYS_MAX_ZOOM, HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map
 
 export const HIGHWAYS_VECTOR_SOURCE_ID = 'trails-highways-vector';
 export const HIGHWAYS_VECTOR_SOURCE_LAYER = 'highways';
+export const HIGHWAYS_VISITED_GEOJSON_SOURCE_ID = 'trails-highways-visited';
 
 export const HIGHWAYS_VECTOR_LAYER_IDS = {
     baseCasing: 'trails-highways-unvisited-casing',
     baseLine: 'trails-highways-unvisited-line',
+    baseLineDashed: 'trails-highways-unvisited-line-dashed',
     onewayArrow: 'trails-highways-oneway-arrow',
     nameLabel: 'trails-highways-name-label',
+    visitedLine: 'trails-highways-visited-line',
 } as const;
 
 const SIDEWALK_MIN_ZOOM = 16;
@@ -344,6 +347,24 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
     ] as maplibregl.ExpressionSpecification;
 }
 
+// Dedicated width expression for the dashed layer. All features in that layer
+// are trail types, so we bypass the full 20-arm road-type match and call
+// adjustedTrailWidthExpression directly — matching the visual output of
+// highwayWidthExpression for trail types without evaluating the road-type arms.
+function trailLineWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
+    return [
+        'step',
+        ['zoom'],
+        adjustedTrailWidthExpression(scale * 0.35),
+        9,
+        adjustedTrailWidthExpression(scale * 0.5),
+        11,
+        adjustedTrailWidthExpression(scale * 0.75),
+        12,
+        adjustedTrailWidthExpression(scale),
+    ] as maplibregl.ExpressionSpecification;
+}
+
 function highwayWidthMatchExpression(scale: number): maplibregl.ExpressionSpecification {
     return [
         'match',
@@ -414,10 +435,6 @@ function lineStringFilter(): maplibregl.FilterSpecification {
     return ['==', ['geometry-type'], 'LineString'] as maplibregl.FilterSpecification;
 }
 
-export function buildVisibleHighwaysFilter(): maplibregl.FilterSpecification {
-    return ['all', lineStringFilter(), visibleHighwayFilter()] as maplibregl.FilterSpecification;
-}
-
 /**
  * Filter for the casing layer: only solid (non-dashed) highway features.
  * Dashed highways (paths, tracks, etc.) have casing opacity 0 and are excluded
@@ -429,6 +446,21 @@ export function buildSolidHighwaysFilter(): maplibregl.FilterSpecification {
         lineStringFilter(),
         visibleHighwayFilter(),
         ['!', isDashedHighwayExpression()],
+    ] as maplibregl.FilterSpecification;
+}
+
+/**
+ * Filter for the dashed line layer: only dashed (path/track/etc.) highway
+ * features. Keeping dashed and solid highways in separate layers lets the solid
+ * layer render with MapLibre's fast solid-line program instead of the much more
+ * expensive SDF (dashed) program, which is a major zoom-performance win.
+ */
+export function buildDashedHighwaysFilter(): maplibregl.FilterSpecification {
+    return [
+        'all',
+        lineStringFilter(),
+        visibleHighwayFilter(),
+        isDashedHighwayExpression(),
     ] as maplibregl.FilterSpecification;
 }
 
@@ -520,6 +552,69 @@ export function buildHighwaysLineColorExpression(
     ] as maplibregl.ExpressionSpecification;
 }
 
+/**
+ * Color expression for the base highway layers.
+ * When showExplored is true, unvisited highways render near-black so the
+ * colorful visited overlay stands out clearly. When false, surface/type colors.
+ */
+export function buildHighwaysBaseColorExpression(
+    showExplored: boolean
+): maplibregl.ExpressionSpecification {
+    if (!showExplored) {
+        return baseHighwayLineColorExpression();
+    }
+    // Static literal — fastest possible expression, no per-feature evaluation.
+    return '#000004' as unknown as maplibregl.ExpressionSpecification;
+}
+
+/**
+ * Color expression for the visited-path GeoJSON overlay layer.
+ * Uses ['get', VISIT_COUNT_STATE_KEY] to read the visitCount property baked
+ * into the GeoJSON features — no setFeatureState overhead on the vector source.
+ */
+export function buildVisitedHighwaysColorExpression(
+    maxVisitCount = 500
+): maplibregl.ExpressionSpecification {
+    const maxVisitForScale = Math.max(1, maxVisitCount);
+    const stopByVisitCount = new Map<number, string>();
+    const colorStops = [
+        { t: 0, color: '#000004' },
+        { t: 0.22, color: '#3b0f70' },
+        { t: 0.44, color: '#8c2981' },
+        { t: 0.66, color: '#de4968' },
+        { t: 0.84, color: '#fe9f6d' },
+        { t: 1, color: '#fcfdbf' },
+    ] as const;
+
+    const logScale = Math.log1p(maxVisitForScale);
+    for (const stop of colorStops) {
+        const visitCount =
+            maxVisitForScale <= 1
+                ? 1
+                : Math.max(
+                      1,
+                      Math.min(maxVisitForScale, Math.round(Math.expm1(logScale * stop.t)))
+                  );
+        stopByVisitCount.set(visitCount, stop.color);
+    }
+    stopByVisitCount.set(1, colorStops[2].color);
+    stopByVisitCount.set(maxVisitForScale, colorStops[colorStops.length - 1].color);
+
+    const interpolatedStops = [...stopByVisitCount.entries()].sort((a, b) => a[0] - b[0]);
+    // All features in the visited GeoJSON source are visited (setData only
+    // includes them), so we can use ['get'] directly without a case guard.
+    const visitCountGet = ['get', VISIT_COUNT_STATE_KEY] as maplibregl.ExpressionSpecification;
+
+    return interpolatedStops.length === 1
+        ? (interpolatedStops[0][1] as unknown as maplibregl.ExpressionSpecification)
+        : ([
+              'interpolate',
+              ['linear'],
+              visitCountGet,
+              ...interpolatedStops.flatMap(([visitCount, color]) => [visitCount, color]),
+          ] as unknown as maplibregl.ExpressionSpecification);
+}
+
 export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecification {
     return {
         version: 8,
@@ -529,9 +624,12 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 tiles: [`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}`],
                 minzoom: HIGHWAYS_RENDER_MIN_ZOOM,
                 maxzoom: HIGHWAYS_MAX_ZOOM,
-                // Promote osmId so setFeatureState can target features by their
-                // OSM way ID string without needing a separate numeric tile ID.
                 promoteId: { [HIGHWAYS_VECTOR_SOURCE_LAYER]: 'osmId' },
+            },
+            [HIGHWAYS_VISITED_GEOJSON_SOURCE_ID]: {
+                type: 'geojson',
+                // Empty initially; refreshHighwaysData populates it after tiles load.
+                data: { type: 'FeatureCollection', features: [] },
             },
         },
         layers: [
@@ -564,11 +662,12 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         steps: 'hsl(0, 0%, 100%)',
                         missing: 'hsl(0, 0%, 100%)',
                     }),
-                    'line-dasharray': highwayDashArrayExpression(),
+                    // No line-dasharray: this layer is filtered to solid
+                    // (non-dashed) highways only, so a dash expression would
+                    // always evaluate to solid yet still force MapLibre onto its
+                    // slow SDF line program. Omitting it keeps the casing on the
+                    // fast solid-line program.
                     'line-width': highwayWidthExpression(1.4),
-                    // Dashed highways are excluded by the layer filter above, so
-                    // we only need to hide the casing for oneway roads at zoom 14+
-                    // (where the onewayArrow symbol takes over).
                     'line-opacity': [
                         'step',
                         ['zoom'],
@@ -579,11 +678,40 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 },
             },
             {
+                // Solid highways (roads): no dasharray, so MapLibre uses its
+                // fast solid-line program instead of the slow SDF program.
                 id: HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
                 type: 'line',
                 source: HIGHWAYS_VECTOR_SOURCE_ID,
                 'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
                 minzoom,
+                filter: buildSolidHighwaysFilter(),
+                layout: {
+                    'line-cap': 'butt',
+                    'line-join': 'bevel',
+                },
+                paint: {
+                    'line-color': baseHighwayLineColorExpression(),
+                    'line-color-transition': VISITED_TRANSITION,
+                    'line-width': highwayWidthExpression(0.9),
+                    'line-opacity': [
+                        'step',
+                        ['zoom'],
+                        0.92,
+                        14,
+                        ['case', isOnewayExpression(), 0, 0.92],
+                    ],
+                },
+            },
+            {
+                // Dashed highways (paths/tracks/etc.): only these features pay
+                // the cost of the data-driven dasharray / SDF line program.
+                id: HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
+                type: 'line',
+                source: HIGHWAYS_VECTOR_SOURCE_ID,
+                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
+                minzoom,
+                filter: buildDashedHighwaysFilter(),
                 layout: {
                     'line-cap': 'butt',
                     'line-join': 'bevel',
@@ -592,6 +720,32 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'line-color': baseHighwayLineColorExpression(),
                     'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': highwayDashArrayExpression(),
+                    'line-width': trailLineWidthExpression(0.9),
+                    'line-opacity': [
+                        'step',
+                        ['zoom'],
+                        0.92,
+                        14,
+                        ['case', isOnewayExpression(), 0, 0.92],
+                    ],
+                },
+            },
+            {
+                // Visited-path overlay: rendered from a GeoJSON source containing
+                // only the currently-visible visited features (with visitCount as
+                // a property). Uses ['get', 'visitCount'] instead of feature-state,
+                // so vector tile buffer builds have no per-feature state lookups.
+                id: HIGHWAYS_VECTOR_LAYER_IDS.visitedLine,
+                type: 'line',
+                source: HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
+                minzoom,
+                layout: {
+                    'line-cap': 'butt',
+                    'line-join': 'bevel',
+                },
+                paint: {
+                    'line-color': buildVisitedHighwaysColorExpression(),
+                    'line-color-transition': VISITED_TRANSITION,
                     'line-width': highwayWidthExpression(0.9),
                     'line-opacity': [
                         'step',

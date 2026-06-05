@@ -4,22 +4,21 @@
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
-    import { visitedPathIds, visitedPathVisitCounts } from '$lib/stores/visited-paths';
+    import { visitedPathIds } from '$lib/stores/visited-paths';
     import {
         registerHighwayTileProtocol,
         attachHighwaysToMap,
     } from '$lib/components/map/highways-overlay/highways-overlay';
     import { HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
     import {
-        buildHighwaysLineColorExpression,
+        buildHighwaysBaseColorExpression,
         buildHighwaysNameLabelFilter,
         buildSolidHighwaysFilter,
-        buildVisibleHighwaysFilter,
+        buildDashedHighwaysFilter,
         createHighwaysStyleDocument,
         HIGHWAYS_VECTOR_LAYER_IDS,
         HIGHWAYS_VECTOR_SOURCE_ID,
-        HIGHWAYS_VECTOR_SOURCE_LAYER,
-        VISIT_COUNT_STATE_KEY,
+        HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
     } from './highways-style';
 
     const styleDocument = createHighwaysStyleDocument(HIGHWAYS_RENDER_MIN_ZOOM);
@@ -28,17 +27,9 @@
 
     let detachHighways: (() => void) | null = null;
     let cachedVisitedPathIds: Set<string> | null = null;
+    let cachedVisitedPathIdsSize: number = -1;
     let cachedShowHighwaysOverlay: boolean | null = null;
     let cachedShowExploredTrails: boolean | null = null;
-    // Visit count data is static (loaded once). Cache the store reference so
-    // we rebuild expressions only when the reference changes, not on every
-    // syncFilters call. All other change detection uses reference/value equality
-    // — no sorting or JSON.stringify needed.
-    let cachedVisitCounts: Map<string, number> | null = null;
-    let cachedVisitedLineColor: maplibregl.ExpressionSpecification | null = null;
-    let cachedBaseLineColor: maplibregl.ExpressionSpecification | null = null;
-    // Track what was last pushed to MapLibre so we skip redundant setPaintProperty calls.
-    let cachedAppliedLineColor: maplibregl.ExpressionSpecification | null = null;
     let attachedMap: maplibregl.Map | null = null;
 
     function getBasemapLabelAnchorId(mapInstance: maplibregl.Map): string | undefined {
@@ -100,77 +91,57 @@
 
         if (
             cachedVisitedPathIds === $visitedPathIds &&
+            cachedVisitedPathIdsSize === $visitedPathIds.size &&
             cachedShowHighwaysOverlay === $showHighwaysOverlay &&
-            cachedShowExploredTrails === $showExploredTrails &&
-            cachedVisitCounts === $visitedPathVisitCounts
+            cachedShowExploredTrails === $showExploredTrails
         ) {
             return;
         }
 
         cachedVisitedPathIds = $visitedPathIds;
+        cachedVisitedPathIdsSize = $visitedPathIds.size;
         cachedShowHighwaysOverlay = $showHighwaysOverlay;
         cachedShowExploredTrails = $showExploredTrails;
 
         if (mapInstance.getLayer(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing)) {
-            // Rebuild expressions and re-set feature states only when the visit
-            // count store reference changes (once at data load time).
-            if ($visitedPathVisitCounts !== cachedVisitCounts) {
-                cachedVisitCounts = $visitedPathVisitCounts;
-
-                let maxVisitCount = 0;
-                for (const count of $visitedPathVisitCounts.values()) {
-                    if (count > maxVisitCount) maxVisitCount = count;
-                }
-
-                // Expressions are now tiny (feature-state based, not a match list).
-                cachedVisitedLineColor = buildHighwaysLineColorExpression(maxVisitCount, true);
-                cachedBaseLineColor = buildHighwaysLineColorExpression(0, false);
-                cachedAppliedLineColor = null;
-
-                // Push visit counts into MapLibre feature state so the paint
-                // expression can read them in O(1) per feature. Done once here
-                // regardless of toggle state — states persist across pan/zoom.
-                for (const [osmId, count] of $visitedPathVisitCounts) {
-                    mapInstance.setFeatureState(
-                        {
-                            source: HIGHWAYS_VECTOR_SOURCE_ID,
-                            sourceLayer: HIGHWAYS_VECTOR_SOURCE_LAYER,
-                            id: osmId,
-                        },
-                        { [VISIT_COUNT_STATE_KEY]: count }
-                    );
-                }
-            }
-            const lineColor = showVisited ? cachedVisitedLineColor! : cachedBaseLineColor!;
-            if (lineColor !== cachedAppliedLineColor) {
-                cachedAppliedLineColor = lineColor;
-                mapInstance.setFilter(
-                    HIGHWAYS_VECTOR_LAYER_IDS.baseCasing,
-                    buildSolidHighwaysFilter()
-                );
-                mapInstance.setFilter(
-                    HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
-                    buildVisibleHighwaysFilter()
-                );
-                mapInstance.setFilter(
-                    HIGHWAYS_VECTOR_LAYER_IDS.nameLabel,
-                    buildHighwaysNameLabelFilter()
-                );
-                mapInstance.setPaintProperty(
-                    HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
-                    'line-color',
-                    lineColor
-                );
-                mapInstance.setPaintProperty(
-                    HIGHWAYS_VECTOR_LAYER_IDS.onewayArrow,
-                    'text-color',
-                    lineColor
-                );
-            }
+            // Base layer color: near-black when exploring so visited overlay
+            // stands out; surface/type colors otherwise.
+            const baseColor = buildHighwaysBaseColorExpression(showVisited);
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing, buildSolidHighwaysFilter());
+            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseLine, buildSolidHighwaysFilter());
+            mapInstance.setFilter(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
+                buildDashedHighwaysFilter()
+            );
+            mapInstance.setFilter(
+                HIGHWAYS_VECTOR_LAYER_IDS.nameLabel,
+                buildHighwaysNameLabelFilter()
+            );
+            mapInstance.setPaintProperty(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
+                'line-color',
+                baseColor
+            );
+            mapInstance.setPaintProperty(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
+                'line-color',
+                baseColor
+            );
+            mapInstance.setPaintProperty(
+                HIGHWAYS_VECTOR_LAYER_IDS.onewayArrow,
+                'text-color',
+                baseColor
+            );
         }
 
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseCasing, visible);
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLine, visible);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed, visible);
+        setLayerVisibility(
+            mapInstance,
+            HIGHWAYS_VECTOR_LAYER_IDS.visitedLine,
+            visible && showVisited
+        );
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.onewayArrow, visible);
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.nameLabel, visible);
     }
@@ -191,6 +162,15 @@
             );
         }
 
+        if (!mapInstance.getSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID)) {
+            mapInstance.addSource(
+                HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
+                styleDocument.sources[
+                    HIGHWAYS_VISITED_GEOJSON_SOURCE_ID
+                ] as maplibregl.GeoJSONSourceSpecification
+            );
+        }
+
         for (const layer of styleDocument.layers) {
             if (!mapInstance.getLayer(layer.id)) {
                 mapInstance.addLayer(layer, ANCHOR_LAYER_KEY.overlays);
@@ -199,17 +179,13 @@
 
         placeHighwayLayersBelowBasemapLabels(mapInstance);
 
-        // Reset the sync cache so syncFilters unconditionally re-applies all
-        // paint properties and visibility after layers are (re)added. Without
-        // this, a style.load event resets MapLibre state but the cached values
-        // match the current store values, causing syncFilters to return early.
+        // Reset all caches so syncFilters re-applies everything to freshly
+        // added (or already-present) layers. setPaintProperty + setFilter calls
+        // are cheap — no per-feature work like the old setFeatureState loop.
         cachedVisitedPathIds = null;
+        cachedVisitedPathIdsSize = -1;
         cachedShowHighwaysOverlay = null;
         cachedShowExploredTrails = null;
-        cachedVisitCounts = null;
-        cachedVisitedLineColor = null;
-        cachedBaseLineColor = null;
-        cachedAppliedLineColor = null;
 
         syncFilters();
     }
@@ -228,6 +204,10 @@
 
         if (mapInstance.getSource(HIGHWAYS_VECTOR_SOURCE_ID)) {
             mapInstance.removeSource(HIGHWAYS_VECTOR_SOURCE_ID);
+        }
+
+        if (mapInstance.getSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID)) {
+            mapInstance.removeSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID);
         }
     }
 
@@ -260,7 +240,6 @@
         $showHighwaysOverlay;
         $showExploredTrails;
         $visitedPathIds;
-        $visitedPathVisitCounts;
         syncFilters();
     });
 
