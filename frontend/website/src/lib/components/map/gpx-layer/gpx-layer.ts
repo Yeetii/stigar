@@ -286,6 +286,20 @@ export class GPXLayer {
                     visibleTrackSegmentIds.push(`${trackIndex}-${segmentIndex}`);
                 }
             });
+
+            // Show hidden segments if they are selected (even if file is filtered out)
+            const $selection = get(selection);
+            file.forEachSegment((segment, trackIndex, segmentIndex) => {
+                if (
+                    segment._data.hidden &&
+                    $selection.hasAnyParent(
+                        new ListTrackSegmentItem(this.fileId, trackIndex, segmentIndex)
+                    )
+                ) {
+                    visibleTrackSegmentIds.push(`${trackIndex}-${segmentIndex}`);
+                }
+            });
+
             const segmentFilter: FilterSpecification = [
                 'in',
                 ['get', 'trackSegmentId'],
@@ -394,6 +408,16 @@ export class GPXLayer {
             let visibleWaypoints: number[] = [];
             file.wpt.forEach((waypoint, waypointIndex) => {
                 if (showFile && !waypoint._data.hidden) {
+                    visibleWaypoints.push(waypointIndex);
+                }
+            });
+
+            // Show hidden waypoints if they are selected (even if file is filtered out)
+            file.wpt.forEach((waypoint, waypointIndex) => {
+                if (
+                    waypoint._data.hidden &&
+                    $selection.hasAnyParent(new ListWaypointItem(this.fileId, waypointIndex))
+                ) {
                     visibleWaypoints.push(waypointIndex);
                 }
             });
