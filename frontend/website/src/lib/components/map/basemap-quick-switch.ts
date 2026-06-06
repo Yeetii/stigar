@@ -1,10 +1,8 @@
-import { PUBLIC_MAPTILER_KEY } from '$env/static/public';
 import {
     basemaps,
     defaultBasemap,
     isCompositeBasemapDefinition,
     lookupBasemap,
-    maptilerKeyPlaceHolder,
     type BasemapId,
 } from '$lib/assets/layers';
 import { countryBoundariesData } from '$lib/components/map/admin-boundaries/admin-boundaries';
@@ -177,11 +175,7 @@ export async function getBasemapPreviewStyle(
     if (typeof basemapInfo === 'string') {
         return {
             resolvedBasemapKey,
-            style: await getCachedPreviewStyle(
-                basemapInfo.includes(maptilerKeyPlaceHolder)
-                    ? basemapInfo.replaceAll(maptilerKeyPlaceHolder, PUBLIC_MAPTILER_KEY)
-                    : basemapInfo
-            ),
+            style: await getCachedPreviewStyle(basemapInfo),
         };
     }
 

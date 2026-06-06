@@ -5,7 +5,6 @@ import {
     defaultBasemap,
     isCompositeBasemapDefinition,
     lookupBasemap,
-    maptilerKeyPlaceHolder,
     overlays,
     terrainSources,
     type BasemapValue,
@@ -120,7 +119,6 @@ export const basemapDebugInfo = writable<{
 
 export class StyleManager {
     private _map: Writable<maplibregl.Map | null>;
-    private _maptilerKey: string;
     private _pastOverlays: Set<string> = new Set();
     private _basemapRequestId = 0;
     private _resolvedCompositeBasemap: string | null = null;
@@ -132,9 +130,8 @@ export class StyleManager {
     private _pitchBinded = () => this.updateTerrain();
     private _moveEndBinded = () => void this.handleMapMoveEnd();
 
-    constructor(map: Writable<maplibregl.Map | null>, maptilerKey: string) {
+    constructor(map: Writable<maplibregl.Map | null>) {
         this._map = map;
-        this._maptilerKey = maptilerKey;
         this._storeUnsubscribes.push(
             this._map.subscribe((map_) => {
                 this.detachMapListeners();
@@ -237,7 +234,7 @@ export class StyleManager {
         );
         const basemapStyle = await this.get(resolvedStyleInfo);
 
-        const terrain = this._maptilerKey !== '' ? this.getCurrentTerrain() : null;
+        const terrain = this.getCurrentTerrain();
         const styleKey = `${resolvedBasemapKey}|terrain:${terrain?.source ?? 'none'},${terrain?.exaggeration ?? 0}`;
 
         this.merge(style, basemapStyle);
@@ -406,7 +403,6 @@ export class StyleManager {
     }
 
     updateTerrain() {
-        if (this._maptilerKey === '') return;
         const map_ = get(this._map);
         if (!map_) return;
 
@@ -429,9 +425,6 @@ export class StyleManager {
     ): Promise<maplibregl.StyleSpecification> {
         if (typeof styleInfo === 'string') {
             let styleUrl = styleInfo as string;
-            if (styleUrl.includes(maptilerKeyPlaceHolder)) {
-                styleUrl = styleUrl.replace(maptilerKeyPlaceHolder, this._maptilerKey);
-            }
             const cached = this._styleCache.get(styleUrl);
             if (cached) return structuredClone(cached);
             const response = await fetch(styleUrl);
@@ -484,10 +477,6 @@ export class StyleManager {
 
     getCurrentTerrain() {
         const terrain = get(terrainSource);
-        const source = terrainSources[terrain];
-        if (source.url && source.url.includes(maptilerKeyPlaceHolder)) {
-            source.url = source.url.replace(maptilerKeyPlaceHolder, this._maptilerKey);
-        }
         const map_ = get(this._map);
         return {
             source: terrain,

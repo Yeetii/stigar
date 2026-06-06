@@ -29,8 +29,6 @@ import ignFrPlan from './custom/ign-fr-plan.json';
 import ignFrSatellite from './custom/ign-fr-satellite.json';
 import bikerouterGravel from './custom/bikerouter-gravel.json';
 
-export const maptilerKeyPlaceHolder = 'MAPTILER_KEY';
-
 // const ST_BASEMAP_TILES_BLOB_BASE_URL = 'https://stbasemaptiles.blob.core.windows.net';
 
 export type CompositeBasemapDefinition = {
@@ -59,14 +57,13 @@ export function isAerialBasemap(key: string): boolean {
 }
 
 export const basemaps = {
-    maptilerStreets: buildMapTilerFastlyUrl('/maps/streets-v4/style.json', maptilerKeyPlaceHolder),
-    maptilerTopo: buildMapTilerFastlyUrl('/maps/topo-v4/style.json', maptilerKeyPlaceHolder),
-    maptilerOutdoors: buildMapTilerFastlyUrl('/maps/outdoor-v4/style.json', maptilerKeyPlaceHolder),
+    maptilerStreets: buildMapTilerFastlyUrl('/maps/streets-v4/style.json'),
+    maptilerTopo: buildMapTilerFastlyUrl('/maps/topo-v4/style.json'),
+    maptilerOutdoors: buildMapTilerFastlyUrl('/maps/outdoor-v4/style.json'),
     maptilerOutdoorStripped: buildMapTilerFastlyUrl(
-        '/maps/019e6f85-d9a2-7d2f-9c1e-163ac5539c6d/style.json',
-        maptilerKeyPlaceHolder
+        '/maps/019e6f85-d9a2-7d2f-9c1e-163ac5539c6d/style.json'
     ),
-    maptilerSatellite: buildMapTilerFastlyUrl('/maps/hybrid-v4/style.json', maptilerKeyPlaceHolder),
+    maptilerSatellite: buildMapTilerFastlyUrl('/maps/hybrid-v4/style.json'),
     openStreetMap: {
         version: 8,
         sources: {
@@ -1661,7 +1658,7 @@ export const overpassQueryData: Record<string, OverpassQueryData> = {
 export const terrainSources: { [key: string]: RasterDEMSourceSpecification } = {
     'maptiler-dem': {
         type: 'raster-dem',
-        url: buildMapTilerFastlyUrl('/tiles/terrain-rgb-v2/tiles.json', maptilerKeyPlaceHolder),
+        url: buildMapTilerFastlyUrl('/tiles/terrain-rgb-v2/tiles.json'),
     },
     mapterhorn: {
         type: 'raster-dem',

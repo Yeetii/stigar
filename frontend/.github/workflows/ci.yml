@@ -29,8 +29,6 @@ jobs:
     validate_and_build:
         if: github.event_name != 'pull_request' || github.event.action != 'closed'
         runs-on: ubuntu-latest
-        env:
-            PUBLIC_MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
 
         steps:
             - name: Checkout

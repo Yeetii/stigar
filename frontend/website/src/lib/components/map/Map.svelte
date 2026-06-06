@@ -4,18 +4,15 @@
     import { i18n } from '$lib/i18n.svelte';
     import { page } from '$app/state';
     import { map } from '$lib/components/map/map';
-    import { PUBLIC_MAPTILER_KEY } from '$env/static/public';
     import DebugOverlay from '$lib/components/map/DebugOverlay.svelte';
 
     let {
-        maptilerKey = PUBLIC_MAPTILER_KEY,
         geolocate = true,
         geocoder = true,
         hash = true,
         globeIntro = true,
         class: className = '',
     }: {
-        maptilerKey?: string;
         geolocate?: boolean;
         geocoder?: boolean;
         hash?: boolean;
@@ -47,7 +44,7 @@
             language = 'en';
         }
 
-        map.init(maptilerKey, language, hash, geocoder, geolocate, globeIntro);
+        map.init(language, hash, geocoder, geolocate, globeIntro);
     });
 
     onDestroy(() => {

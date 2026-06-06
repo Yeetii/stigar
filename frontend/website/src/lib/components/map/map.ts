@@ -177,7 +177,6 @@ function isValidPersistedMapView(value: unknown): value is PersistedMapView {
 }
 
 export class MapLibreGLMap {
-    private _maptilerKey: string = '';
     private _map: maplibregl.Map | null = null;
     private _mapStore: Writable<maplibregl.Map | null> = writable(null);
     private _styleManager: StyleManager | null = null;
@@ -208,7 +207,6 @@ export class MapLibreGLMap {
     }
 
     init(
-        maptilerKey: string,
         language: string,
         hash: boolean,
         geocoder: boolean,
@@ -260,8 +258,7 @@ export class MapLibreGLMap {
             !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
             !hasHashPosition;
         this._globeIntroStarted = false;
-        this._maptilerKey = maptilerKey;
-        this._styleManager = new StyleManager(this._mapStore, this._maptilerKey);
+        this._styleManager = new StyleManager(this._mapStore);
         const maplibreglAny = maplibregl as any;
         if (!maplibreglAny.__pmtilesProtocolRegistered) {
             const pmtilesProtocol = new Protocol();

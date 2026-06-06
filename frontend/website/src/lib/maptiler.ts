@@ -13,6 +13,6 @@ export function rewriteMapTilerUrl(url: string): string {
     }
 }
 
-export function buildMapTilerFastlyUrl(path: string, keyPlaceholderOrValue: string): string {
-    return `https://${MAPTILER_FASTLY_HOST}${path}?key=${keyPlaceholderOrValue}`;
+export function buildMapTilerFastlyUrl(path: string): string {
+    return `https://${MAPTILER_FASTLY_HOST}${path}`;
 }

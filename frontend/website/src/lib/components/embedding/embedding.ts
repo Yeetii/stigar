@@ -1,4 +1,3 @@
-import { PUBLIC_MAPTILER_KEY } from '$env/static/public';
 import { basemaps } from '$lib/assets/layers';
 
 export type EmbeddingOptions = {
@@ -93,9 +92,6 @@ export function getCleanedEmbeddingOptions(
             delete cleanedOptions[key];
         }
     }
-    if (cleanedOptions['key'] && cleanedOptions['key'] === PUBLIC_MAPTILER_KEY) {
-        delete cleanedOptions['key'];
-    }
     return cleanedOptions;
 }
 
@@ -113,7 +109,6 @@ export function getURLForGoogleDriveFile(fileId: string): string {
 
 export function convertOldEmbeddingOptions(options: URLSearchParams): any {
     let newOptions: any = {
-        key: PUBLIC_MAPTILER_KEY,
         files: [],
         ids: [],
     };

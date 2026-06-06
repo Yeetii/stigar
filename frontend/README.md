@@ -55,7 +55,6 @@ The repository includes Azure Static Web Apps infrastructure in `infra/main.bice
 
 Keep these GitHub secrets configured for the workflow:
 
-- `PUBLIC_MAPTILER_KEY`
 - `AZURE_CLIENT_ID`
 - `AZURE_TENANT_ID`
 - `AZURE_SUBSCRIPTION_ID`
