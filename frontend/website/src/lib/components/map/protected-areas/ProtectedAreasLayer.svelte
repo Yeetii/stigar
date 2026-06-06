@@ -55,8 +55,10 @@
     const NON_VISITED_LINE_OPACITY = 0.45;
 
     const visitedFillOpacityExpression: ExpressionSpecification = [
-        'step',
+        'interpolate',
+        ['linear'],
         ['zoom'],
+        1,
         ['case', ['boolean', ['get', 'visited'], false], VISITED_FILL_OPACITY, 0],
         PROTECTED_AREAS_UNVISITED_MIN_ZOOM,
         [
@@ -65,6 +67,8 @@
             VISITED_FILL_OPACITY,
             NON_VISITED_FILL_OPACITY,
         ],
+        14.5,
+        0.05,
     ];
 
     const visitedLineOpacityExpression: ExpressionSpecification = [
