@@ -2,8 +2,13 @@ import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
-import peakIconUrl from '$lib/assets/peak.png';
-import summitedPeakIconUrl from '$lib/assets/peak-summited.png';
+import peakNormalIconUrl from '$lib/assets/peak-normal.svg';
+import peakNormalSummitedIconUrl from '$lib/assets/peak-normal-summited.svg';
+import peakRegionIconUrl from '$lib/assets/peak-region.svg';
+import peakRegionSummitedIconUrl from '$lib/assets/peak-region-summited.svg';
+import peakCountryIconUrl from '$lib/assets/peak-country.svg';
+import peakCountrySummitedIconUrl from '$lib/assets/peak-country-summited.svg';
+import { regionBoundariesData } from '$lib/components/map/admin-boundaries/admin-boundaries';
 import { MapPopup } from '$lib/components/map/map-popup';
 import {
     ensurePeaksForIds,
@@ -79,6 +84,7 @@ export class PeaksLayer {
             })
         );
         this.unsubscribes.push(peakGroups.subscribe(this.updateBinded));
+        this.unsubscribes.push(regionBoundariesData.subscribe(this.updateBinded));
 
         for (const layerId of [...UNSUMMITED_PEAK_LAYER_IDS, LAYER_IDS.summitedPeaks]) {
             this.layerEventManager.on('click', layerId, this.handlePeakClickBinded, {
@@ -111,7 +117,7 @@ export class PeaksLayer {
     queryIfNeeded() {
         if (this.map.getZoom() < PEAKS_MIN_FETCH_ZOOM) return;
 
-        ensurePeaksNear(this.map.getCenter(), PEAKS_TILE_ZOOM);
+        ensurePeaksNear(this.map.getCenter());
     }
 
     update() {
@@ -130,13 +136,47 @@ export class PeaksLayer {
             features: filteredPeaks.features.filter((feature) => !summitedIds.has(feature.id)),
         };
 
+        const regionData = get(regionBoundariesData);
+        const regionTallestIds = extractRegionTallestPeakIds(regionData);
+        const countryTallestIds = extractCountryTallestPeakIds(regionData);
+
+        const taggedUnsummited: GeoJSON.FeatureCollection = {
+            type: 'FeatureCollection',
+            features: unsummitedPeaks.features.map((f) =>
+                tagWithTier(f, regionTallestIds, countryTallestIds)
+            ),
+        };
+        const taggedSummited: GeoJSON.FeatureCollection = {
+            type: 'FeatureCollection',
+            features: filteredSummited.features.map((f) =>
+                tagWithTier(f, regionTallestIds, countryTallestIds)
+            ),
+        };
+
+        const unsummitedIconExpr = [
+            'case',
+            ['==', ['get', 'peakTier'], 'country'],
+            'peak-country-icon',
+            ['==', ['get', 'peakTier'], 'region'],
+            'peak-region-icon',
+            'peak-normal-icon',
+        ] as unknown as string;
+        const summitedIconExpr = [
+            'case',
+            ['==', ['get', 'peakTier'], 'country'],
+            'peak-country-summited-icon',
+            ['==', ['get', 'peakTier'], 'region'],
+            'peak-region-summited-icon',
+            'peak-normal-summited-icon',
+        ] as unknown as string;
+
         try {
-            this.setSource(SOURCE_IDS.peaks, unsummitedPeaks);
-            this.setPeakLayer(LAYER_IDS.peaks, SOURCE_IDS.peaks, 'peak-icon', 8, undefined, {
+            this.setSource(SOURCE_IDS.peaks, taggedUnsummited);
+            this.setPeakLayer(LAYER_IDS.peaks, SOURCE_IDS.peaks, unsummitedIconExpr, 8, undefined, {
                 prioritizeElevation: true,
             });
 
-            this.setSource(SOURCE_IDS.summitedPeaks, filteredSummited, {
+            this.setSource(SOURCE_IDS.summitedPeaks, taggedSummited, {
                 cluster: true,
                 clusterMaxZoom: 8,
                 clusterRadius: 40,
@@ -144,13 +184,9 @@ export class PeaksLayer {
             this.setSummitedClusterLayer(
                 SOURCE_IDS.summitedPeaks,
                 LAYER_IDS.summitedPeaksClusters,
-                'peak-summited-icon'
+                'peak-normal-summited-icon'
             );
-            this.setPeakLayer(
-                LAYER_IDS.summitedPeaks,
-                SOURCE_IDS.summitedPeaks,
-                'peak-summited-icon'
-            );
+            this.setPeakLayer(LAYER_IDS.summitedPeaks, SOURCE_IDS.summitedPeaks, summitedIconExpr);
             this.setVisibility([...UNSUMMITED_PEAK_LAYER_IDS], showPeaks);
             this.setVisibility(
                 [LAYER_IDS.summitedPeaks, LAYER_IDS.summitedPeaksClusters],
@@ -379,18 +415,24 @@ export class PeaksLayer {
     }
 
     loadIcons() {
-        this.loadIcon('peak-icon', peakIconUrl);
-        this.loadIcon('peak-summited-icon', summitedPeakIconUrl);
+        this.loadIcon('peak-normal-icon', peakNormalIconUrl);
+        this.loadIcon('peak-normal-summited-icon', peakNormalSummitedIconUrl);
+        this.loadIcon('peak-region-icon', peakRegionIconUrl);
+        this.loadIcon('peak-region-summited-icon', peakRegionSummitedIconUrl);
+        this.loadIcon('peak-country-icon', peakCountryIconUrl);
+        this.loadIcon('peak-country-summited-icon', peakCountrySummitedIconUrl);
     }
 
     loadIcon(id: string, url: string) {
         if (this.map.hasImage(id)) return;
 
-        this.map.loadImage(url).then((image) => {
+        const img = new Image();
+        img.onload = () => {
             if (!this.map.hasImage(id)) {
-                this.map.addImage(id, image.data);
+                this.map.addImage(id, img);
             }
-        });
+        };
+        img.src = url;
     }
 
     remove() {
@@ -462,4 +504,60 @@ function getAllowedPeakIds() {
     }
 
     return new Set(getSelectedPeakIds());
+}
+
+function tallestPeakNumericId(props: Record<string, unknown>): string | null {
+    const raw = props.tallestPeakWithin as Record<string, unknown> | null | undefined;
+    if (!raw || raw.id == null) return null;
+    // tallestPeakWithin.id is "node:12345" — extract just the numeric part (same as CurrentAreaStats)
+    const rawId = String(raw.id);
+    return rawId.split(':')[1] ?? rawId;
+}
+
+/** IDs of the tallest peak in each region (admin_level=4 feature). */
+function extractRegionTallestPeakIds(fc: GeoJSON.FeatureCollection): Set<string> {
+    const ids = new Set<string>();
+    for (const feature of fc.features) {
+        const props = feature.properties as Record<string, unknown> | null;
+        if (!props || props.isPointer) continue;
+        const id = tallestPeakNumericId(props);
+        if (id) ids.add(id);
+    }
+    return ids;
+}
+
+/**
+ * IDs of the tallest peak per country, derived by grouping region features by countryCode
+ * and picking the region with the highest-elevation tallestPeakWithin — mirroring CurrentAreaStats.
+ */
+function extractCountryTallestPeakIds(fc: GeoJSON.FeatureCollection): Set<string> {
+    const bestByCountry = new Map<string, { elevation: number; numericId: string }>();
+    for (const feature of fc.features) {
+        const props = feature.properties as Record<string, unknown> | null;
+        if (!props || props.isPointer) continue;
+        const countryCode = props.countryCode as string | undefined;
+        if (!countryCode) continue;
+        const raw = props.tallestPeakWithin as Record<string, unknown> | null | undefined;
+        if (!raw || typeof raw.elevation !== 'number' || raw.id == null) continue;
+        const numericId = tallestPeakNumericId(props);
+        if (!numericId) continue;
+        const existing = bestByCountry.get(countryCode);
+        if (!existing || raw.elevation > existing.elevation) {
+            bestByCountry.set(countryCode, { elevation: raw.elevation, numericId });
+        }
+    }
+    const ids = new Set<string>();
+    for (const { numericId } of bestByCountry.values()) ids.add(numericId);
+    return ids;
+}
+
+function tagWithTier(
+    feature: GeoJSON.Feature,
+    regionIds: Set<string>,
+    countryIds: Set<string>
+): GeoJSON.Feature {
+    // Match against String(feature.id) — the numeric OSM node id — same as CurrentAreaStats
+    const key = String(feature.id ?? '');
+    const peakTier = countryIds.has(key) ? 'country' : regionIds.has(key) ? 'region' : 'normal';
+    return { ...feature, properties: { ...feature.properties, peakTier } };
 }
