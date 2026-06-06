@@ -829,6 +829,10 @@ export const fileActions = {
                     if (file) {
                         let newFile = file.clone();
                         newFile._data.id = ids[index++];
+                        // Clear sync identity so the duplicate gets its own sync key
+                        // and its own Garmin course slot instead of colliding with the original.
+                        delete newFile._data.syncId;
+                        delete newFile._data.garminCourseId;
                         draft.set(newFile._data.id, freeze(newFile));
                     }
                 } else {
@@ -1889,6 +1893,11 @@ export function moveItems(
                         let newFile = context[i];
                         if (remove) {
                             files.delete(newFile._data.id);
+                        } else {
+                            // Copy (not cut): clear sync identity so the paste gets its own
+                            // sync key and Garmin course slot instead of colliding with the original.
+                            delete newFile._data.syncId;
+                            delete newFile._data.garminCourseId;
                         }
                         newFile._data.id = item.getFileId();
                         files.set(item.getFileId(), freeze(newFile));

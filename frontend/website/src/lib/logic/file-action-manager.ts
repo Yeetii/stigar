@@ -174,7 +174,35 @@ export class FileActionManager {
             .filter((file) => file !== undefined) as GPXFile[];
         const changedFileIds = changedFiles.map((file) => file._data.id);
         const newFileIdsForDb = newFileIds.filter((id) => changedFileIds.includes(id));
-        const updatedSyncKeys = changedFiles.map((file) => getFileSyncKey(file));
+
+        // Resolve duplicate sync keys: when a newly-added file shares a sync key with an
+        // existing file, assign it a fresh syncId before writing to DB so both files get
+        // independent sync entries. The in-memory frozen copy is left as-is; the Dexie
+        // liveQuery will refresh it from the patched DB row.
+        const syncKeyOwner = new Map<string, string>(); // syncKey -> localId
+        for (const [localId, file] of newFiles) {
+            const sk = getFileSyncKey(file);
+            if (sk.length > 0 && !syncKeyOwner.has(sk)) {
+                syncKeyOwner.set(sk, localId);
+            }
+        }
+        const newFileIdSet = new Set(newFileIds);
+        const filesForDb: GPXFile[] = changedFiles.map((file) => {
+            const localId = file._data.id;
+            const syncKey = getFileSyncKey(file);
+            const owner = syncKeyOwner.get(syncKey);
+            if (newFileIdSet.has(localId) && owner !== undefined && owner !== localId) {
+                const newSyncId = crypto.randomUUID();
+                console.warn(
+                    `[sync] Duplicate sync key "${syncKey}" on new file "${localId}"` +
+                        ` (also owned by "${owner}"). Assigning new syncId "${newSyncId}".`
+                );
+                return { ...file, _data: { ...(file as any)._data, syncId: newSyncId } } as GPXFile;
+            }
+            return file;
+        });
+        const updatedSyncKeys = filesForDb.map((file) => getFileSyncKey(file));
+
         const deletedSyncKeys = deletedFileIds.map((fileId) => {
             const deletedFile = previousFiles.get(fileId);
             return deletedFile ? getFileSyncKey(deletedFile) : fileId;
@@ -202,7 +230,7 @@ export class FileActionManager {
                     await this._db.fileids.bulkPut(newFileIdsForDb, newFileIdsForDb);
                 }
                 if (changedFileIds.length > 0) {
-                    await this._db.files.bulkPut(changedFiles, changedFileIds);
+                    await this._db.files.bulkPut(filesForDb, changedFileIds);
                 }
                 if (deletedFileIds.length > 0) {
                     await this._db.fileids.bulkDelete(deletedFileIds);

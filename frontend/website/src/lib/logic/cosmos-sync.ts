@@ -471,18 +471,22 @@ async function readFileState(db: Database): Promise<FileState> {
     const syncIdByLocalId = new Map<string, string>();
     const localIdSet = new Set(localIds);
 
-    storedFiles.forEach((file, index) => {
+    for (let index = 0; index < storedFiles.length; index++) {
+        const file = storedFiles[index];
         if (!file) {
-            return;
+            continue;
         }
 
         const localId = localIds[index];
-        const syncId = getOrCreateSyncId(file);
+        const candidateSyncId = getOrCreateSyncId(file);
+        const syncId = fileBySyncId.has(candidateSyncId)
+            ? await healDuplicateSyncId(db, file, localId, localIdBySyncId.get(candidateSyncId))
+            : candidateSyncId;
 
         fileBySyncId.set(syncId, file);
         localIdBySyncId.set(syncId, localId);
         syncIdByLocalId.set(localId, syncId);
-    });
+    }
 
     return {
         fileBySyncId,
@@ -490,6 +494,28 @@ async function readFileState(db: Database): Promise<FileState> {
         syncIdByLocalId,
         localIds: localIdSet,
     };
+}
+
+/**
+ * Resolves a duplicate sync key collision by assigning a fresh syncId to the
+ * second file, persisting the fix to the DB, and returning the new syncId.
+ */
+async function healDuplicateSyncId(
+    db: Database,
+    file: GPXFile,
+    localId: string,
+    existingLocalId: string | undefined
+): Promise<string> {
+    const oldSyncId = getOrCreateSyncId(file);
+    const newSyncId = crypto.randomUUID();
+    console.warn(
+        `[sync] Duplicate sync key "${oldSyncId}" found in DB for local IDs` +
+            ` "${existingLocalId}" and "${localId}". Assigning new syncId "${newSyncId}" to "${localId}".`
+    );
+    const data = getMutableFileData(file);
+    data.syncId = newSyncId;
+    await db.files.put(file, localId);
+    return newSyncId;
 }
 
 function getOrCreateSyncId(file: GPXFile): string {

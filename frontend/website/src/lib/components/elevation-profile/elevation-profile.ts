@@ -828,12 +828,21 @@ export class ElevationProfile {
                 return;
             }
 
+            const datasetData =
+                (this._chart.data.datasets[0]?.data as ElevationProfilePoint[] | undefined) ?? [];
             const activeElements = [
                 {
                     datasetIndex: 0,
-                    index: hoveredProfilePoint.index,
+                    index: (hoveredProfilePoint as ElevationProfilePoint).index,
                 },
             ];
+            // Guard against a stale index that is out of bounds after a data replace
+            if ((hoveredProfilePoint as ElevationProfilePoint).index >= datasetData.length) {
+                this._chart.setActiveElements([]);
+                tooltip?.setActiveElements([], { x: 0, y: 0 });
+                this._chart.update('none');
+                return;
+            }
             const position = {
                 x: this._chart.scales.x.getPixelForValue(hoveredProfilePoint.x),
                 y: this._chart.scales.y.getPixelForValue(hoveredProfilePoint.y),
