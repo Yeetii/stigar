@@ -98,12 +98,13 @@
         librarySelection.selectOnly(currentRef);
         const mapInstance = $map;
         if (mapInstance) {
+            const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
             mapInstance.fitBounds(
                 [
                     [location.waypoint.attributes.lon, location.waypoint.attributes.lat],
                     [location.waypoint.attributes.lon, location.waypoint.attributes.lat],
                 ],
-                { padding: 80, easing: () => 1, maxZoom: 15 }
+                { padding: isMobile ? 0 : 80, easing: () => 1, maxZoom: 15 }
             );
         }
     }

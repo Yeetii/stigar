@@ -338,13 +338,15 @@ export class ElevationProfile {
             },
             onResize: (chart, size) => {
                 const small = size.width < 500;
+                const tiny = size.width < 200;
                 const tooltip = chart.options.plugins!.tooltip!;
                 tooltip.bodyFont = { size: small ? 9 : 12 };
                 tooltip.padding = small ? 4 : 6;
                 tooltip.bodySpacing = small ? 1 : 3;
                 tooltip.boxWidth = small ? 7 : 9;
                 tooltip.boxHeight = small ? 7 : 9;
-                chart.options.scales!.x!.ticks!.display = !small;
+                chart.options.scales!.x!.ticks!.display = !tiny;
+                chart.options.scales!.y!.ticks!.display = !tiny;
                 this.updateOverlay();
             },
         };

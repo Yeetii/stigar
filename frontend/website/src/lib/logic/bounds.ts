@@ -79,7 +79,12 @@ export class BoundsManager {
                     this.reset();
                     return;
                 }
-                map_.fitBounds(this._bounds, { padding: 80, linear: true, easing: () => 1 });
+                const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
+                map_.fitBounds(this._bounds, {
+                    padding: isMobile ? 0 : 80,
+                    linear: true,
+                    easing: () => 1,
+                });
                 this.reset();
             })
         );
@@ -118,8 +123,9 @@ export class BoundsManager {
             bounds.setSouthWest(selectionBounds.southWest);
         }
 
+        const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
         get(map)?.fitBounds(bounds, {
-            padding: 80,
+            padding: isMobile ? 0 : 80,
             easing: () => 1,
             maxZoom: 15,
         });

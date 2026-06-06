@@ -46,6 +46,20 @@ export function secondsToHHMMSS(value: number) {
         .join(':');
 }
 
+export function secondsToShortTime(value: number) {
+    const hours = Math.floor(value / 3600);
+    const minutes = Math.floor(value / 60) % 60;
+    const seconds = Math.min(59, Math.round(value % 60));
+
+    if (hours > 0) {
+        return `${hours}h${minutes}m`;
+    } else if (minutes > 0) {
+        return `${minutes}m${seconds}s`;
+    } else {
+        return `${seconds}s`;
+    }
+}
+
 // Get a string representation of the value with units
 export function getDistanceWithUnits(value: number, convert: boolean = true) {
     if (convert) {

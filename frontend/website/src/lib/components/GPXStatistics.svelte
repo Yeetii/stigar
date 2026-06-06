@@ -10,7 +10,7 @@
     import type { Readable } from 'svelte/store';
     import { settings } from '$lib/logic/settings';
     import { unexploredPercent } from '$lib/logic/unexplored';
-    import { secondsToHHMMSS } from '$lib/units';
+    import { secondsToHHMMSS, secondsToShortTime } from '$lib/units';
 
     const { velocityUnits, routingProfile } = settings;
 
@@ -55,6 +55,10 @@
         const gainM = statistics.elevation.gain;
         return Math.round((distKm / profile.speedKmh + gainM / profile.climbMh) * 3600);
     });
+
+    let elevationBalanced = $derived(
+        Math.abs(statistics.elevation.gain - statistics.elevation.loss) <= 20
+    );
 </script>
 
 <Card.Root
@@ -88,24 +92,45 @@
                             size={compactSummary ? 14 : 16}
                             class={compactSummary ? 'mr-0.5' : 'mr-1'}
                         />
-                        ~{secondsToHHMMSS(estimatedTime)}
+                        ~{secondsToShortTime(estimatedTime)}
                     </span>
                 </Tooltip>
             {/if}
-            <Tooltip label={i18n._('quantities.elevation_gain_loss')}>
-                <span class="flex flex-row items-center whitespace-nowrap leading-none">
-                    <MoveUpRight
-                        size={compactSummary ? 14 : 16}
-                        class={compactSummary ? 'mr-0.5' : 'mr-1'}
-                    />
-                    <WithUnits value={statistics.elevation.gain} type="elevation" />
-                    <MoveDownRight
-                        size={compactSummary ? 14 : 16}
-                        class={compactSummary ? 'mx-0.5' : 'mx-1'}
-                    />
-                    <WithUnits value={statistics.elevation.loss} type="elevation" />
-                </span>
-            </Tooltip>
+            {#if elevationBalanced}
+                <Tooltip label={i18n._('quantities.elevation_gain_loss')}>
+                    <span class="flex flex-row items-center whitespace-nowrap leading-none">
+                        <div
+                            class="relative {compactSummary ? 'mr-0.5' : 'mr-1'}"
+                            style="width: {compactSummary ? 14 : 16}px; height: {compactSummary
+                                ? 14
+                                : 16}px;"
+                        >
+                            <MoveUpRight size={compactSummary ? 14 : 16} class="absolute" />
+                            <MoveDownRight
+                                size={compactSummary ? 14 : 16}
+                                class="absolute"
+                                style="opacity: 0.6;"
+                            />
+                        </div>
+                        <WithUnits value={statistics.elevation.gain} type="elevation" />
+                    </span>
+                </Tooltip>
+            {:else}
+                <Tooltip label={i18n._('quantities.elevation_gain_loss')}>
+                    <span class="flex flex-row items-center whitespace-nowrap leading-none">
+                        <MoveUpRight
+                            size={compactSummary ? 14 : 16}
+                            class={compactSummary ? 'mr-0.5' : 'mr-1'}
+                        />
+                        <WithUnits value={statistics.elevation.gain} type="elevation" />
+                        <MoveDownRight
+                            size={compactSummary ? 14 : 16}
+                            class={compactSummary ? 'mx-0.5' : 'mx-1'}
+                        />
+                        <WithUnits value={statistics.elevation.loss} type="elevation" />
+                    </span>
+                </Tooltip>
+            {/if}
             {#if !summaryOnly && (panelHeight > 120 || (orientation === 'horizontal' && panelWidth > 450))}
                 <Tooltip
                     label="{$velocityUnits === 'speed'

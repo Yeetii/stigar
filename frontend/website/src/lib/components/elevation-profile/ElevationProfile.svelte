@@ -52,12 +52,14 @@
 
     let canvas: HTMLCanvasElement;
     let overlay: HTMLCanvasElement;
+    let containerEl: HTMLDivElement;
     let elevationProfile: ElevationProfile | null = null;
     let controlsOpen = $state(false);
     let requestingElevation = $state(false);
     let recalculatingSurface = $state(false);
     let selectedLegendKey = $state<string | null>(null);
     let hoveredLegendKey = $state<string | null>(null);
+    let containerWidth = $state(0);
     const highlightedLegendKey = writable<string | null>(null);
 
     function isHighwayLegendItem(key: string) {
@@ -148,6 +150,19 @@
             overlay,
             highlightedLegendKey
         );
+
+        if (containerEl) {
+            const resizeObserver = new ResizeObserver(() => {
+                containerWidth = containerEl.clientWidth;
+            });
+            resizeObserver.observe(containerEl);
+            // Set initial width
+            containerWidth = containerEl.clientWidth;
+
+            return () => {
+                resizeObserver.disconnect();
+            };
+        }
     });
 
     onDestroy(() => {
@@ -321,8 +336,8 @@
     </Popover.Root>
 {/snippet}
 
-<div class="h-full grow min-w-0 min-h-0 flex items-stretch">
-    {#if showControls}
+<div class="h-full grow min-w-0 min-h-0 flex items-stretch" bind:this={containerEl}>
+    {#if showControls && containerWidth >= 300}
         <div class="hidden sm:flex flex-col items-start shrink-0 pr-2 pointer-events-auto">
             {@render controlsButton()}
         </div>
@@ -330,7 +345,7 @@
     <div class="flex flex-col grow min-w-0 min-h-0 overflow-hidden">
         {#if topOverlay}
             <div class="pointer-events-none shrink-0 flex items-center gap-1 px-1 py-0.5">
-                {#if showControls}
+                {#if showControls && containerWidth >= 300}
                     <div class="sm:hidden shrink-0 pointer-events-auto">
                         {@render controlsButton()}
                     </div>
@@ -341,7 +356,7 @@
             </div>
         {/if}
         <div class="relative grow min-w-0 min-h-0">
-            {#if !topOverlay && showControls}
+            {#if !topOverlay && showControls && containerWidth >= 300}
                 <div class="sm:hidden absolute top-1 left-1 z-20 pointer-events-auto">
                     {@render controlsButton()}
                 </div>
@@ -351,7 +366,7 @@
             <canvas bind:this={canvas} class="w-full h-full absolute z-0"></canvas>
         </div>
     </div>
-    {#if legendItems.length > 0}
+    {#if legendItems.length > 0 && containerWidth >= 300}
         <div class="w-px shrink-0 bg-border"></div>
         <div
             class="w-28 sm:w-36 shrink-0 pl-1 sm:pl-2 flex flex-col gap-2 min-h-0 text-[10px] leading-tight text-muted-foreground"

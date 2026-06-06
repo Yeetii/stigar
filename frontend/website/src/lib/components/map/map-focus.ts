@@ -57,13 +57,14 @@ export function zoomToCoordinates(mapInstance: maplibregl.Map, coordinates: [num
         return true;
     }
 
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
     mapInstance.fitBounds(
         [
             [west, south],
             [east, north],
         ],
         {
-            padding: 80,
+            padding: isMobile ? 0 : 80,
             duration: 700,
             easing: easeOutCubic,
             maxZoom: 15,

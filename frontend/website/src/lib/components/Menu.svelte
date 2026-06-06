@@ -722,8 +722,10 @@
                             }
                         });
                         if (!bounds.isEmpty()) {
+                            const isMobile =
+                                typeof window !== 'undefined' && window.innerWidth < 640;
                             mapInstance.fitBounds(bounds, {
-                                padding: 80,
+                                padding: isMobile ? 0 : 80,
                                 easing: () => 1,
                                 maxZoom: 15,
                             });
