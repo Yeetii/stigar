@@ -310,6 +310,7 @@
         }
 
         event.preventDefault();
+        event.stopPropagation();
         const target = event.currentTarget;
         if (!(target instanceof HTMLElement)) {
             return;
@@ -339,6 +340,7 @@
 
     function handleDrop(event: DragEvent) {
         event.preventDefault();
+        event.stopPropagation();
         const draggedRefs = $libraryDragRefs;
         if (draggedRefs.length === 0 || draggedRefs.includes(currentRef)) {
             clearLibraryDndState();
