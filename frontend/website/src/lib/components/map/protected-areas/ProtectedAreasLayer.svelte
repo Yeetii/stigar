@@ -123,25 +123,32 @@
     }
 
     function handleAreaClick(event: MapLayerMouseEvent) {
-        if ((event.originalEvent as any).__mapLayerConsumed) return;
+        if (
+            (event.originalEvent as any).__mapLayerConsumed ||
+            (event.originalEvent as any).__mapLayerHandled
+        )
+            return;
         const renderedFeatures = event.features ?? [];
         if (renderedFeatures.length === 0) return;
 
         const mapForQuery = $map;
         if (mapForQuery) {
-            const peakLayerIds = ['peaks', 'summited-peaks'].filter((id) =>
-                mapForQuery.getLayer(id)
-            );
-            if (peakLayerIds.length > 0) {
+            const priorityLayerIds = [
+                'peaks',
+                'summited-peaks',
+                'races-lines-hit',
+                'races-points-hit',
+            ].filter((id) => mapForQuery.getLayer(id));
+            if (priorityLayerIds.length > 0) {
                 const delta = 8;
                 const bbox: [PointLike, PointLike] = [
                     [event.point.x - delta, event.point.y - delta],
                     [event.point.x + delta, event.point.y + delta],
                 ];
-                const peakFeatures = mapForQuery.queryRenderedFeatures(bbox, {
-                    layers: peakLayerIds,
+                const priorityFeatures = mapForQuery.queryRenderedFeatures(bbox, {
+                    layers: priorityLayerIds,
                 });
-                if (peakFeatures.length > 0) {
+                if (priorityFeatures.length > 0) {
                     (event.originalEvent as any).__mapLayerConsumed = true;
                     return;
                 }
@@ -203,6 +210,8 @@
         if (mapInstance) {
             zoomToGeometry(mapInstance, renderedFeatures[0].geometry);
         }
+
+        (event.originalEvent as any).__mapLayerConsumed = true;
 
         if (items.length === 1) {
             popup?.setItem(items[0], { pinned: true });
