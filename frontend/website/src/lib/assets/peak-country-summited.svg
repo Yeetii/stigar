@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+  <title>Summited country's highest peak</title>
+  <polygon points="18,38 34,68 4,68" fill="#3d4358"/>
+  <polygon points="18,38 34,68 18,68" fill="#2e3348"/>
+  <polygon points="36,2 59,68 13,68" fill="#4a5165"/>
+  <polygon points="36,2 59,68 36,68" fill="#363c4e"/>
+  <polygon points="36,2 51,36 21,36" fill="#e8ecf5"/>
+  <polygon points="36,2 51,36 36,36" fill="#c8d0e2"/>
+  <polygon points="24,32 32,52 16,50" fill="#dce4f2" opacity="0.75"/>
+  <line x1="36" y1="0" x2="36" y2="12" stroke="#c8910a" stroke-width="1.6" stroke-linecap="round"/>
+  <polygon points="36,0 46,4 36,8" fill="#e8244c"/>
+</svg>

@@ -8,15 +8,18 @@
         loadStatsHuntersTiles,
         resetStatsHuntersTiles,
         statsHuntersData,
+        generateTileGridLines,
     } from './statshunters';
 
     const sourceId = 'statshunters-tiles';
+    const gridSourceId = 'statshunters-grid';
     const allFillLayerId = 'statshunters-tiles-fill';
     const allLineLayerId = 'statshunters-tiles-line';
     const squareFillLayerId = 'statshunters-square-fill';
     const squareLineLayerId = 'statshunters-square-line';
     const clusterFillLayerId = 'statshunters-cluster-fill';
     const clusterLineLayerId = 'statshunters-cluster-line';
+    const gridLayerId = 'statshunters-grid-lines';
 
     const { showStatshuntersTiles, statshuntersApiKey } = settings;
 
@@ -24,6 +27,74 @@
         return $showStatshuntersTiles
             ? $statsHuntersData
             : { type: 'FeatureCollection', features: [] };
+    }
+
+    function updateGridLayer() {
+        const mapInstance = $map;
+        if (!mapInstance) {
+            return;
+        }
+
+        const isEnabled = $showStatshuntersTiles;
+
+        // Hide grid if not enabled
+        if (!isEnabled) {
+            if (mapInstance.getLayer(gridLayerId)) {
+                mapInstance.setLayoutProperty(gridLayerId, 'visibility', 'none');
+            }
+            return;
+        }
+
+        // Ensure grid source and layer exist
+        if (!mapInstance.getSource(gridSourceId)) {
+            const bounds = mapInstance.getBounds();
+            const gridData = generateTileGridLines({
+                north: bounds.getNorth(),
+                south: bounds.getSouth(),
+                east: bounds.getEast(),
+                west: bounds.getWest(),
+            });
+
+            mapInstance.addSource(gridSourceId, {
+                type: 'geojson',
+                data: gridData,
+            });
+        }
+
+        if (!mapInstance.getLayer(gridLayerId)) {
+            mapInstance.addLayer(
+                {
+                    id: gridLayerId,
+                    type: 'line',
+                    source: gridSourceId,
+                    minzoom: 11,
+                    filter: ['==', ['get', 'kind'], 'grid'],
+                    paint: {
+                        'line-color': '#777777',
+                        'line-width': 1,
+                        'line-opacity': 0.35,
+                    },
+                },
+                ANCHOR_LAYER_KEY.tracks
+            );
+        }
+
+        if (mapInstance.getLayer(gridLayerId)) {
+            mapInstance.setLayoutProperty(gridLayerId, 'visibility', 'visible');
+        }
+
+        // Update grid data on pan/zoom
+        const gridSource = mapInstance.getSource(gridSourceId) as GeoJSONSource | undefined;
+        if (gridSource) {
+            const bounds = mapInstance.getBounds();
+            const gridData = generateTileGridLines({
+                north: bounds.getNorth(),
+                south: bounds.getSouth(),
+                east: bounds.getEast(),
+                west: bounds.getWest(),
+            });
+            gridSource.setData(gridData);
+        }
     }
 
     function ensureLayers() {
@@ -144,6 +215,8 @@
                 ANCHOR_LAYER_KEY.tracks
             );
         }
+
+        updateGridLayer();
     }
 
     function cleanup() {
@@ -159,6 +232,7 @@
             squareFillLayerId,
             allLineLayerId,
             allFillLayerId,
+            gridLayerId,
         ].forEach((layerId) => {
             if (mapInstance.getLayer(layerId)) {
                 mapInstance.removeLayer(layerId);
@@ -168,11 +242,17 @@
         if (mapInstance.getSource(sourceId)) {
             mapInstance.removeSource(sourceId);
         }
+
+        if (mapInstance.getSource(gridSourceId)) {
+            mapInstance.removeSource(gridSourceId);
+        }
     }
 
     const unsubscribe = map.subscribe((mapInstance) => {
         if (mapInstance) {
             mapInstance.on('style.load', ensureLayers);
+            mapInstance.on('moveend', updateGridLayer);
+            mapInstance.on('zoomend', updateGridLayer);
             ensureLayers();
         }
     });
@@ -194,10 +274,17 @@
         ensureLayers();
     });
 
+    $effect(() => {
+        $showStatshuntersTiles;
+        updateGridLayer();
+    });
+
     onDestroy(() => {
         const mapInstance = $map;
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
+            mapInstance.off('moveend', updateGridLayer);
+            mapInstance.off('zoomend', updateGridLayer);
         }
         unsubscribe();
         cleanup();

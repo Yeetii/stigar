@@ -216,6 +216,95 @@ function toFeatureCollection(
     };
 }
 
+/**
+ * Generate tile grid lines for z14 tiles within the given bounds.
+ * Uses one vertical line per column boundary and one horizontal line per row
+ * boundary for efficiency (O(columns + rows) instead of O(columns * rows)).
+ */
+export function generateTileGridLines(bounds: {
+    north: number;
+    south: number;
+    east: number;
+    west: number;
+}): GeoJSON.FeatureCollection {
+    const features: GeoJSON.Feature[] = [];
+    const z = STATSHUNTERS_TILE_ZOOM;
+    const count = Math.pow(2, z);
+
+    function lngToTileX(lng: number): number {
+        return Math.floor(((lng + 180) / 360) * count);
+    }
+
+    function latToTileY(lat: number): number {
+        const latRad = (lat * Math.PI) / 180;
+        return Math.floor(
+            ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * count
+        );
+    }
+
+    function tileXToLng(x: number): number {
+        return (x / count) * 360 - 180;
+    }
+
+    function tileYToLat(y: number): number {
+        const a = Math.PI - (2 * Math.PI * y) / count;
+        return (180 / Math.PI) * Math.atan(Math.sinh(a));
+    }
+
+    // y_min = northernmost tile index (smaller number), y_max = southernmost
+    const x_min = Math.max(0, lngToTileX(bounds.west));
+    const x_max = Math.min(count - 1, lngToTileX(bounds.east));
+    const y_min = Math.max(0, latToTileY(bounds.north));
+    const y_max = Math.min(count - 1, latToTileY(bounds.south));
+
+    // Cap to avoid generating too many lines at extreme zoom-out
+    const MAX_LINES = 400;
+    const x_end = Math.min(x_max, x_min + MAX_LINES - 1);
+    const y_end = Math.min(y_max, y_min + MAX_LINES - 1);
+
+    const south_lat = tileYToLat(y_end + 1);
+    const north_lat = tileYToLat(y_min);
+    const west_lng = tileXToLng(x_min);
+    const east_lng = tileXToLng(x_end + 1);
+
+    // One vertical line per column boundary
+    for (let x = x_min; x <= x_end + 1; x++) {
+        const lng = tileXToLng(x);
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'LineString',
+                coordinates: [
+                    [lng, south_lat],
+                    [lng, north_lat],
+                ],
+            },
+            properties: { kind: 'grid' },
+        });
+    }
+
+    // One horizontal line per row boundary
+    for (let y = y_min; y <= y_end + 1; y++) {
+        const lat = tileYToLat(y);
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'LineString',
+                coordinates: [
+                    [west_lng, lat],
+                    [east_lng, lat],
+                ],
+            },
+            properties: { kind: 'grid' },
+        });
+    }
+
+    return {
+        type: 'FeatureCollection',
+        features,
+    };
+}
+
 let lastLoadedKey = '';
 let currentRequest: AbortController | null = null;
 

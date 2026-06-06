@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" width="72" height="72">
+  <title>Summited peak</title>
+  <polygon points="36,20 57,68 15,68" fill="#4a5165"/>
+  <polygon points="36,20 57,68 36,68" fill="#363c4e"/>
+  <line x1="36" y1="18" x2="36" y2="30" stroke="#c8910a" stroke-width="1.6" stroke-linecap="round"/>
+  <polygon points="36,18 46,22 36,26" fill="#e8244c"/>
+</svg>
