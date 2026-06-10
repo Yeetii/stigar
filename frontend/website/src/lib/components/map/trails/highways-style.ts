@@ -19,6 +19,7 @@ const SIDEWALK_MIN_ZOOM = 16;
 const OUTDOOR_ROAD_FILL = 'hsl(0, 0%, 99%)';
 const OUTDOOR_ROAD_OUTLINE = 'hsl(0, 0%, 18%)';
 const OUTDOOR_PATH = 'hsl(31, 28%, 42%)';
+const OUTDOOR_CYCLEWAY = 'hsl(198, 34%, 42%)';
 const OUTDOOR_TRACK = 'hsl(0, 0%, 88%)';
 const OUTDOOR_TRACK_OUTLINE = 'hsl(0, 0%, 28%)';
 const OUTDOOR_TRACK_DEFAULT_GRAVEL = 'hsl(0, 0%, 48%)';
@@ -63,11 +64,25 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
         'hsl(0, 0%, 26%)',
         'stone',
         'hsl(0, 0%, 26%)',
+        'paved',
+        'hsl(0, 0%, 100%)',
         'asphalt',
         'hsl(0, 0%, 100%)',
         'concrete',
         'hsl(0, 0%, 82%)',
         fallback,
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function cyclewaySurfaceColorExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'match',
+        surfaceTypeExpression(),
+        'paved',
+        OUTDOOR_CYCLEWAY,
+        'asphalt',
+        OUTDOOR_CYCLEWAY,
+        surfaceColorExpression(OUTDOOR_CYCLEWAY),
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -143,13 +158,15 @@ function highwayColorExpression(
     ] as maplibregl.ExpressionSpecification;
 }
 
-function trailSurfaceColorExpression(
+function highwaySurfaceColorExpression(
     trackDefault: string,
     pathDefault: string,
-    fallback: maplibregl.ExpressionSpecification
+    roadDefault: string
 ): maplibregl.ExpressionSpecification {
-    const trailSurfaceColor = surfaceColorExpression(pathDefault);
+    const pathSurfaceColor = surfaceColorExpression(pathDefault);
+    const cyclewaySurfaceColor = cyclewaySurfaceColorExpression();
     const trackSurfaceColor = surfaceColorExpression(trackDefault);
+    const roadSurfaceColor = surfaceColorExpression(roadDefault);
 
     return [
         'match',
@@ -157,38 +174,24 @@ function trailSurfaceColorExpression(
         'track',
         trackSurfaceColor,
         'path',
-        trailSurfaceColor,
+        pathSurfaceColor,
         'footway',
-        trailSurfaceColor,
+        pathSurfaceColor,
         'pedestrian',
-        trailSurfaceColor,
+        pathSurfaceColor,
+        'cycleway',
+        cyclewaySurfaceColor,
         'bridleway',
-        trailSurfaceColor,
-        fallback,
+        pathSurfaceColor,
+        roadSurfaceColor,
     ] as maplibregl.ExpressionSpecification;
 }
 
 function baseHighwayLineColorExpression(): maplibregl.ExpressionSpecification {
-    return trailSurfaceColorExpression(
+    return highwaySurfaceColorExpression(
         OUTDOOR_TRACK_DEFAULT_GRAVEL,
         OUTDOOR_PATH,
-        highwayColorExpression({
-            motorway: OUTDOOR_ROAD_FILL,
-            trunk: OUTDOOR_ROAD_FILL,
-            primary: OUTDOOR_ROAD_FILL,
-            secondary: OUTDOOR_ROAD_FILL,
-            tertiary: OUTDOOR_ROAD_FILL,
-            residential: OUTDOOR_ROAD_FILL,
-            service: OUTDOOR_ROAD_FILL,
-            track: OUTDOOR_TRACK,
-            path: OUTDOOR_PATH,
-            footway: OUTDOOR_PATH,
-            pedestrian: OUTDOOR_PATH,
-            cycleway: OUTDOOR_PATH,
-            bridleway: OUTDOOR_PATH,
-            steps: OUTDOOR_PATH,
-            missing: OUTDOOR_PATH,
-        })
+        OUTDOOR_ROAD_FILL
     );
 }
 
