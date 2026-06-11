@@ -42,7 +42,13 @@
     import { fileStateCollection } from '$lib/logic/file-state';
     import { allowedPastes } from './sortable-file-list';
     import { librarySelection } from './library-selection';
-    import { getFolderMoveTargets, getLocationName, library } from '$lib/logic/library';
+    import {
+        getFileIdFromRef,
+        getFolderMoveTargets,
+        getLocationName,
+        isFileRef,
+        library,
+    } from '$lib/logic/library';
     import { activeSession, userProfile } from '$lib/stores/session-store';
     import type { Snippet } from 'svelte';
 
@@ -121,15 +127,42 @@
         }
         await syncFileToGarmin(item.getFileId());
     }
+
+    function shouldPreserveLibrarySelection() {
+        return (
+            item instanceof ListFileItem &&
+            $librarySelection.selectedRefs.includes(`file:${item.getFileId()}`)
+        );
+    }
+
+    function syncLibraryFileSelection() {
+        if (!shouldPreserveLibrarySelection()) {
+            return false;
+        }
+
+        const selectedFiles = $librarySelection.selectedRefs
+            .filter(isFileRef)
+            .map((ref) => new ListFileItem(getFileIdFromRef(ref)));
+        if (selectedFiles.length === 0) {
+            return false;
+        }
+
+        selection.set(selectedFiles);
+        return true;
+    }
+
+    function prepareContextSelection() {
+        if (!syncLibraryFileSelection() && !$selection.has(item)) {
+            librarySelection.clear();
+            selection.selectItem(item);
+        }
+    }
 </script>
 
 <ContextMenu.Root
     onOpenChange={(open) => {
-        if (open && !$selection.has(item)) {
-            librarySelection.clear();
-            if (!$selection.has(item)) {
-                selection.selectItem(item);
-            }
+        if (open) {
+            prepareContextSelection();
         }
     }}
 >
@@ -138,18 +171,19 @@
     </ContextMenu.Trigger>
     <ContextMenu.Content>
         {#if item instanceof ListFileItem || item instanceof ListTrackItem}
-            <ContextMenu.Item
-                disabled={!singleSelection}
-                onclick={(e) => {
-                    metadataAnchorX = e.clientX;
-                    metadataAnchorY = e.clientY;
-                    metadataDialogOpen = true;
-                }}
-            >
-                <Info size="16" />
-                {i18n._('menu.metadata.button')}
-                <Shortcut key="I" ctrl={true} />
-            </ContextMenu.Item>
+            {#if singleSelection}
+                <ContextMenu.Item
+                    onclick={(e) => {
+                        metadataAnchorX = e.clientX;
+                        metadataAnchorY = e.clientY;
+                        metadataDialogOpen = true;
+                    }}
+                >
+                    <Info size="16" />
+                    {i18n._('menu.metadata.button')}
+                    <Shortcut key="I" ctrl={true} />
+                </ContextMenu.Item>
+            {/if}
             <ContextMenu.Item
                 onclick={(e) => {
                     styleAnchorX = e.clientX;
@@ -180,7 +214,7 @@
             <Shortcut key="H" ctrl={true} />
         </ContextMenu.Item>
         <ContextMenu.Separator />
-        {#if orientation === 'vertical'}
+        {#if orientation === 'vertical' && singleSelection}
             {#if item instanceof ListFileItem}
                 <ContextMenu.Item onclick={() => fileActions.addNewTrack(item.getFileId())}>
                     <Plus size="16" />
@@ -199,17 +233,18 @@
             {/if}
         {/if}
         {#if item instanceof ListFileItem || item instanceof ListTrackItem}
-            <ContextMenu.Item disabled={!canExtract} onclick={fileActions.extractSelection}>
-                <Ungroup size="16" />
-                {i18n._('toolbar.extract.button')}
-            </ContextMenu.Item>
-            <ContextMenu.Item
-                disabled={!canMerge}
-                onclick={() => fileActions.mergeSelection(true, false)}
-            >
-                <Group size="16" />
-                {i18n._('toolbar.merge.merge_selection')}
-            </ContextMenu.Item>
+            {#if canExtract}
+                <ContextMenu.Item onclick={fileActions.extractSelection}>
+                    <Ungroup size="16" />
+                    {i18n._('toolbar.extract.button')}
+                </ContextMenu.Item>
+            {/if}
+            {#if canMerge}
+                <ContextMenu.Item onclick={() => fileActions.mergeSelection(true, false)}>
+                    <Group size="16" />
+                    {i18n._('toolbar.merge.merge_selection')}
+                </ContextMenu.Item>
+            {/if}
         {/if}
         {#if item instanceof ListFileItem}
             <ContextMenu.Sub>
@@ -293,11 +328,13 @@
                 <Shortcut key="G" ctrl={true} />
             </ContextMenu.Item>
         {/if}
-        <ContextMenu.Item onclick={() => boundsManager.centerMapOnSelection()}>
-            <Maximize size="16" />
-            {i18n._('menu.center')}
-            <Shortcut key="⏎" ctrl={true} />
-        </ContextMenu.Item>
+        {#if singleSelection}
+            <ContextMenu.Item onclick={() => boundsManager.centerMapOnSelection()}>
+                <Maximize size="16" />
+                {i18n._('menu.center')}
+                <Shortcut key="⏎" ctrl={true} />
+            </ContextMenu.Item>
+        {/if}
         <ContextMenu.Separator />
         {#if item.level !== ListLevel.WAYPOINTS}
             <ContextMenu.Item onclick={() => selection.selectAll()}>

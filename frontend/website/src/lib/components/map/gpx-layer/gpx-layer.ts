@@ -718,9 +718,6 @@ export class GPXLayer {
         if (!file) return;
         (e.originalEvent as any).__mapLayerHandled = true;
         const item = new ListFileItem(this.fileId);
-        if (!get(selection).has(item)) {
-            selection.selectItem(item);
-        }
         mapContextMenuRequest.item = item;
         mapContextMenuRequest.x = e.originalEvent.clientX;
         mapContextMenuRequest.y = e.originalEvent.clientY;
@@ -733,9 +730,6 @@ export class GPXLayer {
             typeof waypointIndex === 'number'
                 ? new ListWaypointItem(this.fileId, waypointIndex)
                 : new ListFileItem(this.fileId);
-        if (!get(selection).has(item)) {
-            selection.selectItem(item);
-        }
         mapContextMenuRequest.item = item;
         mapContextMenuRequest.x = e.originalEvent.clientX;
         mapContextMenuRequest.y = e.originalEvent.clientY;

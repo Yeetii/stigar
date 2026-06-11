@@ -137,6 +137,13 @@
             return;
         }
 
+        if (
+            item instanceof ListFileItem &&
+            $librarySelection.selectedRefs.includes(`file:${item.getFileId()}`)
+        ) {
+            return;
+        }
+
         if (!$selection.has(item)) {
             librarySelection.clear();
             selection.selectItem(item);
