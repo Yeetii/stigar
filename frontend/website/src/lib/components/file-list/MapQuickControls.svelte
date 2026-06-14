@@ -15,9 +15,26 @@
         <div class="pointer-events-auto px-0.5">
             <OverlayControls />
         </div>
-        <div class="pointer-events-auto flex h-10 items-start gap-2">
-            <BasemapQuickSwitch />
-            <OverlayQuickSwitch />
+        <div
+            class="map-quick-switches pointer-events-auto h-10 w-fit max-w-full overflow-x-auto sm:overflow-visible"
+        >
+            <div class="flex w-max items-start gap-2">
+                <BasemapQuickSwitch />
+                <OverlayQuickSwitch />
+            </div>
         </div>
     </div>
 </div>
+
+<style lang="postcss">
+    .map-quick-switches {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .map-quick-switches::-webkit-scrollbar {
+        display: none;
+    }
+</style>
