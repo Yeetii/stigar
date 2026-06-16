@@ -1,10 +1,9 @@
 <script lang="ts">
     import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
     import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
+    import { GARMIN_ALLOWED_USER_ID } from '$lib/logic/garmin';
     import { userProfile } from '$lib/stores/session-store';
     import GarminCoursesModal from '$lib/components/map/peaks-layer/GarminCoursesModal.svelte';
-
-    const GARMIN_ALLOWED_USER_ID = '11908635';
 
     let modalOpen = $state(false);
 

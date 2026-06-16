@@ -1,0 +1,1 @@
+export const GARMIN_ALLOWED_USER_ID = '11908635';

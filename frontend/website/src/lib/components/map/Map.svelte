@@ -290,14 +290,49 @@
 
     div :global(.maplibregl-ctrl-attrib) {
         @apply dark:bg-transparent;
+        max-width: min(720px, calc(100vw - var(--right-panel-width, 0px) - 1rem));
+        border-radius: 0.75rem;
+        overflow: hidden;
+        box-sizing: border-box;
+    }
+
+    div :global(.maplibregl-ctrl-attrib-inner) {
+        display: block;
+        overflow-x: auto;
+        padding-inline: 0.5rem;
+        white-space: nowrap;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    div :global(.maplibregl-ctrl-attrib-inner::-webkit-scrollbar) {
+        display: none;
     }
 
     div :global(.maplibregl-compact-show.maplibregl-ctrl-attrib) {
         @apply dark:bg-background;
+        border-radius: 0.75rem;
+        box-sizing: border-box;
+        overflow: hidden;
+        clip-path: inset(0 round 0.75rem);
+    }
+
+    div :global(.maplibregl-compact.maplibregl-ctrl-attrib:not(.maplibregl-compact-show)) {
+        width: auto;
+        max-width: none;
+        border-radius: 50%;
+        overflow: visible;
+        background: transparent;
     }
 
     div :global(.maplibregl-ctrl-attrib-button) {
         @apply dark:bg-foreground;
+    }
+
+    div :global(.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib-button),
+    div :global(.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib-button) {
+        top: auto;
+        bottom: 0;
     }
 
     div :global(.maplibregl-compact-show .maplibregl-ctrl-attrib-button) {
@@ -309,10 +344,12 @@
     }
 
     @media (max-width: 639px) {
-        div :global(.maplibregl-ctrl-bottom-left),
+        div :global(.maplibregl-ctrl-bottom-left) {
+            max-width: calc(35vw - 0.5rem);
+        }
+
         div :global(.maplibregl-ctrl-bottom-right) {
-            /* Cap each side to half viewport width minus a 0.5rem gutter to prevent overlap. */
-            max-width: calc(50vw - 0.5rem);
+            max-width: calc(65vw - var(--right-panel-width, 0px) - 0.5rem);
         }
 
         div :global(.maplibregl-ctrl-bottom-left) {
@@ -324,16 +361,10 @@
             justify-content: flex-end;
         }
 
-        div :global(.maplibregl-ctrl-attrib) {
+        div :global(.maplibregl-compact-show.maplibregl-ctrl-attrib) {
+            width: calc(65vw - var(--right-panel-width, 0px) - 0.5rem);
+            min-width: 0;
             max-width: 100%;
-            overflow: hidden;
-        }
-
-        div :global(.maplibregl-ctrl-attrib-inner) {
-            display: block;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
         }
     }
 

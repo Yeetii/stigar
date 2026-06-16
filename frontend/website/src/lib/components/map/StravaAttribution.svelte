@@ -6,6 +6,7 @@
 
     const ATTRIBUTION_CLASS = 'strava-api-attribution';
     const STRAVA_URL = 'https://www.strava.com';
+    const GARMIN_URL = 'https://www.garmin.com';
     const ORANGE_LOGO_SRC = '/strava/api_logo_pwrdBy_strava_horiz_orange.svg';
     const WHITE_LOGO_SRC = '/strava/api_logo_pwrdBy_strava_horiz_white.svg';
 
@@ -75,7 +76,23 @@
 
         link.appendChild(logo);
         wrapper.appendChild(link);
+        appendGarminAttribution(wrapper);
         attribInner.appendChild(wrapper);
+    }
+
+    function appendGarminAttribution(wrapper: Element) {
+        const attribution = document.createElement('span');
+        attribution.className = 'garmin-api-attribution';
+        attribution.appendChild(document.createTextNode(' | '));
+
+        const link = document.createElement('a');
+        link.href = GARMIN_URL;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        link.textContent = 'Data provided by Garmin';
+
+        attribution.appendChild(link);
+        wrapper.appendChild(attribution);
     }
 
     function startContainerObserver(targetMap: maplibregl.Map | null) {
