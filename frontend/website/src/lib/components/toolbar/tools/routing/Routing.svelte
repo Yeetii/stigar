@@ -12,6 +12,7 @@
         House,
         RouteOff,
         Repeat,
+        Shuffle,
         SquareArrowUpLeft,
         SquareArrowOutDownRight,
         Undo2,
@@ -39,6 +40,8 @@
     import { fileActions, getFileIds, newGPXFile } from '$lib/logic/file-actions';
     import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
     import { RoutingControls, routingControls } from './routing-controls';
+    import AutoRouteDialog from './AutoRouteDialog.svelte';
+    import { routingProfiles } from './routing';
 
     const canUndo = fileActionManager.canUndo;
     const canRedo = fileActionManager.canRedo;
@@ -103,9 +106,40 @@
     });
 
     let fileStateCollectionObserver: GPXFileStateCollectionObserver;
+    let autoRouteOpen = $state(false);
 
     let validSelection = $derived(
         $selection.hasAnyChildren(new ListRootItem(), true, ['waypoints'])
+    );
+
+    let autoRouteStart = $derived.by(() => {
+        $selection;
+
+        const selected = selection.getOrderedSelection(false);
+        const item = selected[selected.length - 1];
+        if (!item) {
+            return undefined;
+        }
+
+        const file = fileStateCollection.getFile(item.getFileId());
+        if (!file) {
+            return undefined;
+        }
+
+        if (item instanceof ListFileItem) {
+            return file.trk[0]?.trkseg[0]?.trkpt[0]?.getCoordinates();
+        }
+        if (item instanceof ListTrackItem) {
+            return file.trk[item.getTrackIndex()]?.trkseg[0]?.trkpt[0]?.getCoordinates();
+        }
+        if (item instanceof ListTrackSegmentItem) {
+            return file.trk[item.getTrackIndex()]?.trkseg[
+                item.getSegmentIndex()
+            ]?.trkpt[0]?.getCoordinates();
+        }
+    });
+    let canAutoRoute = $derived(
+        $routing && routingProfiles[$routingProfile]?.engine === 'graphhopper'
     );
 
     function routeBackToStart() {
@@ -427,6 +461,15 @@
             >
                 <Repeat size="14" />
             </ButtonWithTooltip>
+            <ButtonWithTooltip
+                label="Auto loop"
+                variant="outline"
+                class="size-7 p-0"
+                disabled={!canAutoRoute}
+                onclick={() => (autoRouteOpen = true)}
+            >
+                <Shuffle size="14" />
+            </ButtonWithTooltip>
             {#if minimizable}
                 <Button variant="ghost" class="size-7 p-0" onclick={() => (minimized = true)}>
                     <SquareArrowUpLeft size="14" />
@@ -435,3 +478,5 @@
         </div>
     </div>
 {/if}
+
+<AutoRouteDialog bind:open={autoRouteOpen} start={autoRouteStart} />

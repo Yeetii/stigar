@@ -43,6 +43,10 @@ function computeAnchorPoints(segment: TrackSegment) {
     let points = segment.trkpt;
     let anchors = ramerDouglasPeucker(points, 1);
     anchors.forEach((anchor) => {
+        if (!anchor?.point) {
+            return;
+        }
+
         let point = anchor.point;
         point._data.anchor = true;
         point._data.zoom = getZoomLevelForDistance(point.getLatitude(), anchor.distance);
