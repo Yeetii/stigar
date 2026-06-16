@@ -44,6 +44,7 @@
         Waves,
     } from '@lucide/svelte';
     import { map } from '$lib/components/map/map';
+    import { focusLibraryRefs } from '$lib/components/map/library-focus';
     import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
     import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
     import { editStyle } from '$lib/components/file-list/style/utils.svelte';
@@ -79,17 +80,9 @@
     import { allowedPastes } from '$lib/components/file-list/sortable-file-list';
     import {
         librarySelection,
-        getVisibleLibraryRefs,
+        selectAllVisibleLibraryRefs,
     } from '$lib/components/file-list/library-selection';
-    import {
-        library,
-        type LibraryRef,
-        isPathRef,
-        isLocationRef,
-        getPathIdFromRef,
-        getLocationIdFromRef,
-    } from '$lib/logic/library';
-    import { get } from 'svelte/store';
+    import { library, type LibraryRef, isLocationRef } from '$lib/logic/library';
 
     const {
         currency,
@@ -647,14 +640,7 @@
         } else if (e.key === 'a' && (e.metaKey || e.ctrlKey)) {
             if (!targetInput) {
                 if ($librarySelection.selectedRefs.length > 0) {
-                    // Select all visible library refs
-                    const allRefs = getVisibleLibraryRefs();
-                    if (allRefs.length > 0) {
-                        librarySelection.selectOnly(allRefs[0]);
-                        if (allRefs.length > 1) {
-                            librarySelection.selectRange(allRefs[allRefs.length - 1], allRefs);
-                        }
-                    }
+                    selectAllVisibleLibraryRefs();
                 } else {
                     selection.selectAll();
                 }
@@ -701,45 +687,7 @@
         } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
             const libSelected = $librarySelection.selectedRefs;
             if (libSelected.length > 0) {
-                // Center on selected library items
-                const mapInstance = get(map);
-                if (mapInstance) {
-                    import('maplibre-gl').then(({ default: maplibregl }) => {
-                        const bounds = new maplibregl.LngLatBounds();
-                        const lib = get(library);
-                        libSelected.forEach((ref) => {
-                            if (isPathRef(ref)) {
-                                const path = lib.savedPaths[getPathIdFromRef(ref)];
-                                if (path) {
-                                    const coords =
-                                        path.geometry.type === 'LineString'
-                                            ? path.geometry.coordinates
-                                            : path.geometry.type === 'MultiLineString'
-                                              ? path.geometry.coordinates.flat()
-                                              : [];
-                                    coords.forEach((c) => bounds.extend(c as [number, number]));
-                                }
-                            } else if (isLocationRef(ref)) {
-                                const loc = lib.locations[getLocationIdFromRef(ref)];
-                                if (loc) {
-                                    bounds.extend([
-                                        loc.waypoint.attributes.lon,
-                                        loc.waypoint.attributes.lat,
-                                    ]);
-                                }
-                            }
-                        });
-                        if (!bounds.isEmpty()) {
-                            const isMobile =
-                                typeof window !== 'undefined' && window.innerWidth < 640;
-                            mapInstance.fitBounds(bounds, {
-                                padding: isMobile ? 0 : 80,
-                                easing: () => 1,
-                                maxZoom: 15,
-                            });
-                        }
-                    });
-                }
+                focusLibraryRefs(libSelected);
             } else if ($selection.size > 0) {
                 boundsManager.centerMapOnSelection();
             }

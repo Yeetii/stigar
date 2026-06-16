@@ -29,6 +29,7 @@
     import type { GPXFile } from 'gpx';
     import { ListFileItem } from '$lib/components/file-list/file-list';
     import { map } from '$lib/components/map/map';
+    import { focusLibraryRef } from '$lib/components/map/library-focus';
     import { selection } from '$lib/logic/selection';
     import { boundsManager } from '$lib/logic/bounds';
     import {
@@ -65,6 +66,7 @@
         librarySelection,
         libraryCopied,
         libraryCut,
+        selectAllVisibleLibraryRefs,
     } from '$lib/components/file-list/library-selection';
     import {
         routeTypeFilter,
@@ -151,18 +153,6 @@
             },
             parentFolderId
         );
-    }
-
-    function selectAllVisibleLibraryRefs() {
-        const allRefs = getVisibleLibraryRefs();
-        if (allRefs.length === 0) {
-            return;
-        }
-
-        librarySelection.selectOnly(allRefs[0]);
-        if (allRefs.length > 1) {
-            librarySelection.selectRange(allRefs[allRefs.length - 1], allRefs);
-        }
     }
 
     function selectForContextMenu() {
@@ -668,30 +658,7 @@
             <ContextMenu.Item
                 onclick={() => {
                     librarySelection.selectOnly(currentRef);
-                    const mapInstance = $map;
-                    if (mapInstance) {
-                        const coordinates =
-                            path.geometry.type === 'LineString'
-                                ? path.geometry.coordinates
-                                : path.geometry.coordinates.flat();
-                        if (coordinates.length > 0) {
-                            import('maplibre-gl').then(({ default: maplibregl }) => {
-                                const bounds = new maplibregl.LngLatBounds();
-                                coordinates.forEach((coordinate) =>
-                                    bounds.extend(coordinate as [number, number])
-                                );
-                                if (!bounds.isEmpty()) {
-                                    const isMobile =
-                                        typeof window !== 'undefined' && window.innerWidth < 640;
-                                    mapInstance.fitBounds(bounds, {
-                                        padding: isMobile ? 0 : 80,
-                                        easing: () => 1,
-                                        maxZoom: 15,
-                                    });
-                                }
-                            });
-                        }
-                    }
+                    focusLibraryRef(currentRef);
                 }}
             >
                 <Maximize size="16" />
@@ -844,29 +811,7 @@
             <ContextMenu.Item
                 onclick={() => {
                     librarySelection.selectOnly(currentRef);
-                    const mapInstance = $map;
-                    if (mapInstance) {
-                        mapInstance.fitBounds(
-                            [
-                                [
-                                    location.waypoint.attributes.lon,
-                                    location.waypoint.attributes.lat,
-                                ],
-                                [
-                                    location.waypoint.attributes.lon,
-                                    location.waypoint.attributes.lat,
-                                ],
-                            ],
-                            {
-                                padding:
-                                    typeof window !== 'undefined' && window.innerWidth < 640
-                                        ? 0
-                                        : 80,
-                                easing: () => 1,
-                                maxZoom: 15,
-                            }
-                        );
-                    }
+                    focusLibraryRef(currentRef);
                 }}
             >
                 <Maximize size="16" />

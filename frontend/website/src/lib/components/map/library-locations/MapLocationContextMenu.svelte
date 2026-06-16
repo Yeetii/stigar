@@ -8,9 +8,9 @@
         librarySelection,
         libraryCopied,
         libraryCut,
-        getVisibleLibraryRefs,
+        selectAllVisibleLibraryRefs,
     } from '$lib/components/file-list/library-selection';
-    import { map } from '$lib/components/map/map';
+    import { focusLibraryLocation } from '$lib/components/map/library-focus';
     import { mapLocationContextMenuRequest } from '$lib/stores/map-location-context-menu.svelte';
     import {
         Maximize,
@@ -84,29 +84,10 @@
         librarySelection.clear();
     }
 
-    function selectAllVisibleLibraryRefs() {
-        const allRefs = getVisibleLibraryRefs();
-        if (allRefs.length === 0) return;
-        librarySelection.selectOnly(allRefs[0]);
-        if (allRefs.length > 1) {
-            librarySelection.selectRange(allRefs[allRefs.length - 1], allRefs);
-        }
-    }
-
     function centerOnLocation() {
         if (!location || !currentRef) return;
         librarySelection.selectOnly(currentRef);
-        const mapInstance = $map;
-        if (mapInstance) {
-            const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
-            mapInstance.fitBounds(
-                [
-                    [location.waypoint.attributes.lon, location.waypoint.attributes.lat],
-                    [location.waypoint.attributes.lon, location.waypoint.attributes.lat],
-                ],
-                { padding: isMobile ? 0 : 80, easing: () => 1, maxZoom: 15 }
-            );
-        }
+        focusLibraryLocation(location.id);
     }
 </script>
 

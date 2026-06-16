@@ -7,9 +7,9 @@ import {
 } from '$lib/components/file-list/file-list';
 import { fileStateCollection } from '$lib/logic/file-state';
 import { fileActionManager } from '$lib/logic/file-action-manager';
-import { config } from '$lib/config';
 import { settings } from '$lib/logic/settings';
 import { derived, get } from 'svelte/store';
+import { deleteGarminCourse } from '$lib/logic/garmin';
 
 export type SavedPathMode = 'favorite' | 'avoid';
 export type LibraryRef =
@@ -346,21 +346,6 @@ function removeRefEverywhere(state: LibraryState, refId: LibraryRef) {
         state.folderChildren[folderId] = (state.folderChildren[folderId] ?? []).filter(
             (entry) => entry !== refId
         );
-    });
-}
-
-function normalizeMovableRefs(state: LibraryState, refIds: LibraryRef[]) {
-    const uniqueRefIds = uniqueRefs(refIds).filter((refId) => isValidRef(state, refId));
-
-    return uniqueRefIds.filter((refId) => {
-        let parentFolderId = findParentFolderId(state, refId);
-        while (parentFolderId !== undefined && parentFolderId !== null) {
-            if (uniqueRefIds.includes(folderRef(parentFolderId))) {
-                return false;
-            }
-            parentFolderId = findParentFolderId(state, folderRef(parentFolderId));
-        }
-        return true;
     });
 }
 
@@ -788,10 +773,7 @@ class LibraryStore {
             for (const fileId of fileIds) {
                 const courseId = fileStateCollection.getFile(fileId)?._data?.garminCourseId;
                 if (courseId) {
-                    fetch(`${config.apiUrl}garmin/courses/${courseId}`, {
-                        method: 'DELETE',
-                        credentials: 'include',
-                    }).catch(() => {});
+                    deleteGarminCourse(courseId);
                 }
             }
         }
@@ -825,7 +807,7 @@ class LibraryStore {
         let movedRefs: LibraryRef[] = [];
 
         this.update((state) => {
-            const movableRefs = normalizeMovableRefs(state, refIds).filter((refId) => {
+            const movableRefs = normalizeTopLevelRefs(state, refIds).filter((refId) => {
                 if (isFolderRef(refId) && targetFolderId) {
                     const folderId = getFolderIdFromRef(refId);
                     return (

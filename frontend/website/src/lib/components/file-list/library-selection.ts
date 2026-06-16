@@ -82,4 +82,16 @@ export function getVisibleLibraryRefs(): LibraryRef[] {
     );
 }
 
+export function selectAllVisibleLibraryRefs() {
+    const allRefs = getVisibleLibraryRefs();
+    if (allRefs.length === 0) {
+        return;
+    }
+
+    librarySelection.selectOnly(allRefs[0]);
+    if (allRefs.length > 1) {
+        librarySelection.selectRange(allRefs[allRefs.length - 1], allRefs);
+    }
+}
+
 export const librarySelection = createLibrarySelection();

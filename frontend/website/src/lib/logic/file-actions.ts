@@ -34,7 +34,6 @@ import { gpxStatistics } from '$lib/logic/statistics';
 import { boundsManager } from './bounds';
 import { library, buildFileForExport } from './library';
 import { config } from '$lib/config';
-import { buildGPX } from 'gpx';
 import { toast } from 'svelte-sonner';
 import { db } from '$lib/db';
 import { buildPathGrid, nearestPathMatch, type PathMatch } from '$lib/logic/path-grid';
@@ -49,6 +48,7 @@ import {
     fetchHighwayTile,
     hasHighwayFeatures,
 } from '$lib/components/map/highways-overlay/highway-tiles';
+import { deleteGarminCourse, sendGarminDeviceMessage, syncGarminCourse } from '$lib/logic/garmin';
 
 const SURFACE_RECALC_MATCH_THRESHOLD_M = 50;
 const SURFACE_RECALC_FETCH_BUFFER_M = 150;
@@ -530,10 +530,7 @@ function deleteGarminCoursesForFiles(fileIds: string[]) {
         const file = fileStateCollection.getFile(fileId);
         const courseId = file?._data?.garminCourseId;
         if (courseId) {
-            fetch(`${config.apiUrl}garmin/courses/${courseId}`, {
-                method: 'DELETE',
-                credentials: 'include',
-            }).catch(() => {});
+            deleteGarminCourse(courseId);
         }
     }
 }
@@ -544,38 +541,27 @@ export async function syncFileToGarmin(fileId: string): Promise<void> {
 
     const name = file.metadata.name ?? 'Route';
     const exportFile = buildFileForExport(fileId, file);
-    const gpxString = buildGPX(exportFile, []);
-    const safeName = name.replace(/[/\\?%*:|"<>]/g, '-');
 
     try {
         const existingCourseId = file._data?.garminCourseId;
-        const url = existingCourseId
-            ? new URL(`${config.apiUrl}garmin/courses/${existingCourseId}`)
-            : new URL(`${config.apiUrl}garmin/courses`);
-        url.searchParams.set('filename', `${safeName}.gpx`);
-
-        const response = await fetch(url.toString(), {
-            method: existingCourseId ? 'PUT' : 'POST',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/gpx+xml' },
-            body: gpxString,
-        });
-
-        if (!response.ok) {
-            throw new Error(`Server returned ${response.status}`);
-        }
-
-        if (!existingCourseId) {
-            const responseData = await response.json().catch(() => null);
-            const courseId = responseData?.courseId ?? responseData?.course?.courseId ?? null;
-            if (courseId !== null && courseId !== undefined) {
-                await fileActionManager.applyToFile(fileId, (f) => {
-                    f._data.garminCourseId = courseId;
-                });
-            }
+        const courseId = await syncGarminCourse(file, exportFile);
+        if (!existingCourseId && courseId !== null && courseId !== undefined) {
+            await fileActionManager.applyToFile(fileId, (f) => {
+                f._data.garminCourseId = courseId;
+            });
         }
 
         toast.success(`"${name}" synced to Garmin`);
+        if (courseId !== null && courseId !== undefined) {
+            setTimeout(() => {
+                sendGarminDeviceMessage(courseId, name)
+                    .then(() => toast.success(`"${name}" sent to Garmin device`))
+                    .catch((error) => {
+                        toast.error(`Failed to send "${name}" to Garmin device`);
+                        console.error('Failed to send Garmin device message:', error);
+                    });
+            }, 10_000);
+        }
     } catch (e) {
         toast.error(`Failed to sync "${name}" to Garmin`);
         console.error('Failed to sync route to Garmin:', e);
