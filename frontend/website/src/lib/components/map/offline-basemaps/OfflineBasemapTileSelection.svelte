@@ -3,13 +3,16 @@
     import type { GeoJSONSource } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import {
+        estimateOfflineTileSelectionBytes,
+        formatOfflineBytes,
         lngLatToOfflineSelectionTile,
         offlineTileKey,
         offlineTileSelection,
         OFFLINE_TILE_SELECTION_ZOOM,
+        setOfflineTileSelectionZoomRange,
         tileToLngLat,
         toggleOfflineSelectionTile,
-        setOfflineTileSelectionActive,
+        finishOfflineTileSelection,
     } from '$lib/logic/offline-basemaps';
     import type maplibregl from 'maplibre-gl';
 
@@ -18,9 +21,19 @@
     const LINE_LAYER_ID = 'offline-basemap-tile-selection-line';
     const LABEL_SOURCE_ID = 'offline-basemap-tile-selection-labels';
     const LABEL_LAYER_ID = 'offline-basemap-tile-selection-labels-text';
+    let zoomOptions = $derived(
+        Array.from({ length: $offlineTileSelection.maxSelectableZoom + 1 }, (_, zoom) => zoom)
+    );
 
     let mapInstance = $state<maplibregl.Map | null>(null);
     let visibleTileKey = '';
+    let estimatedBytes = $derived(
+        estimateOfflineTileSelectionBytes(
+            $offlineTileSelection.tiles,
+            $offlineTileSelection.minZoom,
+            $offlineTileSelection.maxZoom
+        )
+    );
 
     function visibleTilesForMap(map: maplibregl.Map) {
         const bounds = map.getBounds();
@@ -219,13 +232,47 @@
 
 {#if $offlineTileSelection.active}
     <div
-        class="absolute left-1/2 top-14 z-40 flex -translate-x-1/2 items-center gap-2 rounded-md border bg-background/95 px-3 py-2 text-sm shadow-md backdrop-blur"
+        class="absolute left-1/2 top-14 z-40 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-end gap-2 rounded-md border bg-background/95 px-3 py-2 text-sm shadow-md backdrop-blur"
     >
-        <span>{$offlineTileSelection.tiles.length} tiles selected</span>
+        <span class="pb-1">{$offlineTileSelection.tiles.length} tiles selected</span>
+        <label class="flex flex-col gap-0.5 text-xs text-muted-foreground">
+            Min zoom
+            <select
+                class="rounded border bg-background px-2 py-1 text-sm text-foreground"
+                value={$offlineTileSelection.minZoom}
+                onchange={(event) =>
+                    setOfflineTileSelectionZoomRange(
+                        Number((event.currentTarget as HTMLSelectElement).value),
+                        $offlineTileSelection.maxZoom
+                    )}
+            >
+                {#each zoomOptions as zoom}
+                    <option value={zoom}>{zoom}</option>
+                {/each}
+            </select>
+        </label>
+        <label class="flex flex-col gap-0.5 text-xs text-muted-foreground">
+            Max zoom
+            <select
+                class="rounded border bg-background px-2 py-1 text-sm text-foreground"
+                value={$offlineTileSelection.maxZoom}
+                onchange={(event) =>
+                    setOfflineTileSelectionZoomRange(
+                        $offlineTileSelection.minZoom,
+                        Number((event.currentTarget as HTMLSelectElement).value)
+                    )}
+            >
+                {#each zoomOptions as zoom}
+                    <option value={zoom}>{zoom}</option>
+                {/each}
+            </select>
+        </label>
+        <span class="pb-1 text-muted-foreground">~{formatOfflineBytes(estimatedBytes)}</span>
         <button
             class="rounded border px-2 py-1 hover:bg-accent"
             type="button"
-            onclick={() => setOfflineTileSelectionActive(false)}>Done</button
+            onclick={finishOfflineTileSelection}
+            disabled={$offlineTileSelection.minZoom > $offlineTileSelection.maxZoom}>Done</button
         >
     </div>
 {/if}

@@ -66,6 +66,7 @@ export const OFFLINE_BASEMAP_CACHE_NAME = 'trailscope-basemaps-v1';
 const VECTOR_TILE_BYTES = 35_000;
 const RASTER_TILE_BYTES = 28_000;
 const STYLE_RESOURCE_BYTES = 250_000;
+const WEB_MERCATOR_HALF_WORLD = 20_037_508.342789244;
 
 function clampLatitude(lat: number) {
     return Math.max(-85.05112878, Math.min(85.05112878, lat));
@@ -102,6 +103,11 @@ export function tileToLngLat(x: number, y: number, z: number): [number, number] 
 type OfflineTileSelectionState = {
     active: boolean;
     tiles: OfflineBasemapTile[];
+    basemapId?: string;
+    minZoom: number;
+    maxZoom: number;
+    maxSelectableZoom: number;
+    completedAt: number;
 };
 
 function sortTiles(tiles: OfflineBasemapTile[]) {
@@ -115,6 +121,10 @@ function uniqueTiles(tiles: OfflineBasemapTile[]) {
 export const offlineTileSelection = writable<OfflineTileSelectionState>({
     active: false,
     tiles: [],
+    minZoom: DEFAULT_OFFLINE_MIN_ZOOM,
+    maxZoom: DEFAULT_OFFLINE_MAX_ZOOM,
+    maxSelectableZoom: 22,
+    completedAt: 0,
 });
 
 export function setOfflineTileSelectionActive(active: boolean) {
@@ -122,7 +132,50 @@ export function setOfflineTileSelectionActive(active: boolean) {
 }
 
 export function clearOfflineTileSelection() {
-    offlineTileSelection.set({ active: false, tiles: [] });
+    offlineTileSelection.set({
+        active: false,
+        tiles: [],
+        minZoom: DEFAULT_OFFLINE_MIN_ZOOM,
+        maxZoom: DEFAULT_OFFLINE_MAX_ZOOM,
+        maxSelectableZoom: 22,
+        completedAt: 0,
+    });
+}
+
+export function setOfflineTileSelection(
+    tiles: OfflineBasemapTile[],
+    active = true,
+    basemapId?: string,
+    minZoom = DEFAULT_OFFLINE_MIN_ZOOM,
+    maxZoom = DEFAULT_OFFLINE_MAX_ZOOM,
+    maxSelectableZoom = 22
+) {
+    offlineTileSelection.update((state) => ({
+        ...state,
+        active,
+        tiles: uniqueTiles(tiles),
+        basemapId,
+        minZoom,
+        maxZoom: Math.min(maxZoom, maxSelectableZoom),
+        maxSelectableZoom,
+        completedAt: active ? 0 : state.completedAt,
+    }));
+}
+
+export function setOfflineTileSelectionZoomRange(minZoom: number, maxZoom: number) {
+    offlineTileSelection.update((state) => ({
+        ...state,
+        minZoom,
+        maxZoom: Math.min(maxZoom, state.maxSelectableZoom),
+    }));
+}
+
+export function finishOfflineTileSelection() {
+    offlineTileSelection.update((state) => ({
+        ...state,
+        active: false,
+        completedAt: Date.now(),
+    }));
 }
 
 export function toggleOfflineSelectionTile(tile: OfflineBasemapTile) {
@@ -138,6 +191,18 @@ export function toggleOfflineSelectionTile(tile: OfflineBasemapTile) {
         }
         return { ...state, tiles: sortTiles([...tilesByKey.values()]) };
     });
+}
+
+export function estimateOfflineTileSelectionBytes(
+    tiles: OfflineBasemapTile[],
+    minZoom: number,
+    maxZoom: number
+) {
+    if (tiles.length === 0 || minZoom > maxZoom) return 0;
+    return (
+        expandSelectedTiles(tiles, minZoom, maxZoom).length * VECTOR_TILE_BYTES +
+        STYLE_RESOURCE_BYTES
+    );
 }
 
 function normalizeBounds(bounds: OfflineMapBounds): OfflineMapBounds {
@@ -185,12 +250,27 @@ function getUrlTemplate(url: string, z: number, x: number, y: number) {
             .replace('{z}', String(z))
             .replace('{x}', String(x))
             .replace('{y}', String(y))
+            .replace('{bbox-epsg-3857}', tileToWebMercatorBBox(x, y, z))
             .replace('{ratio}', '@2x')
     );
 }
 
 function isXyzTileTemplate(url: string) {
     return url.includes('{z}') && url.includes('{x}') && url.includes('{y}');
+}
+
+function isCacheableTileTemplate(url: string) {
+    return isXyzTileTemplate(url) || url.includes('{bbox-epsg-3857}');
+}
+
+function tileToWebMercatorBBox(x: number, y: number, z: number) {
+    const tileCount = 2 ** z;
+    const tileSize = (WEB_MERCATOR_HALF_WORLD * 2) / tileCount;
+    const west = -WEB_MERCATOR_HALF_WORLD + x * tileSize;
+    const east = west + tileSize;
+    const north = WEB_MERCATOR_HALF_WORLD - y * tileSize;
+    const south = north - tileSize;
+    return [west, south, east, north].join(',');
 }
 
 function expandSelectedTiles(tiles: OfflineBasemapTile[], minZoom: number, maxZoom: number) {
@@ -227,14 +307,44 @@ function expandSelectedTiles(tiles: OfflineBasemapTile[], minZoom: number, maxZo
 function tileUrlsForTiles(source: TileUrlSource, tiles: OfflineBasemapTile[]) {
     const urls: string[] = [];
     for (const tile of tiles) {
-        if (tile.z < source.minzoom || tile.z > source.maxzoom) continue;
+        const sourceTiles = getSourceTilesForTile(source, tile);
         for (const template of source.tiles) {
-            if (!isXyzTileTemplate(template)) continue;
-            urls.push(getUrlTemplate(template, tile.z, tile.x, tile.y));
+            if (!isCacheableTileTemplate(template)) continue;
+            for (const sourceTile of sourceTiles) {
+                urls.push(getUrlTemplate(template, sourceTile.z, sourceTile.x, sourceTile.y));
+            }
         }
     }
 
     return urls;
+}
+
+function getSourceTilesForTile(source: TileUrlSource, tile: OfflineBasemapTile) {
+    if (tile.z > source.maxzoom) {
+        const scale = 2 ** (tile.z - source.maxzoom);
+        return [
+            {
+                z: source.maxzoom,
+                x: Math.floor(tile.x / scale),
+                y: Math.floor(tile.y / scale),
+            },
+        ];
+    }
+
+    if (tile.z < source.minzoom) {
+        const scale = 2 ** (source.minzoom - tile.z);
+        const sourceTiles: OfflineBasemapTile[] = [];
+        const minX = tile.x * scale;
+        const minY = tile.y * scale;
+        for (let x = minX; x < minX + scale; x += 1) {
+            for (let y = minY; y < minY + scale; y += 1) {
+                sourceTiles.push({ z: source.minzoom, x, y });
+            }
+        }
+        return sourceTiles;
+    }
+
+    return [tile];
 }
 
 function glyphUrlsForStyle(style: maplibregl.StyleSpecification) {
@@ -271,7 +381,9 @@ async function sourceUrlsForStyle(
 ) {
     const urls: string[] = [];
     for (const [sourceId, source] of Object.entries(style.sources ?? {})) {
-        if (source.type !== 'raster' && source.type !== 'vector') continue;
+        if (source.type !== 'raster' && source.type !== 'raster-dem' && source.type !== 'vector') {
+            continue;
+        }
         if ('url' in source && source.url && typeof source.url === 'string') {
             const tileJsonUrl = rewriteMapTilerUrl(source.url);
             urls.push(tileJsonUrl);
@@ -288,7 +400,7 @@ async function sourceUrlsForStyle(
                             ...tileUrlsForTiles(
                                 {
                                     id: sourceId,
-                                    tiles: tileJson.tiles.filter(isXyzTileTemplate),
+                                    tiles: tileJson.tiles.filter(isCacheableTileTemplate),
                                     minzoom:
                                         typeof tileJson.minzoom === 'number' ? tileJson.minzoom : 0,
                                     maxzoom:
@@ -306,11 +418,11 @@ async function sourceUrlsForStyle(
             }
         }
         if (!('tiles' in source) || !Array.isArray(source.tiles)) continue;
-        if (!source.tiles.some(isXyzTileTemplate)) continue;
+        if (!source.tiles.some(isCacheableTileTemplate)) continue;
 
         const tileSource: TileUrlSource = {
             id: sourceId,
-            tiles: source.tiles.filter(isXyzTileTemplate),
+            tiles: source.tiles.filter(isCacheableTileTemplate),
             minzoom: typeof source.minzoom === 'number' ? source.minzoom : 0,
             maxzoom: typeof source.maxzoom === 'number' ? source.maxzoom : 22,
         };
@@ -347,13 +459,88 @@ function resolveBasemapForBounds(basemapId: string, bounds: OfflineMapBounds) {
     return resolveBasemapKeyForView(basemapId, DEFAULT_OFFLINE_MAX_ZOOM, centerLng, centerLat);
 }
 
+function getBasemapName(basemapId: string) {
+    return get(settings.customLayers)[basemapId]?.name ?? basemapId;
+}
+
+async function maxZoomForStyle(style: maplibregl.StyleSpecification) {
+    const sourceMaxZooms: number[] = [];
+    for (const source of Object.values(style.sources ?? {})) {
+        if ('maxzoom' in source && typeof source.maxzoom === 'number') {
+            sourceMaxZooms.push(source.maxzoom);
+            continue;
+        }
+
+        if (!('url' in source) || !source.url || typeof source.url !== 'string') continue;
+        try {
+            const response = await fetch(rewriteMapTilerUrl(source.url));
+            if (!response.ok) continue;
+            const tileJson = (await response.json()) as { maxzoom?: number };
+            if (typeof tileJson.maxzoom === 'number') {
+                sourceMaxZooms.push(tileJson.maxzoom);
+            }
+        } catch {
+            // Missing TileJSON should not block tile selection.
+        }
+    }
+
+    return Math.min(22, Math.max(0, ...(sourceMaxZooms.length > 0 ? sourceMaxZooms : [22])));
+}
+
+async function maxSelectableZoomForBasemap(basemapId: string) {
+    const customLayer = get(settings.customLayers)[basemapId];
+    if (customLayer) return Math.min(22, customLayer.maxZoom);
+
+    const basemap = lookupBasemap(basemapId);
+    if (!basemap || isCompositeBasemapDefinition(basemap)) return 22;
+
+    if (typeof basemap !== 'string') return maxZoomForStyle(basemap);
+
+    try {
+        const { style } = await loadStyle(basemap);
+        return await maxZoomForStyle(style);
+    } catch {
+        return 22;
+    }
+}
+
+export async function getOfflineBasemapPackForBasemap(basemapId: string) {
+    const packs = await db.offlinemappacks.where('basemapId').equals(basemapId).toArray();
+    const pack = packs.sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    if (pack) return pack;
+
+    const basemap = lookupBasemap(basemapId) ?? get(settings.customLayers)[basemapId]?.value;
+    if (!basemap || !isCompositeBasemapDefinition(basemap)) return undefined;
+
+    const candidateIds = new Set([
+        basemap.defaultBasemap,
+        ...Object.values(basemap.countryBasemaps),
+    ]);
+    return (await db.offlinemappacks.toArray())
+        .filter((candidate) => candidateIds.has(candidate.basemapId))
+        .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+}
+
+export async function startOfflineTileSelectionForBasemap(basemapId: string) {
+    const pack = await getOfflineBasemapPackForBasemap(basemapId);
+    const targetBasemapId = pack?.basemapId ?? basemapId;
+    const maxSelectableZoom = await maxSelectableZoomForBasemap(targetBasemapId);
+    setOfflineTileSelection(
+        pack?.selectedTiles ?? [],
+        true,
+        targetBasemapId,
+        pack?.minZoom ?? DEFAULT_OFFLINE_MIN_ZOOM,
+        pack?.maxZoom ?? Math.min(DEFAULT_OFFLINE_MAX_ZOOM, maxSelectableZoom),
+        maxSelectableZoom
+    );
+    return { basemapId: targetBasemapId, pack };
+}
+
 export async function createOfflineBasemapPlan(options: {
-    name?: string;
     basemapId?: string;
     minZoom?: number;
     maxZoom?: number;
     selectedTiles?: OfflineBasemapTile[];
-    budgetBytes?: number;
 }): Promise<OfflineBasemapPlan> {
     const selectedTiles = uniqueTiles(options.selectedTiles ?? get(offlineTileSelection).tiles);
     const bounds = getBoundsForTiles(selectedTiles);
@@ -382,19 +569,20 @@ export async function createOfflineBasemapPlan(options: {
     const urlList = [...urls];
     const estimatedBytes = estimatePlanBytes(style, urlList);
     const warnings: string[] = [];
-    const budgetBytes = options.budgetBytes ?? get(settings.offlineBasemapBudgetBytes);
-    if (estimatedBytes > budgetBytes) {
-        warnings.push('Estimated cache size exceeds the configured offline basemap budget.');
-    }
     if (urlList.length > 2_000) {
         warnings.push('This pack contains many resources and may take a long time on mobile.');
     }
 
     const now = Date.now();
+    const existingPacks = await db.offlinemappacks
+        .where('basemapId')
+        .equals(resolvedBasemapId)
+        .toArray();
+    const existingPack = existingPacks.sort((a, b) => b.updatedAt - a.updatedAt)[0];
     return {
         pack: {
-            id: crypto.randomUUID(),
-            name: options.name || `Offline ${resolvedBasemapId}`,
+            id: existingPack?.id ?? `basemap:${resolvedBasemapId}`,
+            name: getBasemapName(resolvedBasemapId),
             basemapId: resolvedBasemapId,
             bounds,
             selectionZoom: OFFLINE_TILE_SELECTION_ZOOM,
@@ -407,7 +595,7 @@ export async function createOfflineBasemapPlan(options: {
             actualBytes: 0,
             urls: urlList,
             status: 'pending',
-            createdAt: now,
+            createdAt: existingPack?.createdAt ?? now,
             updatedAt: now,
             lastUsedAt: now,
         },
@@ -417,9 +605,10 @@ export async function createOfflineBasemapPlan(options: {
 }
 
 export async function refreshOfflineBasemapPack(pack: OfflineMapPack) {
-    if (!pack.selectedTiles || pack.selectedTiles.length === 0) {
+    const snapshot = snapshotOfflineMapPack(pack);
+    if (!snapshot.selectedTiles || snapshot.selectedTiles.length === 0) {
         await db.offlinemappacks.put({
-            ...structuredClone(pack),
+            ...snapshot,
             status: 'failed',
             error: 'This pack was created before tile selections were stored.',
             updatedAt: Date.now(),
@@ -428,16 +617,15 @@ export async function refreshOfflineBasemapPack(pack: OfflineMapPack) {
     }
 
     const plan = await createOfflineBasemapPlan({
-        name: pack.name,
-        basemapId: pack.basemapId,
-        minZoom: pack.minZoom,
-        maxZoom: pack.maxZoom,
-        selectedTiles: pack.selectedTiles,
+        basemapId: snapshot.basemapId,
+        minZoom: snapshot.minZoom,
+        maxZoom: snapshot.maxZoom,
+        selectedTiles: snapshot.selectedTiles,
     });
     const nextPack: OfflineMapPack = {
         ...plan.pack,
-        id: pack.id,
-        createdAt: pack.createdAt,
+        id: snapshot.id,
+        createdAt: snapshot.createdAt,
         lastUsedAt: Date.now(),
         status: 'downloading',
         updatedAt: Date.now(),
@@ -471,7 +659,45 @@ export function formatOfflineBytes(bytes: number): string {
     return `${value.toFixed(1)} ${units[unitIndex]}`;
 }
 
+function snapshotOfflineMapPack(pack: OfflineMapPack): OfflineMapPack {
+    return {
+        id: pack.id,
+        name: pack.name,
+        basemapId: pack.basemapId,
+        bounds: { ...pack.bounds },
+        selectionZoom: pack.selectionZoom,
+        selectedTiles: pack.selectedTiles?.map((tile) => ({ ...tile })),
+        minZoom: pack.minZoom,
+        maxZoom: pack.maxZoom,
+        resourceCount: pack.resourceCount,
+        cachedResourceCount: pack.cachedResourceCount,
+        estimatedBytes: pack.estimatedBytes,
+        actualBytes: pack.actualBytes,
+        urls: pack.urls ? [...pack.urls] : undefined,
+        status: pack.status,
+        error: pack.error,
+        createdAt: pack.createdAt,
+        updatedAt: pack.updatedAt,
+        lastUsedAt: pack.lastUsedAt,
+    };
+}
+
 export async function saveAndDownloadOfflineBasemapPack(plan: OfflineBasemapPlan) {
+    const existingPacks = await db.offlinemappacks
+        .where('basemapId')
+        .equals(plan.pack.basemapId)
+        .toArray();
+    const stalePacks = existingPacks.filter((pack) => pack.id !== plan.pack.id);
+    for (const stalePack of stalePacks) {
+        await deleteOfflineBasemapPack(stalePack);
+    }
+
+    const previousPack = existingPacks.find((pack) => pack.id === plan.pack.id);
+    if (previousPack?.urls) {
+        const nextUrls = new Set(plan.urls);
+        await deleteCachedUrlsInWindow(previousPack.urls.filter((url) => !nextUrls.has(url)));
+    }
+
     const pack: OfflineMapPack = {
         ...plan.pack,
         status: 'downloading',
@@ -482,10 +708,11 @@ export async function saveAndDownloadOfflineBasemapPack(plan: OfflineBasemapPlan
 }
 
 export async function retryOfflineBasemapPack(pack: OfflineMapPack) {
-    const urls = pack.urls ?? [];
+    const snapshot = snapshotOfflineMapPack(pack);
+    const urls = snapshot.urls ?? [];
     if (urls.length === 0) {
         await db.offlinemappacks.put({
-            ...structuredClone(pack),
+            ...snapshot,
             status: 'failed',
             error: 'This pack has no stored resource list to retry.',
             updatedAt: Date.now(),
@@ -494,7 +721,7 @@ export async function retryOfflineBasemapPack(pack: OfflineMapPack) {
     }
 
     const nextPack: OfflineMapPack = {
-        ...structuredClone(pack),
+        ...snapshot,
         status: 'downloading',
         cachedResourceCount: 0,
         actualBytes: 0,
@@ -518,7 +745,7 @@ async function downloadOfflineBasemapPack(pack: OfflineMapPack, urls: string[]) 
 
     const worker = await getReadyServiceWorker();
     if (!worker) {
-        await cacheUrlsInWindow(pack, urls);
+        void cacheUrlsInWindow(pack, urls);
         return;
     }
 

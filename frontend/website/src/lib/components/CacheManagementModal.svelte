@@ -1,8 +1,6 @@
 <script lang="ts">
     import * as Dialog from '$lib/components/ui/dialog';
     import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
     import { Database as DatabaseIcon, RefreshCcw, Trash2 } from '@lucide/svelte';
     import { db } from '$lib/db';
     import type Dexie from 'dexie';
@@ -12,16 +10,16 @@
     import { settings } from '$lib/logic/settings';
     import {
         createOfflineBasemapPlan,
-        clearOfflineTileSelection,
         deleteOfflineBasemapPack,
-        formatOfflineBytes,
+        getOfflineBasemapPackForBasemap,
         offlineTileSelection,
         refreshOfflineBasemapPack,
         retryOfflineBasemapPack,
         saveAndDownloadOfflineBasemapPack,
-        setOfflineTileSelectionActive,
+        startOfflineTileSelectionForBasemap,
         type OfflineMapPack,
     } from '$lib/logic/offline-basemaps';
+    import { i18n } from '$lib/i18n.svelte';
 
     let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -41,18 +39,14 @@
     let error = $state<string | null>(null);
     let wipingStoreNames = $state<Set<string>>(new Set());
     let creatingOfflinePack = $state(false);
-    let offlinePackName = $state('');
-    let minZoom = $state(8);
-    let maxZoom = $state(15);
-    let budgetMb = $state(200);
+    let editingOfflinePackBasemapId = $state<string | null>(null);
+    let handledTileSelectionCompletion = $state(0);
+    let currentBasemapOfflinePack = $state<OfflineMapPack | undefined>();
+    let currentBasemapPackLoaded = $state(false);
 
-    const offlineBudgetBytes = settings.offlineBasemapBudgetBytes;
+    const currentBasemap = settings.currentBasemap;
 
     let offlinePacksSubscription: { unsubscribe: () => void } | undefined;
-
-    const offlineBudgetSubscription = offlineBudgetBytes.subscribe((bytes) => {
-        budgetMb = Math.round(bytes / 1024 / 1024);
-    });
 
     onMount(() => {
         offlinePacksSubscription = liveQuery(() => db.offlinemappacks.toArray()).subscribe({
@@ -69,7 +63,6 @@
     });
 
     onDestroy(() => {
-        offlineBudgetSubscription();
         offlinePacksSubscription?.unsubscribe();
     });
 
@@ -80,6 +73,22 @@
         } else {
             error = null;
         }
+    });
+
+    $effect(() => {
+        const completedAt = $offlineTileSelection.completedAt;
+        if (completedAt === 0 || completedAt === handledTileSelectionCompletion) return;
+        handledTileSelectionCompletion = completedAt;
+        editingOfflinePackBasemapId = $offlineTileSelection.basemapId ?? null;
+        open = true;
+        void createSelectedTileOfflinePack();
+    });
+
+    $effect(() => {
+        void refreshCurrentBasemapOfflinePack(
+            $currentBasemap,
+            offlinePacks.map((pack) => `${pack.basemapId}:${pack.updatedAt}`).join('|')
+        );
     });
 
     function setOfflinePacks(packs: OfflineMapPack[]) {
@@ -95,6 +104,14 @@
                     ? `Failed to load offline map packs: ${cause.message}`
                     : 'Failed to load offline map packs.';
         }
+    }
+
+    async function refreshCurrentBasemapOfflinePack(basemapId: string, _packKey = '') {
+        currentBasemapPackLoaded = false;
+        const pack = await getOfflineBasemapPackForBasemap(basemapId);
+        if (basemapId !== $currentBasemap) return;
+        currentBasemapOfflinePack = pack;
+        currentBasemapPackLoaded = true;
     }
 
     function estimateSize(value: unknown, seen = new WeakSet<object>()): number {
@@ -225,15 +242,17 @@
     }
 
     async function createSelectedTileOfflinePack() {
+        if ($offlineTileSelection.minZoom > $offlineTileSelection.maxZoom) {
+            toast.error('Min zoom must be less than or equal to max zoom.');
+            return;
+        }
+
         creatingOfflinePack = true;
         try {
-            const budgetBytes = Math.max(10, budgetMb) * 1024 * 1024;
-            offlineBudgetBytes.set(budgetBytes);
             const plan = await createOfflineBasemapPlan({
-                name: offlinePackName.trim() || undefined,
-                minZoom,
-                maxZoom,
-                budgetBytes,
+                basemapId: editingOfflinePackBasemapId ?? $offlineTileSelection.basemapId,
+                minZoom: $offlineTileSelection.minZoom,
+                maxZoom: $offlineTileSelection.maxZoom,
             });
             offlinePacks = [plan.pack, ...offlinePacks.filter((pack) => pack.id !== plan.pack.id)];
             for (const warning of plan.warnings) {
@@ -241,8 +260,7 @@
             }
             await saveAndDownloadOfflineBasemapPack(plan);
             await refreshOfflinePacks();
-            setOfflineTileSelectionActive(false);
-            offlinePackName = '';
+            editingOfflinePackBasemapId = null;
             toast.success(`Started caching ${plan.pack.resourceCount} basemap resources`);
         } catch (cause) {
             const message =
@@ -257,10 +275,10 @@
         try {
             await deleteOfflineBasemapPack(pack);
             await refreshOfflinePacks();
-            toast.success(`Deleted ${pack.name}`);
+            toast.success(`Deleted ${getOfflinePackName(pack)}`);
         } catch (cause) {
             const message = cause instanceof Error ? cause.message : 'Unknown error';
-            toast.error(`Failed to delete ${pack.name}: ${message}`);
+            toast.error(`Failed to delete ${getOfflinePackName(pack)}: ${message}`);
         }
     }
 
@@ -268,10 +286,10 @@
         try {
             await retryOfflineBasemapPack(pack);
             await refreshOfflinePacks();
-            toast.success(`Restarted ${pack.name}`);
+            toast.success(`Restarted ${getOfflinePackName(pack)}`);
         } catch (cause) {
             const message = cause instanceof Error ? cause.message : 'Unknown error';
-            toast.error(`Failed to restart ${pack.name}: ${message}`);
+            toast.error(`Failed to restart ${getOfflinePackName(pack)}: ${message}`);
         }
     }
 
@@ -279,21 +297,42 @@
         try {
             await refreshOfflineBasemapPack(pack);
             await refreshOfflinePacks();
-            toast.success(`Refreshing ${pack.name}`);
+            toast.success(`Refreshing ${getOfflinePackName(pack)}`);
         } catch (cause) {
             const message = cause instanceof Error ? cause.message : 'Unknown error';
-            toast.error(`Failed to refresh ${pack.name}: ${message}`);
+            toast.error(`Failed to refresh ${getOfflinePackName(pack)}: ${message}`);
         }
     }
 
-    function startTileSelection() {
-        setOfflineTileSelectionActive(true);
+    async function startTileSelection() {
+        const { basemapId } = await startOfflineTileSelectionForBasemap($currentBasemap);
+        editingOfflinePackBasemapId = basemapId;
         open = false;
+    }
+
+    async function startTileSelectionForPack(pack: OfflineMapPack) {
+        await startOfflineTileSelectionForBasemap(pack.basemapId);
+        editingOfflinePackBasemapId = pack.basemapId;
+        open = false;
+    }
+
+    function getOfflinePackName(pack: OfflineMapPack) {
+        return i18n._(`layers.label.${pack.basemapId}`, pack.name);
+    }
+
+    function formatUpdatedAt(pack: OfflineMapPack) {
+        return i18n.df.format(new Date(pack.updatedAt));
+    }
+
+    function formatMegabytes(bytes: number) {
+        return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
     }
 </script>
 
 <Dialog.Root bind:open>
-    <Dialog.Content class="sm:max-w-4xl max-h-[85dvh] flex flex-col">
+    <Dialog.Content
+        class="w-[calc(100vw-1rem)] sm:max-w-4xl max-h-[85dvh] flex flex-col overflow-y-auto p-3 sm:p-6"
+    >
         <Dialog.Header>
             <Dialog.Title class="flex items-center gap-2">
                 <DatabaseIcon size={18} />
@@ -305,7 +344,7 @@
             </Dialog.Description>
         </Dialog.Header>
 
-        <div class="rounded-md border p-3">
+        <div class="rounded-md border p-3 min-w-0">
             <div class="flex flex-col gap-3">
                 <div>
                     <h3 class="font-medium">Offline basemap packs</h3>
@@ -314,153 +353,102 @@
                         IndexedDB-backed layers keep using their own caches.
                     </p>
                 </div>
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div class="flex flex-col gap-1">
-                        <Label for="offline-pack-name">Name</Label>
-                        <Input
-                            id="offline-pack-name"
-                            bind:value={offlinePackName}
-                            placeholder="Selected route"
-                        />
+                {#if currentBasemapPackLoaded && !currentBasemapOfflinePack}
+                    <div class="flex justify-end">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onclick={() => {
+                                void startTileSelection();
+                            }}
+                            disabled={creatingOfflinePack}
+                        >
+                            Add current basemap
+                        </Button>
                     </div>
-                    <div class="flex flex-col gap-1">
-                        <Label for="offline-min-zoom">Min zoom</Label>
-                        <Input
-                            id="offline-min-zoom"
-                            type="number"
-                            min="0"
-                            max="22"
-                            bind:value={minZoom}
-                        />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <Label for="offline-max-zoom">Max zoom</Label>
-                        <Input
-                            id="offline-max-zoom"
-                            type="number"
-                            min="0"
-                            max="22"
-                            bind:value={maxZoom}
-                        />
-                    </div>
-                    <div class="flex flex-col gap-1">
-                        <Label for="offline-budget">Budget MB</Label>
-                        <Input id="offline-budget" type="number" min="10" bind:value={budgetMb} />
-                    </div>
-                </div>
-                <div class="flex justify-end">
-                    <Button variant="outline" size="sm" onclick={startTileSelection}>
-                        Select tiles on map
-                    </Button>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onclick={() => clearOfflineTileSelection()}
-                        disabled={$offlineTileSelection.tiles.length === 0}
-                    >
-                        Clear selected tiles
-                    </Button>
-                    <Button
-                        size="sm"
-                        onclick={() => {
-                            void createSelectedTileOfflinePack();
-                        }}
-                        disabled={creatingOfflinePack ||
-                            minZoom > maxZoom ||
-                            $offlineTileSelection.tiles.length === 0}
-                    >
-                        {creatingOfflinePack
-                            ? 'Preparing...'
-                            : `Cache ${$offlineTileSelection.tiles.length} selected tiles`}
-                    </Button>
-                </div>
-                <div class="overflow-auto rounded-md border">
-                    <table class="w-full text-sm">
-                        <thead class="bg-muted/40 text-left">
-                            <tr>
-                                <th class="p-2 font-medium">Pack</th>
-                                <th class="p-2 font-medium">Basemap</th>
-                                <th class="p-2 font-medium">Zoom</th>
-                                <th class="p-2 font-medium">Tiles</th>
-                                <th class="p-2 font-medium">Progress</th>
-                                <th class="p-2 font-medium">Size</th>
-                                <th class="p-2 font-medium text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {#if offlinePacks.length === 0}
-                                <tr>
-                                    <td colspan={7} class="p-3 text-muted-foreground">
-                                        No offline basemap packs yet.
-                                    </td>
-                                </tr>
-                            {/if}
-                            {#each offlinePacks as pack}
-                                <tr class="border-t align-top">
-                                    <td class="p-2">
-                                        <div class="font-medium">{pack.name}</div>
-                                        <div class="text-xs text-muted-foreground">
-                                            {pack.status}
-                                        </div>
-                                    </td>
-                                    <td class="p-2 font-mono text-xs">{pack.basemapId}</td>
-                                    <td class="p-2">{pack.minZoom}-{pack.maxZoom}</td>
-                                    <td class="p-2">
-                                        {pack.selectedTiles?.length ?? 0} @ z{pack.selectionZoom ??
-                                            12}
-                                    </td>
-                                    <td class="p-2">
-                                        {pack.cachedResourceCount}/{pack.resourceCount}
-                                        {#if pack.error}
-                                            <div class="text-xs text-destructive">{pack.error}</div>
-                                        {/if}
-                                    </td>
-                                    <td class="p-2">
-                                        <div>{formatOfflineBytes(pack.estimatedBytes)} est.</div>
-                                        {#if pack.actualBytes > 0}
-                                            <div class="text-xs text-muted-foreground">
-                                                {formatOfflineBytes(pack.actualBytes)} measured
-                                            </div>
-                                        {/if}
-                                    </td>
-                                    <td class="p-2 text-right">
+                {/if}
+                {#if creatingOfflinePack}
+                    <p class="text-sm text-muted-foreground">
+                        Preparing {$offlineTileSelection.tiles.length} selected tiles...
+                    </p>
+                {/if}
+                <div class="grid gap-2">
+                    {#if offlinePacks.length === 0}
+                        <div class="rounded-md border p-3 text-sm text-muted-foreground">
+                            No offline basemap packs yet.
+                        </div>
+                    {/if}
+                    {#each offlinePacks as pack}
+                        <article class="rounded-md border px-3 py-1.5 text-sm">
+                            <div
+                                class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
+                            >
+                                <div class="min-w-0 space-y-1">
+                                    <div class="font-medium">{getOfflinePackName(pack)}</div>
+                                    <div
+                                        class="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground"
+                                    >
+                                        <span>{pack.minZoom}-{pack.maxZoom}</span>
+                                        <span>
+                                            {pack.selectedTiles?.length ?? 0} @ z{pack.selectionZoom ??
+                                                12}
+                                        </span>
+                                        <span>{pack.cachedResourceCount}/{pack.resourceCount}</span>
+                                        <span>{formatMegabytes(pack.actualBytes)}</span>
+                                        <span>Updated {formatUpdatedAt(pack)}</span>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap justify-end gap-1.5 sm:ml-auto">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onclick={() => {
+                                            void startTileSelectionForPack(pack);
+                                        }}
+                                        disabled={creatingOfflinePack}
+                                    >
+                                        Select tiles
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onclick={() => {
+                                            void refreshOfflinePack(pack);
+                                        }}
+                                        disabled={!pack.selectedTiles ||
+                                            pack.selectedTiles.length === 0}
+                                    >
+                                        Refresh
+                                    </Button>
+                                    {#if pack.status === 'pending' || pack.status === 'failed'}
                                         <Button
                                             variant="outline"
                                             size="sm"
                                             onclick={() => {
-                                                void refreshOfflinePack(pack);
-                                            }}
-                                            disabled={!pack.selectedTiles ||
-                                                pack.selectedTiles.length === 0}
-                                        >
-                                            Refresh
-                                        </Button>
-                                        {#if pack.status === 'pending' || pack.status === 'failed'}
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onclick={() => {
-                                                    void retryOfflinePack(pack);
-                                                }}
-                                            >
-                                                Retry
-                                            </Button>
-                                        {/if}
-                                        <Button
-                                            variant="destructive"
-                                            size="sm"
-                                            onclick={() => {
-                                                void removeOfflinePack(pack);
+                                                void retryOfflinePack(pack);
                                             }}
                                         >
-                                            <Trash2 size={14} />
-                                            Delete
+                                            Retry
                                         </Button>
-                                    </td>
-                                </tr>
-                            {/each}
-                        </tbody>
-                    </table>
+                                    {/if}
+                                    <Button
+                                        variant="destructive"
+                                        size="sm"
+                                        onclick={() => {
+                                            void removeOfflinePack(pack);
+                                        }}
+                                    >
+                                        <Trash2 size={14} />
+                                        Delete
+                                    </Button>
+                                </div>
+                            </div>
+
+                            {#if pack.error}
+                                <div class="mt-2 text-xs text-destructive">{pack.error}</div>
+                            {/if}
+                        </article>
+                    {/each}
                 </div>
             </div>
         </div>

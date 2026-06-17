@@ -371,16 +371,6 @@ function getRaceFiltersValidator(): (value: RaceFilters) => RaceFilters {
     };
 }
 
-const DEFAULT_OFFLINE_BASEMAP_BUDGET_BYTES = 200 * 1024 * 1024;
-
-function normalizeOfflineBasemapBudgetBytes(value: unknown): number {
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
-        return DEFAULT_OFFLINE_BASEMAP_BUDGET_BYTES;
-    }
-
-    return Math.max(10 * 1024 * 1024, Math.floor(value));
-}
-
 function defaultRaceFilters(): RaceFilters {
     return {
         raceTypes: [],
@@ -558,11 +548,6 @@ export const settings = {
         savedPaths: {},
         locations: {},
     }),
-    offlineBasemapBudgetBytes: new Setting<number>(
-        'offlineBasemapBudgetBytes',
-        DEFAULT_OFFLINE_BASEMAP_BUDGET_BYTES,
-        normalizeOfflineBasemapBudgetBytes
-    ),
     fileOrder: new Setting<string[]>('fileOrder', []),
     defaultOpacity: new Setting('defaultOpacity', 0.7),
     defaultWidth: new Setting('defaultWidth', browser && window.innerWidth < 600 ? 8 : 5),

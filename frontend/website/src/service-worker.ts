@@ -1,13 +1,39 @@
 /// <reference lib="webworker" />
 
-import { build, files, version } from '$service-worker';
+import { build, files, prerendered, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
 const APP_CACHE = `trailscope-app-${version}`;
 const DEFAULT_BASEMAP_CACHE = 'trailscope-basemaps-v1';
-const APP_ASSETS = [...build, ...files];
+const scopePath = new URL(sw.registration.scope).pathname;
+const normalizedScopePath = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
+const APP_SHELL_ROUTES = ['/app'].map(addScopeToPath);
+const APP_ASSETS = unique([...build, ...files, ...prerendered, ...APP_SHELL_ROUTES]);
 const DOWNLOAD_CONCURRENCY = 4;
+
+function unique<T>(values: T[]) {
+    return [...new Set(values)];
+}
+
+function addScopeToPath(path: string) {
+    if (normalizedScopePath === '') return path;
+    if (path === '/') return `${normalizedScopePath}/`;
+    return `${normalizedScopePath}${path}`;
+}
+
+function removeScopeFromPath(path: string) {
+    if (normalizedScopePath === '') return path;
+    if (path === normalizedScopePath) return '/';
+    if (path.startsWith(`${normalizedScopePath}/`)) {
+        return path.slice(normalizedScopePath.length) || '/';
+    }
+    return path;
+}
+
+function isAppRoute(path: string) {
+    return /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?app\/?$/.test(path);
+}
 
 function shouldCacheBasemapRequest(url: URL) {
     return (
@@ -65,9 +91,41 @@ async function cacheFirst(request: Request, cacheName: string) {
     return response;
 }
 
+async function navigationResponse(request: Request) {
+    const cache = await caches.open(APP_CACHE);
+
+    try {
+        const response = await fetch(request);
+        if (response.ok) {
+            await cache.put(request, response.clone());
+        }
+        return response;
+    } catch {
+        const url = new URL(request.url);
+        const scopedPath = removeScopeFromPath(url.pathname);
+        const candidates = [
+            url.pathname,
+            url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : `${url.pathname}/`,
+            ...(isAppRoute(scopedPath) ? APP_SHELL_ROUTES : []),
+        ];
+
+        for (const candidate of unique(candidates)) {
+            const cached = await cache.match(candidate, { ignoreSearch: true, ignoreVary: true });
+            if (cached) return cached;
+        }
+
+        throw new Error('No cached navigation response is available.');
+    }
+}
+
 sw.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
     const url = new URL(event.request.url);
+
+    if (event.request.mode === 'navigate') {
+        event.respondWith(navigationResponse(event.request));
+        return;
+    }
 
     if (APP_ASSETS.includes(url.pathname)) {
         event.respondWith(cacheFirst(event.request, APP_CACHE));
