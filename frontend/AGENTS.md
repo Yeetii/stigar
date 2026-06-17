@@ -28,16 +28,20 @@ Read the shared docs before making non-trivial changes:
 - `.github/docs/agents/website.md`
 - `.github/docs/agents/infra.md`
 
+For small, localized edits, read only the scoped doc that matches the touched area. For larger changes, start with `shared.md`, then the relevant package or infra doc.
+
 ## Quick Rules
 
 - Use the root pnpm workspace. Agents should use `pnpm`, never `npm`, for install, test, lint, build, or script commands.
 - Do not add `package-lock.json` files or package-local lockfiles.
 - Prefer scoped commands like `pnpm --dir gpx test` and `pnpm --dir website lint`.
+- Prefer the narrowest validation that proves the change. Run broader package checks when touching shared behavior, build config, or cross-package interfaces.
 - Do not treat `website` as a server-rendered app. It uses the SvelteKit static adapter.
 - Do not add `svelte-check` to automated flows unless explicitly asked. The repo has known baseline failures outside normal task scope.
 - Treat translation content as Crowdin-managed unless the task is explicitly about localization.
 - Validate Bicep changes with `az bicep build --file infra/main.bicep --stdout > /dev/null`.
 - Respect the current CI design: one workflow in `.github/workflows/ci.yml` builds the website once, uploads the artifact, and deploys from that artifact.
+- If a command fails, report the exact command and the relevant failure. Do not substitute npm, Jest, Mocha, ts-node, or SSR assumptions to work around repo-specific tooling.
 
 ## How To Navigate
 
@@ -52,3 +56,14 @@ Read the shared docs before making non-trivial changes:
 - Keep ESM and TypeScript settings intact.
 - Avoid broad refactors unless the task requires them.
 - If a change spans both packages, confirm the interface between `website` and `gpx` instead of patching one side blindly.
+- Do not edit `gpx/` without explicit user permission unless the task directly requires GPX library behavior changes.
+- Avoid changing generated outputs, build artifacts, locale JSON, translated docs, or deployment-managed files unless the task is directly about them.
+- Preserve existing Svelte 5 patterns in nearby code; do not introduce stores, effects, or abstractions before checking `website/src/lib/logic/` and existing components.
+- For persisted browser data such as IndexedDB or `settings.libraryData`, add normalization or migration logic instead of assuming all users have fresh data.
+
+## Verification Shortcuts
+
+- GPX library changes: `pnpm --dir gpx lint`, `pnpm --dir gpx test`, and `pnpm --dir gpx build` when exports or build output are affected.
+- Website logic or UI changes: `pnpm --dir website lint` plus targeted tests when available; use `pnpm --dir website build` for route, config, static output, or i18n changes.
+- Infra changes: `az bicep build --file infra/main.bicep --stdout > /dev/null`.
+- Dependency changes: use `pnpm install` from the root and keep only the root `pnpm-lock.yaml`.

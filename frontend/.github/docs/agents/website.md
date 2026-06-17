@@ -10,6 +10,8 @@
 - `website/src/lib/components/`: UI components
 - `website/src/lib/logic/`: app behavior and state transitions
 - `website/src/lib/stores/`: shared reactive state
+- `website/src/lib/components/map/`: MapLibre layers, popups, and map interactions
+- `website/src/lib/components/export/`: GPX export UI and export helpers
 - `website/src/lib/scripts/`: build-time TSX scripts for manifests and sitemap
 - `website/src/lib/config.ts` and `website/src/lib/runtime-config.ts`: runtime URL configuration
 - `website/src/locales/`: locale JSON files
@@ -18,9 +20,11 @@
 
 - Stay within SvelteKit static-site constraints.
 - Reuse existing logic modules and components before adding new abstractions.
+- Preserve existing Svelte 5 patterns in nearby files. Do not introduce stores, effects, or new abstractions before checking `website/src/lib/logic/` and existing components.
 - Respect the current i18n route structure and locale-loading behavior.
 - Keep build-time behavior in scripts instead of embedding it in runtime components.
 - Follow the existing Prettier and ESLint style instead of hand-formatting.
+- Treat locale JSON and translated docs as Crowdin-managed unless the task is explicitly about localization.
 
 ## Commands
 
@@ -31,18 +35,24 @@ pnpm --dir website build
 pnpm --dir website dev
 ```
 
+Use `pnpm --dir website lint` for most website edits. Add targeted Vitest runs when tests cover the touched behavior. Use `pnpm --dir website build` for route, config, static output, i18n, SEO, or build-script changes.
+
 ## Traps
 
 - Do not assume SSR or server persistence.
 - `pnpm --dir website check` is useful locally but not a normal CI gate here.
 - Translation files and translated docs are usually Crowdin-managed.
 - Route and locale changes can affect SEO metadata and `hreflang` generation.
+- Browser-only APIs must stay out of code paths that run during static generation.
+- Build-time scripts should remain deterministic and not depend on local dev-server state.
 
 ## When Editing State Or Data Flow
 
 - Check `website/src/lib/logic/` before introducing new stores.
 - Be careful with IndexedDB schema assumptions.
+- Normalize or migrate existing `settings` and IndexedDB data when changing persisted shapes.
 - Keep undo/redo and patch-based flows intact if touching file-state logic.
+- Check whether changes affect import, export, undo/redo, selection, and map rendering together; these flows are often coupled.
 
 ## File Tree And Library
 

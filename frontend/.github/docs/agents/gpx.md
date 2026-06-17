@@ -23,6 +23,8 @@ This package is rooted in the open source `gpx.studio` project. Preserve upstrea
 - Prefer explicit types and exported type aliases over implicit structural assumptions.
 - Preserve XML namespace and extension handling when editing parsing code.
 - Avoid adding browser-only APIs. This package should stay library-friendly.
+- Keep public exports stable unless the task explicitly requires an interface change. Check website consumers before changing exported types, methods, or serialization behavior.
+- Prefer behavior-compatible fixes and tests over broad rewrites so future `gpx.studio` updates stay easier to compare.
 
 ## Commands
 
@@ -32,8 +34,12 @@ pnpm --dir gpx test
 pnpm --dir gpx build
 ```
 
+Run lint and tests for GPX behavior changes. Add the build when touching exports, TypeScript configuration, package output, or code that affects generated `dist` behavior.
+
 ## Traps
 
 - Tests use `tsx --test`, not Jest, Mocha, or ts-node.
 - `postinstall` runs `pnpm run build`, so installs can change `dist/` behavior.
 - Changes in `gpx` often affect `website` through the local file dependency. Check consumers when changing exported behavior.
+- XML parsing changes can affect round-tripping, namespaces, extensions, and GPX files produced by other tools. Add or update fixtures/tests when behavior changes.
+- Avoid browser globals such as `window`, `document`, `File`, or `Blob` in this package unless already isolated behind a caller-provided interface.
