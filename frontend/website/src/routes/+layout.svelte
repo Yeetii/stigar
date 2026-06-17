@@ -16,12 +16,14 @@
     import { refreshActiveSession } from '$lib/stores/session-store';
     import { db } from '$lib/db';
     import { cosmosSyncManager } from '$lib/logic/cosmos-sync';
+    import { registerOfflineBasemapServiceWorker } from '$lib/logic/offline-basemaps';
 
     let { children }: { children: Snippet } = $props();
 
     const appRoutes = ['/[[language]]/app', '/[[language]]/embed'];
 
     onMount(async () => {
+        registerOfflineBasemapServiceWorker();
         await initializeConfig();
         cosmosSyncManager.start(db);
 

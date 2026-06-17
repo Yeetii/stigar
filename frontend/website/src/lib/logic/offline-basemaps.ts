@@ -1,0 +1,700 @@
+import { base } from '$app/paths';
+import { dev } from '$app/environment';
+import {
+    basemaps,
+    isCompositeBasemapDefinition,
+    lookupBasemap,
+    type BasemapId,
+} from '$lib/assets/layers';
+import {
+    getCountryCodeAtLocation,
+    resolveBasemapKeyForView,
+} from '$lib/components/map/basemap-quick-switch';
+import { db } from '$lib/db';
+import { settings } from '$lib/logic/settings';
+import { rewriteMapTilerUrl } from '$lib/maptiler';
+import { get, writable } from 'svelte/store';
+
+export type OfflineMapBounds = {
+    west: number;
+    south: number;
+    east: number;
+    north: number;
+};
+
+export type OfflineMapPack = {
+    id: string;
+    name: string;
+    basemapId: string;
+    bounds: OfflineMapBounds;
+    selectionZoom?: number;
+    selectedTiles?: OfflineBasemapTile[];
+    minZoom: number;
+    maxZoom: number;
+    resourceCount: number;
+    cachedResourceCount: number;
+    estimatedBytes: number;
+    actualBytes: number;
+    urls?: string[];
+    status: 'pending' | 'downloading' | 'ready' | 'partial' | 'failed';
+    error?: string;
+    createdAt: number;
+    updatedAt: number;
+    lastUsedAt: number;
+};
+
+export type OfflineBasemapTile = { z: number; x: number; y: number };
+
+export type OfflineBasemapPlan = {
+    pack: OfflineMapPack;
+    urls: string[];
+    warnings: string[];
+};
+
+type TileUrlSource = {
+    id: string;
+    tiles: string[];
+    minzoom: number;
+    maxzoom: number;
+};
+
+export const DEFAULT_OFFLINE_MIN_ZOOM = 8;
+export const DEFAULT_OFFLINE_MAX_ZOOM = 15;
+export const OFFLINE_TILE_SELECTION_ZOOM = 12;
+export const OFFLINE_BASEMAP_CACHE_NAME = 'trailscope-basemaps-v1';
+
+const VECTOR_TILE_BYTES = 35_000;
+const RASTER_TILE_BYTES = 28_000;
+const STYLE_RESOURCE_BYTES = 250_000;
+
+function clampLatitude(lat: number) {
+    return Math.max(-85.05112878, Math.min(85.05112878, lat));
+}
+
+function lngLatToTile(lng: number, lat: number, zoom: number) {
+    const n = 2 ** zoom;
+    const latRad = (clampLatitude(lat) * Math.PI) / 180;
+    return {
+        x: Math.floor(((lng + 180) / 360) * n),
+        y: Math.floor(((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n),
+    };
+}
+
+export function lngLatToOfflineSelectionTile(lng: number, lat: number): OfflineBasemapTile {
+    return {
+        z: OFFLINE_TILE_SELECTION_ZOOM,
+        ...lngLatToTile(lng, lat, OFFLINE_TILE_SELECTION_ZOOM),
+    };
+}
+
+export function offlineTileKey(tile: OfflineBasemapTile) {
+    return `${tile.z}/${tile.x}/${tile.y}`;
+}
+
+export function tileToLngLat(x: number, y: number, z: number): [number, number] {
+    const n = 2 ** z;
+    const lng = (x / n) * 360 - 180;
+    const latRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n)));
+    const lat = (latRad * 180) / Math.PI;
+    return [lng, lat];
+}
+
+type OfflineTileSelectionState = {
+    active: boolean;
+    tiles: OfflineBasemapTile[];
+};
+
+function sortTiles(tiles: OfflineBasemapTile[]) {
+    return [...tiles].sort((a, b) => a.z - b.z || a.x - b.x || a.y - b.y);
+}
+
+function uniqueTiles(tiles: OfflineBasemapTile[]) {
+    return sortTiles([...new Map(tiles.map((tile) => [offlineTileKey(tile), tile])).values()]);
+}
+
+export const offlineTileSelection = writable<OfflineTileSelectionState>({
+    active: false,
+    tiles: [],
+});
+
+export function setOfflineTileSelectionActive(active: boolean) {
+    offlineTileSelection.update((state) => ({ ...state, active }));
+}
+
+export function clearOfflineTileSelection() {
+    offlineTileSelection.set({ active: false, tiles: [] });
+}
+
+export function toggleOfflineSelectionTile(tile: OfflineBasemapTile) {
+    offlineTileSelection.update((state) => {
+        const key = offlineTileKey(tile);
+        const tilesByKey = new Map(
+            state.tiles.map((selected) => [offlineTileKey(selected), selected])
+        );
+        if (tilesByKey.has(key)) {
+            tilesByKey.delete(key);
+        } else {
+            tilesByKey.set(key, tile);
+        }
+        return { ...state, tiles: sortTiles([...tilesByKey.values()]) };
+    });
+}
+
+function normalizeBounds(bounds: OfflineMapBounds): OfflineMapBounds {
+    return {
+        west: Math.max(-180, Math.min(180, bounds.west)),
+        south: clampLatitude(bounds.south),
+        east: Math.max(-180, Math.min(180, bounds.east)),
+        north: clampLatitude(bounds.north),
+    };
+}
+
+function boundsAreValid(bounds: OfflineMapBounds | null): bounds is OfflineMapBounds {
+    return (
+        bounds !== null &&
+        Number.isFinite(bounds.west) &&
+        Number.isFinite(bounds.south) &&
+        Number.isFinite(bounds.east) &&
+        Number.isFinite(bounds.north) &&
+        bounds.west < bounds.east &&
+        bounds.south < bounds.north
+    );
+}
+
+function getBoundsForTiles(tiles: OfflineBasemapTile[]): OfflineMapBounds | null {
+    let bounds: OfflineMapBounds | null = null;
+    for (const tile of tiles) {
+        const [west, north] = tileToLngLat(tile.x, tile.y, tile.z);
+        const [east, south] = tileToLngLat(tile.x + 1, tile.y + 1, tile.z);
+        bounds = bounds
+            ? {
+                  west: Math.min(bounds.west, west),
+                  south: Math.min(bounds.south, south),
+                  east: Math.max(bounds.east, east),
+                  north: Math.max(bounds.north, north),
+              }
+            : { west, south, east, north };
+    }
+
+    return boundsAreValid(bounds) ? normalizeBounds(bounds) : null;
+}
+
+function getUrlTemplate(url: string, z: number, x: number, y: number) {
+    return rewriteMapTilerUrl(
+        url
+            .replace('{z}', String(z))
+            .replace('{x}', String(x))
+            .replace('{y}', String(y))
+            .replace('{ratio}', '@2x')
+    );
+}
+
+function isXyzTileTemplate(url: string) {
+    return url.includes('{z}') && url.includes('{x}') && url.includes('{y}');
+}
+
+function expandSelectedTiles(tiles: OfflineBasemapTile[], minZoom: number, maxZoom: number) {
+    const expanded = new Map<string, OfflineBasemapTile>();
+    for (const tile of uniqueTiles(tiles)) {
+        for (let z = minZoom; z <= maxZoom; z += 1) {
+            if (z < tile.z) {
+                const scale = 2 ** (tile.z - z);
+                const expandedTile = {
+                    z,
+                    x: Math.floor(tile.x / scale),
+                    y: Math.floor(tile.y / scale),
+                };
+                expanded.set(offlineTileKey(expandedTile), expandedTile);
+            } else if (z === tile.z) {
+                expanded.set(offlineTileKey(tile), tile);
+            } else {
+                const scale = 2 ** (z - tile.z);
+                const minX = tile.x * scale;
+                const minY = tile.y * scale;
+                for (let x = minX; x < minX + scale; x += 1) {
+                    for (let y = minY; y < minY + scale; y += 1) {
+                        const expandedTile = { z, x, y };
+                        expanded.set(offlineTileKey(expandedTile), expandedTile);
+                    }
+                }
+            }
+        }
+    }
+
+    return sortTiles([...expanded.values()]);
+}
+
+function tileUrlsForTiles(source: TileUrlSource, tiles: OfflineBasemapTile[]) {
+    const urls: string[] = [];
+    for (const tile of tiles) {
+        if (tile.z < source.minzoom || tile.z > source.maxzoom) continue;
+        for (const template of source.tiles) {
+            if (!isXyzTileTemplate(template)) continue;
+            urls.push(getUrlTemplate(template, tile.z, tile.x, tile.y));
+        }
+    }
+
+    return urls;
+}
+
+function glyphUrlsForStyle(style: maplibregl.StyleSpecification) {
+    if (!style.glyphs) return [];
+    const fonts = new Set<string>();
+    for (const layer of style.layers ?? []) {
+        if (layer.type !== 'symbol') continue;
+        const textFont = layer.layout?.['text-font'];
+        if (typeof textFont === 'string') {
+            fonts.add(textFont);
+        } else if (Array.isArray(textFont)) {
+            textFont.filter((font) => typeof font === 'string').forEach((font) => fonts.add(font));
+        }
+    }
+
+    return [...fonts].map((font) =>
+        rewriteMapTilerUrl(
+            style
+                .glyphs!.replace('{fontstack}', encodeURIComponent(font))
+                .replace('{range}', '0-255')
+        )
+    );
+}
+
+function spriteUrlsForStyle(style: maplibregl.StyleSpecification) {
+    if (!style.sprite || Array.isArray(style.sprite)) return [];
+    const sprite = rewriteMapTilerUrl(style.sprite);
+    return [`${sprite}.json`, `${sprite}.png`, `${sprite}@2x.json`, `${sprite}@2x.png`];
+}
+
+async function sourceUrlsForStyle(
+    style: maplibregl.StyleSpecification,
+    expandedTiles: OfflineBasemapTile[]
+) {
+    const urls: string[] = [];
+    for (const [sourceId, source] of Object.entries(style.sources ?? {})) {
+        if (source.type !== 'raster' && source.type !== 'vector') continue;
+        if ('url' in source && source.url && typeof source.url === 'string') {
+            const tileJsonUrl = rewriteMapTilerUrl(source.url);
+            urls.push(tileJsonUrl);
+            try {
+                const response = await fetch(tileJsonUrl);
+                if (response.ok) {
+                    const tileJson = (await response.json()) as {
+                        tiles?: string[];
+                        minzoom?: number;
+                        maxzoom?: number;
+                    };
+                    if (Array.isArray(tileJson.tiles)) {
+                        urls.push(
+                            ...tileUrlsForTiles(
+                                {
+                                    id: sourceId,
+                                    tiles: tileJson.tiles.filter(isXyzTileTemplate),
+                                    minzoom:
+                                        typeof tileJson.minzoom === 'number' ? tileJson.minzoom : 0,
+                                    maxzoom:
+                                        typeof tileJson.maxzoom === 'number'
+                                            ? tileJson.maxzoom
+                                            : 22,
+                                },
+                                expandedTiles
+                            )
+                        );
+                    }
+                }
+            } catch {
+                // Keep the TileJSON URL cached even if preview extraction fails.
+            }
+        }
+        if (!('tiles' in source) || !Array.isArray(source.tiles)) continue;
+        if (!source.tiles.some(isXyzTileTemplate)) continue;
+
+        const tileSource: TileUrlSource = {
+            id: sourceId,
+            tiles: source.tiles.filter(isXyzTileTemplate),
+            minzoom: typeof source.minzoom === 'number' ? source.minzoom : 0,
+            maxzoom: typeof source.maxzoom === 'number' ? source.maxzoom : 22,
+        };
+        urls.push(...tileUrlsForTiles(tileSource, expandedTiles));
+    }
+
+    return urls;
+}
+
+async function loadStyle(styleInfo: string | maplibregl.StyleSpecification) {
+    if (typeof styleInfo !== 'string') {
+        return { style: styleInfo, styleUrl: null };
+    }
+
+    const styleUrl = rewriteMapTilerUrl(styleInfo);
+    const response = await fetch(styleUrl);
+    if (!response.ok) {
+        throw new Error(`Failed to load basemap style: ${response.status}`);
+    }
+    return { style: (await response.json()) as maplibregl.StyleSpecification, styleUrl };
+}
+
+function resolveBasemapForBounds(basemapId: string, bounds: OfflineMapBounds) {
+    const basemap = lookupBasemap(basemapId) ?? get(settings.customLayers)[basemapId]?.value;
+    if (!basemap || !isCompositeBasemapDefinition(basemap)) return basemapId;
+
+    const centerLng = (bounds.west + bounds.east) / 2;
+    const centerLat = (bounds.south + bounds.north) / 2;
+    const countryCode = getCountryCodeAtLocation(centerLng, centerLat);
+    if (countryCode) {
+        return basemap.countryBasemaps[countryCode] ?? basemap.defaultBasemap;
+    }
+
+    return resolveBasemapKeyForView(basemapId, DEFAULT_OFFLINE_MAX_ZOOM, centerLng, centerLat);
+}
+
+export async function createOfflineBasemapPlan(options: {
+    name?: string;
+    basemapId?: string;
+    minZoom?: number;
+    maxZoom?: number;
+    selectedTiles?: OfflineBasemapTile[];
+    budgetBytes?: number;
+}): Promise<OfflineBasemapPlan> {
+    const selectedTiles = uniqueTiles(options.selectedTiles ?? get(offlineTileSelection).tiles);
+    const bounds = getBoundsForTiles(selectedTiles);
+    if (!bounds) {
+        throw new Error('Select one or more offline basemap tiles before creating a pack.');
+    }
+
+    const basemapId = options.basemapId ?? get(settings.currentBasemap);
+    const resolvedBasemapId = resolveBasemapForBounds(basemapId, bounds);
+    const basemap =
+        lookupBasemap(resolvedBasemapId) ?? get(settings.customLayers)[resolvedBasemapId]?.value;
+    if (!basemap || isCompositeBasemapDefinition(basemap)) {
+        throw new Error(`Basemap ${basemapId} cannot be cached for offline use.`);
+    }
+
+    const minZoom = options.minZoom ?? DEFAULT_OFFLINE_MIN_ZOOM;
+    const maxZoom = options.maxZoom ?? DEFAULT_OFFLINE_MAX_ZOOM;
+    const expandedTiles = expandSelectedTiles(selectedTiles, minZoom, maxZoom);
+    const { style, styleUrl } = await loadStyle(basemap as string | maplibregl.StyleSpecification);
+    const urls = new Set<string>();
+    if (styleUrl) urls.add(styleUrl);
+    spriteUrlsForStyle(style).forEach((url) => urls.add(url));
+    glyphUrlsForStyle(style).forEach((url) => urls.add(url));
+    (await sourceUrlsForStyle(style, expandedTiles)).forEach((url) => urls.add(url));
+
+    const urlList = [...urls];
+    const estimatedBytes = estimatePlanBytes(style, urlList);
+    const warnings: string[] = [];
+    const budgetBytes = options.budgetBytes ?? get(settings.offlineBasemapBudgetBytes);
+    if (estimatedBytes > budgetBytes) {
+        warnings.push('Estimated cache size exceeds the configured offline basemap budget.');
+    }
+    if (urlList.length > 2_000) {
+        warnings.push('This pack contains many resources and may take a long time on mobile.');
+    }
+
+    const now = Date.now();
+    return {
+        pack: {
+            id: crypto.randomUUID(),
+            name: options.name || `Offline ${resolvedBasemapId}`,
+            basemapId: resolvedBasemapId,
+            bounds,
+            selectionZoom: OFFLINE_TILE_SELECTION_ZOOM,
+            selectedTiles,
+            minZoom,
+            maxZoom,
+            resourceCount: urlList.length,
+            cachedResourceCount: 0,
+            estimatedBytes,
+            actualBytes: 0,
+            urls: urlList,
+            status: 'pending',
+            createdAt: now,
+            updatedAt: now,
+            lastUsedAt: now,
+        },
+        urls: urlList,
+        warnings,
+    };
+}
+
+export async function refreshOfflineBasemapPack(pack: OfflineMapPack) {
+    if (!pack.selectedTiles || pack.selectedTiles.length === 0) {
+        await db.offlinemappacks.put({
+            ...structuredClone(pack),
+            status: 'failed',
+            error: 'This pack was created before tile selections were stored.',
+            updatedAt: Date.now(),
+        });
+        return;
+    }
+
+    const plan = await createOfflineBasemapPlan({
+        name: pack.name,
+        basemapId: pack.basemapId,
+        minZoom: pack.minZoom,
+        maxZoom: pack.maxZoom,
+        selectedTiles: pack.selectedTiles,
+    });
+    const nextPack: OfflineMapPack = {
+        ...plan.pack,
+        id: pack.id,
+        createdAt: pack.createdAt,
+        lastUsedAt: Date.now(),
+        status: 'downloading',
+        updatedAt: Date.now(),
+    };
+    await db.offlinemappacks.put(nextPack);
+    await downloadOfflineBasemapPack(nextPack, plan.urls);
+}
+
+function estimatePlanBytes(style: maplibregl.StyleSpecification, urls: string[]) {
+    const hasVectorSources = Object.values(style.sources ?? {}).some(
+        (source) => source.type === 'vector'
+    );
+    const tileBytes = hasVectorSources ? VECTOR_TILE_BYTES : RASTER_TILE_BYTES;
+    return urls.reduce((sum, url) => {
+        if (/\/(\d+)\/(\d+)\/(\d+)(\.|$|\?)/.test(url) || url.includes('/tiles/')) {
+            return sum + tileBytes;
+        }
+        return sum + STYLE_RESOURCE_BYTES;
+    }, 0);
+}
+
+export function formatOfflineBytes(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    const units = ['KB', 'MB', 'GB'];
+    let value = bytes;
+    let unitIndex = -1;
+    do {
+        value /= 1024;
+        unitIndex += 1;
+    } while (value >= 1024 && unitIndex < units.length - 1);
+    return `${value.toFixed(1)} ${units[unitIndex]}`;
+}
+
+export async function saveAndDownloadOfflineBasemapPack(plan: OfflineBasemapPlan) {
+    const pack: OfflineMapPack = {
+        ...plan.pack,
+        status: 'downloading',
+        updatedAt: Date.now(),
+    };
+    await db.offlinemappacks.put(pack);
+    await downloadOfflineBasemapPack(pack, plan.urls);
+}
+
+export async function retryOfflineBasemapPack(pack: OfflineMapPack) {
+    const urls = pack.urls ?? [];
+    if (urls.length === 0) {
+        await db.offlinemappacks.put({
+            ...structuredClone(pack),
+            status: 'failed',
+            error: 'This pack has no stored resource list to retry.',
+            updatedAt: Date.now(),
+        });
+        return;
+    }
+
+    const nextPack: OfflineMapPack = {
+        ...structuredClone(pack),
+        status: 'downloading',
+        cachedResourceCount: 0,
+        actualBytes: 0,
+        error: undefined,
+        updatedAt: Date.now(),
+    };
+    await db.offlinemappacks.put(nextPack);
+    await downloadOfflineBasemapPack(nextPack, urls);
+}
+
+async function downloadOfflineBasemapPack(pack: OfflineMapPack, urls: string[]) {
+    if (urls.length === 0) {
+        await db.offlinemappacks.put({
+            ...pack,
+            status: 'failed',
+            error: 'No cacheable basemap resources were found for this selection.',
+            updatedAt: Date.now(),
+        });
+        return;
+    }
+
+    const worker = await getReadyServiceWorker();
+    if (!worker) {
+        await cacheUrlsInWindow(pack, urls);
+        return;
+    }
+
+    worker.postMessage({
+        type: 'CACHE_BASEMAP_PACK',
+        packId: pack.id,
+        cacheName: OFFLINE_BASEMAP_CACHE_NAME,
+        urls,
+        base,
+    });
+}
+
+async function getReadyServiceWorker(): Promise<ServiceWorker | null> {
+    if (dev) return null;
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+
+    try {
+        const registration = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 3_000)),
+        ]);
+        if (!registration) return null;
+        return registration.active ?? registration.waiting ?? registration.installing ?? null;
+    } catch {
+        return null;
+    }
+}
+
+async function cacheUrlsInWindow(pack: OfflineMapPack, urls: string[]) {
+    if (typeof caches === 'undefined') {
+        await db.offlinemappacks.put({
+            ...pack,
+            status: 'failed',
+            error: 'Cache Storage is not available in this browser.',
+            updatedAt: Date.now(),
+        });
+        return;
+    }
+
+    const cache = await caches.open(OFFLINE_BASEMAP_CACHE_NAME);
+    let completed = 0;
+    let failed = 0;
+    let actualBytes = 0;
+    let nextIndex = 0;
+
+    async function persistProgress(status: OfflineMapPack['status']) {
+        await db.offlinemappacks.put({
+            ...pack,
+            cachedResourceCount: completed,
+            actualBytes,
+            status,
+            error: failed > 0 ? `${failed} resources failed to cache.` : undefined,
+            updatedAt: Date.now(),
+        });
+    }
+
+    await persistProgress('downloading');
+
+    async function fetchForCache(url: string) {
+        try {
+            return await fetch(new Request(url, { mode: 'cors', credentials: 'omit' }));
+        } catch {
+            return fetch(new Request(url, { mode: 'no-cors', credentials: 'omit' }));
+        }
+    }
+
+    async function cacheNext(): Promise<void> {
+        const index = nextIndex;
+        nextIndex += 1;
+        if (index >= urls.length) return;
+
+        const url = urls[index];
+        try {
+            const cached = await cache.match(url, { ignoreVary: true });
+            if (cached) {
+                actualBytes += Number(cached.headers.get('content-length') ?? 0);
+            } else {
+                const response = await fetchForCache(url);
+                if (!response.ok && response.type !== 'opaque') {
+                    throw new Error(`HTTP ${response.status}`);
+                }
+                actualBytes += Number(response.headers.get('content-length') ?? 0);
+                await cache.put(url, response.clone());
+            }
+            completed += 1;
+        } catch {
+            failed += 1;
+        }
+
+        if (completed + failed === urls.length || (completed + failed) % 3 === 0) {
+            await persistProgress('downloading');
+        }
+
+        await cacheNext();
+    }
+
+    await Promise.all(Array.from({ length: Math.min(4, urls.length) }, () => cacheNext()));
+    await persistProgress(failed > 0 ? 'partial' : 'ready');
+}
+
+export async function deleteOfflineBasemapPack(pack: OfflineMapPack) {
+    const urls = [...(pack.urls ?? [])];
+    const worker = await getReadyServiceWorker();
+    if (worker) {
+        try {
+            worker.postMessage({
+                type: 'DELETE_BASEMAP_PACK',
+                cacheName: OFFLINE_BASEMAP_CACHE_NAME,
+                urls,
+            });
+        } catch {
+            await deleteCachedUrlsInWindow(urls);
+        }
+    } else {
+        await deleteCachedUrlsInWindow(urls);
+    }
+
+    await db.offlinemappacks.delete(pack.id);
+}
+
+async function deleteCachedUrlsInWindow(urls: string[]) {
+    if (typeof caches === 'undefined') return;
+    const cache = await caches.open(OFFLINE_BASEMAP_CACHE_NAME);
+    await Promise.all(urls.map((url) => cache.delete(url)));
+}
+
+export const availableOfflineBasemapIds = Object.keys(basemaps).filter(
+    (id) => !isCompositeBasemapDefinition(basemaps[id as BasemapId])
+);
+
+let serviceWorkerRegistered = false;
+let serviceWorkerMessageListenerRegistered = false;
+
+export function registerOfflineBasemapServiceWorker() {
+    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+        return;
+    }
+
+    if (!dev && !serviceWorkerRegistered) {
+        serviceWorkerRegistered = true;
+        navigator.serviceWorker.register(`${base}/service-worker.js`).catch((error) => {
+            console.error('Failed to register offline basemap service worker', error);
+        });
+    }
+
+    if (serviceWorkerMessageListenerRegistered) return;
+    serviceWorkerMessageListenerRegistered = true;
+
+    navigator.serviceWorker.addEventListener('message', (event) => {
+        const data = event.data as {
+            type?: string;
+            packId?: string;
+            completed?: number;
+            failed?: number;
+            total?: number;
+            actualBytes?: number;
+        };
+
+        if (!data.packId) return;
+        if (data.type !== 'BASEMAP_PACK_PROGRESS' && data.type !== 'BASEMAP_PACK_COMPLETE') return;
+
+        void db.offlinemappacks.get(data.packId).then((pack) => {
+            if (!pack) return;
+            const failed = data.failed ?? 0;
+            const completed = data.completed ?? pack.cachedResourceCount;
+            const total = data.total ?? pack.resourceCount;
+            const complete = data.type === 'BASEMAP_PACK_COMPLETE';
+            void db.offlinemappacks.put({
+                ...pack,
+                cachedResourceCount: completed,
+                actualBytes: data.actualBytes ?? pack.actualBytes,
+                status: complete ? (failed > 0 ? 'partial' : 'ready') : 'downloading',
+                error: failed > 0 ? `${failed} resources failed to cache.` : undefined,
+                resourceCount: total,
+                updatedAt: Date.now(),
+            });
+        });
+    });
+}

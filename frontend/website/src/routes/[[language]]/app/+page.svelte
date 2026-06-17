@@ -34,6 +34,7 @@
     import WeatherStationsLayer from '$lib/components/map/weather/WeatherStationsLayer.svelte';
     import WebcamsLayer from '$lib/components/map/weather/WebcamsLayer.svelte';
     import WeatherRadarLayer from '$lib/components/map/weather/WeatherRadarLayer.svelte';
+    import OfflineBasemapTileSelection from '$lib/components/map/offline-basemaps/OfflineBasemapTileSelection.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
     import { i18n } from '$lib/i18n.svelte';
     import { settings } from '$lib/logic/settings';
@@ -391,6 +392,7 @@
                 <WeatherRadarLayer />
             {/if}
             <CoordinatesPopup />
+            <OfflineBasemapTileSelection />
             <MapItemContextMenu />
             <MapLocationContextMenu />
             <Toaster richColors />

@@ -43,6 +43,29 @@ export class Database extends Dexie {
         },
         [number, number]
     >;
+    offlinemappacks!: Dexie.Table<
+        {
+            id: string;
+            name: string;
+            basemapId: string;
+            bounds: { west: number; south: number; east: number; north: number };
+            selectionZoom?: number;
+            selectedTiles?: Array<{ z: number; x: number; y: number }>;
+            minZoom: number;
+            maxZoom: number;
+            resourceCount: number;
+            cachedResourceCount: number;
+            estimatedBytes: number;
+            actualBytes: number;
+            urls?: string[];
+            status: 'pending' | 'downloading' | 'ready' | 'partial' | 'failed';
+            error?: string;
+            createdAt: number;
+            updatedAt: number;
+            lastUsedAt: number;
+        },
+        string
+    >;
     refinedracecourses!: Dexie.Table<
         { featureId: string; distance?: string; updatedAt: number; gpx: string },
         string
@@ -180,6 +203,38 @@ export class Database extends Dexie {
             highwaytiles: '[z+x+y]',
             refinedracecourses: '&featureId',
             visitedtiles: '[x+y]',
+        });
+        this.version(11).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            peakstiles: '[x+y]',
+            peaksdata: 'id,[x+y]',
+            adminboundariestiles: '[level+x+y]',
+            pathstiles: '[x+y]',
+            highwaytiles: '[z+x+y]',
+            refinedracecourses: '&featureId',
+            visitedtiles: '[x+y]',
+            offlinemappacks: '&id,basemapId,status,lastUsedAt',
+        });
+        this.version(12).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            peakstiles: '[x+y]',
+            peaksdata: 'id,[x+y]',
+            adminboundariestiles: '[level+x+y]',
+            pathstiles: '[x+y]',
+            highwaytiles: '[z+x+y]',
+            refinedracecourses: '&featureId',
+            visitedtiles: '[x+y]',
+            offlinemappacks: '&id,basemapId,status,lastUsedAt',
         });
     }
 }
