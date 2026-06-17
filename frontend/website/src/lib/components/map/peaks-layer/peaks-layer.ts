@@ -28,7 +28,7 @@ import {
     type PeakFeatureProperties,
 } from './peak-poi-details';
 import { focusPeakFeature } from '$lib/components/map/map-focus';
-import { PEAKS_TILE_ZOOM, PEAKS_MIN_FETCH_ZOOM } from '$lib/components/map/zoom-constants';
+import { PEAKS_MIN_FETCH_ZOOM } from '$lib/components/map/zoom-constants';
 const LABEL_TEXT_COLOR = '#0f172a';
 const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
 const SOURCE_IDS = {
@@ -38,10 +38,8 @@ const SOURCE_IDS = {
 const LAYER_IDS = {
     peaks: 'peaks',
     peaksClusters: 'peaks-clusters',
-    peaksClusterCount: 'peaks-cluster-count',
     summitedPeaks: 'summited-peaks',
     summitedPeaksClusters: 'summited-peaks-clusters',
-    summitedPeaksClusterCount: 'summited-peaks-cluster-count',
 } as const;
 
 const UNSUMMITED_PEAK_LAYER_IDS = [LAYER_IDS.peaks] as const;
@@ -298,49 +296,6 @@ export class PeaksLayer {
                         'text-halo-color': '#000000',
                         'text-halo-width': 1.5,
                         'text-halo-blur': 0.35,
-                    },
-                },
-                ANCHOR_LAYER_KEY.peaks
-            );
-        }
-    }
-
-    setClusterLayers(source: string, clusterLayerId: string, labelLayerId: string, color: string) {
-        if (!this.map.getLayer(clusterLayerId)) {
-            this.map.addLayer(
-                {
-                    id: clusterLayerId,
-                    type: 'circle',
-                    source,
-                    filter: ['has', 'point_count'],
-                    paint: {
-                        'circle-color': color,
-                        'circle-opacity': 0.82,
-                        'circle-radius': ['step', ['get', 'point_count'], 18, 10, 22, 50, 28],
-                        'circle-stroke-color': '#ffffff',
-                        'circle-stroke-width': 2,
-                    },
-                },
-                ANCHOR_LAYER_KEY.peaks
-            );
-        }
-
-        if (!this.map.getLayer(labelLayerId)) {
-            this.map.addLayer(
-                {
-                    id: labelLayerId,
-                    type: 'symbol',
-                    source,
-                    filter: ['has', 'point_count'],
-                    layout: {
-                        'text-field': ['to-string', ['get', 'point_count']],
-                        'text-size': 12,
-                        'text-font': ['Noto Sans Bold'],
-                    },
-                    paint: {
-                        'text-color': '#ffffff',
-                        'text-halo-color': '#000000',
-                        'text-halo-width': 1.5,
                     },
                 },
                 ANCHOR_LAYER_KEY.peaks

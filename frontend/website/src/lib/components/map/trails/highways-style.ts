@@ -20,7 +20,6 @@ const OUTDOOR_ROAD_FILL = 'hsl(0, 0%, 99%)';
 const OUTDOOR_ROAD_OUTLINE = 'hsl(0, 0%, 18%)';
 const OUTDOOR_PATH = 'hsl(31, 28%, 42%)';
 const OUTDOOR_CYCLEWAY = 'hsl(198, 34%, 42%)';
-const OUTDOOR_TRACK = 'hsl(0, 0%, 88%)';
 const OUTDOOR_TRACK_OUTLINE = 'hsl(0, 0%, 28%)';
 const OUTDOOR_TRACK_DEFAULT_GRAVEL = 'hsl(0, 0%, 48%)';
 const VISITED_TRANSITION = {
@@ -477,83 +476,6 @@ export function buildHighwaysNameLabelFilter(): maplibregl.FilterSpecification {
 
 // Paint expression key used to store visit count via setFeatureState.
 export const VISIT_COUNT_STATE_KEY = 'visitCount';
-
-/**
- * Builds the line-color paint expression for the highway baseLine layer.
- *
- * When showVisited is true the expression reads per-feature visit counts from
- * feature state (set via map.setFeatureState) and maps them to the magma
- * colour scale. This avoids encoding thousands of IDs directly in the
- * expression, keeping the per-feature evaluation O(1).
- *
- * maxVisitCount must be the pre-computed maximum across all visited paths so
- * the log scale is baked in once rather than rebuilt on every toggle.
- */
-export function buildHighwaysLineColorExpression(
-    maxVisitCount: number,
-    showVisited: boolean
-): maplibregl.ExpressionSpecification {
-    const baseExpression = baseHighwayLineColorExpression();
-    if (!showVisited || maxVisitCount === 0) {
-        return baseExpression;
-    }
-
-    const maxVisitForScale = Math.max(1, maxVisitCount);
-    const stopByVisitCount = new Map<number, string>();
-    const colorStops = [
-        { t: 0, color: '#000004' },
-        { t: 0.22, color: '#3b0f70' },
-        { t: 0.44, color: '#8c2981' },
-        { t: 0.66, color: '#de4968' },
-        { t: 0.84, color: '#fe9f6d' },
-        { t: 1, color: '#fcfdbf' },
-    ] as const;
-
-    const logScale = Math.log1p(maxVisitForScale);
-    for (const stop of colorStops) {
-        const visitCount =
-            maxVisitForScale <= 1
-                ? 1
-                : Math.max(
-                      1,
-                      Math.min(maxVisitForScale, Math.round(Math.expm1(logScale * stop.t)))
-                  );
-        stopByVisitCount.set(visitCount, stop.color);
-    }
-
-    // Skip the first two near-black stops for the minimum so 1-visit paths
-    // use the third stop (#8c2981) and are distinguishable from the near-black
-    // used for 0-visit (unvisited) highways.
-    stopByVisitCount.set(1, colorStops[2].color);
-    stopByVisitCount.set(maxVisitForScale, colorStops[colorStops.length - 1].color);
-
-    const interpolatedStops = [...stopByVisitCount.entries()].sort((a, b) => a[0] - b[0]);
-
-    // Feature-state expression: O(1) per feature — MapLibre looks up the
-    // pre-set visitCount state rather than scanning a match list.
-    const visitCountState = [
-        'coalesce',
-        ['feature-state', VISIT_COUNT_STATE_KEY],
-        0,
-    ] as maplibregl.ExpressionSpecification;
-
-    const visitedColorExpression: maplibregl.ExpressionSpecification =
-        interpolatedStops.length === 1
-            ? (interpolatedStops[0][1] as unknown as maplibregl.ExpressionSpecification)
-            : ([
-                  'interpolate',
-                  ['linear'],
-                  visitCountState,
-                  ...interpolatedStops.flatMap(([visitCount, color]) => [visitCount, color]),
-              ] as unknown as maplibregl.ExpressionSpecification);
-
-    return [
-        'case',
-        ['>', visitCountState, 0],
-        visitedColorExpression,
-        '#000004',
-    ] as maplibregl.ExpressionSpecification;
-}
 
 /**
  * Color expression for the base highway layers.

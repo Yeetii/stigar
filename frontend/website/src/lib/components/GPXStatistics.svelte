@@ -10,7 +10,7 @@
     import type { Readable } from 'svelte/store';
     import { settings } from '$lib/logic/settings';
     import { unexploredPercent } from '$lib/logic/unexplored';
-    import { secondsToHHMMSS, secondsToShortTime } from '$lib/units';
+    import { secondsToShortTime } from '$lib/units';
 
     const { velocityUnits, routingProfile } = settings;
 
