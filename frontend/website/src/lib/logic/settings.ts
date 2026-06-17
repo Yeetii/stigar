@@ -242,59 +242,33 @@ function getOverlayQuickSwitchValidator() {
 
 function filterLayerTree(t: LayerTreeType, allowed: LayerTreeType | undefined): LayerTreeType {
     const filtered: LayerTreeType = {};
-    const values = Object.values(t);
-    if (values.length == 0) return filtered;
-    if (typeof values[0] === 'boolean') {
-        if (allowed) {
-            Object.keys(allowed).forEach((key) => {
-                if (Object.hasOwn(t, key)) {
+    if (allowed) {
+        Object.entries(allowed).forEach(([key, value]) => {
+            if (Object.hasOwn(t, key)) {
+                if (typeof value === 'boolean') {
                     filtered[key] = t[key];
-                } else {
-                    filtered[key] = allowed[key];
+                } else if (typeof value === 'object') {
+                    filtered[key] = filterLayerTree(
+                        typeof t[key] === 'object' ? t[key] : {},
+                        value
+                    );
                 }
-            });
-        }
-        Object.entries(t).forEach(([key, value]) => {
-            if (
-                !Object.hasOwn(filtered, key) &&
-                (key.startsWith('custom-') || key.startsWith('extension-'))
-            ) {
-                filtered[key] = value;
-            }
-        });
-    } else {
-        if (allowed) {
-            Object.keys(allowed).forEach((key) => {
-                if (typeof t[key] !== 'object') {
-                    if (typeof allowed[key] === 'object') {
-                        filtered[key] = filterLayerTree({}, allowed[key]);
-                    }
-                    return;
-                }
-
-                filtered[key] = filterLayerTree(
-                    t[key],
-                    typeof allowed[key] === 'object' ? allowed[key] : undefined
-                );
-            });
-        } else {
-            Object.entries(t).forEach(([key, value]) => {
-                if (typeof value === 'object') {
-                    filtered[key] = filterLayerTree(value, undefined);
-                }
-            });
-        }
-
-        Object.entries(t).forEach(([key, value]) => {
-            if (
-                typeof value === 'object' &&
-                !Object.hasOwn(filtered, key) &&
-                (key.startsWith('custom-') || key.startsWith('extension-'))
-            ) {
+            } else {
                 filtered[key] = value;
             }
         });
     }
+    Object.entries(t).forEach(([key, value]) => {
+        if (!Object.hasOwn(filtered, key)) {
+            if (typeof value === 'boolean') {
+                if (key.startsWith('custom-') || key.startsWith('extension-')) {
+                    filtered[key] = value;
+                }
+            } else if (typeof value === 'object') {
+                filtered[key] = filterLayerTree(value, undefined);
+            }
+        }
+    });
     return filtered;
 }
 

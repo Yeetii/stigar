@@ -143,6 +143,12 @@ export class MapLayerEventManager {
 
         const layerListeners = this._listeners[layerId];
         if (!layerListeners) return;
+        if (
+            eventType === 'mousemove' &&
+            'buttons' in event.originalEvent &&
+            event.originalEvent.buttons > 0
+        )
+            return;
 
         const listeners = this._getListenerArray(layerListeners, eventType);
         listeners.forEach((listener) => {
