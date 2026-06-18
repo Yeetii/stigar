@@ -8,7 +8,7 @@ const APP_CACHE = `trailscope-app-${version}`;
 const DEFAULT_BASEMAP_CACHE = 'trailscope-basemaps-v1';
 const scopePath = new URL(sw.registration.scope).pathname;
 const normalizedScopePath = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
-const APP_SHELL_ROUTES = ['/app', '/app/', '/app.html'].map(addScopeToPath);
+const APP_SHELL_ROUTES = ['/', '/index.html', '/app', '/app/', '/app.html'].map(addScopeToPath);
 const APP_ASSETS = unique([...build, ...files, ...prerendered, ...APP_SHELL_ROUTES]);
 const DOWNLOAD_CONCURRENCY = 4;
 
@@ -33,6 +33,15 @@ function removeScopeFromPath(path: string) {
 
 function isAppRoute(path: string) {
     return /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?app\/?$/.test(path);
+}
+
+function navigationCandidates(pathname: string) {
+    const trimmed = pathname.replace(/\/$/, '');
+    if (trimmed === '') {
+        return [pathname, addScopeToPath('/'), addScopeToPath('/index.html')];
+    }
+
+    return [pathname, pathname.endsWith('/') ? trimmed : `${pathname}/`, `${trimmed}.html`];
 }
 
 function shouldCacheBasemapRequest(url: URL) {
@@ -120,9 +129,7 @@ async function navigationResponse(request: Request) {
         const url = new URL(request.url);
         const scopedPath = removeScopeFromPath(url.pathname);
         const candidates = [
-            url.pathname,
-            url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : `${url.pathname}/`,
-            `${url.pathname.replace(/\/$/, '')}.html`,
+            ...navigationCandidates(url.pathname),
             ...(isAppRoute(scopedPath) ? APP_SHELL_ROUTES : []),
         ];
 
