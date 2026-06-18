@@ -8,7 +8,7 @@ const APP_CACHE = `trailscope-app-${version}`;
 const DEFAULT_BASEMAP_CACHE = 'trailscope-basemaps-v1';
 const scopePath = new URL(sw.registration.scope).pathname;
 const normalizedScopePath = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
-const APP_SHELL_ROUTES = ['/app'].map(addScopeToPath);
+const APP_SHELL_ROUTES = ['/app', '/app/', '/app.html'].map(addScopeToPath);
 const APP_ASSETS = unique([...build, ...files, ...prerendered, ...APP_SHELL_ROUTES]);
 const DOWNLOAD_CONCURRENCY = 4;
 
@@ -56,12 +56,7 @@ function shouldCacheBasemapRequest(url: URL) {
 }
 
 sw.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches
-            .open(APP_CACHE)
-            .then((cache) => cache.addAll(APP_ASSETS))
-            .then(() => sw.skipWaiting())
-    );
+    event.waitUntil(cacheAppAssets().then(() => sw.skipWaiting()));
 });
 
 sw.addEventListener('activate', (event) => {
@@ -91,6 +86,27 @@ async function cacheFirst(request: Request, cacheName: string) {
     return response;
 }
 
+async function cacheAppAssets() {
+    const cache = await caches.open(APP_CACHE);
+    await Promise.all(
+        APP_ASSETS.map(async (asset) => {
+            try {
+                const response = await fetch(asset, { cache: 'reload' });
+                if (response.ok) {
+                    await cache.put(asset, response.clone());
+                }
+            } catch {
+                // One optional prerendered route should not prevent service worker install.
+            }
+        })
+    );
+}
+
+async function cachedBasemapResponse(request: Request) {
+    const cache = await caches.open(DEFAULT_BASEMAP_CACHE);
+    return cache.match(request, { ignoreVary: true });
+}
+
 async function navigationResponse(request: Request) {
     const cache = await caches.open(APP_CACHE);
 
@@ -106,6 +122,7 @@ async function navigationResponse(request: Request) {
         const candidates = [
             url.pathname,
             url.pathname.endsWith('/') ? url.pathname.slice(0, -1) : `${url.pathname}/`,
+            `${url.pathname.replace(/\/$/, '')}.html`,
             ...(isAppRoute(scopedPath) ? APP_SHELL_ROUTES : []),
         ];
 
@@ -132,9 +149,17 @@ sw.addEventListener('fetch', (event) => {
         return;
     }
 
-    if (shouldCacheBasemapRequest(url)) {
-        event.respondWith(cacheFirst(event.request, DEFAULT_BASEMAP_CACHE));
-    }
+    event.respondWith(
+        cachedBasemapResponse(event.request).then((cached) => {
+            if (cached) return cached;
+            if (shouldCacheBasemapRequest(url)) {
+                return cacheFirst(event.request, DEFAULT_BASEMAP_CACHE);
+            }
+            return fetch(event.request);
+        })
+    );
+
+    return;
 });
 
 function broadcast(message: unknown) {
