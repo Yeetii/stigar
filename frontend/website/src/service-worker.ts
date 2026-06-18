@@ -8,7 +8,10 @@ const APP_CACHE = `trailscope-app-${version}`;
 const DEFAULT_BASEMAP_CACHE = 'trailscope-basemaps-v1';
 const scopePath = new URL(sw.registration.scope).pathname;
 const normalizedScopePath = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
-const APP_SHELL_ROUTES = ['/', '/index.html', '/app', '/app/', '/app.html'].map(addScopeToPath);
+const APP_SHELL_ROUTES = unique([
+    ...['/', '/index.html', '/app', '/app/', '/app.html'].map(addScopeToPath),
+    ...prerendered.flatMap(htmlRouteCandidates),
+]);
 const APP_ASSETS = unique([...build, ...files, ...prerendered, ...APP_SHELL_ROUTES]);
 const DOWNLOAD_CONCURRENCY = 4;
 
@@ -41,7 +44,18 @@ function navigationCandidates(pathname: string) {
         return [pathname, addScopeToPath('/'), addScopeToPath('/index.html')];
     }
 
-    return [pathname, pathname.endsWith('/') ? trimmed : `${pathname}/`, `${trimmed}.html`];
+    return unique([
+        pathname,
+        pathname.endsWith('/') ? trimmed : `${pathname}/`,
+        `${trimmed}.html`,
+        `${pathname}/index.html`,
+    ]);
+}
+
+function htmlRouteCandidates(pathname: string) {
+    const trimmed = pathname.replace(/\/$/, '');
+    if (trimmed === '') return [addScopeToPath('/'), addScopeToPath('/index.html')];
+    return unique([pathname, `${trimmed}.html`, `${trimmed}/index.html`]);
 }
 
 function shouldCacheBasemapRequest(url: URL) {
@@ -138,7 +152,10 @@ async function navigationResponse(request: Request) {
             if (cached) return cached;
         }
 
-        throw new Error('No cached navigation response is available.');
+        return new Response('This page is not available offline.', {
+            status: 503,
+            headers: { 'content-type': 'text/plain;charset=utf-8' },
+        });
     }
 }
 
