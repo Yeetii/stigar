@@ -23,6 +23,8 @@
     let keyInputValue = $state('');
     let showKeyPassword = $state(false);
     let refreshingStatus = $state(false);
+    let refetchingUserActivities = $state(false);
+    let refreshingUserStravaToken = $state(false);
 
     type ServiceBusQueueStatus = {
         queueName: string;
@@ -78,6 +80,20 @@
         };
     };
 
+    type AdminStravaAuthStatus = {
+        hasRefreshToken: boolean;
+        hasAccessToken: boolean;
+        accessTokenExpiresAtUtc: string | null;
+        accessTokenExpired: boolean;
+        rawScope: string | null;
+        scopes: string[];
+        hasRead: boolean;
+        hasReadAll: boolean;
+        hasActivityRead: boolean;
+        hasActivityReadAll: boolean;
+        hasActivityWrite: boolean;
+    };
+
     type AdminUserStats = {
         userId: string;
         username: string | null;
@@ -85,6 +101,7 @@
         lastName: string | null;
         activityCount: number;
         lastLoggedInAtUtc: string | null;
+        stravaAuthStatus: AdminStravaAuthStatus;
         syncStatus: UserStravaSyncStatus;
         activityProcessingSummary: AdminActivityProcessingSummary;
         recentActivities: AdminRecentUserActivityStatus[];
@@ -767,6 +784,75 @@
         }
     }
 
+    async function refetchSelectedUserActivities() {
+        if (!$adminKey) {
+            toast.error('Admin key not set');
+            return;
+        }
+
+        if (!selectedUserStats.data) {
+            toast.error('Select a user first');
+            return;
+        }
+
+        const userId = selectedUserStats.data.userId;
+        refetchingUserActivities = true;
+
+        try {
+            const response = await fetch(`${config.apiUrl}manage/users/${userId}/activities/refetch`, {
+                method: 'POST',
+                headers: adminHeaders(),
+            });
+
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            toast.success('Strava activity refetch queued');
+            await getUserStats(userId);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${message}`);
+        } finally {
+            refetchingUserActivities = false;
+        }
+    }
+
+    async function refreshSelectedUserStravaToken() {
+        if (!$adminKey) {
+            toast.error('Admin key not set');
+            return;
+        }
+
+        if (!selectedUserStats.data) {
+            toast.error('Select a user first');
+            return;
+        }
+
+        const userId = selectedUserStats.data.userId;
+        refreshingUserStravaToken = true;
+
+        try {
+            const response = await fetch(`${config.apiUrl}manage/users/${userId}/strava/refreshToken`, {
+                method: 'POST',
+                headers: adminHeaders(),
+            });
+
+            if (!response.ok) {
+                const body = await response.text();
+                throw new Error(`HTTP ${response.status}: ${body || response.statusText}`);
+            }
+
+            toast.success('Strava token refreshed');
+            await getUserStats(userId);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${message}`);
+        } finally {
+            refreshingUserStravaToken = false;
+        }
+    }
+
     async function getAdminStatus() {
         if (!$adminKey) {
             toast.error('Admin key not set');
@@ -811,6 +897,16 @@
 
     function activityStageLabel(value: boolean) {
         return value ? 'done' : 'pending';
+    }
+
+    function accessLabel(value: boolean) {
+        return value ? 'granted' : 'missing';
+    }
+
+    function accessClass(value: boolean) {
+        return value
+            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+            : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200';
     }
 
     function hasProcessingStatus(activity: AdminRecentUserActivityStatus) {
@@ -884,21 +980,6 @@
                     <div class="space-y-4">
                         <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
                             <div
-                                class="rounded-lg border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-4 shadow-sm dark:border-sky-900/60 dark:from-sky-950/30 dark:to-slate-900"
-                            >
-                                <div
-                                    class="text-xs uppercase tracking-wide text-sky-700 dark:text-sky-300"
-                                >
-                                    Service Bus queues
-                                </div>
-                                <div class="mt-2 text-3xl font-semibold">
-                                    {formatNumber(adminStatus.data.serviceBusQueues.length)}
-                                </div>
-                                <div class="mt-1 text-sm text-sky-900/70 dark:text-sky-100/70">
-                                    Tracked queue names
-                                </div>
-                            </div>
-                            <div
                                 class="rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm dark:border-emerald-900/60 dark:from-emerald-950/30 dark:to-slate-900"
                             >
                                 <div
@@ -962,12 +1043,42 @@
                                     Across tracked containers
                                 </div>
                             </div>
+                            <div
+                                class="rounded-lg border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-4 shadow-sm dark:border-sky-900/60 dark:from-sky-950/30 dark:to-slate-900"
+                            >
+                                <div
+                                    class="text-xs uppercase tracking-wide text-sky-700 dark:text-sky-300"
+                                >
+                                    Cosmos live RU/s
+                                </div>
+                                <div class="mt-2 text-3xl font-semibold">
+                                    {adminStatus.data.liveRuPerSecond !== null
+                                        ? adminStatus.data.liveRuPerSecond.toFixed(1)
+                                        : '—'}
+                                </div>
+                                <div class="mt-1 text-sm text-sky-900/70 dark:text-sky-100/70">
+                                    {#if adminStatus.data.provisionedThroughput}
+                                        / {adminStatus.data.provisionedThroughput.toLocaleString()} provisioned
+                                    {:else if adminStatus.data.liveRuPerSecond !== null}
+                                        Serverless or uncapped
+                                    {:else}
+                                        Not configured
+                                    {/if}
+                                </div>
+                            </div>
                         </div>
 
-                        <div class="grid gap-4 md:grid-cols-2">
-                            <div
-                                class="rounded-lg border border-sky-200 bg-slate-50/80 p-4 dark:border-sky-900/60 dark:bg-slate-900"
-                            >
+                        <details
+                            class="rounded-lg border bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900"
+                        >
+                            <summary class="cursor-pointer select-none font-semibold">
+                                Show queue, container, and RU details
+                            </summary>
+
+                            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                                <div
+                                    class="rounded-lg border border-sky-200 bg-background p-4 dark:border-sky-900/60"
+                                >
                                 <h3 class="mb-3 flex items-center gap-2 font-semibold">
                                     <Server class="h-4 w-4" /> Service Bus queues
                                 </h3>
@@ -994,11 +1105,11 @@
                                         </div>
                                     {/each}
                                 </div>
-                            </div>
+                                </div>
 
-                            <div
-                                class="rounded-lg border border-violet-200 bg-slate-50/80 p-4 dark:border-violet-900/60 dark:bg-slate-900"
-                            >
+                                <div
+                                    class="rounded-lg border border-violet-200 bg-background p-4 dark:border-violet-900/60"
+                                >
                                 <h3 class="mb-3 flex items-center gap-2 font-semibold">
                                     <Server class="h-4 w-4" /> Cosmos containers
                                 </h3>
@@ -1074,8 +1185,9 @@
                                         </p>
                                     {/if}
                                 </div>
+                                </div>
                             </div>
-                        </div>
+                        </details>
                     </div>
                 {:else if adminStatus.status === 'error'}
                     <div
@@ -1167,10 +1279,34 @@
                                     </p>
                                 </div>
                                 {#if selectedUserStats.data}
-                                    <div
-                                        class="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
-                                    >
-                                        {formatNumber(selectedUserStats.data.activityCount)} activities
+                                    <div class="flex flex-col items-end gap-2">
+                                        <div
+                                            class="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                                        >
+                                            {formatNumber(selectedUserStats.data.activityCount)} activities
+                                        </div>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onclick={() => void refetchSelectedUserActivities()}
+                                            disabled={refetchingUserActivities}
+                                        >
+                                            <RefreshCw class="h-4 w-4 mr-2" />
+                                            {refetchingUserActivities
+                                                ? 'Queueing…'
+                                                : 'Refetch Strava activities'}
+                                        </Button>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onclick={() => void refreshSelectedUserStravaToken()}
+                                            disabled={refreshingUserStravaToken}
+                                        >
+                                            <RefreshCw class="h-4 w-4 mr-2" />
+                                            {refreshingUserStravaToken
+                                                ? 'Refreshing…'
+                                                : 'Refresh Strava token'}
+                                        </Button>
                                     </div>
                                 {/if}
                             </div>
@@ -1292,6 +1428,72 @@
                                                     selectedUserStats.data.activityProcessingSummary
                                                         .lastUpdatedAtUtc
                                                 )}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div
+                                        class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50"
+                                    >
+                                        <h4 class="mb-3 flex items-center gap-2 font-semibold">
+                                            <Activity
+                                                class="h-4 w-4 text-orange-600 dark:text-orange-300"
+                                            />
+                                            Strava auth
+                                        </h4>
+                                        <div class="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                                            <div
+                                                class={`rounded-md px-2.5 py-2 font-medium ${accessClass(selectedUserStats.data.stravaAuthStatus.hasRefreshToken)}`}
+                                            >
+                                                Refresh token {accessLabel(
+                                                    selectedUserStats.data.stravaAuthStatus
+                                                        .hasRefreshToken
+                                                )}
+                                            </div>
+                                            <div
+                                                class={`rounded-md px-2.5 py-2 font-medium ${accessClass(selectedUserStats.data.stravaAuthStatus.hasActivityRead)}`}
+                                            >
+                                                activity:read {accessLabel(
+                                                    selectedUserStats.data.stravaAuthStatus
+                                                        .hasActivityRead
+                                                )}
+                                            </div>
+                                            <div
+                                                class={`rounded-md px-2.5 py-2 font-medium ${accessClass(selectedUserStats.data.stravaAuthStatus.hasActivityReadAll)}`}
+                                            >
+                                                private activities {accessLabel(
+                                                    selectedUserStats.data.stravaAuthStatus
+                                                        .hasActivityReadAll
+                                                )}
+                                            </div>
+                                            <div
+                                                class={`rounded-md px-2.5 py-2 font-medium ${accessClass(selectedUserStats.data.stravaAuthStatus.hasActivityWrite)}`}
+                                            >
+                                                activity:write {accessLabel(
+                                                    selectedUserStats.data.stravaAuthStatus
+                                                        .hasActivityWrite
+                                                )}
+                                            </div>
+                                        </div>
+                                        <div class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                                            <div class="rounded-md bg-muted/70 p-3">
+                                                Access token expires: {formatDateTime(
+                                                    selectedUserStats.data.stravaAuthStatus
+                                                        .accessTokenExpiresAtUtc
+                                                )}
+                                                {#if selectedUserStats.data.stravaAuthStatus.accessTokenExpired}
+                                                    <span class="ml-1 text-rose-600 dark:text-rose-300">
+                                                        expired
+                                                    </span>
+                                                {/if}
+                                            </div>
+                                            <div class="rounded-md bg-muted/70 p-3">
+                                                Scopes: {selectedUserStats.data.stravaAuthStatus.scopes
+                                                    .length > 0
+                                                    ? selectedUserStats.data.stravaAuthStatus.scopes.join(
+                                                          ', '
+                                                      )
+                                                    : 'unknown'}
                                             </div>
                                         </div>
                                     </div>

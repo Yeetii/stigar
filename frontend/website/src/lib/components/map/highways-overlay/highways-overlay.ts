@@ -460,23 +460,39 @@ export async function forceRefreshHighwayTile(
     y: number,
     adminKey: string | null = null
 ): Promise<GeoJSON.FeatureCollection> {
-    // Evict the refreshed tile and all ancestor tiles that cover the same area.
-    const ancestorKeys: [number, number, number][] = [[z, x, y]];
-    for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < z; tz++) {
-        const dz = z - tz;
-        ancestorKeys.push([tz, x >> dz, y >> dz]);
+    try {
+        const refreshedTile = await fetchHighwayTile(config.apiUrl, z, x, y, undefined, {
+            forceRefresh: true,
+            adminKey,
+        });
+
+        // Evict ancestor tiles only after the backend refresh succeeds. If a mirror
+        // fetch fails, keeping the existing local cache lets the next retry start
+        // from a usable map state instead of a missing tile.
+        const ancestorKeys: [number, number, number][] = [];
+        for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < z; tz++) {
+            const dz = z - tz;
+            ancestorKeys.push([tz, x >> dz, y >> dz]);
+        }
+        if (ancestorKeys.length > 0) {
+            await db.highwaytiles.bulkDelete(ancestorKeys);
+        }
+
+        if (refreshedTile.payload.byteLength > 0) {
+            await db.highwaytiles.put({
+                z,
+                x,
+                y,
+                time: Date.now(),
+                payload: refreshedTile.payload,
+                isComplete: refreshedTile.isComplete,
+            });
+        } else {
+            await db.highwaytiles.delete([z, x, y]);
+        }
+
+        return refreshedTile.data;
+    } finally {
+        bustHighwaysTileCache();
     }
-    await db.highwaytiles.bulkDelete(ancestorKeys);
-
-    const refreshedTile = await fetchHighwayTile(config.apiUrl, z, x, y, undefined, {
-        forceRefresh: true,
-        adminKey,
-    });
-
-    if (refreshedTile.isComplete && refreshedTile.payload.byteLength > 0) {
-        await db.highwaytiles.put({ z, x, y, time: Date.now(), payload: refreshedTile.payload });
-    }
-
-    bustHighwaysTileCache();
-    return refreshedTile.data;
 }
