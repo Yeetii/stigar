@@ -7,8 +7,10 @@ export const HIGHWAYS_VECTOR_SOURCE_LAYER = 'highways';
 export const HIGHWAYS_VISITED_GEOJSON_SOURCE_ID = 'trails-highways-visited';
 
 export const HIGHWAYS_VECTOR_LAYER_IDS = {
+    baseLineHalo: 'trails-highways-unvisited-line-halo',
     baseCasing: 'trails-highways-unvisited-casing',
     baseLine: 'trails-highways-unvisited-line',
+    baseLineDashedHalo: 'trails-highways-unvisited-line-dashed-halo',
     baseLineDashed: 'trails-highways-unvisited-line-dashed',
     onewayArrow: 'trails-highways-oneway-arrow',
     nameLabel: 'trails-highways-name-label',
@@ -18,10 +20,8 @@ export const HIGHWAYS_VECTOR_LAYER_IDS = {
 const SIDEWALK_MIN_ZOOM = 16;
 const OUTDOOR_ROAD_FILL = 'hsl(0, 0%, 99%)';
 const OUTDOOR_ROAD_OUTLINE = 'hsl(0, 0%, 18%)';
-const OUTDOOR_PATH = 'hsl(31, 28%, 42%)';
-const OUTDOOR_CYCLEWAY = 'hsl(198, 34%, 42%)';
+
 const OUTDOOR_TRACK_OUTLINE = 'hsl(0, 0%, 28%)';
-const OUTDOOR_TRACK_DEFAULT_GRAVEL = 'hsl(0, 0%, 48%)';
 const VISITED_TRANSITION = {
     duration: 250,
     delay: 0,
@@ -52,11 +52,11 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
         'clay',
         'hsl(23, 35%, 36%)',
         'gravel',
-        OUTDOOR_TRACK_DEFAULT_GRAVEL,
+        'hsl(0, 0%, 55%)',
         'fine_gravel',
-        'hsl(29, 11%, 43%)',
+        'hsl(0, 0%, 70%)',
         'compacted',
-        'hsl(38, 8%, 46%)',
+        'hsl(0, 0%, 85%)',
         'pebblestone',
         'hsl(0, 0%, 26%)',
         'rock',
@@ -73,15 +73,31 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
     ] as maplibregl.ExpressionSpecification;
 }
 
-function cyclewaySurfaceColorExpression(): maplibregl.ExpressionSpecification {
+function highwayLineColorExpression(): maplibregl.ExpressionSpecification {
+    const dirtFallback = 'hsl(29, 34%, 39%)';
+    const gravelFallback = 'hsl(0, 0%, 55%)';
+    const pathColor = surfaceColorExpression(dirtFallback);
+    const trackColor = surfaceColorExpression(gravelFallback);
+    const roadColor = surfaceColorExpression(OUTDOOR_ROAD_FILL);
+
     return [
         'match',
-        surfaceTypeExpression(),
-        'paved',
-        OUTDOOR_CYCLEWAY,
-        'asphalt',
-        OUTDOOR_CYCLEWAY,
-        surfaceColorExpression(OUTDOOR_CYCLEWAY),
+        highwayTypeExpression(),
+        'track',
+        trackColor,
+        'path',
+        pathColor,
+        'footway',
+        pathColor,
+        'pedestrian',
+        pathColor,
+        'bridleway',
+        pathColor,
+        'cycleway',
+        pathColor,
+        'steps',
+        pathColor,
+        roadColor,
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -155,43 +171,6 @@ function highwayColorExpression(
         overrides.steps,
         overrides.missing,
     ] as maplibregl.ExpressionSpecification;
-}
-
-function highwaySurfaceColorExpression(
-    trackDefault: string,
-    pathDefault: string,
-    roadDefault: string
-): maplibregl.ExpressionSpecification {
-    const pathSurfaceColor = surfaceColorExpression(pathDefault);
-    const cyclewaySurfaceColor = cyclewaySurfaceColorExpression();
-    const trackSurfaceColor = surfaceColorExpression(trackDefault);
-    const roadSurfaceColor = surfaceColorExpression(roadDefault);
-
-    return [
-        'match',
-        highwayTypeExpression(),
-        'track',
-        trackSurfaceColor,
-        'path',
-        pathSurfaceColor,
-        'footway',
-        pathSurfaceColor,
-        'pedestrian',
-        pathSurfaceColor,
-        'cycleway',
-        cyclewaySurfaceColor,
-        'bridleway',
-        pathSurfaceColor,
-        roadSurfaceColor,
-    ] as maplibregl.ExpressionSpecification;
-}
-
-function baseHighwayLineColorExpression(): maplibregl.ExpressionSpecification {
-    return highwaySurfaceColorExpression(
-        OUTDOOR_TRACK_DEFAULT_GRAVEL,
-        OUTDOOR_PATH,
-        OUTDOOR_ROAD_FILL
-    );
 }
 
 function isDashedHighwayExpression(): maplibregl.ExpressionSpecification {
@@ -353,7 +332,7 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
 // are trail types, so we bypass the full 20-arm road-type match and call
 // adjustedTrailWidthExpression directly — matching the visual output of
 // highwayWidthExpression for trail types without evaluating the road-type arms.
-function trailLineWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
+function trailLineWidthExpression(scale = 2): maplibregl.ExpressionSpecification {
     return [
         'step',
         ['zoom'],
@@ -486,7 +465,7 @@ export function buildHighwaysBaseColorExpression(
     showExplored: boolean
 ): maplibregl.ExpressionSpecification {
     if (!showExplored) {
-        return baseHighwayLineColorExpression();
+        return highwayLineColorExpression();
     }
     // Static literal — fastest possible expression, no per-feature evaluation.
     return '#000004' as unknown as maplibregl.ExpressionSpecification;
@@ -559,6 +538,31 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
         },
         layers: [
             {
+                // Blurred solid halo under solid highways for satellite basemap legibility.
+                id: HIGHWAYS_VECTOR_LAYER_IDS.baseLineHalo,
+                type: 'line',
+                source: HIGHWAYS_VECTOR_SOURCE_ID,
+                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
+                minzoom,
+                filter: buildSolidHighwaysFilter(),
+                layout: {
+                    'line-cap': 'butt',
+                    'line-join': 'bevel',
+                },
+                paint: {
+                    'line-color': '#000000',
+                    'line-width': highwayWidthExpression(3),
+                    'line-blur': 5,
+                    'line-opacity': [
+                        'step',
+                        ['zoom'],
+                        0.28,
+                        14,
+                        ['case', isOnewayExpression(), 0, 0.28],
+                    ],
+                },
+            },
+            {
                 id: HIGHWAYS_VECTOR_LAYER_IDS.baseCasing,
                 type: 'line',
                 source: HIGHWAYS_VECTOR_SOURCE_ID,
@@ -616,7 +620,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'line-join': 'bevel',
                 },
                 paint: {
-                    'line-color': baseHighwayLineColorExpression(),
+                    'line-color': highwayLineColorExpression(),
                     'line-color-transition': VISITED_TRANSITION,
                     'line-width': highwayWidthExpression(0.9),
                     'line-opacity': [
@@ -625,6 +629,32 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         0.92,
                         14,
                         ['case', isOnewayExpression(), 0, 0.92],
+                    ],
+                },
+            },
+            {
+                // Separate blurred solid layer below dashed trails, so the halo
+                // extends beyond the line without changing the trail styling.
+                id: HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashedHalo,
+                type: 'line',
+                source: HIGHWAYS_VECTOR_SOURCE_ID,
+                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
+                minzoom,
+                filter: buildDashedHighwaysFilter(),
+                layout: {
+                    'line-cap': 'butt',
+                    'line-join': 'bevel',
+                },
+                paint: {
+                    'line-color': '#000000',
+                    'line-width': trailLineWidthExpression(3),
+                    'line-blur': 5,
+                    'line-opacity': [
+                        'step',
+                        ['zoom'],
+                        0.28,
+                        14,
+                        ['case', isOnewayExpression(), 0, 0.28],
                     ],
                 },
             },
@@ -642,7 +672,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'line-join': 'bevel',
                 },
                 paint: {
-                    'line-color': baseHighwayLineColorExpression(),
+                    'line-color': highwayLineColorExpression(),
                     'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': highwayDashArrayExpression(),
                     'line-width': trailLineWidthExpression(0.9),
@@ -708,7 +738,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'text-ignore-placement': true,
                 },
                 paint: {
-                    'text-color': baseHighwayLineColorExpression(),
+                    'text-color': highwayLineColorExpression(),
                     'text-opacity': 0.92,
                 },
             },

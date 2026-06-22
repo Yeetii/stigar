@@ -1,6 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import type maplibregl from 'maplibre-gl';
+    import { isAerialBasemap } from '$lib/assets/layers';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
@@ -23,13 +24,14 @@
 
     const styleDocument = createHighwaysStyleDocument(HIGHWAYS_RENDER_MIN_ZOOM);
     const layerIds = Object.values(HIGHWAYS_VECTOR_LAYER_IDS);
-    const { showHighwaysOverlay, showExploredTrails } = settings;
+    const { currentBasemap, showHighwaysOverlay, showExploredTrails } = settings;
 
     let detachHighways: (() => void) | null = null;
     let cachedVisitedPathIds: Set<string> | null = null;
     let cachedVisitedPathIdsSize: number = -1;
     let cachedShowHighwaysOverlay: boolean | null = null;
     let cachedShowExploredTrails: boolean | null = null;
+    let cachedCurrentBasemap: string | null = null;
     let attachedMap: maplibregl.Map | null = null;
 
     function getBasemapLabelAnchorId(mapInstance: maplibregl.Map): string | undefined {
@@ -88,12 +90,14 @@
 
         const visible = Boolean($showHighwaysOverlay);
         const showVisited = $showExploredTrails && $visitedPathIds.size > 0;
+        const showHalo = visible && isAerialBasemap($currentBasemap);
 
         if (
             cachedVisitedPathIds === $visitedPathIds &&
             cachedVisitedPathIdsSize === $visitedPathIds.size &&
             cachedShowHighwaysOverlay === $showHighwaysOverlay &&
-            cachedShowExploredTrails === $showExploredTrails
+            cachedShowExploredTrails === $showExploredTrails &&
+            cachedCurrentBasemap === $currentBasemap
         ) {
             return;
         }
@@ -102,13 +106,22 @@
         cachedVisitedPathIdsSize = $visitedPathIds.size;
         cachedShowHighwaysOverlay = $showHighwaysOverlay;
         cachedShowExploredTrails = $showExploredTrails;
+        cachedCurrentBasemap = $currentBasemap;
 
         if (mapInstance.getLayer(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing)) {
             // Base layer color: near-black when exploring so visited overlay
             // stands out; surface/type colors otherwise.
             const baseColor = buildHighwaysBaseColorExpression(showVisited);
+            mapInstance.setFilter(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseLineHalo,
+                buildSolidHighwaysFilter()
+            );
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing, buildSolidHighwaysFilter());
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseLine, buildSolidHighwaysFilter());
+            mapInstance.setFilter(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashedHalo,
+                buildDashedHighwaysFilter()
+            );
             mapInstance.setFilter(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
                 buildDashedHighwaysFilter()
@@ -134,8 +147,10 @@
             );
         }
 
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLineHalo, showHalo);
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseCasing, visible);
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLine, visible);
+        setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashedHalo, showHalo);
         setLayerVisibility(mapInstance, HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed, visible);
         setLayerVisibility(
             mapInstance,
@@ -186,6 +201,7 @@
         cachedVisitedPathIdsSize = -1;
         cachedShowHighwaysOverlay = null;
         cachedShowExploredTrails = null;
+        cachedCurrentBasemap = null;
 
         syncFilters();
     }
@@ -239,6 +255,7 @@
     $effect(() => {
         $showHighwaysOverlay;
         $showExploredTrails;
+        $currentBasemap;
         $visitedPathIds;
         syncFilters();
     });
