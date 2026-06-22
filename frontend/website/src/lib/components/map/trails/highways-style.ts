@@ -52,7 +52,7 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
         'clay',
         'hsl(23, 35%, 36%)',
         'gravel',
-        'hsl(0, 0%, 55%)',
+        'hsl(0, 0%, 68%)',
         'fine_gravel',
         'hsl(0, 0%, 70%)',
         'compacted',
@@ -103,6 +103,14 @@ function highwayLineColorExpression(): maplibregl.ExpressionSpecification {
 
 function isOnewayExpression(): maplibregl.ExpressionSpecification {
     return ['==', ['coalesce', ['get', 'oneway'], ''], 'yes'] as maplibregl.ExpressionSpecification;
+}
+
+function isPavedOrAsphaltSurfaceExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'in',
+        surfaceTypeExpression(),
+        ['literal', ['paved', 'asphalt']],
+    ] as maplibregl.ExpressionSpecification;
 }
 
 function isSidewalkExpression(): maplibregl.ExpressionSpecification {
@@ -395,10 +403,6 @@ function highwayWidthMatchExpression(scale: number): maplibregl.ExpressionSpecif
 }
 
 function highwayWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
-    // zoom must be the input to the outermost step — camera expressions
-    // cannot be nested inside data expressions like `match`.
-    // step is cheaper than interpolate during zoom animation because it avoids
-    // continuous floating-point blending between stops at every rendered frame.
     return [
         'step',
         ['zoom'],
@@ -409,6 +413,32 @@ function highwayWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
         highwayWidthMatchExpression(scale * 0.75),
         12,
         highwayWidthMatchExpression(scale),
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function highwayCasingWidthExpression(): maplibregl.ExpressionSpecification {
+    const widthBySurface = (scale: number): maplibregl.ExpressionSpecification =>
+        [
+            'case',
+            isPavedOrAsphaltSurfaceExpression(),
+            highwayWidthMatchExpression(1.4 * scale),
+            highwayWidthMatchExpression(1.05 * scale),
+        ] as maplibregl.ExpressionSpecification;
+
+    // zoom must be the input to the outermost step — camera expressions
+    // cannot be nested inside data expressions like `match`.
+    // step is cheaper than interpolate during zoom animation because it avoids
+    // continuous floating-point blending between stops at every rendered frame.
+    return [
+        'step',
+        ['zoom'],
+        widthBySurface(0.35),
+        9,
+        widthBySurface(0.5),
+        11,
+        widthBySurface(0.75),
+        12,
+        widthBySurface(1),
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -596,7 +626,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     // always evaluate to solid yet still force MapLibre onto its
                     // slow SDF line program. Omitting it keeps the casing on the
                     // fast solid-line program.
-                    'line-width': highwayWidthExpression(1.4),
+                    'line-width': highwayCasingWidthExpression(),
                     'line-opacity': [
                         'step',
                         ['zoom'],
