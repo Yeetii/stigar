@@ -20,8 +20,6 @@
         "export": "Exporter...",
         "export_all": "Exporter tout...",
         "export_options": "Options d'exportation",
-        "support_message": "L'outil est gratuit à utiliser, mais pas à faire fonctionner. N'hésitez pas à soutenir le site si vous l'utilisez fréquemment. Merci !",
-        "support_button": "Aider à garder le site gratuit",
         "download_file": "Télécharger le fichier",
         "download_files": "Télécharger les fichiers",
         "edit": "Édition",
@@ -57,12 +55,9 @@
         "layers": "Couches de la carte...",
         "distance_markers": "Marqueurs de distance",
         "direction_markers": "Flèches de direction",
-        "help": "Aide",
         "more": "Plus...",
-        "donate": "Faire un don",
         "ctrl": "Ctrl",
         "click": "Clic",
-        "drag": "Glisser",
         "right_click_drag": "Clic droit glisser",
         "metadata": {
             "button": "Infos...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Planifier ou modifier un itinéraire",
-            "activity": "Activité",
-            "use_routing": "Routage",
             "use_routing_tooltip": "Connectez les points d'ancrage via le réseau routier ou en ligne droite si désactivé",
             "allow_private": "Autoriser les routes privées",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "Fusionner le contenu des éléments sélectionnés regroupera l'ensemble du contenu à l'intérieur du premier élément."
         },
         "extract": {
-            "tooltip": "Extraire le contenu vers des éléments séparés",
             "button": "Extraire"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "Créer et modifier des points d'intérêt",
             "icon": "Icône",
             "link": "Lien",
-            "longitude": "Longitude",
-            "latitude": "Latitude",
-            "create": "Créer le point d'intérêt",
             "add": "Ajouter le point d'intérêt au fichier",
             "help": "Remplissez le formulaire pour créer un nouveau point d'intérêt, ou cliquez sur un point existant pour le modifier. Cliquez sur la carte pour remplir les coordonnées, ou faites glisser les points d'intérêt pour les déplacer."
         },
@@ -490,13 +479,9 @@
         "privacy": "Respectueux de la vie privée",
         "privacy_description": "Vos fichiers GPX ne quittent jamais votre navigateur. Aucun suivi, aucune collecte de données.",
         "community": "Rendu possible par la communauté",
-        "community_description": "gpx.studio a une communauté incroyable dont les dons financent les coûts du projet depuis plusieurs années, tout en contribuant à l'améliorer à travers des suggestions de nouvelles fonctionnalités, des signalements de bugs et la traduction du site dans de nombreuses langues.",
-        "support_button": "Soutenir gpx.studio sur Open Collective"
+        "community_description": "gpx.studio a une communauté incroyable dont les dons financent les coûts du projet depuis plusieurs années, tout en contribuant à l'améliorer à travers des suggestions de nouvelles fonctionnalités, des signalements de bugs et la traduction du site dans de nombreuses langues."
     },
     "docs": {
-        "translate": "Améliorer la traduction sur Crowdin",
-        "answer_not_found": "Vous n'avez pas trouvé ce que vous cherchiez ?",
-        "ask_on_reddit": "Posez votre question à la communauté sur Reddit",
         "search": {
             "search": "Rechercher",
             "clear": "Effacer",

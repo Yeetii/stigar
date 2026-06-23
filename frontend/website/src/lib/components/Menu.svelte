@@ -57,7 +57,7 @@
     import Export from '$lib/components/export/Export.svelte';
     import { mode, setMode } from 'mode-watcher';
     import { i18n } from '$lib/i18n.svelte';
-    import { languages } from '$lib/languages';
+    import { sortedLanguageEntries } from '$lib/languages';
     import { getURLForLanguage } from '$lib/utils';
     import { settings } from '$lib/logic/settings';
     import { supportedCurrencies } from '$lib/logic/currency';
@@ -136,6 +136,21 @@
 
     let layerSettingsOpen = $state(false);
     let cacheManagementOpen = $state(false);
+    let languageList: HTMLDivElement | null = $state(null);
+    let showLanguageFadeTop = $state(false);
+    let showLanguageFadeBottom = $state(false);
+
+    function updateLanguageListFades() {
+        if (!languageList) {
+            showLanguageFadeTop = false;
+            showLanguageFadeBottom = false;
+            return;
+        }
+
+        showLanguageFadeTop = languageList.scrollTop > 0;
+        showLanguageFadeBottom =
+            languageList.scrollTop + languageList.clientHeight < languageList.scrollHeight - 1;
+    }
 </script>
 
 <div class="absolute md:top-2 left-0 right-0 z-20 flex flex-row justify-center pointer-events-none">
@@ -495,14 +510,35 @@
                             <Languages size="16" class="mr-2" />
                             {i18n._('menu.language')}
                         </Menubar.SubTrigger>
-                        <Menubar.SubContent>
-                            <Menubar.RadioGroup value={i18n.lang}>
-                                {#each Object.entries(languages) as [lang, label]}
-                                    <a href={getURLForLanguage(lang, '/app')}>
-                                        <Menubar.RadioItem value={lang}>{label}</Menubar.RadioItem>
-                                    </a>
-                                {/each}
-                            </Menubar.RadioGroup>
+                        <Menubar.SubContent class="relative">
+                            <div
+                                bind:this={languageList}
+                                class="max-h-60 overflow-y-auto"
+                                onscroll={updateLanguageListFades}
+                                onmouseenter={updateLanguageListFades}
+                            >
+                                <Menubar.RadioGroup value={i18n.lang}>
+                                    {#each sortedLanguageEntries as [lang, label]}
+                                        <a href={getURLForLanguage(lang, '/app')}>
+                                            <Menubar.RadioItem value={lang}
+                                                >{label}</Menubar.RadioItem
+                                            >
+                                        </a>
+                                    {/each}
+                                </Menubar.RadioGroup>
+                            </div>
+                            {#if showLanguageFadeTop}
+                                <div
+                                    class="pointer-events-none absolute inset-x-1 top-1 h-4 bg-gradient-to-b from-popover to-transparent"
+                                    aria-hidden="true"
+                                ></div>
+                            {/if}
+                            {#if showLanguageFadeBottom}
+                                <div
+                                    class="pointer-events-none absolute inset-x-1 bottom-1 h-4 bg-gradient-to-t from-popover to-transparent"
+                                    aria-hidden="true"
+                                ></div>
+                            {/if}
                         </Menubar.SubContent>
                     </Menubar.Sub>
                     <Menubar.Sub>

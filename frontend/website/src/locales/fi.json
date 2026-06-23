@@ -57,12 +57,9 @@
         "layers": "Karttatasot...",
         "distance_markers": "Etäisyysmerkit",
         "direction_markers": "Suuntanuolet",
-        "help": "Apua",
         "more": "Lisää...",
-        "donate": "Tue",
         "ctrl": "Ctrl",
         "click": "Klikkaa",
-        "drag": "Raahaa",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Tiedot...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Suunnittele tai muokkaa reittiä",
-            "activity": "Liikkumistapa",
-            "use_routing": "Reititys",
             "use_routing_tooltip": "Yhdistä suunnitelmapisteet tiestöä käyttäen. Muutoin yhdistä linnuntietä.",
             "allow_private": "Käytä yksityisteitä",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Valittujen tiedostojen yhdistäminen kokoaa reitit ensimmäisenä valittuun tiedostoon."
         },
         "extract": {
-            "tooltip": "Pura tiedosto osiin",
             "button": "Pura"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Lisää ja muokkaa kohdepisteitä",
             "icon": "Kuvake",
             "link": "Link",
-            "longitude": "Pituusaste",
-            "latitude": "Leveysaste",
-            "create": "Lisää kohdepiste",
             "add": "Lisää kohdepiste tiedostoon",
             "help": "Fill in the form to create a new point of interest, or click on an existing one to edit it. Click on the map to fill the coordinates, or drag points of interest to move them."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Paranna käännöstä Crowdinissa",
-        "answer_not_found": "Etkö löytänyt hakemaasi?",
-        "ask_on_reddit": "Kysy yhteisöltä Redditissä",
         "search": {
             "search": "Haku",
             "clear": "Tyhjennä",

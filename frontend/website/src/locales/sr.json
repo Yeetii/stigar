@@ -57,12 +57,9 @@
         "layers": "Slojevi mape...",
         "distance_markers": "Markeri udaljenosti",
         "direction_markers": "Strelice pravca",
-        "help": "Pomoć",
         "more": "Više...",
-        "donate": "Donirajte",
         "ctrl": "Ctrl",
         "click": "Klik",
-        "drag": "Prevucite",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informacije...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Planiraj ili izmeni rutu",
-            "activity": "Aktivnost",
-            "use_routing": "Određivanje puta",
             "use_routing_tooltip": "Povežite tačke sidrenja preko putne mreže ili pravolinijski ako je onemogućeno",
             "allow_private": "Dozvoli privatne puteve",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Spajanje sadržaja izabranih stavki grupisaće sav sadržaj unutar prve stavke."
         },
         "extract": {
-            "tooltip": "Izdvojite sadržaj u odvojene stavke",
             "button": "Izdvoj"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Kreirajte i uredite tačke od interesa",
             "icon": "Ikonica",
             "link": "Veza",
-            "longitude": "Geografska dužina",
-            "latitude": "Geografska širina",
-            "create": "Kreirajte tačku od interesa",
             "add": "Dodajte tačku od interesa u datoteku",
             "help": "Popunite formular da biste kreirali novu tačku od interesa ili kliknite na postojeću da biste je uredili. Kliknite na mapu da popunite koordinate ili prevucite tačke od interesa da biste ih pomerili."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Poboljšajte prevod na Crowdin-u",
-        "answer_not_found": "Niste pronašli ono što ste tražili?",
-        "ask_on_reddit": "Pitajte zajednicu na Redditu",
         "search": {
             "search": "Pretraga",
             "clear": "Obriši",

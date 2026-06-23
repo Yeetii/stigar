@@ -20,8 +20,6 @@
         "export": "Esporta...",
         "export_all": "Esporta tutto...",
         "export_options": "Esporta opzioni",
-        "support_message": "Lo strumento è gratuito nell'utilizzo, ma ha dei costi per consentirne il funzionamento. Per favore considera di supportare il sito web se lo si utilizza frequentemente. Grazie!",
-        "support_button": "Aiutaci a mantenere il sito gratuito",
         "download_file": "Scarica il file",
         "download_files": "Scarica i file",
         "edit": "Modifica",
@@ -57,12 +55,9 @@
         "layers": "Livelli della mappa...",
         "distance_markers": "Indicatori di distanza",
         "direction_markers": "Frecce direzionali",
-        "help": "Aiuto",
         "more": "Altro...",
-        "donate": "Dona",
         "ctrl": "Ctrl",
         "click": "Click",
-        "drag": "Trascina",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informazioni...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Pianifica o modifica un percorso",
-            "activity": "Attività",
-            "use_routing": "Instradamento",
             "use_routing_tooltip": "Collega i punti di ancoraggio tramite la rete stradale, o in linea retta se disabilitato",
             "allow_private": "Consenti strade private",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "Unendo il contenuto degli elementi selezionati si raggrupperà tutti i contenuti all'interno del primo elemento."
         },
         "extract": {
-            "tooltip": "Estrae i contenuti per separare gli elementi",
             "button": "Estrai"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "Creare e modificare punti d'interesse",
             "icon": "Icona",
             "link": "Collegamento",
-            "longitude": "Longitudine",
-            "latitude": "Latitudine",
-            "create": "Creare un punto d'interesse",
             "add": "Aggiungi punto d'interesse al file",
             "help": "Compila il modulo per creare un nuovo punto d'interesse, oppure fai clic su uno esistente per modificarlo. Fare clic sulla mappa per inserire le coordinate o trascinare i punti d'interesse per spostarli."
         },
@@ -490,13 +479,9 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective"
+        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
     "docs": {
-        "translate": "Migliora la traduzione su Crowdin",
-        "answer_not_found": "Non hai trovato quello che cercavi?",
-        "ask_on_reddit": "Chiedi alla comunità su Reddit",
         "search": {
             "search": "Cerca",
             "clear": "Cancella",

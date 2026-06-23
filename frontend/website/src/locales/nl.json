@@ -20,8 +20,6 @@
         "export": "Exporteren...",
         "export_all": "Alles exporteren...",
         "export_options": "Exporteer instellingen",
-        "support_message": "Het gereedschap is gratis te gebruiken, maar is niet gratis om te onderhouden. Overweeg om de website te ondersteunen als je hem vaak gebruikt. Bedankt!",
-        "support_button": "Help de website gratis te houden",
         "download_file": "Bestand downloaden",
         "download_files": "Bestanden downloaden",
         "edit": "Bewerken",
@@ -57,12 +55,9 @@
         "layers": "Kaartlagen...",
         "distance_markers": "Afstandsmarkeringen",
         "direction_markers": "Richtingspijlen",
-        "help": "Help",
         "more": "Meer...",
-        "donate": "Doneer",
         "ctrl": "Ctrl",
         "click": "Klik",
-        "drag": "Slepen",
         "right_click_drag": "Rechtsklik slepen",
         "metadata": {
             "button": "Info...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Een route plannen of bewerken",
-            "activity": "Activiteit",
-            "use_routing": "Routeberekening",
             "use_routing_tooltip": "Verbind ankerpunten via wegen, of in een rechte lijn indien routing uitgeschakeld",
             "allow_private": "Sta privéwegen toe",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "Het samenvoegen van de inhoud van de geselecteerde items zal alle inhoud binnen het eerste item groeperen."
         },
         "extract": {
-            "tooltip": "Splits inhoud naar afzonderlijke items",
             "button": "Uitpakken"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "Maken en bewerken van bezienswaardigheden",
             "icon": "Pictogram",
             "link": "Link",
-            "longitude": "Lengtegraad",
-            "latitude": "Breedtegraad",
-            "create": "Maak bezienswaardigheid",
             "add": "Bezienswaardigheid toevoegen aan bestand",
             "help": "Invullen om een nieuwe bezienswaardigheid te maken, of klik op een bestaande om te bewerken. Klik op de kaart om de coördinaten te vullen, of sleep de bezienswaardigheid om ze te verplaatsen."
         },
@@ -490,13 +479,9 @@
         "privacy": "Privacyvriendelijk",
         "privacy_description": "Uw GPX-bestanden verlaten nooit uw browser. Geen tracking, geen analyse.",
         "community": "Mogelijk gemaakt door de community",
-        "community_description": "gpx.studio heeft een verbazingwekkende gemeenschap die zijn kosten al jaren dekt door donaties bij het vormgeven van het project door suggesties, foutrapporten en vertalingen in vele talen.",
-        "support_button": "Ondersteun gpx.studio op Open Collective"
+        "community_description": "gpx.studio heeft een verbazingwekkende gemeenschap die zijn kosten al jaren dekt door donaties bij het vormgeven van het project door suggesties, foutrapporten en vertalingen in vele talen."
     },
     "docs": {
-        "translate": "Verbeter de vertaling op Crowdin",
-        "answer_not_found": "Niet gevonden wat je zocht?",
-        "ask_on_reddit": "Vraag de community op Reddit",
         "search": {
             "search": "Zoeken",
             "clear": "Wissen",

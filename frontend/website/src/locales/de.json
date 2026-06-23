@@ -20,8 +20,6 @@
         "export": "Exportieren...",
         "export_all": "Alle exportieren...",
         "export_options": "Export-Einstellungen",
-        "support_message": "Das Tool darf frei benutzt werden, aber es darf nicht woanders aufgesetzt werden. Bitte unterstützen Sie die Website, wenn Sie sie häufig benutzen. Vielen Dank!",
-        "support_button": "Hilf uns, die Website weiterhin kostenlos bereitzustellen",
         "download_file": "Datei herunterladen",
         "download_files": "Dateien herunterladen",
         "edit": "Bearbeiten",
@@ -57,12 +55,9 @@
         "layers": "Kartenebenen...",
         "distance_markers": "Entfernungsmarkierungen",
         "direction_markers": "Richtungspfeile",
-        "help": "Hilfe",
         "more": "Mehr...",
-        "donate": "Spenden",
         "ctrl": "Strg",
         "click": "Klick",
-        "drag": "Ziehen",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Info...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Route planen oder bearbeiten",
-            "activity": "Aktivität",
-            "use_routing": "Routenführung",
             "use_routing_tooltip": "Punkte über Wege verbinden, oder in geradliniger Linie, wenn deaktiviert",
             "allow_private": "Private Straßen erlauben",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "Durch das Zusammenführen der Inhalte der ausgewählten Elemente werden alle Inhalte innerhalb des ersten Elements gruppiert."
         },
         "extract": {
-            "tooltip": "Inhalte entpacken, um Elemente zu trennen",
             "button": "Extrahieren"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "Punkte von Interesse erstellen und bearbeiten",
             "icon": "Icon",
             "link": "Link",
-            "longitude": "Längengrad",
-            "latitude": "Breitengrad",
-            "create": "POI erstellen",
             "add": "POI hinzufügen",
             "help": "Füllen Sie das Formular aus, um einen neuen Point of Interest zu erstellen, oder klicken Sie auf einen bestehenden zu bearbeiten. Klicken Sie auf die Karte, um die Koordinaten zu füllen, oder ziehen Sie Punkte von Interesse um sie zu verschieben."
         },
@@ -490,13 +479,9 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective"
+        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
     "docs": {
-        "translate": "Verbessere die Übersetzung auf Crowdin",
-        "answer_not_found": "Hast du nicht gefunden, wonach du gesucht hast?",
-        "ask_on_reddit": "Frage die Community auf Reddit",
         "search": {
             "search": "Suche",
             "clear": "Löschen",

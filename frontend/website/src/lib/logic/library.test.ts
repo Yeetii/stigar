@@ -118,6 +118,7 @@ import {
     getPathIdFromRef,
     getLocationIdFromRef,
     getChildren,
+    getFileExportPath,
     getParentFolderId,
     getLocationName,
     getLinkedLocationsForFile,
@@ -481,6 +482,32 @@ describe('getLocationFolderColor', () => {
         });
 
         expect(getLocationFolderColor(state, 'loc1')).toBe('#22c55e');
+    });
+});
+
+describe('getFileExportPath', () => {
+    it('returns an empty path for root-level files', () => {
+        const state = makeState({
+            rootIds: ['file:file1'],
+        });
+
+        expect(getFileExportPath(state, 'file1')).toEqual([]);
+    });
+
+    it('returns nested folder names for files inside folders', () => {
+        const state = makeState({
+            rootIds: ['folder:root'],
+            folderChildren: {
+                root: ['folder:child'],
+                child: ['file:file1'],
+            },
+            folders: {
+                root: { id: 'root', name: 'Routes', hidden: false },
+                child: { id: 'child', name: 'Weekend', hidden: false },
+            },
+        });
+
+        expect(getFileExportPath(state, 'file1')).toEqual(['Routes', 'Weekend']);
     });
 });
 

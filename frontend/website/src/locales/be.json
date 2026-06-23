@@ -57,12 +57,9 @@
         "layers": "Map layers...",
         "distance_markers": "Distance markers",
         "direction_markers": "Direction arrows",
-        "help": "Даведка",
         "more": "Яшчэ...",
-        "donate": "Ахвяраваць",
         "ctrl": "Ctrl",
         "click": "Click",
-        "drag": "Drag",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Інфармацыя...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Plan or edit a route",
-            "activity": "Актыўнасць",
-            "use_routing": "Routing",
             "use_routing_tooltip": "Connect anchor points via road network, or in a straight line if disabled",
             "allow_private": "Дазволіць прыватныя дарогі",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Merging the contents of the selected items will group all the contents inside the first item."
         },
         "extract": {
-            "tooltip": "Extract contents to separate items",
             "button": "Extract"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Create and edit points of interest",
             "icon": "Icon",
             "link": "Link",
-            "longitude": "Longitude",
-            "latitude": "Latitude",
-            "create": "Create point of interest",
             "add": "Add point of interest to file",
             "help": "Fill in the form to create a new point of interest, or click on an existing one to edit it. Click on the map to fill the coordinates, or drag points of interest to move them."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Improve the translation on Crowdin",
-        "answer_not_found": "Did not find what you were looking for?",
-        "ask_on_reddit": "Ask the community on Reddit",
         "search": {
             "search": "Search",
             "clear": "Clear",

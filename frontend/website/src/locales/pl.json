@@ -57,12 +57,9 @@
         "layers": "Warstwy mapy...",
         "distance_markers": "Znaczniki odległości",
         "direction_markers": "Strzałki kierunkowe",
-        "help": "Pomoc",
         "more": "Więcej...",
-        "donate": "Przekaż darowiznę",
         "ctrl": "Ctrl",
         "click": "Klik",
-        "drag": "Przeciągnij",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informacje...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Zaplanuj lub edytuj trasę",
-            "activity": "Aktywność",
-            "use_routing": "Trasa",
             "use_routing_tooltip": "Przyciągaj punkty trasy do sieci dróg lub łącz w linii prostej, jeśli wyłączone",
             "allow_private": "Zezwalaj na prywatne drogi",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Scalanie zawartości zaznaczonych elementów zgrupuje całą zawartość wewnątrz pierwszego elementu."
         },
         "extract": {
-            "tooltip": "Wyodrębnij zawartość do rozdzielenia elementów",
             "button": "Wyodrębnij"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Twórz i edytuj punkty zainteresowania",
             "icon": "Ikona",
             "link": "Link",
-            "longitude": "Długość",
-            "latitude": "Szerokość",
-            "create": "Utwórz punkt zainteresowania",
             "add": "Dodaj punkt zainteresowania do pliku",
             "help": "Wypełnij formularz, aby utworzyć nowy punkt zainteresowania, lub kliknij istniejący, aby go edytować. Kliknij mapę, aby wypełnić współrzędne, lub przeciągnij interesujące punkty, aby je przenieść."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Ulepsz tłumaczenie na Crowdin",
-        "answer_not_found": "Nie znalazłeś tego, czego szukałeś?",
-        "ask_on_reddit": "Zapytaj społeczność na Reddit",
         "search": {
             "search": "Szukaj",
             "clear": "Wyczyść",

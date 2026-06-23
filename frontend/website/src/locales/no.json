@@ -57,12 +57,9 @@
         "layers": "Kartlag...",
         "distance_markers": "Distansemarkører",
         "direction_markers": "Retningspiler",
-        "help": "Hjelp",
         "more": "Mer...",
-        "donate": "Donere",
         "ctrl": "Ctrl",
         "click": "Klikk",
-        "drag": "Dra",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informasjon...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Planlegg eller endre en rute",
-            "activity": "Aktivitet",
-            "use_routing": "Dirigering",
             "use_routing_tooltip": "Koble forankringspunkter via veinett, eller i en rett linje hvis den er deaktivert",
             "allow_private": "Tillat private veier",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Sammenslåing av innholdet i de valgte elementene vil gruppere alt innhold i det første elementet."
         },
         "extract": {
-            "tooltip": "Pakk ut innhold for å skille elementer",
             "button": "Pakk ut"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Opprett og rediger interessepunkter",
             "icon": "Ikon",
             "link": "Lenke",
-            "longitude": "Lengdegrad",
-            "latitude": "Breddegrad",
-            "create": "Opprett interessepunkt",
             "add": "Legge til punkt av interesse i filen",
             "help": "Fyll ut skjemaet for å opprette et nytt interessepunkt, eller klikk på et eksisterende for å redigere det. Klikk på kartet for å fylle inn koordinatene, eller dra interessepunktene for å flytte dem."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Forbedre oversettelsen på Crowdin",
-        "answer_not_found": "Fant du ikke det du leter etter?",
-        "ask_on_reddit": "Spør fellesskapet på Reddit",
         "search": {
             "search": "Søk",
             "clear": "Tøm",

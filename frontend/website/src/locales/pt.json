@@ -57,12 +57,9 @@
         "layers": "Camadas do mapa...",
         "distance_markers": "Marcadores de distância",
         "direction_markers": "Setas de direção",
-        "help": "Ajuda",
         "more": "Mais...",
-        "donate": "Doar",
         "ctrl": "Ctrl",
         "click": "Clique",
-        "drag": "Arrastar",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informações...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Planejar ou editar uma rota",
-            "activity": "Atividade",
-            "use_routing": "Rota",
             "use_routing_tooltip": "Conectar os pontos pela linha da estrada ou em linha reta se desativado",
             "allow_private": "Permitir estradas privadas",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Merging the contents of the selected items will group all the contents inside the first item."
         },
         "extract": {
-            "tooltip": "Extract contents to separate items",
             "button": "Extrair"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Create and edit points of interest",
             "icon": "Icon",
             "link": "Link",
-            "longitude": "Longitude",
-            "latitude": "Latitude",
-            "create": "Criar ponto de interesse",
             "add": "Adicionar ponto de interesse no ficheiro",
             "help": "Fill in the form to create a new point of interest, or click on an existing one to edit it. Click on the map to fill the coordinates, or drag points of interest to move them."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Improve the translation on Crowdin",
-        "answer_not_found": "Did not find what you were looking for?",
-        "ask_on_reddit": "Ask the community on Reddit",
         "search": {
             "search": "Search",
             "clear": "Clear",

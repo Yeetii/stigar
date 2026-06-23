@@ -57,12 +57,9 @@
         "layers": "Lapisan peta...",
         "distance_markers": "Penanda jarak",
         "direction_markers": "Panah arah",
-        "help": "Bantu",
         "more": "Lebih...",
-        "donate": "Donasi",
         "ctrl": "Ctrl",
         "click": "Klik",
-        "drag": "Seret",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Info...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Rencanakan atau edit rute",
-            "activity": "Aktivitas",
-            "use_routing": "Perutean",
             "use_routing_tooltip": "Hubungkan titik-titik jangkar melalui jaringan jalan, atau secara langsung jika dinonaktifkan",
             "allow_private": "Izinkan jalan pribadi",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Menggabungkan isi dari item yang dipilih akan mengelompokkan semua isi di dalam item pertama."
         },
         "extract": {
-            "tooltip": "Ekstrak isi ke item terpisah",
             "button": "Ekstrak"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Buat dan edit titik-titik menarik",
             "icon": "Ikon",
             "link": "Tautan",
-            "longitude": "Garis Bujur",
-            "latitude": "Lintang",
-            "create": "Buat titik menarik",
             "add": "Tambah titik menarik ke berkas",
             "help": "Isi formulir untuk membuat titik point baru, atau klik pada titik point yang sudah ada untuk mengeditnya. Klik pada peta untuk mengisi koordinat, atau seret titik point untuk memindahkannya."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Improve the translation on Crowdin",
-        "answer_not_found": "Did not find what you were looking for?",
-        "ask_on_reddit": "Ask the community on Reddit",
         "search": {
             "search": "Search",
             "clear": "Clear",

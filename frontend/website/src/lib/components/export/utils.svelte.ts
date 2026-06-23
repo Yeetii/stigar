@@ -1,6 +1,6 @@
 import { selection } from '$lib/logic/selection';
 import { fileStateCollection } from '$lib/logic/file-state';
-import { buildFileForExport } from '$lib/logic/library';
+import { buildFileForExport, getFileExportPath, library } from '$lib/logic/library';
 import { settings } from '$lib/logic/settings';
 import { buildGPX, type GPXFile } from 'gpx';
 import FileSaver from 'file-saver';
@@ -50,15 +50,19 @@ function exportFile(fileId: string, file: GPXFile, exclude: string[]) {
 
 async function exportFilesAsZip(fileIds: string[], exclude: string[]) {
     const zip = new JSZip();
+    const libraryState = get(library);
     for (const fileId of fileIds) {
         const file = fileStateCollection.getFile(fileId);
         if (file) {
             const gpx = buildGPX(buildFileForExport(fileId, file), exclude);
+            const folderPath = getFileExportPath(libraryState, fileId);
             let filename = file.metadata.name;
-            for (let i = 1; zip.files[filename + '.gpx']; i++) {
+            let zipPath = [...folderPath, `${filename}.gpx`].join('/');
+            for (let i = 1; zip.files[zipPath]; i++) {
                 filename = file.metadata.name + `-${i}`;
+                zipPath = [...folderPath, `${filename}.gpx`].join('/');
             }
-            zip.file(filename + '.gpx', gpx);
+            zip.file(zipPath, gpx);
         }
     }
     if (Object.keys(zip.files).length > 0) {

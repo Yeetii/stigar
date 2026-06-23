@@ -396,6 +396,22 @@ export function getParentFolderId(
     return findParentFolderId(state, refId);
 }
 
+export function getFileExportPath(state: LibraryState, fileId: string): string[] {
+    const path: string[] = [];
+    let parentFolderId = findParentFolderId(state, fileRef(fileId));
+
+    while (parentFolderId !== null && parentFolderId !== undefined) {
+        const folder = state.folders[parentFolderId];
+        if (!folder) {
+            break;
+        }
+        path.unshift(folder.name);
+        parentFolderId = findParentFolderId(state, folderRef(parentFolderId));
+    }
+
+    return path;
+}
+
 export function getInheritedFolderColor(
     state: LibraryState,
     folderId: string | null | undefined

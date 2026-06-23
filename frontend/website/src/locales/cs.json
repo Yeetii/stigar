@@ -20,8 +20,6 @@
         "export": "Exportovat...",
         "export_all": "Exportovat vše...",
         "export_options": "Možnosti exportu",
-        "support_message": "Používání nástroje je zdarma, ale jeho provoz ne. Pokud stránky používáte často, zvažte prosím podpoření projektu. Děkujeme!",
-        "support_button": "Pomozte zachovat bezplatný přístup k webu",
         "download_file": "Stáhnout soubor",
         "download_files": "Stáhnout soubory",
         "edit": "Upravit",
@@ -57,12 +55,9 @@
         "layers": "Mapové vrstvy...",
         "distance_markers": "Značky vzdálenosti",
         "direction_markers": "Směrové šipky",
-        "help": "Nápověda",
         "more": "Více...",
-        "donate": "Přispět",
         "ctrl": "Ctrl",
         "click": "Kliknout",
-        "drag": "Přetáhnout",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informace...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Naplánovat nebo upravit trasu",
-            "activity": "Aktivita",
-            "use_routing": "Plánování trasy",
             "use_routing_tooltip": "Přichytávání kotevních bodů k silnicím (přímé čáry, pokud je vypnuto)",
             "allow_private": "Povolit soukromé komunikace",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "Sloučení obsahu vybraných prvků seskupí veškerý obsah do prvního z prvků."
         },
         "extract": {
-            "tooltip": "Extrahovat obsah do oddělených prvků",
             "button": "Extrahovat"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "Vytvořit a upravit body zájmu",
             "icon": "Ikona",
             "link": "Link",
-            "longitude": "Zeměpisná délka",
-            "latitude": "Zeměpisná šířka",
-            "create": "Vytvořit bod zájmu",
             "add": "Přidat bod zájmu do souboru",
             "help": "Vyplňte formulář pro vytvoření nového bodu zájmu nebo klikněte na existující bod zájmu pro jeho úpravu. Pro vyplnění souřadnic klikněte na mapu nebo přetáhněte bod zájmu pro jeho změnu."
         },
@@ -490,13 +479,9 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective"
+        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
     "docs": {
-        "translate": "Zlepšete překlad na Crowdin",
-        "answer_not_found": "Nenašli jste to, co jste hledali?",
-        "ask_on_reddit": "Zeptejte se komunity na Reddit",
         "search": {
             "search": "Hledat",
             "clear": "Vyčistit",

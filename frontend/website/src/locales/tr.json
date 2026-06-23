@@ -20,8 +20,6 @@
         "export": "Dışarı aktar...",
         "export_all": "Hepsini dışa aktar...",
         "export_options": "Dışa aktarma seçenekleri",
-        "support_message": "Bu uygulamayı kullanmak ücretsizdir, ancak uygulamanın işletilmesi ücretsiz değildir. Eğer sıklıkla bu siteyi kullanıyorsanız lütfen destek olmayı değerlendirin. Teşekkürler!",
-        "support_button": "Web sitesinin ücretsiz kalmasına yardımcı olun",
         "download_file": "Dosyayı indir",
         "download_files": "Dosyaları indir",
         "edit": "Düzenle",
@@ -57,12 +55,9 @@
         "layers": "Harita katmanları...",
         "distance_markers": "Mesafe işaretleri",
         "direction_markers": "Yön işaretleri",
-        "help": "Yardım",
         "more": "Daha fazla...",
-        "donate": "Bağış yap",
         "ctrl": "Ctrl",
         "click": "Tıkla",
-        "drag": "Sürükle",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Bilgi...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Bir güzergah planla veya düzenle",
-            "activity": "Etkinlik",
-            "use_routing": "Güzergah planlama",
             "use_routing_tooltip": "Noktaları yol ağına göre birleştirir, ya da kapalıysa düz bir hat olarak birleştirir",
             "allow_private": "Hususi yollara izin ver",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "Seçilen öğelerin içeriklerini birleştirmek ilk öğenin içindeki bütün içeriği gruplar."
         },
         "extract": {
-            "tooltip": "İçeriği ayrı öğelere çıkar",
             "button": "Çıkart"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "İlgi noktaları oluştur ve düzenle",
             "icon": "Simge",
             "link": "Bağlantı",
-            "longitude": "Boylam",
-            "latitude": "Enlem",
-            "create": "İlgi noktası oluştur ve düzenle",
             "add": "Dosyaya ilgi noktası ekle",
             "help": "Yeni bir ilgi noktası oluşturmak için formu doldurun veya düzenlemek için mevcut bir tanesine tıklayın. Koordinatları doldurmak için haritaya tıklayın veya ilgi noktalarını taşımak için sürükleyin."
         },
@@ -490,13 +479,9 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective"
+        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
     "docs": {
-        "translate": "Çevirimleri Crowdin ile iyileştir",
-        "answer_not_found": "Aradığını bulumadın mı?",
-        "ask_on_reddit": "Reddit topluluğuna sor",
         "search": {
             "search": "Ara",
             "clear": "Temizle",

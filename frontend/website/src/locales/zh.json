@@ -20,8 +20,6 @@
         "export": "导出...",
         "export_all": "导出全部…",
         "export_options": "导出选项",
-        "support_message": "本工具免费使用，但网站运行有成本。若您经常使用，请考虑捐赠以支持本站。非常感谢！",
-        "support_button": "帮助网站保持免费",
         "download_file": "下载文件",
         "download_files": "下载所有文件",
         "edit": "编辑",
@@ -57,12 +55,9 @@
         "layers": "地图图层...",
         "distance_markers": "距离标记",
         "direction_markers": "方向箭头",
-        "help": "帮助",
         "more": "更多...",
-        "donate": "捐赠",
         "ctrl": "Ctrl",
         "click": "单击",
-        "drag": "拖拽",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "信息...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "规划或编辑路线",
-            "activity": "活动",
-            "use_routing": "路线",
             "use_routing_tooltip": "通过路网连接锚点，若禁用则用直线连接",
             "allow_private": "使用私有道路",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "合并所选内容并将结果存储于第一个文件。"
         },
         "extract": {
-            "tooltip": "提取为多个独立要素",
             "button": "提取"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "创建或编辑兴趣点",
             "icon": "图标",
             "link": "链接",
-            "longitude": "经度",
-            "latitude": "纬度",
-            "create": "创建兴趣点",
             "add": "将兴趣点添加到文件",
             "help": "通过表单创建新兴趣点，或点击现有兴趣点以编辑。 点击地图并填充坐标点，或拖动兴趣点以移动坐标。"
         },
@@ -490,13 +479,9 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "在 Open Collective 上支持 gpx.studio"
+        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
     "docs": {
-        "translate": "在 Crowdin 上改进此翻译",
-        "answer_not_found": "找不到想要的内容？",
-        "ask_on_reddit": "在 Reddit 上询问社区",
         "search": {
             "search": "搜索",
             "clear": "清除",

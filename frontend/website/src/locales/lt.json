@@ -57,12 +57,9 @@
         "layers": "Žemėlapio sluoksniai...",
         "distance_markers": "Atstumų žymės",
         "direction_markers": "Krypties rodyklės",
-        "help": "Pagalba",
         "more": "Daugiau...",
-        "donate": "Paremti",
         "ctrl": "Ctrl",
         "click": "Spustelėjimas",
-        "drag": "Vilkti",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informacija...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Planuoti ar keisti maršrutą",
-            "activity": "Veikla",
-            "use_routing": "Maršrutas",
             "use_routing_tooltip": "Sujunkite pagrindinius taškus kelių tinklu arba tiesia linija, jei išjungta",
             "allow_private": "Naudoti privačius kelius",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "Sujungus pasirinktų elementų turiny, jų turinys bus sugrupuotas į pirmąjį elementą."
         },
         "extract": {
-            "tooltip": "Išskirti turinį į kelis atskirus elementus",
             "button": "Išskirti"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "Kurti ar keisti svarbią vietą",
             "icon": "Piktograma",
             "link": "Nuoroda",
-            "longitude": "Ilguma",
-            "latitude": "Platuma",
-            "create": "Kurti svarbią vietą",
             "add": "Pridėti svarbią vietą į failą",
             "help": "Norėdami sukurti naują svarbią vietą, užpildykite formą arba spustelėkite esamą, kad ją redaguotumėte. Spustelėję žemėlapyje užpildysite koordinates, arba vilkite svarbią vietą, kad ją perkeltumėte."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Improve the translation on Crowdin",
-        "answer_not_found": "Did not find what you were looking for?",
-        "ask_on_reddit": "Ask the community on Reddit",
         "search": {
             "search": "Search",
             "clear": "Clear",

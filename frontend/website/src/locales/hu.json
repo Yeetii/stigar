@@ -57,12 +57,9 @@
         "layers": "Térképrétegek...",
         "distance_markers": "Távolsági km szakaszok mutatása",
         "direction_markers": "Menetirány mutatása",
-        "help": "Súgó",
         "more": "Továbbiak...",
-        "donate": "Támogatás",
         "ctrl": "Ctrl",
         "click": "Kattints",
-        "drag": "Húzza",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Infó...",
@@ -87,8 +84,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Útvonal tervezése vagy szerkesztése ",
-            "activity": "Tevékenység",
-            "use_routing": "Útvonal választása ",
             "use_routing_tooltip": "Útvonal követés kikapcsolva egyenes vonal rajzolása ",
             "allow_private": "Magánutak engedélyezése ",
             "reverse": {
@@ -223,7 +218,6 @@
             "help_merge_contents": "A kiválasztott elemek tartalmának egyesítésével az összes tartalom az első elemen belül csoportosul."
         },
         "extract": {
-            "tooltip": "Extract contents to separate items",
             "button": "Extract"
         },
         "elevation": {
@@ -234,9 +228,6 @@
             "tooltip": "PoI létrehozása és módosítása",
             "icon": "Ikon",
             "link": "Link",
-            "longitude": "Földrajzi hosszúság",
-            "latitude": "Szélesség",
-            "create": "POI fájlba mentése",
             "add": "PoI fájlhoz adása",
             "help": "Töltsd ki az űrlapot egy új POI létrehozásához, vagy kattints egy meglévőre a szerkesztéshez. Kattints a térképre a koordináták megadásához, vagy áthelyezéshez egérrel húzd el a POI-kat."
         },
@@ -494,9 +485,6 @@
         "support_button": "Support gpx.studio on Open Collective"
     },
     "docs": {
-        "translate": "Javítsd ki a fordítást Crowdinon",
-        "answer_not_found": "Nem találtad, amit kerestél?",
-        "ask_on_reddit": "Kérdezze meg a közösséget a Redditen",
         "search": {
             "search": "Keresés",
             "clear": "Törlés",

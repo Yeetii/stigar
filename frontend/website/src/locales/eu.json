@@ -20,8 +20,6 @@
         "export": "Esportatu...",
         "export_all": "Esportatu guztia...",
         "export_options": "Esportazio-aukerak",
-        "support_message": "Tresna erabiltzea doakoa da baina martxan edukitzea ez. Webgunea babestu dezakezu sarri erabiltzen baduzu. Eskerrik asko!",
-        "support_button": "Lagundu webgunea doakoa izaten",
         "download_file": "Deskargatu fitxategia",
         "download_files": "Deskargatu fitxategiak",
         "edit": "Editatu",
@@ -57,12 +55,9 @@
         "layers": "Maparen geruzak...",
         "distance_markers": "Distantzia markagailuak",
         "direction_markers": "Noranzko-geziak",
-        "help": "Laguntza",
         "more": "Gehiago...",
-        "donate": "Dohaintza eman",
         "ctrl": "Ctrl",
         "click": "Klik",
-        "drag": "Arrastatu",
         "right_click_drag": "Right-click drag",
         "metadata": {
             "button": "Informazioa...",
@@ -87,8 +82,6 @@
     "toolbar": {
         "routing": {
             "tooltip": "Planifikatu edo editatu ibilbidea",
-            "activity": "Ekintza",
-            "use_routing": "Bideratzea",
             "use_routing_tooltip": "Konektatu puntuak errepide sarea erabiliz, edo desaktibatuta badago lerro zuzenarekin",
             "allow_private": "Baimendu bide pribatuak erabiltzea",
             "reverse": {
@@ -223,7 +216,6 @@
             "help_merge_contents": "Aukeratutako elementuen edukia batzeak, eduki guztiak lehenengo elementuak batuko ditu."
         },
         "extract": {
-            "tooltip": "Erauzi edukiak banatutako elementuetara",
             "button": "Erauzi"
         },
         "elevation": {
@@ -234,9 +226,6 @@
             "tooltip": "Sortu eta editatu interes-puntuak",
             "icon": "Ikonoa",
             "link": "Esteka",
-            "longitude": "Longitudea",
-            "latitude": "Latitudea",
-            "create": "Sortu interes-puntua",
             "add": "Gehitu interes-puntua fitxategiari",
             "help": "Klik egin mapan eta bete formularioa interesgunea gehitzeko edo egin klik interesgunean hura editatzeko. Interesgunea arrastatu tokiz aldatzeko."
         },
@@ -490,13 +479,9 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
-        "support_button": "Support gpx.studio on Open Collective"
+        "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
     "docs": {
-        "translate": "Lagundu itzulpenarekin Crowdinen",
-        "answer_not_found": "Ez duzu aurkitu bilatu nahi zenuena?",
-        "ask_on_reddit": "Galdetu komunitateari Redditen",
         "search": {
             "search": "Bilatu",
             "clear": "Garbitu",

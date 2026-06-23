@@ -1,7 +1,7 @@
 <script lang="ts">
     import { page } from '$app/state';
     import * as Select from '$lib/components/ui/select';
-    import { languages } from '$lib/languages';
+    import { languages, sortedLanguageEntries } from '$lib/languages';
     import { getURLForLanguage } from '$lib/utils';
     import { Languages } from '@lucide/svelte';
     import { i18n } from '$lib/i18n.svelte';
@@ -15,7 +15,7 @@
         </span>
     </Select.Trigger>
     <Select.Content>
-        {#each Object.entries(languages) as [lang, label]}
+        {#each sortedLanguageEntries as [lang, label]}
             {#if page.url.pathname.includes('404')}
                 <a href={getURLForLanguage(lang, '/')}>
                     <Select.Item value={lang}>{label}</Select.Item>
