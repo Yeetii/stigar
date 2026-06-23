@@ -24,11 +24,17 @@
     import Tooltip from '$lib/components/Tooltip.svelte';
     import StravaRoutesModal from '$lib/components/map/peaks-layer/StravaRoutesModal.svelte';
     import StravaStatusModal from '$lib/components/map/peaks-layer/StravaStatusModal.svelte';
+    import * as Dialog from '$lib/components/ui/dialog';
 
     let minimized = $state(false);
     let menuOpen = $state(false);
     let routesModalOpen = $state(false);
     let statusModalOpen = $state(false);
+    let deleteDialogOpen = $state(false);
+
+    async function handleDeleteAccount() {
+        await deleteAccount();
+    }
 
     onMount(() => {
         void Promise.all([refreshActiveSession(), refreshUserProfile()]);
@@ -38,6 +44,31 @@
 {#if $activeSession}
     <StravaRoutesModal bind:open={routesModalOpen} />
     <StravaStatusModal bind:open={statusModalOpen} />
+    <Dialog.Root bind:open={deleteDialogOpen}>
+        <Dialog.Content class="sm:max-w-md" showCloseButton={false}>
+            <Dialog.Header>
+                <Dialog.Title>Delete account?</Dialog.Title>
+                <Dialog.Description>
+                    This permanently deletes your account and clears all synced data. This action
+                    cannot be undone.
+                </Dialog.Description>
+            </Dialog.Header>
+            <Dialog.Footer>
+                <Dialog.Close
+                    class="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+                >
+                    Cancel
+                </Dialog.Close>
+                <button
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground shadow-xs transition-colors hover:bg-destructive/90"
+                    onclick={handleDeleteAccount}
+                >
+                    Delete account
+                </button>
+            </Dialog.Footer>
+        </Dialog.Content>
+    </Dialog.Root>
     <CustomControl class="order-2 w-[29px] h-[29px] shrink-0">
         <DropdownMenu.Root bind:open={menuOpen}>
             <Tooltip label="Strava account" side="left" touchHold={true}>
@@ -106,7 +137,7 @@
                     class="gap-2 cursor-pointer"
                     onclick={() => {
                         menuOpen = false;
-                        deleteAccount();
+                        deleteDialogOpen = true;
                     }}
                 >
                     <Trash2 size={14} />
