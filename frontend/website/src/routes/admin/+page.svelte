@@ -43,6 +43,8 @@
         cosmosContainers: CosmosContainerStatus[];
         provisionedThroughput: number | null;
         liveRuPerSecond: number | null;
+        newActivitiesLast24Hours: number;
+        processedNewActivitiesLast24Hours: number;
     };
 
     type AdminUserStatus = {
@@ -287,6 +289,17 @@
             `${formatNumber(queue.scheduledMessageCount)} scheduled`,
             `${formatNumber(queue.deadLetterMessageCount)} dead letters`,
         ];
+    }
+
+    function sortedServiceBusQueues() {
+        return [...(adminStatus.data?.serviceBusQueues ?? [])].sort((a, b) => {
+            const byMessages = totalQueueMessages(b) - totalQueueMessages(a);
+            if (byMessages !== 0) {
+                return byMessages;
+            }
+
+            return a.queueName.localeCompare(b.queueName);
+        });
     }
 
     function formatApiMethod(method: string) {
@@ -799,10 +812,13 @@
         refetchingUserActivities = true;
 
         try {
-            const response = await fetch(`${config.apiUrl}manage/users/${userId}/activities/refetch`, {
-                method: 'POST',
-                headers: adminHeaders(),
-            });
+            const response = await fetch(
+                `${config.apiUrl}manage/users/${userId}/activities/refetch`,
+                {
+                    method: 'POST',
+                    headers: adminHeaders(),
+                }
+            );
 
             if (!response.ok) {
                 throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -833,10 +849,13 @@
         refreshingUserStravaToken = true;
 
         try {
-            const response = await fetch(`${config.apiUrl}manage/users/${userId}/strava/refreshToken`, {
-                method: 'POST',
-                headers: adminHeaders(),
-            });
+            const response = await fetch(
+                `${config.apiUrl}manage/users/${userId}/strava/refreshToken`,
+                {
+                    method: 'POST',
+                    headers: adminHeaders(),
+                }
+            );
 
             if (!response.ok) {
                 const body = await response.text();
@@ -978,7 +997,7 @@
 
                 {#if adminStatus.status === 'success' && adminStatus.data}
                     <div class="space-y-4">
-                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+                        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
                             <div
                                 class="rounded-lg border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm dark:border-emerald-900/60 dark:from-emerald-950/30 dark:to-slate-900"
                             >
@@ -1066,125 +1085,105 @@
                                     {/if}
                                 </div>
                             </div>
+                            <div
+                                class="rounded-lg border border-cyan-200 bg-gradient-to-br from-cyan-50 to-white p-4 shadow-sm dark:border-cyan-900/60 dark:from-cyan-950/30 dark:to-slate-900"
+                            >
+                                <div
+                                    class="text-xs uppercase tracking-wide text-cyan-700 dark:text-cyan-300"
+                                >
+                                    New activities 24h
+                                </div>
+                                <div class="mt-2 text-3xl font-semibold">
+                                    {formatNumber(adminStatus.data.newActivitiesLast24Hours)}
+                                </div>
+                                <div class="mt-1 text-sm text-cyan-900/70 dark:text-cyan-100/70">
+                                    By activity start time
+                                </div>
+                            </div>
+                            <div
+                                class="rounded-lg border border-teal-200 bg-gradient-to-br from-teal-50 to-white p-4 shadow-sm dark:border-teal-900/60 dark:from-teal-950/30 dark:to-slate-900"
+                            >
+                                <div
+                                    class="text-xs uppercase tracking-wide text-teal-700 dark:text-teal-300"
+                                >
+                                    Processed of those
+                                </div>
+                                <div class="mt-2 text-3xl font-semibold">
+                                    {formatNumber(
+                                        adminStatus.data.processedNewActivitiesLast24Hours
+                                    )}
+                                </div>
+                                <div class="mt-1 text-sm text-teal-900/70 dark:text-teal-100/70">
+                                    All 3 stages complete
+                                </div>
+                            </div>
                         </div>
 
                         <details
-                            class="rounded-lg border bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900"
+                            class="rounded-lg border bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900"
                         >
-                            <summary class="cursor-pointer select-none font-semibold">
+                            <summary class="cursor-pointer select-none text-sm font-semibold">
                                 Show queue, container, and RU details
                             </summary>
 
-                            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                            <div class="mt-3 grid gap-3 md:grid-cols-2">
                                 <div
-                                    class="rounded-lg border border-sky-200 bg-background p-4 dark:border-sky-900/60"
+                                    class="rounded-lg border border-sky-200 bg-background p-3 dark:border-sky-900/60"
                                 >
-                                <h3 class="mb-3 flex items-center gap-2 font-semibold">
-                                    <Server class="h-4 w-4" /> Service Bus queues
-                                </h3>
-                                <div class="space-y-3 text-sm">
-                                    {#each adminStatus.data.serviceBusQueues as queue}
-                                        <div class="rounded-md border bg-background p-4">
-                                            <div class="flex items-center justify-between gap-3">
-                                                <div class="font-medium">{queue.queueName}</div>
+                                    <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold">
+                                        <Server class="h-4 w-4" /> Service Bus queues
+                                    </h3>
+                                    <div class="space-y-2 text-sm">
+                                        {#each sortedServiceBusQueues() as queue}
+                                            <div class="rounded-md border bg-background p-2.5">
                                                 <div
-                                                    class="rounded-full bg-sky-100 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
+                                                    class="flex items-center justify-between gap-3"
                                                 >
-                                                    {formatNumber(totalQueueMessages(queue))} total
-                                                </div>
-                                            </div>
-                                            <div class="mt-3 grid gap-2 sm:grid-cols-3">
-                                                {#each formatQueueSummary(queue) as summary, index}
+                                                    <div class="font-medium">{queue.queueName}</div>
                                                     <div
-                                                        class={`rounded-md px-3 py-2 text-xs font-medium ${index === 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200' : index === 1 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'}`}
+                                                        class="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
                                                     >
-                                                        {summary}
+                                                        {formatNumber(totalQueueMessages(queue))} total
                                                     </div>
-                                                {/each}
+                                                </div>
+                                                <div class="mt-2 grid gap-1.5 sm:grid-cols-3">
+                                                    {#each formatQueueSummary(queue) as summary, index}
+                                                        <div
+                                                            class={`rounded-md px-2 py-1 text-xs font-medium ${index === 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200' : index === 1 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'}`}
+                                                        >
+                                                            {summary}
+                                                        </div>
+                                                    {/each}
+                                                </div>
                                             </div>
-                                        </div>
-                                    {/each}
-                                </div>
+                                        {/each}
+                                    </div>
                                 </div>
 
                                 <div
-                                    class="rounded-lg border border-violet-200 bg-background p-4 dark:border-violet-900/60"
+                                    class="rounded-lg border border-violet-200 bg-background p-3 dark:border-violet-900/60"
                                 >
-                                <h3 class="mb-3 flex items-center gap-2 font-semibold">
-                                    <Server class="h-4 w-4" /> Cosmos containers
-                                </h3>
-                                <div class="space-y-3 text-sm">
-                                    {#each adminStatus.data.cosmosContainers as container}
-                                        <div class="rounded-md border bg-background p-4">
-                                            <div class="flex items-center justify-between gap-3">
-                                                <div class="font-medium">
-                                                    {container.containerName}
-                                                </div>
+                                    <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold">
+                                        <Server class="h-4 w-4" /> Cosmos containers
+                                    </h3>
+                                    <div class="space-y-2 text-sm">
+                                        {#each adminStatus.data.cosmosContainers as container}
+                                            <div class="rounded-md border bg-background p-2.5">
                                                 <div
-                                                    class="rounded-full bg-violet-100 px-2.5 py-1 text-xs font-medium text-violet-700 dark:bg-violet-950/60 dark:text-violet-200"
+                                                    class="flex items-center justify-between gap-3"
                                                 >
-                                                    {formatNumber(container.documentCount)} docs
+                                                    <div class="font-medium">
+                                                        {container.containerName}
+                                                    </div>
+                                                    <div
+                                                        class="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-950/60 dark:text-violet-200"
+                                                    >
+                                                        {formatNumber(container.documentCount)} docs
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    {/each}
-                                </div>
-
-                                <!-- Live RU/s bar -->
-                                <div class="mt-4 rounded-md border bg-background p-3">
-                                    <div class="mb-2 flex items-center justify-between text-xs">
-                                        <span class="font-medium text-muted-foreground"
-                                            >Live RU/s</span
-                                        >
-                                        {#if adminStatus.data.liveRuPerSecond !== null}
-                                            <span
-                                                class="font-semibold text-amber-700 dark:text-amber-300"
-                                            >
-                                                {adminStatus.data.liveRuPerSecond.toFixed(1)} RU/s
-                                                {#if adminStatus.data.provisionedThroughput}
-                                                    / {adminStatus.data.provisionedThroughput.toLocaleString()}
-                                                    provisioned
-                                                {/if}
-                                            </span>
-                                        {:else}
-                                            <span class="text-muted-foreground">Not configured</span
-                                            >
-                                        {/if}
+                                        {/each}
                                     </div>
-                                    {#if adminStatus.data.liveRuPerSecond !== null && adminStatus.data.provisionedThroughput}
-                                        {@const pct = Math.min(
-                                            (adminStatus.data.liveRuPerSecond /
-                                                adminStatus.data.provisionedThroughput) *
-                                                100,
-                                            100
-                                        )}
-                                        <div
-                                            class="h-2 overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950/40"
-                                        >
-                                            <div
-                                                class="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-600 transition-all duration-500"
-                                                style="width: {pct}%"
-                                            ></div>
-                                        </div>
-                                    {:else if adminStatus.data.liveRuPerSecond !== null}
-                                        <div
-                                            class="h-2 overflow-hidden rounded-full bg-amber-100 dark:bg-amber-950/40"
-                                        >
-                                            <div
-                                                class="h-full w-full rounded-full bg-gradient-to-r from-amber-200 to-amber-400 opacity-60"
-                                            ></div>
-                                        </div>
-                                        <p class="mt-1 text-xs text-muted-foreground">
-                                            Serverless — no fixed throughput cap
-                                        </p>
-                                    {:else}
-                                        <p class="text-xs text-muted-foreground">
-                                            Set <code class="font-mono"
-                                                >CosmosAccountResourceId</code
-                                            > in app settings to enable.
-                                        </p>
-                                    {/if}
-                                </div>
                                 </div>
                             </div>
                         </details>
@@ -1441,7 +1440,9 @@
                                             />
                                             Strava auth
                                         </h4>
-                                        <div class="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                                        <div
+                                            class="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4"
+                                        >
                                             <div
                                                 class={`rounded-md px-2.5 py-2 font-medium ${accessClass(selectedUserStats.data.stravaAuthStatus.hasRefreshToken)}`}
                                             >
@@ -1482,14 +1483,16 @@
                                                         .accessTokenExpiresAtUtc
                                                 )}
                                                 {#if selectedUserStats.data.stravaAuthStatus.accessTokenExpired}
-                                                    <span class="ml-1 text-rose-600 dark:text-rose-300">
+                                                    <span
+                                                        class="ml-1 text-rose-600 dark:text-rose-300"
+                                                    >
                                                         expired
                                                     </span>
                                                 {/if}
                                             </div>
                                             <div class="rounded-md bg-muted/70 p-3">
-                                                Scopes: {selectedUserStats.data.stravaAuthStatus.scopes
-                                                    .length > 0
+                                                Scopes: {selectedUserStats.data.stravaAuthStatus
+                                                    .scopes.length > 0
                                                     ? selectedUserStats.data.stravaAuthStatus.scopes.join(
                                                           ', '
                                                       )
