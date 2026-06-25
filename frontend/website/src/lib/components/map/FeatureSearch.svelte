@@ -4,7 +4,7 @@
     import { map } from '$lib/components/map/map';
     import { settings } from '$lib/logic/settings';
     import { isTypingTarget } from '$lib/components/map/keyboard';
-    import { zoomToGeometry } from '$lib/components/map/map-focus';
+    import { getGeometryCoordinates } from '$lib/components/map/map-focus';
     import maplibregl from 'maplibre-gl';
     import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
     import {
@@ -13,6 +13,7 @@
     } from '$lib/components/map/layer-control/overpass-layer';
     import { racesCache } from '$lib/components/map/races/races-store';
     import { db } from '$lib/db';
+    import { parseCoordinates } from '$lib/coordinates';
 
     type Suggestion = {
         label: string;
@@ -41,6 +42,83 @@
 
     // Markers shown on the map while the result list is visible
     let activeMarkers: (maplibregl.Marker | null)[] = [];
+    let persistedMarker: maplibregl.Marker | null = null;
+    let persistedMarkerTimer: ReturnType<typeof setTimeout> | null = null;
+
+    function clearPersistedMarker() {
+        persistedMarker?.remove();
+        persistedMarker = null;
+        if (persistedMarkerTimer !== null) {
+            clearTimeout(persistedMarkerTimer);
+            persistedMarkerTimer = null;
+        }
+    }
+
+    function showPersistedMarker(mapInstance: maplibregl.Map, geometry: GeoJSON.Geometry) {
+        const center = geometryCentroid(geometry);
+        if (!center) return;
+
+        clearPersistedMarker();
+
+        const el = document.createElement('div');
+        el.className = 'search-preview-marker search-preview-marker--selected';
+        el.style.zIndex = '9999';
+
+        persistedMarker = new maplibregl.Marker({ element: el })
+            .setLngLat(center)
+            .addTo(mapInstance);
+        persistedMarkerTimer = setTimeout(() => {
+            clearPersistedMarker();
+        }, 5000);
+    }
+
+    function zoomToSuggestion(mapInstance: maplibregl.Map, geometry: GeoJSON.Geometry) {
+        const coordinates = getGeometryCoordinates(geometry);
+        if (coordinates.length === 0) return false;
+
+        let west = Number.POSITIVE_INFINITY;
+        let south = Number.POSITIVE_INFINITY;
+        let east = Number.NEGATIVE_INFINITY;
+        let north = Number.NEGATIVE_INFINITY;
+
+        for (const [lng, lat] of coordinates) {
+            west = Math.min(west, lng);
+            south = Math.min(south, lat);
+            east = Math.max(east, lng);
+            north = Math.max(north, lat);
+        }
+
+        if (
+            !Number.isFinite(west) ||
+            !Number.isFinite(south) ||
+            !Number.isFinite(east) ||
+            !Number.isFinite(north)
+        ) {
+            return false;
+        }
+
+        if (west === east && south === north) {
+            mapInstance.easeTo({
+                center: [west, south],
+                zoom: 15,
+                duration: 700,
+            });
+            return true;
+        }
+
+        mapInstance.fitBounds(
+            [
+                [west, south],
+                [east, north],
+            ],
+            {
+                padding: typeof window !== 'undefined' && window.innerWidth < 640 ? 0 : 80,
+                duration: 700,
+                maxZoom: 15,
+            }
+        );
+        return true;
+    }
 
     function geometryCentroid(geom: GeoJSON.Geometry): [number, number] | null {
         switch (geom.type) {
@@ -225,11 +303,25 @@
     async function collectSuggestions(): Promise<Suggestion[]> {
         const mapInstance = get(map);
         if (!mapInstance || query.trim() === '') return [];
-        const searchTerm = query.trim().toLowerCase();
+        const trimmedQuery = query.trim();
+        const searchTerm = trimmedQuery.toLowerCase();
         const activePackages = get(settings.activeOverlayPackages) ?? [];
         const activeResults: Suggestion[] = [];
         const inactiveResults: Suggestion[] = [];
         const seen = new Set<string>();
+
+        const parsedCoordinates = parseCoordinates(trimmedQuery);
+        if (parsedCoordinates) {
+            activeResults.push({
+                label: `${parsedCoordinates.lat.toFixed(6)}, ${parsedCoordinates.lon.toFixed(6)}`,
+                description: 'Coordinates',
+                geometry: {
+                    type: 'Point',
+                    coordinates: [parsedCoordinates.lon, parsedCoordinates.lat],
+                },
+                source: 'Coordinates',
+            });
+        }
 
         const addFeature = (
             feature: GeoJSON.Feature,
@@ -423,7 +515,8 @@
         const mapInstance = get(map);
         const suggestion = allSuggestions[index];
         if (!mapInstance || !suggestion) return;
-        if (zoomToGeometry(mapInstance, suggestion.geometry)) {
+        if (zoomToSuggestion(mapInstance, suggestion.geometry)) {
+            showPersistedMarker(mapInstance, suggestion.geometry);
             closeSearch();
         }
     }
@@ -559,6 +652,7 @@
     });
 
     onDestroy(() => {
+        clearPersistedMarker();
         window.removeEventListener('keydown', handleGlobalKeyDown);
         window.removeEventListener('open-feature-search', handleOpenSearch);
         window.removeEventListener('toggle-feature-search', handleToggleSearch);

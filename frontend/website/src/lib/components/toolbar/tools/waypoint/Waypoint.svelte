@@ -12,6 +12,7 @@
     import maplibregl from 'maplibre-gl';
     import { getSvgForSymbol } from '$lib/components/map/gpx-layer/gpx-layer';
     import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
+    import { parseCoordinates } from '$lib/coordinates';
 
     let props: {
         class?: string;
@@ -32,92 +33,6 @@
     let dialogImage = $state('');
 
     let marker: maplibregl.Marker | null = null;
-
-    /** Parse a pasted coordinate string into {lat, lon} or null. */
-    function parseCoordinates(input: string): { lat: number; lon: number } | null {
-        const s = input.trim();
-        if (!s) return null;
-
-        function dms(deg: number, min: number, sec: number, dir: string): number {
-            const v = deg + min / 60 + sec / 3600;
-            return dir === 'S' || dir === 'W' ? -v : v;
-        }
-
-        function validLatLon(lat: number, lon: number) {
-            return (
-                Number.isFinite(lat) &&
-                Number.isFinite(lon) &&
-                lat >= -90 &&
-                lat <= 90 &&
-                lon >= -180 &&
-                lon <= 180
-            );
-        }
-
-        // DMS: 59°7'22.56"N, 18°3'56.16"E  (also handles no decimal in seconds)
-        const dmsRe =
-            /(\d+)[°d]\s*(\d+)[''′]\s*(\d+(?:[.,]\d+)?)["""″]\s*([NSns])[,;\s]+(\d+)[°d]\s*(\d+)[''′]\s*(\d+(?:[.,]\d+)?)["""″]\s*([EWew])/i;
-        const dmsMatch = s.match(dmsRe);
-        if (dmsMatch) {
-            const lat = dms(
-                +dmsMatch[1],
-                +dmsMatch[2],
-                +dmsMatch[3].replace(',', '.'),
-                dmsMatch[4].toUpperCase()
-            );
-            const lon = dms(
-                +dmsMatch[5],
-                +dmsMatch[6],
-                +dmsMatch[7].replace(',', '.'),
-                dmsMatch[8].toUpperCase()
-            );
-            if (validLatLon(lat, lon)) return { lat, lon };
-        }
-
-        // DM (degrees + decimal minutes): 59°7.376'N 18°3.936'E
-        const dmRe =
-            /(\d+)[°d]\s*(\d+(?:[.,]\d+)?)[''′]\s*([NSns])[,;\s]+(\d+)[°d]\s*(\d+(?:[.,]\d+)?)[''′]\s*([EWew])/i;
-        const dmMatch = s.match(dmRe);
-        if (dmMatch) {
-            const lat = dms(
-                +dmMatch[1],
-                +dmMatch[2].replace(',', '.'),
-                0,
-                dmMatch[3].toUpperCase()
-            );
-            const lon = dms(
-                +dmMatch[4],
-                +dmMatch[5].replace(',', '.'),
-                0,
-                dmMatch[6].toUpperCase()
-            );
-            if (validLatLon(lat, lon)) return { lat, lon };
-        }
-
-        // Decimal degrees with optional direction: "59.1234 N, 18.5678 E" or "N59.1234, E18.5678"
-        const decDirRe =
-            /([NSns]?)\s*([-+]?\d+(?:[.,]\d+)?)\s*°?\s*([NSns]?)\s*[,;\s]+\s*([EWew]?)\s*([-+]?\d+(?:[.,]\d+)?)\s*°?\s*([EWew]?)/i;
-        const decDirMatch = s.match(decDirRe);
-        if (decDirMatch) {
-            const latDir = (decDirMatch[1] || decDirMatch[3] || '').toUpperCase();
-            const lonDir = (decDirMatch[4] || decDirMatch[6] || '').toUpperCase();
-            let lat = +decDirMatch[2].replace(',', '.');
-            let lon = +decDirMatch[5].replace(',', '.');
-            if (latDir === 'S') lat = -Math.abs(lat);
-            if (lonDir === 'W') lon = -Math.abs(lon);
-            if (validLatLon(lat, lon)) return { lat, lon };
-        }
-
-        // Plain two numbers: "59.1234, 18.5678" or "59.1234 18.5678"
-        const parts = s.replace(/[,;]/, ' ').trim().split(/\s+/);
-        if (parts.length >= 2) {
-            const lat = parseFloat(parts[0].replace(',', '.'));
-            const lon = parseFloat(parts[1].replace(',', '.'));
-            if (validLatLon(lat, lon)) return { lat, lon };
-        }
-
-        return null;
-    }
 
     function applyCoordinateInput() {
         if (!coordinateInput.trim()) {
