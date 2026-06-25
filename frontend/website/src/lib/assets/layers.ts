@@ -1094,7 +1094,6 @@ export const overpassTree: LayerTreeType = {
             campsite: true,
             hut: true,
             picnic: true,
-            summit: true,
             pass: true,
             climbing: true,
         },
@@ -1181,7 +1180,6 @@ export const defaultOverpassQueries: LayerTreeType = {
             campsite: false,
             hut: false,
             picnic: false,
-            summit: false,
             pass: false,
             climbing: false,
         },
@@ -1307,7 +1305,6 @@ export const defaultOverpassTree: LayerTreeType = {
             campsite: true,
             hut: true,
             picnic: false,
-            summit: true,
             pass: true,
             climbing: false,
         },
@@ -1555,16 +1552,6 @@ export const overpassQueryData: Record<string, OverpassQueryData> = {
             tourism: 'picnic_site',
         },
         symbol: 'Picnic Area',
-    },
-    summit: {
-        icon: {
-            svg: Mountain,
-            color: 'Green',
-        },
-        tags: {
-            natural: 'peak',
-        },
-        symbol: 'Summit',
     },
     pass: {
         icon: {
