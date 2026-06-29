@@ -707,6 +707,50 @@ class LibraryStore {
         return folderId;
     }
 
+    ensureFolderPath(path: string[], parentFolderId: string | null = null) {
+        const normalizedPath = path.map((segment) => segment.trim()).filter((segment) => segment);
+        if (normalizedPath.length === 0) {
+            return parentFolderId;
+        }
+
+        let resolvedFolderId: string | null = parentFolderId;
+
+        this.update((state) => {
+            normalizedPath.forEach((segment) => {
+                const existingFolderRef = getChildren(state, resolvedFolderId).find((refId) => {
+                    if (!isFolderRef(refId)) {
+                        return false;
+                    }
+
+                    const childFolderId = getFolderIdFromRef(refId);
+                    return state.folders[childFolderId]?.name === segment;
+                });
+
+                if (existingFolderRef && isFolderRef(existingFolderRef)) {
+                    resolvedFolderId = getFolderIdFromRef(existingFolderRef);
+                    return;
+                }
+
+                const folderId = crypto.randomUUID();
+                const inheritHidden =
+                    resolvedFolderId !== null && isFolderHidden(state, resolvedFolderId);
+                state.folders[folderId] = {
+                    id: folderId,
+                    name: segment,
+                    hidden: inheritHidden,
+                    color: undefined,
+                };
+                state.folderChildren[folderId] = [];
+                insertRef(state, resolvedFolderId, folderRef(folderId));
+                resolvedFolderId = folderId;
+            });
+
+            return state;
+        });
+
+        return resolvedFolderId;
+    }
+
     createLocation(
         waypoint: WaypointType,
         parentFolderId: string | null = null,
@@ -1227,6 +1271,13 @@ class LibraryStore {
                             ...existingLocation.linkedFileIds,
                             fileId,
                         ];
+                    }
+
+                    const existingLocationRef = locationRef(existingLocation.id);
+                    const existingParentFolderId = getParentFolderId(state, existingLocationRef);
+                    if (existingParentFolderId !== parentFolderId) {
+                        removeRefEverywhere(state, existingLocationRef);
+                        insertRef(state, parentFolderId ?? null, existingLocationRef);
                     }
                     return;
                 }

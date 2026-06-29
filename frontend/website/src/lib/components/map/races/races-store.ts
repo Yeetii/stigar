@@ -308,7 +308,13 @@ async function enrichRaceProfileWithSurface(
     key: string,
     loadToken: number
 ) {
-    const updated = await applySurfaceMetadataToTrackPoints(file.getTrackPoints());
+    const updated = await applySurfaceMetadataToTrackPoints(file.getTrackPoints(), () => {
+        const profile = buildRaceProfile(race, file);
+        raceProfileCache.set(key, profile);
+        if (loadToken === activeRaceProfileLoadToken && activeRaceProfileKey === key) {
+            activeRaceProfile.set(profile);
+        }
+    });
     if (!updated) {
         return;
     }

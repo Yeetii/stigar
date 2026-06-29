@@ -674,6 +674,36 @@ describe('library store – setFolderColor', () => {
     });
 });
 
+describe('library store – ensureFolderPath', () => {
+    it('creates nested folders once and reuses them on repeated imports', () => {
+        const childId = library.ensureFolderPath(['Trips', 'Alps']);
+        const stateAfterFirstCreate = getState();
+
+        expect(childId).toBeTruthy();
+        expect(stateAfterFirstCreate.rootIds).toHaveLength(1);
+
+        const [rootRef] = stateAfterFirstCreate.rootIds;
+        expect(rootRef.startsWith('folder:')).toBe(true);
+
+        const rootFolderId = getFolderIdFromRef(rootRef as `folder:${string}`);
+        expect(stateAfterFirstCreate.folders[rootFolderId].name).toBe('Trips');
+        expect(getChildren(stateAfterFirstCreate, rootFolderId)).toHaveLength(1);
+
+        const [childRef] = getChildren(stateAfterFirstCreate, rootFolderId);
+        expect(getFolderIdFromRef(childRef as `folder:${string}`)).toBe(childId);
+        expect(stateAfterFirstCreate.folders[childId!].name).toBe('Alps');
+
+        const reusedChildId = library.ensureFolderPath(['Trips', 'Alps']);
+        const stateAfterSecondCreate = getState();
+
+        expect(reusedChildId).toBe(childId);
+        expect(stateAfterSecondCreate.rootIds).toEqual(stateAfterFirstCreate.rootIds);
+        expect(getChildren(stateAfterSecondCreate, rootFolderId)).toEqual(
+            getChildren(stateAfterFirstCreate, rootFolderId)
+        );
+    });
+});
+
 // ===========================================================================
 // 11. library store – grouped moves
 // ===========================================================================
@@ -1017,6 +1047,99 @@ describe('library store – extractLocationsFromFile', () => {
         expect(Object.keys(state.locations)).toHaveLength(1);
         // Existing location should now be linked to the file
         expect(state.locations[existingId].linkedFileIds).toContain(fileId);
+    });
+
+    it('places extracted locations into the same folder as the source file', () => {
+        const folderId = library.createFolder(null, 'Imports');
+        const fileId = 'wpt-file-folder';
+
+        mocks.libraryData.set({
+            ...getState(),
+            rootIds: [`folder:${folderId}`],
+            folderChildren: {
+                [folderId]: [`file:${fileId}`],
+            },
+        });
+
+        const file = new GPXFile({
+            attributes: {},
+            metadata: {},
+            wpt: [{ attributes: { lat: 8, lon: 9 }, name: 'Shelter' }],
+            trk: [],
+            rte: [],
+        });
+        mocks.fileStateCollection._setFile(fileId, file);
+
+        library.extractLocationsFromFile(fileId);
+        const state = getState();
+
+        expect(getChildren(state, folderId).some((ref) => ref.startsWith('location:'))).toBe(true);
+    });
+
+    it('moves an existing matching location into the source file folder', () => {
+        const sourceFolderId = library.createFolder(null, 'Imports');
+        const otherFolderId = library.createFolder(null, 'Elsewhere');
+        const existingLocationId = library.createLocation(
+            { attributes: { lat: 11, lon: 12 }, name: 'Camp' },
+            otherFolderId
+        )!;
+        const fileId = 'wpt-file-existing-folder';
+
+        mocks.libraryData.set({
+            ...getState(),
+            rootIds: [`folder:${sourceFolderId}`, `folder:${otherFolderId}`],
+            folderChildren: {
+                [sourceFolderId]: [`file:${fileId}`],
+                [otherFolderId]: [`location:${existingLocationId}`],
+            },
+        });
+
+        const file = new GPXFile({
+            attributes: {},
+            metadata: {},
+            wpt: [{ attributes: { lat: 11, lon: 12 }, name: 'Camp' }],
+            trk: [],
+            rte: [],
+        });
+        mocks.fileStateCollection._setFile(fileId, file);
+
+        library.extractLocationsFromFile(fileId);
+        const state = getState();
+
+        expect(getChildren(state, sourceFolderId)).toContain(`location:${existingLocationId}`);
+        expect(getChildren(state, otherFolderId)).not.toContain(`location:${existingLocationId}`);
+    });
+
+    it('moves extracted locations into the file folder when the file is moved after extraction', () => {
+        const sourceFolderId = library.createFolder(null, 'Imports');
+        const fileId = 'wpt-file-post-move';
+
+        const file = new GPXFile({
+            attributes: {},
+            metadata: {},
+            wpt: [{ attributes: { lat: 21, lon: 22 }, name: 'Lake' }],
+            trk: [],
+            rte: [],
+        });
+        mocks.fileStateCollection._setFile(fileId, file);
+
+        library.extractLocationsFromFile(fileId);
+        const extractedState = getState();
+        const extractedLocationId = Object.keys(extractedState.locations)[0];
+        expect(extractedState.rootIds).toContain(`location:${extractedLocationId}`);
+
+        mocks.libraryData.set({
+            ...getState(),
+            rootIds: [`folder:${sourceFolderId}`],
+            folderChildren: {
+                [sourceFolderId]: [`file:${fileId}`, `location:${extractedLocationId}`],
+            },
+        });
+
+        const movedState = getState();
+        expect(getChildren(movedState, sourceFolderId)).toContain(
+            `location:${extractedLocationId}`
+        );
     });
 
     it('removes waypoints from the file after extraction (track points exist)', () => {

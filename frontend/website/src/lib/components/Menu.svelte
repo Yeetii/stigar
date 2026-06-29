@@ -65,9 +65,10 @@
         createFile,
         openPOITool,
         fileActions,
-        loadFiles,
+        loadDroppedFiles,
         pasteSelection,
         syncFileToGarmin,
+        triggerFolderInput,
         triggerFileInput,
     } from '$lib/logic/file-actions';
     import { fileStateCollection } from '$lib/logic/file-state';
@@ -177,6 +178,10 @@
                         <FolderOpen size="16" />
                         {i18n._('menu.open')}
                         <Shortcut key="O" ctrl={true} />
+                    </Menubar.Item>
+                    <Menubar.Item onclick={triggerFolderInput}>
+                        <FolderOpen size="16" />
+                        {i18n._('menu.open_folder')}
                     </Menubar.Item>
                     <Menubar.Separator />
                     <Menubar.Item
@@ -771,7 +776,7 @@
     on:drop={(e) => {
         e.preventDefault();
         if (e.dataTransfer && e.dataTransfer.files.length > 0) {
-            loadFiles(e.dataTransfer.files);
+            void loadDroppedFiles(e.dataTransfer);
         }
     }}
 />

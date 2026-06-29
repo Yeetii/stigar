@@ -415,7 +415,7 @@ export const settings = {
     ),
     elevationFill: new Setting<ElevationFill>(
         'elevationFill',
-        undefined,
+        'surface',
         getElevationFillValidator()
     ),
     treeFileView: new Setting<boolean>('fileView', false),

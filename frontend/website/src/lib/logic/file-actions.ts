@@ -32,7 +32,7 @@ import { settings } from '$lib/logic/settings';
 import { getClosestLinePoint, getClosestTrackSegments, getElevation } from '$lib/utils';
 import { gpxStatistics } from '$lib/logic/statistics';
 import { boundsManager } from './bounds';
-import { library, buildFileForExport } from './library';
+import { buildFileForExport, getLinkedLocationsForFile, library } from './library';
 import { config } from '$lib/config';
 import { toast } from 'svelte-sonner';
 import { db } from '$lib/db';
@@ -367,7 +367,10 @@ function findBestSegmentStartMatch(
     };
 }
 
-async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFeature[]> {
+async function loadHighwaysForTrackPoints(
+    points: TrackPoint[],
+    onFeaturesUpdated?: (features: TileFeature[]) => void
+): Promise<TileFeature[]> {
     let minLon = Infinity;
     let minLat = Infinity;
     let maxLon = -Infinity;
@@ -404,8 +407,8 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
         }
     }
 
-    const tileDataCollections: GeoJSON.FeatureCollection[] = new Array(tiles.length);
     let nextTileIndex = 0;
+    let features: TileFeature[] = [];
 
     async function fetchNextTile(): Promise<void> {
         const currentTileIndex = nextTileIndex;
@@ -429,7 +432,11 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
                 .catch((error) => console.error('Failed to cache highway tile', x, y, error));
         }
 
-        tileDataCollections[currentTileIndex] = highwayTile.data;
+        if (hasHighwayFeatures(highwayTile.data)) {
+            features = mergeHighwayFeatures(features, highwayTile.data);
+            onFeaturesUpdated?.(features);
+        }
+
         await fetchNextTile();
     }
 
@@ -440,16 +447,44 @@ async function loadHighwaysForTrackPoints(points: TrackPoint[]): Promise<TileFea
         )
     );
 
-    let features: TileFeature[] = [];
-    for (const tileData of tileDataCollections) {
-        if (!hasHighwayFeatures(tileData)) {
-            continue;
-        }
-
-        features = mergeHighwayFeatures(features, tileData);
-    }
-
     return features;
+}
+
+function applySurfaceMetadataToCurrentSelection(grid: ReturnType<typeof buildPathGrid>) {
+    fileActionManager.applyGlobal((draft) => {
+        selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
+            const file = draft.get(fileId);
+            if (!file) {
+                return;
+            }
+
+            if (level === ListLevel.FILE) {
+                file.trk.forEach((track) => {
+                    track.trkseg.forEach((segment) => {
+                        setTrackPointSurfaceMetadata(segment.trkpt, grid);
+                    });
+                });
+            } else if (level === ListLevel.TRACK) {
+                const trackIndices = items.map((item) => (item as ListTrackItem).getTrackIndex());
+                trackIndices.forEach((trackIndex) => {
+                    file.trk[trackIndex].trkseg.forEach((segment) => {
+                        setTrackPointSurfaceMetadata(segment.trkpt, grid);
+                    });
+                });
+            } else if (level === ListLevel.SEGMENT) {
+                const trackIndex = (items[0] as ListTrackSegmentItem).getTrackIndex();
+                const segmentIndices = items.map((item) =>
+                    (item as ListTrackSegmentItem).getSegmentIndex()
+                );
+                segmentIndices.forEach((segmentIndex) => {
+                    setTrackPointSurfaceMetadata(
+                        file.trk[trackIndex].trkseg[segmentIndex].trkpt,
+                        grid
+                    );
+                });
+            }
+        });
+    });
 }
 
 function setTrackPointSurfaceMetadata(
@@ -482,18 +517,26 @@ function setTrackPointSurfaceMetadata(
     applySurfaceMetadata(points.at(-1)!, findBestTrackPointMatch(points.at(-1)!, grid).feature);
 }
 
-export async function applySurfaceMetadataToTrackPoints(points: TrackPoint[]): Promise<boolean> {
+export async function applySurfaceMetadataToTrackPoints(
+    points: TrackPoint[],
+    onSurfaceUpdated?: () => void
+): Promise<boolean> {
     if (points.length === 0) {
         return false;
     }
 
-    const features = await loadHighwaysForTrackPoints(points);
+    const features = await loadHighwaysForTrackPoints(points, (partialFeatures) => {
+        const grid = buildPathGrid(partialFeatures);
+        setTrackPointSurfaceMetadata(points, grid);
+        onSurfaceUpdated?.();
+    });
     if (features.length === 0) {
         return false;
     }
 
     const grid = buildPathGrid(features);
     setTrackPointSurfaceMetadata(points, grid);
+    onSurfaceUpdated?.();
     return true;
 }
 
@@ -631,18 +674,173 @@ export function triggerFileInput() {
     input.click();
 }
 
+export function triggerFolderInput() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.gpx';
+    input.multiple = true;
+    input.setAttribute('webkitdirectory', '');
+    input.className = 'hidden';
+    input.onchange = () => {
+        if (input.files) {
+            loadFiles(input.files);
+        }
+    };
+    input.click();
+}
+
+type ImportedFile = {
+    file: GPXFile;
+    folderPath: string[];
+};
+
+type FileWithRelativePath = File & {
+    webkitRelativePath?: string;
+};
+
+type WebkitFileSystemEntry = FileSystemEntry & {
+    createReader?: () => {
+        readEntries: (callback: (entries: FileSystemEntry[]) => void) => void;
+    };
+};
+
+function isSupportedImportFile(file: File) {
+    return file.name.toLowerCase().endsWith('.gpx');
+}
+
+function getReadableFileName(file: File) {
+    return file.name.split('.').slice(0, -1).join('.') || file.name;
+}
+
+function getFolderPathFromFile(file: File) {
+    const relativePath = (file as FileWithRelativePath).webkitRelativePath?.trim();
+    if (!relativePath) {
+        return [];
+    }
+
+    const segments = relativePath.split('/').filter((segment) => segment !== '');
+    return segments.slice(0, -1);
+}
+
+async function importFiles(files: ImportedFile[]) {
+    if (files.length === 0) {
+        return [] as string[];
+    }
+
+    const ids = fileActions.addMultiple(files.map((entry) => entry.file));
+    files.forEach((entry, index) => {
+        const targetFolderId = library.ensureFolderPath(entry.folderPath);
+        if (targetFolderId !== null) {
+            const fileId = ids[index];
+            library.moveFileToFolder(fileId, targetFolderId);
+
+            const currentLibraryState = get(library);
+            getLinkedLocationsForFile(currentLibraryState, fileId).forEach((location) => {
+                library.moveLocationToFolder(location.id, targetFolderId);
+            });
+        }
+    });
+
+    return ids;
+}
+
 export async function loadFiles(list: FileList | File[]) {
-    let files: GPXFile[] = [];
+    const files: ImportedFile[] = [];
     for (let i = 0; i < list.length; i++) {
-        let file = await loadFile(list[i]);
+        const sourceFile = list[i];
+        if (!isSupportedImportFile(sourceFile)) {
+            continue;
+        }
+
+        const file = await loadFile(sourceFile);
         if (file) {
-            files.push(file);
+            files.push({
+                file,
+                folderPath: getFolderPathFromFile(sourceFile),
+            });
         }
     }
 
-    let ids = fileActions.addMultiple(files);
+    const ids = await importFiles(files);
+    if (ids.length === 0) {
+        return;
+    }
+
     selection.selectFileWhenLoaded(ids[0]);
     boundsManager.fitBoundsOnLoad(ids);
+}
+
+async function readDroppedEntry(
+    entry: FileSystemEntry,
+    parentPath: string[] = []
+): Promise<File[]> {
+    if (entry.isFile) {
+        const file = await new Promise<File | null>((resolve) => {
+            (entry as FileSystemFileEntry).file(
+                (resolvedFile) => resolve(resolvedFile),
+                () => resolve(null)
+            );
+        });
+
+        if (!file || !isSupportedImportFile(file)) {
+            return [];
+        }
+
+        const fileWithPath = file as FileWithRelativePath;
+        fileWithPath.webkitRelativePath = [...parentPath, file.name].join('/');
+        return [fileWithPath];
+    }
+
+    if (!entry.isDirectory) {
+        return [];
+    }
+
+    const directory = entry as WebkitFileSystemEntry;
+    const reader = directory.createReader?.();
+    if (!reader) {
+        return [];
+    }
+
+    const childEntries = await new Promise<FileSystemEntry[]>((resolve) => {
+        const entries: FileSystemEntry[] = [];
+
+        const readNext = () => {
+            reader.readEntries((batch) => {
+                if (batch.length === 0) {
+                    resolve(entries);
+                    return;
+                }
+
+                entries.push(...batch);
+                readNext();
+            });
+        };
+
+        readNext();
+    });
+
+    const files = await Promise.all(
+        childEntries.map((child) => readDroppedEntry(child, [...parentPath, entry.name]))
+    );
+    return files.flat();
+}
+
+export async function loadDroppedFiles(dataTransfer: DataTransfer) {
+    const entries = Array.from(dataTransfer.items ?? [])
+        .map((item) => item.webkitGetAsEntry?.())
+        .filter((entry): entry is FileSystemEntry => entry !== null && entry !== undefined);
+
+    if (entries.length > 0) {
+        const droppedFiles = (
+            await Promise.all(entries.map((entry) => readDroppedEntry(entry)))
+        ).flat();
+        await loadFiles(droppedFiles);
+        return;
+    }
+
+    if (dataTransfer.files.length > 0) {
+        await loadFiles(dataTransfer.files);
+    }
 }
 
 export async function loadFile(file: File): Promise<GPXFile | null> {
@@ -657,7 +855,7 @@ export async function loadFile(file: File): Promise<GPXFile | null> {
                         gpx.metadata = {};
                     }
                     if (gpx.metadata.name === undefined || gpx.metadata.name.trim() === '') {
-                        gpx.metadata.name = file.name.split('.').slice(0, -1).join('.');
+                        gpx.metadata.name = getReadableFileName(file);
                     }
                     const routeActivity = getRouteActivityFromFile(gpx);
                     if (routeActivity) {
@@ -1591,49 +1789,14 @@ export const fileActions = {
         }
 
         try {
-            const features = await loadHighwaysForTrackPoints(points);
+            const features = await loadHighwaysForTrackPoints(points, (partialFeatures) => {
+                applySurfaceMetadataToCurrentSelection(buildPathGrid(partialFeatures));
+            });
             if (features.length === 0) {
                 toast.error('No path data found for the selected track.');
                 return;
             }
-            const grid = buildPathGrid(features);
-
-            fileActionManager.applyGlobal((draft) => {
-                selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
-                    const file = draft.get(fileId);
-                    if (!file) {
-                        return;
-                    }
-
-                    if (level === ListLevel.FILE) {
-                        file.trk.forEach((track) => {
-                            track.trkseg.forEach((segment) => {
-                                setTrackPointSurfaceMetadata(segment.trkpt, grid);
-                            });
-                        });
-                    } else if (level === ListLevel.TRACK) {
-                        const trackIndices = items.map((item) =>
-                            (item as ListTrackItem).getTrackIndex()
-                        );
-                        trackIndices.forEach((trackIndex) => {
-                            file.trk[trackIndex].trkseg.forEach((segment) => {
-                                setTrackPointSurfaceMetadata(segment.trkpt, grid);
-                            });
-                        });
-                    } else if (level === ListLevel.SEGMENT) {
-                        const trackIndex = (items[0] as ListTrackSegmentItem).getTrackIndex();
-                        const segmentIndices = items.map((item) =>
-                            (item as ListTrackSegmentItem).getSegmentIndex()
-                        );
-                        segmentIndices.forEach((segmentIndex) => {
-                            setTrackPointSurfaceMetadata(
-                                file.trk[trackIndex].trkseg[segmentIndex].trkpt,
-                                grid
-                            );
-                        });
-                    }
-                });
-            });
+            applySurfaceMetadataToCurrentSelection(buildPathGrid(features));
 
             toast.success('Recalculated surface and category for the selected track.');
         } catch (error) {
