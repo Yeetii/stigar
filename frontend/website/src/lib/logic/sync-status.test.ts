@@ -66,6 +66,17 @@ describe('getSyncOverview', () => {
         });
     });
 
+    it('reports pending before the first successful sync', () => {
+        const route = createFile('route-a');
+
+        expect(getSyncOverview([route], 0, createEmptySyncMetadata(), true)).toEqual({
+            state: 'pending',
+            routes: { total: 1, pending: 1, synced: 0 },
+            pois: { total: 0, pending: 0, synced: 0 },
+            lastSyncedAt: 0,
+        });
+    });
+
     it('reports offline when the user is disconnected', () => {
         const route = createFile('route-a');
 

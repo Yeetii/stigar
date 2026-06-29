@@ -2,6 +2,7 @@
     import { buttonVariants } from '$lib/components/ui/button';
     import * as Popover from '$lib/components/ui/popover';
     import SyncStateIcon from '$lib/components/file-list/SyncStateIcon.svelte';
+    import type { GPXFile } from 'gpx';
     import { formatSyncClientSource, isCurrentSyncClient } from '$lib/logic/sync-client-state';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { library } from '$lib/logic/library';
@@ -10,11 +11,38 @@
     import { activeSession } from '$lib/stores/session-store';
     import { syncMetadata } from '$lib/stores/sync-metadata-store';
 
-    let files = $derived.by(() =>
-        Array.from($fileStateCollection.values()).flatMap((fileState) =>
-            fileState.file ? [fileState.file] : []
-        )
-    );
+    let files = $state<GPXFile[]>([]);
+
+    $effect(() => {
+        const fileStateMap = $fileStateCollection;
+        const unsubscribeById = new Map<string, () => void>();
+        const nextFiles = new Map<string, GPXFile>();
+
+        const syncFiles = () => {
+            files = Array.from(nextFiles.values());
+        };
+
+        fileStateMap.forEach((fileState, fileId) => {
+            unsubscribeById.set(
+                fileId,
+                fileState.subscribe((value) => {
+                    if (value?.file) {
+                        nextFiles.set(fileId, value.file);
+                    } else {
+                        nextFiles.delete(fileId);
+                    }
+                    syncFiles();
+                })
+            );
+        });
+
+        syncFiles();
+
+        return () => {
+            unsubscribeById.forEach((unsubscribe) => unsubscribe());
+        };
+    });
+
     let poiCount = $derived(Object.keys($library.locations).length);
     let overview = $derived(getSyncOverview(files, poiCount, $syncMetadata, $activeSession));
     let buttonLabel = $derived.by(() => {

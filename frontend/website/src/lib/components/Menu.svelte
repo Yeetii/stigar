@@ -77,7 +77,7 @@
     import { userProfile } from '$lib/stores/session-store';
     import { allHidden } from '$lib/logic/hidden';
     import { boundsManager } from '$lib/logic/bounds';
-    import { tick } from 'svelte';
+    import { onMount, tick } from 'svelte';
     import { allowedPastes } from '$lib/components/file-list/sortable-file-list';
     import {
         librarySelection,
@@ -117,6 +117,59 @@
             ) instanceof HTMLElement
         );
     }
+
+    function hasDroppedFiles(event: DragEvent) {
+        const transfer = event.dataTransfer;
+        if (!transfer) {
+            return false;
+        }
+
+        if (transfer.files.length > 0) {
+            return true;
+        }
+
+        return Array.from(transfer.types).includes('Files');
+    }
+
+    onMount(() => {
+        const blockBrowserFileDrop = (event: DragEvent) => {
+            if (!hasDroppedFiles(event)) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+        };
+
+        const handleWindowDrop = (event: DragEvent) => {
+            if (!hasDroppedFiles(event)) {
+                return;
+            }
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (event.dataTransfer) {
+                void loadDroppedFiles(event.dataTransfer);
+            }
+        };
+
+        window.addEventListener('dragenter', blockBrowserFileDrop, true);
+        window.addEventListener('dragover', blockBrowserFileDrop, true);
+        window.addEventListener('drop', handleWindowDrop, true);
+        document.addEventListener('dragenter', blockBrowserFileDrop, true);
+        document.addEventListener('dragover', blockBrowserFileDrop, true);
+        document.addEventListener('drop', handleWindowDrop, true);
+
+        return () => {
+            window.removeEventListener('dragenter', blockBrowserFileDrop, true);
+            window.removeEventListener('dragover', blockBrowserFileDrop, true);
+            window.removeEventListener('drop', handleWindowDrop, true);
+            document.removeEventListener('dragenter', blockBrowserFileDrop, true);
+            document.removeEventListener('dragover', blockBrowserFileDrop, true);
+            document.removeEventListener('drop', handleWindowDrop, true);
+        };
+    });
 
     function switchBasemaps() {
         [$currentBasemap, $previousBasemap] = [$previousBasemap, $currentBasemap];
@@ -770,13 +823,6 @@
                 );
                 e.preventDefault();
             }
-        }
-    }}
-    on:dragover={(e) => e.preventDefault()}
-    on:drop={(e) => {
-        e.preventDefault();
-        if (e.dataTransfer && e.dataTransfer.files.length > 0) {
-            void loadDroppedFiles(e.dataTransfer);
         }
     }}
 />

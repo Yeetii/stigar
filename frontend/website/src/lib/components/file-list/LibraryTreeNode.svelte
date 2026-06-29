@@ -74,6 +74,7 @@
     } from '$lib/logic/route-type-filter';
     import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
     import { getContext } from 'svelte';
+    import { loadDroppedFiles } from '$lib/logic/file-actions';
 
     let { refId }: { refId: string } = $props();
 
@@ -295,6 +296,16 @@
     }
 
     function handleDragOver(event: DragEvent) {
+        if ((event.dataTransfer?.files.length ?? 0) > 0) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            if (folder) {
+                setDropPosition('inside');
+            }
+            return;
+        }
+
         if ($libraryDragRefs.length === 0 || $libraryDragRefs.includes(currentRef)) {
             return;
         }
@@ -328,9 +339,17 @@
         setDropPosition(position);
     }
 
-    function handleDrop(event: DragEvent) {
+    async function handleDrop(event: DragEvent) {
         event.preventDefault();
         event.stopPropagation();
+        if ((event.dataTransfer?.files.length ?? 0) > 0) {
+            if (event.dataTransfer) {
+                await loadDroppedFiles(event.dataTransfer);
+            }
+            clearLibraryDndState();
+            return;
+        }
+
         const draggedRefs = $libraryDragRefs;
         if (draggedRefs.length === 0 || draggedRefs.includes(currentRef)) {
             clearLibraryDndState();

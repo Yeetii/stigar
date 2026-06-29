@@ -798,12 +798,9 @@ class LibraryStore {
 
     deleteFolder(folderId: string) {
         this.update((state) => {
-            const parentFolderId = findParentFolderId(state, folderRef(folderId));
-            const children = [...getChildren(state, folderId)];
             removeRefEverywhere(state, folderRef(folderId));
             delete state.folders[folderId];
             delete state.folderChildren[folderId];
-            children.forEach((refId) => insertRef(state, parentFolderId ?? null, refId));
             return state;
         });
     }
@@ -811,16 +808,29 @@ class LibraryStore {
     deleteRefs(refIds: LibraryRef[]) {
         const state = normalizeLibraryState(get(settings.libraryData));
         const topLevelRefs = normalizeTopLevelRefs(state, refIds);
-        const fileIds = topLevelRefs
+        const allRefs = topLevelRefs.flatMap((refId) => {
+            if (!isFolderRef(refId)) {
+                return [refId];
+            }
+
+            const folderId = getFolderIdFromRef(refId);
+            return [refId, ...getDescendantRefs(state, folderId)];
+        });
+        const fileIds = allRefs
             .filter((refId): refId is `file:${string}` => isFileRef(refId))
             .map((refId) => getFileIdFromRef(refId));
-        const folderIds = topLevelRefs
+        const folderIds = allRefs
             .filter((refId): refId is `folder:${string}` => isFolderRef(refId))
-            .map((refId) => getFolderIdFromRef(refId));
-        const pathIds = topLevelRefs
+            .map((refId) => getFolderIdFromRef(refId))
+            .sort(
+                (left, right) =>
+                    getDescendantFolderIds(state, right).length -
+                    getDescendantFolderIds(state, left).length
+            );
+        const pathIds = allRefs
             .filter((refId): refId is `path:${string}` => isPathRef(refId))
             .map((refId) => getPathIdFromRef(refId));
-        const locationIds = topLevelRefs
+        const locationIds = allRefs
             .filter((refId): refId is `location:${string}` => isLocationRef(refId))
             .map((refId) => getLocationIdFromRef(refId));
 

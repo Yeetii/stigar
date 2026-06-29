@@ -19,6 +19,7 @@ const defaultProductionApiUrl = 'https://geo-api.erikmagnusson.com/api/';
 const defaultProductionSiteUrl = 'https://adventureplanner.erikmagnusson.com';
 const defaultStravaClientId = '26280';
 const localApiUrl = 'http://localhost:7071/api/';
+const localProxyApiUrl = '/api/';
 const localApiProbePath = 'peaksGroups';
 const stravaOAuthScopes = [
     'read',
@@ -117,5 +118,9 @@ export async function getApiUrl(
         return localApiUrl;
     }
 
-    return publicApiUrl ? toUrlWithTrailingSlash(publicApiUrl) : defaultProductionApiUrl;
+    if (publicApiUrl) {
+        return localProxyApiUrl;
+    }
+
+    return defaultProductionApiUrl;
 }

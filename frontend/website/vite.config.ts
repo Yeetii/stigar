@@ -5,6 +5,14 @@ import { nodePolyfills } from 'vite-plugin-node-polyfills';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
+    server: {
+        proxy: {
+            '/api': {
+                target: 'https://geo-api.erikmagnusson.com',
+                changeOrigin: true,
+            },
+        },
+    },
     ssr: {
         noExternal: ['gpx'],
     },

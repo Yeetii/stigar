@@ -70,9 +70,11 @@ export function getSyncOverview(
     return {
         state: !hasSession
             ? 'offline'
-            : routes.pending > 0 || pois.pending > 0
+            : metadata.lastSyncedAt <= 0
               ? 'pending'
-              : 'synced',
+              : routes.pending > 0 || pois.pending > 0
+                ? 'pending'
+                : 'synced',
         routes,
         pois,
         lastSyncedAt: metadata.lastSyncedAt,

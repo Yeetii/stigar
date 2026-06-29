@@ -975,7 +975,64 @@ describe('library store – deleteRefs', () => {
         const state = getState();
 
         expect(state.folders[folderId]).toBeUndefined();
-        expect(state.locations[locationId]).toBeDefined();
+        expect(state.locations[locationId]).toBeUndefined();
+    });
+
+    it('deletes nested files, paths, locations, and subfolders when deleting a folder', () => {
+        const folderId = library.createFolder(null, 'Folder');
+        const childFolderId = library.createFolder(folderId, 'Child');
+        const locationId = library.createLocation({ attributes: { lat: 1, lon: 2 } }, folderId)!;
+        const pathId = crypto.randomUUID();
+
+        const file = new GPXFile();
+        file._data.id = 'file-in-folder';
+        mocks.fileStateCollection._setFile('file-in-folder', file);
+        mocks.libraryData.set({
+            ...getState(),
+            savedPaths: {
+                [pathId]: {
+                    id: pathId,
+                    name: 'Trail',
+                    mode: 'favorite',
+                    hidden: false,
+                    geometry: {
+                        type: 'LineString',
+                        coordinates: [
+                            [1, 2],
+                            [3, 4],
+                        ],
+                    },
+                },
+            },
+            folderChildren: {
+                ...getState().folderChildren,
+                [folderId]: [
+                    'file:file-in-folder',
+                    `path:${pathId}`,
+                    `location:${locationId}`,
+                    `folder:${childFolderId}`,
+                ],
+                [childFolderId]: [],
+            },
+        });
+        mocks.fileActionManager.applyGlobal.mockImplementation((callback) => {
+            const draft = new Map<string, GPXFile>([['file-in-folder', file]]);
+            callback(draft);
+            if (!draft.has('file-in-folder')) {
+                mocks.fileStateCollection._deleteFile('file-in-folder');
+            }
+            return draft;
+        });
+
+        library.deleteRefs([`folder:${folderId}`]);
+        const state = getState();
+
+        expect(mocks.fileActionManager.applyGlobal).toHaveBeenCalledOnce();
+        expect(state.folders[folderId]).toBeUndefined();
+        expect(state.folders[childFolderId]).toBeUndefined();
+        expect(state.locations[locationId]).toBeUndefined();
+        expect(state.savedPaths[pathId]).toBeUndefined();
+        expect(state.rootIds).toEqual([]);
     });
 });
 

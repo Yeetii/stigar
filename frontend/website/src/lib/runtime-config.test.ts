@@ -104,7 +104,7 @@ describe('getApiUrl', () => {
 
         await expect(
             getApiUrl(true, 'http://localhost:7071/api/', 'http://localhost:8787/api')
-        ).resolves.toBe('http://localhost:8787/api/');
+        ).resolves.toBe('/api/');
     });
 
     it('falls back to the default production API URL when the local probe fails and no public API URL is configured', async () => {

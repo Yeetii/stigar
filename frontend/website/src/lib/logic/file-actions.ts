@@ -690,12 +690,9 @@ export function triggerFolderInput() {
 }
 
 type ImportedFile = {
+    sourceFile: File;
     file: GPXFile;
     folderPath: string[];
-};
-
-type FileWithRelativePath = File & {
-    webkitRelativePath?: string;
 };
 
 type WebkitFileSystemEntry = FileSystemEntry & {
@@ -713,7 +710,10 @@ function getReadableFileName(file: File) {
 }
 
 function getFolderPathFromFile(file: File) {
-    const relativePath = (file as FileWithRelativePath).webkitRelativePath?.trim();
+    const relativePath =
+        'webkitRelativePath' in file && typeof file.webkitRelativePath === 'string'
+            ? file.webkitRelativePath.trim()
+            : '';
     if (!relativePath) {
         return [];
     }
@@ -755,6 +755,7 @@ export async function loadFiles(list: FileList | File[]) {
         const file = await loadFile(sourceFile);
         if (file) {
             files.push({
+                sourceFile,
                 file,
                 folderPath: getFolderPathFromFile(sourceFile),
             });
@@ -773,7 +774,7 @@ export async function loadFiles(list: FileList | File[]) {
 async function readDroppedEntry(
     entry: FileSystemEntry,
     parentPath: string[] = []
-): Promise<File[]> {
+): Promise<Array<{ file: File; folderPath: string[] }>> {
     if (entry.isFile) {
         const file = await new Promise<File | null>((resolve) => {
             (entry as FileSystemFileEntry).file(
@@ -786,9 +787,7 @@ async function readDroppedEntry(
             return [];
         }
 
-        const fileWithPath = file as FileWithRelativePath;
-        fileWithPath.webkitRelativePath = [...parentPath, file.name].join('/');
-        return [fileWithPath];
+        return [{ file, folderPath: parentPath }];
     }
 
     if (!entry.isDirectory) {
@@ -826,7 +825,8 @@ async function readDroppedEntry(
 }
 
 export async function loadDroppedFiles(dataTransfer: DataTransfer) {
-    const entries = Array.from(dataTransfer.items ?? [])
+    const items = Array.from(dataTransfer.items ?? []);
+    const entries = items
         .map((item) => item.webkitGetAsEntry?.())
         .filter((entry): entry is FileSystemEntry => entry !== null && entry !== undefined);
 
@@ -834,7 +834,35 @@ export async function loadDroppedFiles(dataTransfer: DataTransfer) {
         const droppedFiles = (
             await Promise.all(entries.map((entry) => readDroppedEntry(entry)))
         ).flat();
-        await loadFiles(droppedFiles);
+
+        if (droppedFiles.length > 0) {
+            const importedFiles: ImportedFile[] = [];
+            for (const droppedFile of droppedFiles) {
+                const file = await loadFile(droppedFile.file);
+                if (file) {
+                    importedFiles.push({
+                        sourceFile: droppedFile.file,
+                        file,
+                        folderPath: droppedFile.folderPath,
+                    });
+                }
+            }
+
+            const ids = await importFiles(importedFiles);
+            if (ids.length > 0) {
+                selection.selectFileWhenLoaded(ids[0]);
+                boundsManager.fitBoundsOnLoad(ids);
+            }
+            return;
+        }
+    }
+
+    const itemFiles = items
+        .map((item) => item.getAsFile?.())
+        .filter((file): file is File => file !== null && file !== undefined);
+
+    if (itemFiles.length > 0) {
+        await loadFiles(itemFiles);
         return;
     }
 

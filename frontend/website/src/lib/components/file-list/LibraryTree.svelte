@@ -7,7 +7,7 @@
     import RouteTypeFilterButton from '$lib/components/file-list/RouteTypeFilterButton.svelte';
     import SyncStatusButton from '$lib/components/file-list/SyncStatusButton.svelte';
     import { CollapsibleTree } from '$lib/components/collapsible-tree';
-    import { createFile } from '$lib/logic/file-actions';
+    import { createFile, loadDroppedFiles } from '$lib/logic/file-actions';
     import { library, getChildren, getFolderMoveTargets } from '$lib/logic/library';
     import { map } from '$lib/components/map/map';
     import { FolderPlus, MapPin, Plus } from '@lucide/svelte';
@@ -80,6 +80,11 @@
     }
 
     function handleRootDragOver(event: DragEvent) {
+        if ((event.dataTransfer?.files.length ?? 0) > 0) {
+            event.preventDefault();
+            return;
+        }
+
         if ($libraryDragRefs.length === 0) {
             return;
         }
@@ -91,8 +96,16 @@
         });
     }
 
-    function handleRootDrop(event: DragEvent) {
+    async function handleRootDrop(event: DragEvent) {
         event.preventDefault();
+        if ((event.dataTransfer?.files.length ?? 0) > 0) {
+            if (event.dataTransfer) {
+                await loadDroppedFiles(event.dataTransfer);
+            }
+            clearLibraryDndState();
+            return;
+        }
+
         if ($libraryDragRefs.length === 0) {
             return;
         }
