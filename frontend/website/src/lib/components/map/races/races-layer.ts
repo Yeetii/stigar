@@ -934,7 +934,7 @@ export class RacesLayer {
             );
         }
         this.popup.popup.setLngLat(e.lngLat).addTo(this.map);
-        (e.originalEvent as any).__mapLayerConsumed = true;
+        (e.originalEvent as any).__mapLayerHandled = true;
     }
 
     handleMouseEnter(e: maplibregl.MapLayerMouseEvent) {

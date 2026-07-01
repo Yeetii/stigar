@@ -34,6 +34,7 @@
         hoveredPoint,
         additionalDatasets,
         elevationFill,
+        title,
         showControls = true,
         onRequestElevation,
         onRecalculateSurface,
@@ -44,6 +45,7 @@
         hoveredPoint: Writable<Coordinates | null>;
         additionalDatasets: Writable<string[]>;
         elevationFill: Writable<'slope' | 'surface' | 'highway' | 'unexplored' | undefined>;
+        title?: string;
         showControls?: boolean;
         onRequestElevation?: () => Promise<void> | void;
         onRecalculateSurface?: () => Promise<void> | void;
@@ -359,6 +361,18 @@
             {#if !topOverlay && showControls && containerWidth >= 300}
                 <div class="sm:hidden absolute top-1 left-1 z-20 pointer-events-auto">
                     {@render controlsButton()}
+                </div>
+            {/if}
+            {#if title}
+                <div
+                    class="pointer-events-none absolute left-1/2 top-0 z-20 hidden max-w-[calc(100%-1rem)] -translate-x-1/2 sm:block"
+                >
+                    <div
+                        class="truncate rounded-md bg-background/75 px-2 py-0.5 text-center text-xs font-medium text-foreground shadow-sm backdrop-blur-sm"
+                        {title}
+                    >
+                        {title}
+                    </div>
                 </div>
             {/if}
             <canvas bind:this={overlay} class="w-full h-full absolute z-10 pointer-events-none"

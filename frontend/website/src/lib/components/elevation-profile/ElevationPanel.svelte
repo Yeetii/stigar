@@ -2,7 +2,13 @@
     import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
     import GPXStatistics from '$lib/components/GPXStatistics.svelte';
     import Resizer from '$lib/components/Resizer.svelte';
-    import { ListRootItem } from '$lib/components/file-list/file-list';
+    import {
+        ListFileItem,
+        ListRootItem,
+        ListTrackItem,
+        ListTrackSegmentItem,
+    } from '$lib/components/file-list/file-list';
+    import { fileStateCollection } from '$lib/logic/file-state';
     import { settings } from '$lib/logic/settings';
     import { fileActions } from '$lib/logic/file-actions';
     import { selection } from '$lib/logic/selection';
@@ -11,6 +17,7 @@
         activeRaceProfile,
         addElevationToActiveRaceProfile,
     } from '$lib/components/map/races/races-store';
+    import { get } from 'svelte/store';
     import { derived } from 'svelte/store';
 
     const MOBILE_ELEVATION_OVERLAY_HEIGHT = 40;
@@ -50,6 +57,44 @@
     let onRecalculateSurface = $derived(
         $activeRaceProfile ? undefined : fileActions.recalculateSurfaceToSelection
     );
+
+    let elevationProfileTitle = $derived.by(() => {
+        if ($activeRaceProfile) {
+            return $activeRaceProfile.name;
+        }
+
+        const selectedItems = $selection.getSelected();
+        if (selectedItems.length !== 1) {
+            return undefined;
+        }
+
+        const selectedItem = selectedItems[0];
+        const file = fileStateCollection.getFile(selectedItem.getFileId());
+        if (!file) {
+            return undefined;
+        }
+
+        if (selectedItem instanceof ListFileItem) {
+            return file.metadata.name ?? 'Route';
+        }
+
+        if (selectedItem instanceof ListTrackItem) {
+            return selectedItem.getTrackIndex() === 0
+                ? (file.trk[selectedItem.getTrackIndex()]?.name ?? file.metadata.name ?? 'Route')
+                : `${file.trk[selectedItem.getTrackIndex()]?.name ?? file.metadata.name ?? 'Route'} (${selectedItem.getTrackIndex() + 1})`;
+        }
+
+        if (selectedItem instanceof ListTrackSegmentItem) {
+            const trackName =
+                file.trk[selectedItem.getTrackIndex()]?.name ?? file.metadata.name ?? 'Route';
+
+            return get(settings.treeFileView)
+                ? `${trackName} (${selectedItem.getSegmentIndex() + 1})`
+                : trackName;
+        }
+
+        return file.metadata.name ?? 'Route';
+    });
 
     $effect(() => {
         showBottomPanel = !!(
@@ -111,6 +156,7 @@
                 {hoveredPoint}
                 {additionalDatasets}
                 {elevationFill}
+                title={elevationProfileTitle}
                 {onRequestElevation}
                 {onRecalculateSurface}
                 topOverlay={bottomPanelOrientation !== 'horizontal' ? statsTopOverlay : undefined}
