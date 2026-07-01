@@ -14,11 +14,13 @@
         forceRefreshHighwayTile,
         highwayCurrentZoom,
     } from '$lib/components/map/highways-overlay/highways-overlay';
+    import { getStoredHighwayTileCoordinates } from '$lib/components/map/highways-overlay/highway-tiles';
     import { adminKey } from '$lib/stores/admin-key-store';
     import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
     import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
     import {
         ADMIN_BOUNDARIES_TILE_ZOOM,
+        HIGHWAYS_TILE_ZOOM,
         PROTECTED_AREAS_TILE_ZOOM,
         PEAKS_TILE_ZOOM,
     } from '$lib/components/map/zoom-constants';
@@ -175,6 +177,10 @@
         );
     }
 
+    function normalizeHighwayDebugTile(z: number, x: number, y: number) {
+        return getStoredHighwayTileCoordinates(z, x, y, HIGHWAYS_TILE_ZOOM);
+    }
+
     function checkHighwayTileEmpty(z: number, x: number, y: number) {
         if (!mapInstance) return;
         const [west, north] = tileToLngLat(x, y, z);
@@ -204,7 +210,8 @@
         if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
         const tile = sourceTileFromEvent(e);
         if (!tile) return;
-        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, {
+        const normalizedTile = normalizeHighwayDebugTile(tile.z, tile.x, tile.y);
+        highwayVectorTileState.set(`${normalizedTile.z}/${normalizedTile.x}/${normalizedTile.y}`, {
             status: 'pending',
             empty: false,
         });
@@ -215,20 +222,25 @@
         if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
         const tile = sourceTileFromEvent(e);
         if (!tile) return;
-        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, {
+        const normalizedTile = normalizeHighwayDebugTile(tile.z, tile.x, tile.y);
+        highwayVectorTileState.set(`${normalizedTile.z}/${normalizedTile.x}/${normalizedTile.y}`, {
             status: 'loaded',
             empty: false,
         });
         syncHighwayVectorTilesStore();
         // Defer the empty-check so MapLibre has time to make features queryable.
-        setTimeout(() => checkHighwayTileEmpty(tile.z, tile.x, tile.y), 50);
+        setTimeout(
+            () => checkHighwayTileEmpty(normalizedTile.z, normalizedTile.x, normalizedTile.y),
+            50
+        );
     }
 
     function handleHighwaySourceError(e: any) {
         if (e?.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
         const tile = sourceTileFromEvent(e);
         if (!tile) return;
-        highwayVectorTileState.set(`${tile.z}/${tile.x}/${tile.y}`, {
+        const normalizedTile = normalizeHighwayDebugTile(tile.z, tile.x, tile.y);
+        highwayVectorTileState.set(`${normalizedTile.z}/${normalizedTile.x}/${normalizedTile.y}`, {
             status: 'failed',
             empty: false,
         });
@@ -407,7 +419,9 @@
             case 'protected':
                 return $debugProtectedAreasTiles;
             case 'highways':
-                return $highwayVectorTiles;
+                return $highwayVectorTiles.filter(
+                    (tile) => tile.z == null || tile.z === HIGHWAYS_TILE_ZOOM
+                );
             case 'peaks':
                 return $debugPeaksTiles;
             case 'races-vector':
@@ -536,6 +550,7 @@
         const fallbackTileZ = activeSource === 'highways' ? $highwayCurrentZoom : undefined;
         const z = Number.isFinite(clickedTileZ) ? clickedTileZ : fallbackTileZ;
         if (typeof z !== 'number') return;
+        if (activeSource === 'highways' && z !== HIGHWAYS_TILE_ZOOM) return;
 
         const tile = DEBUG_SOURCES[activeSource].getTiles().find((candidate) => {
             const candidateZ = 'z' in candidate ? candidate.z : undefined;
@@ -820,12 +835,18 @@
             const z = t.z ?? tileZoom;
             const [w, n] = tileToLngLat(t.x, t.y, z);
             const [e, s] = tileToLngLat(t.x + 1, t.y + 1, z);
+            const isSelected =
+                pendingFlush?.source === activeSource &&
+                pendingFlush.z === z &&
+                pendingFlush.x === t.x &&
+                pendingFlush.y === t.y;
             return {
                 type: 'Feature',
                 properties: {
                     key: `${t.x},${t.y}`,
                     z,
                     status: t.status,
+                    selected: isSelected,
                     empty: (t as any).empty ?? false,
                 },
                 geometry: {
@@ -922,6 +943,8 @@
                 paint: {
                     'fill-color': [
                         'case',
+                        ['==', ['get', 'selected'], true],
+                        'rgba(251,191,36,0.28)',
                         ['==', ['get', 'status'], 'loaded'],
                         [
                             'case',
@@ -950,6 +973,8 @@
                 paint: {
                     'line-color': [
                         'case',
+                        ['==', ['get', 'selected'], true],
+                        '#fbbf24',
                         ['==', ['get', 'status'], 'loaded'],
                         ['case', ['==', ['get', 'empty'], true], '#fb923c', '#22c55e'],
                         ['==', ['get', 'status'], 'canceled'],
@@ -960,7 +985,12 @@
                         '#facc15',
                         '#94a3b8',
                     ],
-                    'line-width': 1.5,
+                    'line-width': [
+                        'case',
+                        ['==', ['get', 'selected'], true],
+                        3,
+                        1.5,
+                    ],
                     'line-dasharray': [4, 2],
                 },
             });
@@ -1015,7 +1045,16 @@
     let lastDebugSource = '';
 
     function buildDebugTileKey(tiles: DebugTile[]) {
-        return tiles.map((t) => `${t.z ?? ''},${t.x},${t.y},${t.status}`).join(';');
+        return tiles
+            .map((t) => {
+                const selected =
+                    pendingFlush?.source === activeSource &&
+                    pendingFlush.z === (t.z ?? undefined) &&
+                    pendingFlush.x === t.x &&
+                    pendingFlush.y === t.y;
+                return `${t.z ?? ''},${t.x},${t.y},${t.status},${selected ? 1 : 0}`;
+            })
+            .join(';');
     }
 
     function updateDebugTileData(m: maplibregl.Map, tiles: DebugTile[]) {
@@ -1127,17 +1166,32 @@
             for (const tile of Object.values(existingTiles)) {
                 const c = tile?.tileID?.canonical;
                 if (c) {
-                    highwayVectorTileState.set(`${c.z}/${c.x}/${c.y}`, {
+                    const normalizedTile = normalizeHighwayDebugTile(c.z, c.x, c.y);
+                    highwayVectorTileState.set(
+                        `${normalizedTile.z}/${normalizedTile.x}/${normalizedTile.y}`,
+                        {
                         status: 'loaded',
                         empty: false,
-                    });
+                        }
+                    );
                 }
             }
             syncHighwayVectorTilesStore();
             // Check emptiness for all seeded tiles.
             for (const tile of Object.values(existingTiles)) {
                 const c = tile?.tileID?.canonical;
-                if (c) setTimeout(() => checkHighwayTileEmpty(c.z, c.x, c.y), 50);
+                if (c) {
+                    const normalizedTile = normalizeHighwayDebugTile(c.z, c.x, c.y);
+                    setTimeout(
+                        () =>
+                            checkHighwayTileEmpty(
+                                normalizedTile.z,
+                                normalizedTile.x,
+                                normalizedTile.y
+                            ),
+                        50
+                    );
+                }
             }
 
             mapInstance.on('sourcedataloading', handleHighwaySourceDataLoading);
@@ -1287,8 +1341,7 @@
             <div class="text-white/60 text-[10px] uppercase tracking-wider mb-1">Tile overlay</div>
             <div class="flex flex-wrap gap-1">
                 {#each Object.entries(DEBUG_SOURCES) as [src, source]}
-                    {@const displayLabel =
-                        src === 'highways' ? `Highways z${$highwayCurrentZoom}` : source.label}
+                    {@const displayLabel = src === 'highways' ? `Highways z${HIGHWAYS_TILE_ZOOM}` : source.label}
                     <button
                         class="px-1.5 py-0.5 rounded text-[10px] border {activeSource === src
                             ? 'bg-white/20 border-white/50 text-white'

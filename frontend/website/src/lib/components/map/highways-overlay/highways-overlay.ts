@@ -18,10 +18,13 @@ import { config } from '$lib/config';
 import { db } from '$lib/db';
 import {
     buildHighwayTileUrl,
+    getDescendantHighwayTileCoordinates,
+    getStoredHighwayTileCoordinates,
     fetchHighwayTile,
     isHighwayTileResponseIncomplete,
     HIGHWAY_TILE_PROTOCOL,
     HIGHWAYS_TILE_TTL,
+    normalizeWrappedTileX,
     parseHighwayProtocolTileUrl,
 } from '$lib/components/map/highways-overlay/highway-tiles';
 import {
@@ -30,7 +33,11 @@ import {
     HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
     VISIT_COUNT_STATE_KEY,
 } from '$lib/components/map/trails/highways-style';
-import { HIGHWAYS_RENDER_MIN_ZOOM, HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import {
+    HIGHWAYS_MAX_ZOOM,
+    HIGHWAYS_RENDER_MIN_ZOOM,
+    HIGHWAYS_TILE_ZOOM,
+} from '$lib/components/map/zoom-constants';
 import { visitedPathVisitCounts } from '$lib/stores/visited-paths';
 import { loadVisitedTilesForViewport } from './visited-tiles';
 
@@ -460,35 +467,61 @@ export async function forceRefreshHighwayTile(
     y: number,
     adminKey: string | null = null
 ): Promise<GeoJSON.FeatureCollection> {
+    const storedTile = getStoredHighwayTileCoordinates(z, x, y, HIGHWAYS_TILE_ZOOM);
+
     try {
-        const refreshedTile = await fetchHighwayTile(config.apiUrl, z, x, y, undefined, {
+        const refreshedTile = await fetchHighwayTile(
+            config.apiUrl,
+            storedTile.z,
+            storedTile.x,
+            storedTile.y,
+            undefined,
+            {
             forceRefresh: true,
             adminKey,
-        });
+            }
+        );
 
         // Evict ancestor tiles only after the backend refresh succeeds. If a mirror
         // fetch fails, keeping the existing local cache lets the next retry start
         // from a usable map state instead of a missing tile.
         const ancestorKeys: [number, number, number][] = [];
-        for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < z; tz++) {
-            const dz = z - tz;
-            ancestorKeys.push([tz, x >> dz, y >> dz]);
+        for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < storedTile.z; tz++) {
+            const dz = storedTile.z - tz;
+            ancestorKeys.push([
+                tz,
+                normalizeWrappedTileX(storedTile.x >> dz, tz),
+                storedTile.y >> dz,
+            ]);
         }
-        if (ancestorKeys.length > 0) {
-            await db.highwaytiles.bulkDelete(ancestorKeys);
+
+        const descendantKeys = getDescendantHighwayTileCoordinates(
+            storedTile.z,
+            storedTile.x,
+            storedTile.y,
+            HIGHWAYS_MAX_ZOOM
+        ).map(({ z: descendantZ, x: descendantX, y: descendantY }) => [
+            descendantZ,
+            descendantX,
+            descendantY,
+        ] as [number, number, number]);
+
+        const relatedKeys = [...ancestorKeys, ...descendantKeys];
+        if (relatedKeys.length > 0) {
+            await db.highwaytiles.bulkDelete(relatedKeys);
         }
 
         if (refreshedTile.payload.byteLength > 0) {
             await db.highwaytiles.put({
-                z,
-                x,
-                y,
+                z: storedTile.z,
+                x: storedTile.x,
+                y: storedTile.y,
                 time: Date.now(),
                 payload: refreshedTile.payload,
                 isComplete: refreshedTile.isComplete,
             });
         } else {
-            await db.highwaytiles.delete([z, x, y]);
+            await db.highwaytiles.delete([storedTile.z, storedTile.x, storedTile.y]);
         }
 
         return refreshedTile.data;

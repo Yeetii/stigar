@@ -24,7 +24,7 @@ export type HighwayProtocolTileCoordinates = {
     y: number;
 };
 
-function normalizeWrappedTileX(x: number, z: number): number {
+export function normalizeWrappedTileX(x: number, z: number): number {
     const zoomWidth = 2 ** z;
     if (!Number.isFinite(zoomWidth) || zoomWidth <= 0) {
         return x;
@@ -48,6 +48,50 @@ export function parseHighwayProtocolTileUrl(url: string): HighwayProtocolTileCoo
     }
 
     return { z, x: normalizeWrappedTileX(x, z), y };
+}
+
+export function getStoredHighwayTileCoordinates(
+    z: number,
+    x: number,
+    y: number,
+    maxStoredZoom: number
+): HighwayProtocolTileCoordinates {
+    if (z <= maxStoredZoom) {
+        return { z, x: normalizeWrappedTileX(x, z), y };
+    }
+
+    const zoomDelta = z - maxStoredZoom;
+    return {
+        z: maxStoredZoom,
+        x: normalizeWrappedTileX(x >> zoomDelta, maxStoredZoom),
+        y: y >> zoomDelta,
+    };
+}
+
+export function getDescendantHighwayTileCoordinates(
+    z: number,
+    x: number,
+    y: number,
+    maxZoom: number
+): HighwayProtocolTileCoordinates[] {
+    const descendants: HighwayProtocolTileCoordinates[] = [];
+
+    for (let descendantZoom = z + 1; descendantZoom <= maxZoom; descendantZoom++) {
+        const zoomDelta = descendantZoom - z;
+        const scale = 2 ** zoomDelta;
+
+        for (let dx = 0; dx < scale; dx++) {
+            for (let dy = 0; dy < scale; dy++) {
+                descendants.push({
+                    z: descendantZoom,
+                    x: normalizeWrappedTileX(x * scale + dx, descendantZoom),
+                    y: y * scale + dy,
+                });
+            }
+        }
+    }
+
+    return descendants;
 }
 
 function normalizeHighwayPathId(value: unknown): string | undefined {

@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     fetchHighwayTile,
+    getDescendantHighwayTileCoordinates,
+    getStoredHighwayTileCoordinates,
     isHighwayTileResponseIncomplete,
+    normalizeWrappedTileX,
     parseHighwayProtocolTileUrl,
 } from './highway-tiles';
 
@@ -42,6 +45,58 @@ describe('parseHighwayProtocolTileUrl', () => {
         expect(() => parseHighwayProtocolTileUrl('idb-highways://5/1/-1')).toThrow(
             /Invalid highway tile coordinates/
         );
+    });
+});
+
+describe('normalizeWrappedTileX', () => {
+    it('normalizes wrapped x coordinates for cache keys', () => {
+        expect(normalizeWrappedTileX(-1, 2)).toBe(3);
+        expect(normalizeWrappedTileX(4, 2)).toBe(0);
+    });
+});
+
+describe('getStoredHighwayTileCoordinates', () => {
+    it('maps overzoomed tiles back to the stored tile coordinates', () => {
+        expect(getStoredHighwayTileCoordinates(14, 8203, 5454, 12)).toEqual({
+            z: 12,
+            x: 2050,
+            y: 1363,
+        });
+    });
+
+    it('keeps canonical-or-lower zoom tiles unchanged apart from wrapping x', () => {
+        expect(getStoredHighwayTileCoordinates(12, -1, 1363, 12)).toEqual({
+            z: 12,
+            x: 4095,
+            y: 1363,
+        });
+    });
+});
+
+describe('getDescendantHighwayTileCoordinates', () => {
+    it('returns all descendant overzoom cache tiles for a stored tile', () => {
+        expect(getDescendantHighwayTileCoordinates(12, 2050, 1363, 14)).toEqual([
+            { z: 13, x: 4100, y: 2726 },
+            { z: 13, x: 4100, y: 2727 },
+            { z: 13, x: 4101, y: 2726 },
+            { z: 13, x: 4101, y: 2727 },
+            { z: 14, x: 8200, y: 5452 },
+            { z: 14, x: 8200, y: 5453 },
+            { z: 14, x: 8200, y: 5454 },
+            { z: 14, x: 8200, y: 5455 },
+            { z: 14, x: 8201, y: 5452 },
+            { z: 14, x: 8201, y: 5453 },
+            { z: 14, x: 8201, y: 5454 },
+            { z: 14, x: 8201, y: 5455 },
+            { z: 14, x: 8202, y: 5452 },
+            { z: 14, x: 8202, y: 5453 },
+            { z: 14, x: 8202, y: 5454 },
+            { z: 14, x: 8202, y: 5455 },
+            { z: 14, x: 8203, y: 5452 },
+            { z: 14, x: 8203, y: 5453 },
+            { z: 14, x: 8203, y: 5454 },
+            { z: 14, x: 8203, y: 5455 },
+        ]);
     });
 });
 
