@@ -184,10 +184,7 @@ sw.addEventListener('fetch', (event) => {
     event.respondWith(
         cachedBasemapResponse(event.request).then((cached) => {
             if (isHighwayTileRequest(url)) {
-                return caches.open(DEFAULT_BASEMAP_CACHE).then(async (cache) => {
-                    await cache.delete(event.request, { ignoreVary: true });
-                    return fetch(event.request);
-                });
+                return fetch(event.request);
             }
             if (isHighwayForceRefreshRequest(url)) {
                 return fetch(event.request);

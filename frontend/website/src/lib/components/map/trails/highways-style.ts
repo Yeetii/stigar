@@ -1,6 +1,9 @@
 import type maplibregl from 'maplibre-gl';
 import { HIGHWAY_TILE_PROTOCOL } from '$lib/components/map/highways-overlay/highway-tiles';
-import { HIGHWAYS_MAX_ZOOM, HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
+import {
+    HIGHWAYS_MAX_ZOOM,
+    HIGHWAYS_RENDER_MIN_ZOOM,
+} from '$lib/components/map/zoom-constants';
 
 export const HIGHWAYS_VECTOR_SOURCE_ID = 'trails-highways-vector';
 export const HIGHWAYS_VECTOR_SOURCE_LAYER = 'highways';

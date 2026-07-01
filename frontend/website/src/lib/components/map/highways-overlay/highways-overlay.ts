@@ -27,6 +27,7 @@ import {
     HIGHWAYS_TILE_TTL,
     normalizeWrappedTileX,
     parseHighwayProtocolTileUrl,
+    type HighwayTileResult,
 } from '$lib/components/map/highways-overlay/highway-tiles';
 import {
     HIGHWAYS_VECTOR_SOURCE_ID,
@@ -68,7 +69,7 @@ export function registerHighwayTileProtocol() {
     // Limit simultaneous network fetches so rapid zoom changes don't fan out
     // into dozens of in-flight requests, each of which still costs a browser
     // connection slot and JS overhead even when the abort signal fires.
-    const MAX_CONCURRENT_TILE_FETCHES = 6;
+    const MAX_CONCURRENT_TILE_FETCHES = 8;
     let activeNetworkFetches = 0;
     const networkFetchQueue: Array<() => void> = [];
 
@@ -498,8 +499,8 @@ export async function forceRefreshHighwayTile(
             storedTile.y,
             undefined,
             {
-            forceRefresh: true,
-            adminKey,
+                forceRefresh: true,
+                adminKey,
             }
         );
 
@@ -521,11 +522,10 @@ export async function forceRefreshHighwayTile(
             storedTile.x,
             storedTile.y,
             HIGHWAYS_MAX_ZOOM
-        ).map(({ z: descendantZ, x: descendantX, y: descendantY }) => [
-            descendantZ,
-            descendantX,
-            descendantY,
-        ] as [number, number, number]);
+        ).map(
+            ({ z: descendantZ, x: descendantX, y: descendantY }) =>
+                [descendantZ, descendantX, descendantY] as [number, number, number]
+        );
 
         const relatedKeys = [...ancestorKeys, ...descendantKeys];
         if (relatedKeys.length > 0) {
