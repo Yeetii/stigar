@@ -255,6 +255,7 @@ export async function fetchHighwayTile(
 ): Promise<HighwayTileResult> {
     const response = await fetch(buildHighwayTileUrl(apiUrl, z, x, y, options), {
         signal,
+        cache: options.forceRefresh ? 'no-store' : undefined,
         headers:
             options.forceRefresh && options.adminKey
                 ? { 'x-admin-key': options.adminKey }
