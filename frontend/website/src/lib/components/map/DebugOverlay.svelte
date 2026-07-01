@@ -3,6 +3,7 @@
     import { get, writable } from 'svelte/store';
     import { map } from '$lib/components/map/map';
     import { basemapDebugInfo } from '$lib/components/map/style';
+    import { db } from '$lib/db';
     import {
         debugCountryTiles,
         debugRegionTiles,
@@ -40,6 +41,7 @@
         y: number;
         status: TileStatus;
         featureCount?: number;
+        sourceWrittenAt?: string;
     };
 
     interface DebugSourceConfig {
@@ -125,11 +127,12 @@
             y: number;
             status: 'loaded' | 'pending' | 'failed';
             empty: boolean;
+            sourceWrittenAt?: string;
         }>
     >([]);
     const highwayVectorTileState = new Map<
         string,
-        { status: 'loaded' | 'pending' | 'failed'; empty: boolean }
+        { status: 'loaded' | 'pending' | 'failed'; empty: boolean; sourceWrittenAt?: string }
     >();
     let racesVectorListenersAttached = false;
     let highwayVectorListenersAttached = false;
@@ -172,13 +175,48 @@
         highwayVectorTiles.set(
             Array.from(highwayVectorTileState.entries()).map(([key, entry]) => {
                 const [z, x, y] = key.split('/').map(Number);
-                return { z, x, y, status: entry.status, empty: entry.empty };
+                return {
+                    z,
+                    x,
+                    y,
+                    status: entry.status,
+                    empty: entry.empty,
+                    sourceWrittenAt: entry.sourceWrittenAt,
+                };
             })
         );
     }
 
+    function setHighwayDebugTileSourceWrittenAt(
+        z: number,
+        x: number,
+        y: number,
+        sourceWrittenAt: string | undefined
+    ) {
+        const key = `${z}/${x}/${y}`;
+        const entry = highwayVectorTileState.get(key);
+        if (!entry || entry.sourceWrittenAt === sourceWrittenAt) return;
+
+        highwayVectorTileState.set(key, {
+            ...entry,
+            sourceWrittenAt,
+        });
+        syncHighwayVectorTilesStore();
+    }
+
     function normalizeHighwayDebugTile(z: number, x: number, y: number) {
         return getStoredHighwayTileCoordinates(z, x, y, HIGHWAYS_TILE_ZOOM);
+    }
+
+    async function hydrateHighwayDebugTileMetadata(z: number, x: number, y: number) {
+        const cachedTile = await db.highwaytiles.get([z, x, y]);
+        if (!cachedTile) return;
+
+        const key = `${z}/${x}/${y}`;
+        const entry = highwayVectorTileState.get(key);
+        if (!entry) return;
+
+        setHighwayDebugTileSourceWrittenAt(z, x, y, cachedTile.sourceWrittenAt);
     }
 
     function checkHighwayTileEmpty(z: number, x: number, y: number) {
@@ -204,6 +242,8 @@
             highwayVectorTileState.set(key, { ...entry, empty: !hasFeature });
             syncHighwayVectorTilesStore();
         }
+
+        void hydrateHighwayDebugTileMetadata(z, x, y);
     }
 
     function handleHighwaySourceDataLoading(e: any) {
@@ -228,6 +268,11 @@
             empty: false,
         });
         syncHighwayVectorTilesStore();
+        void hydrateHighwayDebugTileMetadata(
+            normalizedTile.z,
+            normalizedTile.x,
+            normalizedTile.y
+        );
         // Defer the empty-check so MapLibre has time to make features queryable.
         setTimeout(
             () => checkHighwayTileEmpty(normalizedTile.z, normalizedTile.x, normalizedTile.y),
@@ -332,10 +377,13 @@
                     currentAdminKey = key;
                 }
 
-                return forceRefreshHighwayTile(z, x, y, currentAdminKey).then((fc) => ({
-                    featureCount: fc.features.length,
-                    label: 'highways',
-                }));
+                return forceRefreshHighwayTile(z, x, y, currentAdminKey).then((tile) => {
+                    setHighwayDebugTileSourceWrittenAt(z, x, y, tile.sourceWrittenAt);
+                    return {
+                        featureCount: tile.data.features.length,
+                        label: 'highways',
+                    };
+                });
             }
 
             return null;
@@ -813,12 +861,17 @@
                 typeof tile === 'object' && tile && 'z' in tile && typeof tile.z === 'number'
                     ? tile.z
                     : tileZoom;
+            const sourceWrittenAt =
+                typeof tile === 'object' && tile && 'sourceWrittenAt' in tile
+                    ? tile.sourceWrittenAt
+                    : undefined;
 
             return {
                 z,
                 x: tile.x,
                 y: tile.y,
                 status: tile.status,
+                sourceWrittenAt,
             };
         });
     }
@@ -891,6 +944,15 @@
             } else {
                 label = config.formatTileLabel?.(t, zoom) ?? `[${z}/${t.x}/${t.y}]`;
             }
+
+            if (activeSource === 'highways' && t.sourceWrittenAt) {
+                const timestamp = new Date(t.sourceWrittenAt);
+                const formattedTimestamp = Number.isNaN(timestamp.getTime())
+                    ? t.sourceWrittenAt
+                    : timestamp.toLocaleString();
+                label = `[${z}/${t.x}/${t.y}]\n${formattedTimestamp}`;
+            }
+
             return {
                 type: 'Feature',
                 properties: { label },
@@ -1052,7 +1114,7 @@
                     pendingFlush.z === (t.z ?? undefined) &&
                     pendingFlush.x === t.x &&
                     pendingFlush.y === t.y;
-                return `${t.z ?? ''},${t.x},${t.y},${t.status},${selected ? 1 : 0}`;
+                return `${t.z ?? ''},${t.x},${t.y},${t.status},${selected ? 1 : 0},${t.sourceWrittenAt ?? ''}`;
             })
             .join(';');
     }

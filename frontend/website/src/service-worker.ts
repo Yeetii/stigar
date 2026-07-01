@@ -78,6 +78,14 @@ function shouldCacheBasemapRequest(url: URL) {
     );
 }
 
+function isHighwayForceRefreshRequest(url: URL) {
+    return url.pathname.includes('/tiles/highways/') && url.searchParams.get('forceRefresh') === 'true';
+}
+
+function isHighwayTileRequest(url: URL) {
+    return url.pathname.includes('/tiles/highways/');
+}
+
 sw.addEventListener('install', (event) => {
     event.waitUntil(cacheAppAssets().then(() => sw.skipWaiting()));
 });
@@ -175,6 +183,15 @@ sw.addEventListener('fetch', (event) => {
 
     event.respondWith(
         cachedBasemapResponse(event.request).then((cached) => {
+            if (isHighwayTileRequest(url)) {
+                return caches.open(DEFAULT_BASEMAP_CACHE).then(async (cache) => {
+                    await cache.delete(event.request, { ignoreVary: true });
+                    return fetch(event.request);
+                });
+            }
+            if (isHighwayForceRefreshRequest(url)) {
+                return fetch(event.request);
+            }
             if (cached) return cached;
             if (shouldCacheBasemapRequest(url)) {
                 return cacheFirst(event.request, DEFAULT_BASEMAP_CACHE);

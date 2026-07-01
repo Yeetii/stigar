@@ -10,12 +10,14 @@ export type CachedHighwayTile = {
     time: number;
     payload: ArrayBuffer;
     isComplete?: boolean;
+    sourceWrittenAt?: string;
 };
 
 export type HighwayTileResult = {
     payload: ArrayBuffer;
     data: GeoJSON.FeatureCollection;
     isComplete: boolean;
+    sourceWrittenAt?: string;
 };
 
 export type HighwayProtocolTileCoordinates = {
@@ -168,6 +170,11 @@ export function isHighwayTileResponseIncomplete(headers: Headers): boolean {
     return cacheControl?.toLowerCase().includes('no-store') ?? false;
 }
 
+export function getHighwayTileSourceWrittenAt(headers: Headers): string | undefined {
+    const sourceWrittenAt = headers.get('x-tile-source-written-at')?.trim();
+    return sourceWrittenAt ? sourceWrittenAt : undefined;
+}
+
 export function isUsableHighwayTileCacheEntry(
     tile: CachedHighwayTile | undefined,
     z: number,
@@ -260,9 +267,11 @@ export async function fetchHighwayTile(
 
     const payload = await response.arrayBuffer();
     const isComplete = !isHighwayTileResponseIncomplete(response.headers);
+    const sourceWrittenAt = getHighwayTileSourceWrittenAt(response.headers);
     return {
         payload,
         data: decodeHighwayVectorTilePayload(payload, z, x, y),
         isComplete,
+        sourceWrittenAt,
     };
 }

@@ -19,6 +19,7 @@ import { db } from '$lib/db';
 import {
     buildHighwayTileUrl,
     getDescendantHighwayTileCoordinates,
+    getHighwayTileSourceWrittenAt,
     getStoredHighwayTileCoordinates,
     fetchHighwayTile,
     isHighwayTileResponseIncomplete,
@@ -157,6 +158,9 @@ export function registerHighwayTileProtocol() {
                                     time: Date.now(),
                                     payload: freshPayload,
                                     isComplete: freshIsComplete,
+                                    sourceWrittenAt: getHighwayTileSourceWrittenAt(
+                                        freshResponse.headers
+                                    ),
                                 })
                                 .catch(() => {});
                             // Only bust MapLibre's tile cache when the tile transitions to
@@ -207,7 +211,16 @@ export function registerHighwayTileProtocol() {
             fetchSlotAcquired = false;
 
             if (z >= HIGHWAYS_TILE_ZOOM && isComplete && payload.byteLength > 0) {
-                db.highwaytiles.put({ z, x, y, time: now, payload }).catch(() => {});
+                db.highwaytiles
+                    .put({
+                        z,
+                        x,
+                        y,
+                        time: now,
+                        payload,
+                        sourceWrittenAt: getHighwayTileSourceWrittenAt(response.headers),
+                    })
+                    .catch(() => {});
 
                 if (z === HIGHWAYS_TILE_ZOOM) {
                     // Check whether any low-zoom ancestor tiles were previously marked
@@ -239,7 +252,15 @@ export function registerHighwayTileProtocol() {
                     // so they can be served immediately on subsequent requests. Incomplete
                     // entries trigger stale-while-revalidate the next time they are requested.
                     db.highwaytiles
-                        .put({ z, x, y, time: now, payload, isComplete })
+                        .put({
+                            z,
+                            x,
+                            y,
+                            time: now,
+                            payload,
+                            isComplete,
+                            sourceWrittenAt: getHighwayTileSourceWrittenAt(response.headers),
+                        })
                         .catch(() => {});
                 }
             }
@@ -466,7 +487,7 @@ export async function forceRefreshHighwayTile(
     x: number,
     y: number,
     adminKey: string | null = null
-): Promise<GeoJSON.FeatureCollection> {
+): Promise<HighwayTileResult> {
     const storedTile = getStoredHighwayTileCoordinates(z, x, y, HIGHWAYS_TILE_ZOOM);
 
     try {
@@ -519,12 +540,13 @@ export async function forceRefreshHighwayTile(
                 time: Date.now(),
                 payload: refreshedTile.payload,
                 isComplete: refreshedTile.isComplete,
+                sourceWrittenAt: refreshedTile.sourceWrittenAt,
             });
         } else {
             await db.highwaytiles.delete([storedTile.z, storedTile.x, storedTile.y]);
         }
 
-        return refreshedTile.data;
+        return refreshedTile;
     } finally {
         bustHighwaysTileCache();
     }

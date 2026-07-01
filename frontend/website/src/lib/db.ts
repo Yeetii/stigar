@@ -31,6 +31,7 @@ export class Database extends Dexie {
             time: number;
             payload: ArrayBuffer;
             isComplete?: boolean;
+            sourceWrittenAt?: string;
         },
         [number, number, number]
     >;

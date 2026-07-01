@@ -428,6 +428,7 @@ async function loadHighwaysForTrackPoints(
                     y,
                     time: Date.now(),
                     payload: highwayTile.payload,
+                    sourceWrittenAt: highwayTile.sourceWrittenAt,
                 })
                 .catch((error) => console.error('Failed to cache highway tile', x, y, error));
         }
