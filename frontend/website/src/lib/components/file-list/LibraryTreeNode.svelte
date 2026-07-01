@@ -7,6 +7,8 @@
     import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
     import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
     import * as Dialog from '$lib/components/ui/dialog';
+    import { Input } from '$lib/components/ui/input';
+    import { Label } from '$lib/components/ui/label';
     import {
         getChildren,
         getFileIdFromRef,
@@ -48,6 +50,7 @@
         Maximize,
         PaintBucket,
         Pencil,
+        Shuffle,
         Trash2,
         Copy,
         ClipboardCopy,
@@ -283,6 +286,46 @@
         folderColorDialogOpen = true;
     }
 
+    function randomizeFolderColor() {
+        const hue = Math.floor(Math.random() * 360);
+        const saturation = 70;
+        const lightness = 50;
+        const chroma = ((100 - Math.abs(2 * lightness - 100)) * saturation) / 10000;
+        const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+        const match = lightness / 100 - chroma / 2;
+
+        let red = 0;
+        let green = 0;
+        let blue = 0;
+
+        if (hue < 60) {
+            red = chroma;
+            green = x;
+        } else if (hue < 120) {
+            red = x;
+            green = chroma;
+        } else if (hue < 180) {
+            green = chroma;
+            blue = x;
+        } else if (hue < 240) {
+            green = x;
+            blue = chroma;
+        } else if (hue < 300) {
+            red = x;
+            blue = chroma;
+        } else {
+            red = chroma;
+            blue = x;
+        }
+
+        const toHex = (value: number) =>
+            Math.round((value + match) * 255)
+                .toString(16)
+                .padStart(2, '0');
+
+        folderColorDraft = `#${toHex(red)}${toHex(green)}${toHex(blue)}`;
+    }
+
     function setDropPosition(position: LibraryDropPosition) {
         const parentFolderId =
             position === 'inside' && folder
@@ -423,13 +466,28 @@
                     >{folder.color ? 'Change folder color' : 'Set folder color'}</Dialog.Title
                 >
             </Dialog.Header>
-            <div class="flex flex-col items-center gap-4 py-2">
-                <input
-                    bind:this={folderColorInput}
-                    type="color"
-                    class="h-16 w-24 cursor-pointer rounded border"
-                    bind:value={folderColorDraft}
-                />
+            <div class="py-2">
+                <Label class="flex flex-row items-center justify-between gap-2">
+                    Color
+                    <div class="flex items-center gap-2">
+                        <Input
+                            bind:this={folderColorInput}
+                            bind:value={folderColorDraft}
+                            type="color"
+                            class="h-6 w-40 p-0"
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            class="h-6 w-6"
+                            aria-label="Randomize folder color"
+                            onclick={randomizeFolderColor}
+                        >
+                            <Shuffle size="12" />
+                        </Button>
+                    </div>
+                </Label>
             </div>
             <Dialog.Footer class="flex-col sm:flex-row gap-2">
                 {#if folder.color}
