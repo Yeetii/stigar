@@ -90,6 +90,8 @@ export class RoutingControls {
     onMouseLeaveBinded: () => void = this.onMouseLeave.bind(this);
     onClickBinded: (e: MapLayerMouseEvent) => void = this.onClick.bind(this);
     onMouseDownBinded: (e: MapLayerMouseEvent) => void = this.onMouseDown.bind(this);
+    onTemporaryAnchorMouseDownBinded: (e: MapLayerMouseEvent) => void =
+        this.onTemporaryAnchorMouseDown.bind(this);
     onTouchStartBinded: (e: MapLayerTouchEvent) => void = this.onTouchStart.bind(this);
     onInsertHandleTouchStartBinded: (e: MapLayerTouchEvent) => void =
         this.onInsertHandleTouchStart.bind(this);
@@ -162,6 +164,7 @@ export class RoutingControls {
         map_.on('style.load', this.updateControlsBinded);
         map_.on('click', this.appendAnchorBinded);
         layerEventManager.on('mousemove', this.fileId, this.showTemporaryAnchorBinded);
+        layerEventManager.on('mousedown', this.fileId, this.onTemporaryAnchorMouseDownBinded);
 
         this.fileUnsubscribe = this.file.subscribe(this.updateControlsBinded);
     }
@@ -400,6 +403,7 @@ export class RoutingControls {
         map_?.off('style.load', this.updateControlsBinded);
         map_?.off('click', this.appendAnchorBinded);
         layerEventManager?.off('mousemove', this.fileId, this.showTemporaryAnchorBinded);
+        layerEventManager?.off('mousedown', this.fileId, this.onTemporaryAnchorMouseDownBinded);
         map_?.off('mousemove', this.updateTemporaryAnchorBinded);
 
         this.layers.forEach((layer) => {
@@ -1090,6 +1094,38 @@ export class RoutingControls {
         _map.dragPan.disable();
 
         this.draggedAnchorIndex = e.features![0].properties.anchorIndex;
+        this.draggingStartingPosition = e.point;
+
+        _map.on('mousemove', this.onMouseMoveBinded);
+        _map.once('mouseup', this.onMouseUpBinded);
+    }
+
+    onTemporaryAnchorMouseDown(e: MapLayerMouseEvent) {
+        const _map = get(map);
+        if (!_map || !this.temporaryAnchor || this.draggedAnchorIndex !== null) {
+            return;
+        }
+
+        const hoveredFeature = e.features?.[0];
+        if (
+            !hoveredFeature ||
+            hoveredFeature.properties.trackIndex !== this.temporaryAnchor.properties.trackIndex ||
+            hoveredFeature.properties.segmentIndex !== this.temporaryAnchor.properties.segmentIndex
+        ) {
+            return;
+        }
+
+        const temporaryAnchorPoint = _map.project(
+            this.temporaryAnchor.geometry.coordinates as [number, number]
+        );
+        if (e.point.dist(temporaryAnchorPoint) > 20 || this.temporaryAnchorCloseToOtherAnchor(e)) {
+            return;
+        }
+
+        e.preventDefault();
+        _map.dragPan.disable();
+
+        this.draggedAnchorIndex = this.anchors.length;
         this.draggingStartingPosition = e.point;
 
         _map.on('mousemove', this.onMouseMoveBinded);
