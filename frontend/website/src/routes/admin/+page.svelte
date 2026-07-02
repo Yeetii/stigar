@@ -25,6 +25,25 @@
     let refreshingStatus = $state(false);
     let refetchingUserActivities = $state(false);
     let refreshingUserStravaToken = $state(false);
+    let raceOrganizerSearch = $state('');
+    let raceOrganizerSourceFilter = $state('');
+    let raceOrganizerHasDiscovery = $state<'all' | 'yes' | 'no'>('all');
+    let raceOrganizerHasScraper = $state<'all' | 'yes' | 'no'>('all');
+    let selectedRaceOrganizerKey = $state<string | null>(null);
+    let assembledRaceSearch = $state('');
+    let assembledRaceTypeFilter = $state('');
+    let raceActionUrl = $state('');
+    let raceActionName = $state('');
+    let raceActionScrape = $state(true);
+    let mistralUrl = $state('');
+    let mistralName = $state('');
+    let discoveryAgent = $state('mittlopp');
+    let discoveryPageStart = $state('1');
+    let discoveryPageEnd = $state('2');
+    let manualGpxUrl = $state('');
+    let manualGpxName = $state('');
+    let manualGpxDistance = $state('');
+    let manualGpxContent = $state('');
 
     type ServiceBusQueueStatus = {
         queueName: string;
@@ -109,6 +128,70 @@
         recentActivities: AdminRecentUserActivityStatus[];
     };
 
+    type AdminRaceOrganizerListItem = {
+        organizerKey: string;
+        url: string;
+        discoverySources: string[];
+        scraperSources: string[];
+        lastScrapedUtc: string | null;
+        lastAssembledUtc: string | null;
+        discoveryEntryCount: number;
+        scraperRouteCount: number;
+    };
+
+    type AdminRaceDiscoveryEntry = {
+        source: string;
+        name: string | null;
+        date: string | null;
+        distance: string | null;
+        raceType: string | null;
+        websiteUrl: string | null;
+        imageUrl: string | null;
+        startFee: string | null;
+        currency: string | null;
+        sourceUrls: string[];
+    };
+
+    type AdminRaceScraperEntry = {
+        scraper: string;
+        websiteUrl: string | null;
+        imageUrl: string | null;
+        startFee: string | null;
+        currency: string | null;
+        routeCount: number;
+    };
+
+    type AdminRaceOrganizerDetail = {
+        organizerKey: string;
+        url: string;
+        lastScrapedUtc: string | null;
+        lastAssembledUtc: string | null;
+        discovery: Record<string, AdminRaceDiscoveryEntry[]>;
+        scrapers: Record<string, AdminRaceScraperEntry>;
+    };
+
+    type AdminAssembledRaceListItem = {
+        featureId: string;
+        storedId: string;
+        organizerKey: string;
+        name: string | null;
+        date: string | null;
+        distance: string | null;
+        raceType: string | null;
+        website: string | null;
+        image: string | null;
+        startFee: string | null;
+        currency: string | null;
+        sources: string[];
+    };
+
+    type PostRaceDiscoveryResponse = {
+        agent: string;
+        pageStart: number;
+        pageEnd: number;
+        messagesEnqueued: number;
+    };
+
     type OpenApiDocument = {
         openapi?: string;
         swagger?: string;
@@ -179,6 +262,8 @@
         data?: AdminUserStatus[] | null;
     }>({ status: 'idle', data: null });
 
+    const initialUsersVisibleCount = 3;
+    let showAllUsers = $state(false);
     let selectedUserId = $state<string | null>(null);
 
     const selectedUserStats = $state<{
@@ -210,6 +295,29 @@
         message?: string;
         data?: ApiCallResult | null;
     }>({ status: 'idle', data: null });
+
+    const raceOrganizersState = $state<{
+        status: 'idle' | 'loading' | 'success' | 'error';
+        message?: string;
+        data?: AdminRaceOrganizerListItem[] | null;
+    }>({ status: 'idle', data: null });
+
+    const selectedRaceOrganizerState = $state<{
+        status: 'idle' | 'loading' | 'success' | 'error';
+        message?: string;
+        data?: AdminRaceOrganizerDetail | null;
+    }>({ status: 'idle', data: null });
+
+    const assembledRacesState = $state<{
+        status: 'idle' | 'loading' | 'success' | 'error';
+        message?: string;
+        data?: AdminAssembledRaceListItem[] | null;
+    }>({ status: 'idle', data: null });
+
+    const raceActionState = $state<{
+        status: 'idle' | 'loading' | 'success' | 'error';
+        message?: string;
+    }>({ status: 'idle' });
 
     onMount(() => {
         // Show dialog if no admin key is set
@@ -905,12 +1013,210 @@
     async function refreshAdminData() {
         refreshingStatus = true;
         try {
-            await Promise.all([getAdminStatus(), getUsersStatus()]);
+            await Promise.all([
+                getAdminStatus(),
+                getUsersStatus(),
+                getRaceOrganizers(),
+                getAssembledRaces(),
+            ]);
             if (selectedUserId) {
                 await getUserStats(selectedUserId);
             }
+            if (selectedRaceOrganizerKey) {
+                await getRaceOrganizerDetail(selectedRaceOrganizerKey);
+            }
         } finally {
             refreshingStatus = false;
+        }
+    }
+
+    async function getRaceOrganizers() {
+        if (!$adminKey) {
+            toast.error('Admin key not set');
+            return;
+        }
+
+        raceOrganizersState.status = 'loading';
+        raceOrganizersState.message = undefined;
+        raceOrganizersState.data = null;
+
+        try {
+            const url = new URL(`${config.apiUrl}manage/races/organizers`);
+            if (raceOrganizerSearch.trim())
+                url.searchParams.set('search', raceOrganizerSearch.trim());
+            if (raceOrganizerSourceFilter.trim())
+                url.searchParams.set('source', raceOrganizerSourceFilter.trim());
+            if (raceOrganizerHasDiscovery !== 'all')
+                url.searchParams.set('hasDiscovery', String(raceOrganizerHasDiscovery === 'yes'));
+            if (raceOrganizerHasScraper !== 'all')
+                url.searchParams.set('hasScraper', String(raceOrganizerHasScraper === 'yes'));
+
+            const response = await fetch(url, { method: 'GET', headers: adminHeaders() });
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+
+            raceOrganizersState.status = 'success';
+            raceOrganizersState.data = (await response.json()) as AdminRaceOrganizerListItem[];
+        } catch (error) {
+            raceOrganizersState.status = 'error';
+            raceOrganizersState.message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${raceOrganizersState.message}`);
+        }
+    }
+
+    async function getRaceOrganizerDetail(organizerKey: string) {
+        if (!$adminKey) {
+            toast.error('Admin key not set');
+            return;
+        }
+
+        selectedRaceOrganizerKey = organizerKey;
+        selectedRaceOrganizerState.status = 'loading';
+        selectedRaceOrganizerState.message = undefined;
+        selectedRaceOrganizerState.data = null;
+
+        try {
+            const response = await fetch(
+                `${config.apiUrl}manage/races/organizers/${encodeURIComponent(organizerKey)}`,
+                { method: 'GET', headers: adminHeaders() }
+            );
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+
+            selectedRaceOrganizerState.status = 'success';
+            selectedRaceOrganizerState.data = (await response.json()) as AdminRaceOrganizerDetail;
+        } catch (error) {
+            selectedRaceOrganizerState.status = 'error';
+            selectedRaceOrganizerState.message =
+                error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${selectedRaceOrganizerState.message}`);
+        }
+    }
+
+    async function getAssembledRaces() {
+        if (!$adminKey) {
+            toast.error('Admin key not set');
+            return;
+        }
+
+        assembledRacesState.status = 'loading';
+        assembledRacesState.message = undefined;
+        assembledRacesState.data = null;
+
+        try {
+            const url = new URL(`${config.apiUrl}manage/races/assembled`);
+            if (selectedRaceOrganizerKey)
+                url.searchParams.set('organizerKey', selectedRaceOrganizerKey);
+            if (assembledRaceSearch.trim())
+                url.searchParams.set('search', assembledRaceSearch.trim());
+            if (assembledRaceTypeFilter.trim())
+                url.searchParams.set('raceType', assembledRaceTypeFilter.trim());
+
+            const response = await fetch(url, { method: 'GET', headers: adminHeaders() });
+            if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+
+            assembledRacesState.status = 'success';
+            assembledRacesState.data = (await response.json()) as AdminAssembledRaceListItem[];
+        } catch (error) {
+            assembledRacesState.status = 'error';
+            assembledRacesState.message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${assembledRacesState.message}`);
+        }
+    }
+
+    async function postRaceEvent() {
+        if (!$adminKey) return toast.error('Admin key not set');
+        raceActionState.status = 'loading';
+        try {
+            const response = await fetch(`${config.apiUrl}manage/races/events`, {
+                method: 'POST',
+                headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    url: raceActionUrl.trim(),
+                    name: raceActionName.trim() || null,
+                    scrape: raceActionScrape,
+                }),
+            });
+            if (!response.ok) throw new Error(await response.text());
+            raceActionState.status = 'success';
+            toast.success('Manual race event submitted');
+            await Promise.all([getRaceOrganizers(), getAssembledRaces()]);
+        } catch (error) {
+            raceActionState.status = 'error';
+            raceActionState.message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${raceActionState.message}`);
+        }
+    }
+
+    async function postManualMistralScrape() {
+        if (!$adminKey) return toast.error('Admin key not set');
+        raceActionState.status = 'loading';
+        try {
+            const response = await fetch(`${config.apiUrl}manage/races/scrape/mistral`, {
+                method: 'POST',
+                headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: mistralUrl.trim(), name: mistralName.trim() || null }),
+            });
+            if (!response.ok) throw new Error(await response.text());
+            raceActionState.status = 'success';
+            toast.success('Manual Mistral scrape queued');
+        } catch (error) {
+            raceActionState.status = 'error';
+            raceActionState.message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${raceActionState.message}`);
+        }
+    }
+
+    async function postRaceDiscovery() {
+        if (!$adminKey) return toast.error('Admin key not set');
+        raceActionState.status = 'loading';
+        try {
+            const response = await fetch(`${config.apiUrl}manage/races/discovery`, {
+                method: 'POST',
+                headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    agent: discoveryAgent.trim(),
+                    pageStart: Number(discoveryPageStart),
+                    pageEnd: Number(discoveryPageEnd),
+                }),
+            });
+            if (!response.ok) throw new Error(await response.text());
+            const payload = (await response.json()) as PostRaceDiscoveryResponse;
+            raceActionState.status = 'success';
+            toast.success(`Queued ${payload.messagesEnqueued} discovery message(s)`);
+            await getAdminStatus();
+        } catch (error) {
+            raceActionState.status = 'error';
+            raceActionState.message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${raceActionState.message}`);
+        }
+    }
+
+    async function postManualGpx() {
+        if (!$adminKey) return toast.error('Admin key not set');
+        raceActionState.status = 'loading';
+        try {
+            const response = await fetch(`${config.apiUrl}manage/races/gpx`, {
+                method: 'POST',
+                headers: { ...adminHeaders(), 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    url: manualGpxUrl.trim(),
+                    name: manualGpxName.trim() || null,
+                    gpxFiles: [
+                        {
+                            content: manualGpxContent,
+                            name: manualGpxName.trim() || null,
+                            distance: manualGpxDistance.trim() || null,
+                        },
+                    ],
+                }),
+            });
+            if (!response.ok) throw new Error(await response.text());
+            raceActionState.status = 'success';
+            toast.success('Manual GPX submitted');
+            await getRaceOrganizers();
+        } catch (error) {
+            raceActionState.status = 'error';
+            raceActionState.message = error instanceof Error ? error.message : 'Unknown error';
+            toast.error(`Error: ${raceActionState.message}`);
         }
     }
 
@@ -1228,7 +1534,7 @@
                 {:else if usersStatus.data && usersStatus.data.length > 0}
                     <div class="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
                         <div class="space-y-3">
-                            {#each usersStatus.data as user}
+                            {#each showAllUsers ? usersStatus.data : usersStatus.data.slice(0, initialUsersVisibleCount) as user}
                                 <button
                                     type="button"
                                     class={`w-full rounded-xl border p-4 text-left transition ${selectedUserId === user.userId ? 'border-indigo-400 bg-indigo-50 shadow-sm dark:border-indigo-700 dark:bg-indigo-950/30' : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-indigo-700'}`}
@@ -1259,6 +1565,17 @@
                                     </div>
                                 </button>
                             {/each}
+
+                            {#if usersStatus.data.length > initialUsersVisibleCount}
+                                <Button
+                                    variant="outline"
+                                    onclick={() => {
+                                        showAllUsers = !showAllUsers;
+                                    }}
+                                >
+                                    {showAllUsers ? 'Show less' : 'Show more'}
+                                </Button>
+                            {/if}
                         </div>
 
                         <div
@@ -1623,6 +1940,404 @@
                         No users found.
                     </div>
                 {/if}
+            </div>
+
+            <div class="border rounded-lg p-6">
+                <div class="flex items-start justify-between gap-4 mb-4">
+                    <div>
+                        <h2 class="text-2xl font-semibold">Races</h2>
+                        <p class="text-sm text-muted-foreground">
+                            Inspect race organizers, discovery state, assembled races, and trigger
+                            race actions.
+                        </p>
+                    </div>
+                    <div class="flex gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onclick={() => void getRaceOrganizers()}
+                        >
+                            <RefreshCw class="w-4 h-4 mr-2" />
+                            Organizers
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onclick={() => void getAssembledRaces()}
+                        >
+                            <RefreshCw class="w-4 h-4 mr-2" />
+                            Assembled
+                        </Button>
+                    </div>
+                </div>
+
+                <div class="grid gap-4 lg:grid-cols-2 mb-6">
+                    <div
+                        class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
+                    >
+                        <h3 class="font-semibold">Race Actions</h3>
+                        <div class="grid gap-2">
+                            <Input placeholder="Race event URL" bind:value={raceActionUrl} />
+                            <Input placeholder="Optional race name" bind:value={raceActionName} />
+                            <label class="flex items-center gap-2 text-sm">
+                                <input type="checkbox" bind:checked={raceActionScrape} />
+                                Enqueue scrape
+                            </label>
+                            <Button onclick={() => void postRaceEvent()}
+                                >Add Manual Race Event</Button
+                            >
+                        </div>
+
+                        <div class="border-t pt-3 grid gap-2">
+                            <Input placeholder="Mistral scrape URL" bind:value={mistralUrl} />
+                            <Input placeholder="Optional display name" bind:value={mistralName} />
+                            <Button
+                                variant="outline"
+                                onclick={() => void postManualMistralScrape()}
+                            >
+                                Queue Manual Mistral Scrape
+                            </Button>
+                        </div>
+
+                        <div class="border-t pt-3 grid gap-2">
+                            <Input
+                                placeholder="Discovery agent, e.g. mittlopp"
+                                bind:value={discoveryAgent}
+                            />
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                <Input placeholder="Page start" bind:value={discoveryPageStart} />
+                                <Input placeholder="Page end" bind:value={discoveryPageEnd} />
+                            </div>
+                            <Button variant="outline" onclick={() => void postRaceDiscovery()}>
+                                Queue Race Discovery
+                            </Button>
+                        </div>
+                    </div>
+
+                    <div
+                        class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
+                    >
+                        <h3 class="font-semibold">Manual GPX</h3>
+                        <Input placeholder="Race URL" bind:value={manualGpxUrl} />
+                        <Input placeholder="GPX route name" bind:value={manualGpxName} />
+                        <Input
+                            placeholder="Optional distance label"
+                            bind:value={manualGpxDistance}
+                        />
+                        <textarea
+                            class="min-h-36 w-full rounded-md border border-input bg-background p-2 font-mono text-xs"
+                            bind:value={manualGpxContent}
+                            placeholder="Paste GPX XML or base64 GPX content"
+                        ></textarea>
+                        <Button variant="outline" onclick={() => void postManualGpx()}>
+                            Submit Manual GPX
+                        </Button>
+                        {#if raceActionState.status === 'error'}
+                            <div
+                                class="rounded border border-rose-200 bg-rose-50 p-2 text-xs text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300"
+                            >
+                                {raceActionState.message}
+                            </div>
+                        {/if}
+                    </div>
+                </div>
+
+                <div class="grid gap-4 xl:grid-cols-[1.1fr_0.9fr] mb-6">
+                    <div
+                        class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
+                    >
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 class="font-semibold">Race Organizers</h3>
+                            <div class="text-xs text-muted-foreground">
+                                {raceOrganizersState.data
+                                    ? `${raceOrganizersState.data.length} loaded`
+                                    : '—'}
+                            </div>
+                        </div>
+                        <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
+                            <Input
+                                placeholder="Search organizer/url/source"
+                                bind:value={raceOrganizerSearch}
+                            />
+                            <Input
+                                placeholder="Source filter"
+                                bind:value={raceOrganizerSourceFilter}
+                            />
+                            <select
+                                class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                bind:value={raceOrganizerHasDiscovery}
+                            >
+                                <option value="all">Any discovery</option>
+                                <option value="yes">Has discovery</option>
+                                <option value="no">No discovery</option>
+                            </select>
+                            <select
+                                class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                bind:value={raceOrganizerHasScraper}
+                            >
+                                <option value="all">Any scraper</option>
+                                <option value="yes">Has scraper</option>
+                                <option value="no">No scraper</option>
+                            </select>
+                        </div>
+                        <div class="flex gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onclick={() => void getRaceOrganizers()}>Apply Filters</Button
+                            >
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onclick={() => {
+                                    raceOrganizerSearch = '';
+                                    raceOrganizerSourceFilter = '';
+                                    raceOrganizerHasDiscovery = 'all';
+                                    raceOrganizerHasScraper = 'all';
+                                    void getRaceOrganizers();
+                                }}>Reset</Button
+                            >
+                        </div>
+
+                        {#if raceOrganizersState.status === 'loading'}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                Loading race organizers…
+                            </div>
+                        {:else if raceOrganizersState.status === 'error'}
+                            <div
+                                class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
+                            >
+                                {raceOrganizersState.message}
+                            </div>
+                        {:else if raceOrganizersState.data && raceOrganizersState.data.length > 0}
+                            <div class="space-y-2 max-h-[34rem] overflow-y-auto pr-1">
+                                {#each raceOrganizersState.data as organizer}
+                                    <button
+                                        type="button"
+                                        class={`w-full rounded-lg border p-3 text-left transition ${selectedRaceOrganizerKey === organizer.organizerKey ? 'border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/30' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700'}`}
+                                        onclick={() =>
+                                            void getRaceOrganizerDetail(organizer.organizerKey)}
+                                    >
+                                        <div class="flex items-start justify-between gap-3">
+                                            <div>
+                                                <div class="font-medium">
+                                                    {organizer.organizerKey}
+                                                </div>
+                                                <div
+                                                    class="mt-1 text-xs text-muted-foreground break-all"
+                                                >
+                                                    {organizer.url}
+                                                </div>
+                                                <div class="mt-2 flex flex-wrap gap-1">
+                                                    {#each organizer.discoverySources as source}
+                                                        <span
+                                                            class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
+                                                            >{source}</span
+                                                        >
+                                                    {/each}
+                                                    {#each organizer.scraperSources as source}
+                                                        <span
+                                                            class="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
+                                                            >{source}</span
+                                                        >
+                                                    {/each}
+                                                </div>
+                                            </div>
+                                            <div class="text-right text-xs text-muted-foreground">
+                                                <div>
+                                                    {organizer.discoveryEntryCount} discoveries
+                                                </div>
+                                                <div>{organizer.scraperRouteCount} routes</div>
+                                            </div>
+                                        </div>
+                                    </button>
+                                {/each}
+                            </div>
+                        {:else}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                No race organizers found.
+                            </div>
+                        {/if}
+                    </div>
+
+                    <div
+                        class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
+                    >
+                        <h3 class="font-semibold">Organizer Detail</h3>
+                        {#if selectedRaceOrganizerState.status === 'loading'}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                Loading organizer detail…
+                            </div>
+                        {:else if selectedRaceOrganizerState.status === 'error'}
+                            <div
+                                class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
+                            >
+                                {selectedRaceOrganizerState.message}
+                            </div>
+                        {:else if selectedRaceOrganizerState.data}
+                            <div class="space-y-3 text-sm">
+                                <div>
+                                    <div class="font-medium">
+                                        {selectedRaceOrganizerState.data.organizerKey}
+                                    </div>
+                                    <div class="text-muted-foreground break-all">
+                                        {selectedRaceOrganizerState.data.url}
+                                    </div>
+                                </div>
+                                <div class="grid gap-2 sm:grid-cols-2 text-xs">
+                                    <div class="rounded-md bg-muted/70 p-3">
+                                        Last scraped: {formatDateTime(
+                                            selectedRaceOrganizerState.data.lastScrapedUtc
+                                        )}
+                                    </div>
+                                    <div class="rounded-md bg-muted/70 p-3">
+                                        Last assembled: {formatDateTime(
+                                            selectedRaceOrganizerState.data.lastAssembledUtc
+                                        )}
+                                    </div>
+                                </div>
+                                <details class="rounded-lg border bg-background p-3">
+                                    <summary class="cursor-pointer select-none font-medium"
+                                        >Discovery</summary
+                                    >
+                                    <div class="mt-3 space-y-3">
+                                        {#each Object.entries(selectedRaceOrganizerState.data.discovery) as [source, entries]}
+                                            <div class="rounded-md border p-3">
+                                                <div class="font-medium mb-2">{source}</div>
+                                                <div class="space-y-2">
+                                                    {#each entries as entry}
+                                                        <div
+                                                            class="rounded-md bg-muted/60 p-2 text-xs"
+                                                        >
+                                                            <div class="font-medium">
+                                                                {entry.name ?? 'Unnamed'}
+                                                            </div>
+                                                            <div>
+                                                                {entry.date ?? '—'} · {entry.distance ??
+                                                                    '—'} · {entry.raceType ?? '—'}
+                                                            </div>
+                                                            <div>
+                                                                Website: {entry.websiteUrl ?? '—'}
+                                                            </div>
+                                                            <div>
+                                                                Price: {entry.startFee ?? '—'}
+                                                                {entry.currency ?? ''}
+                                                            </div>
+                                                        </div>
+                                                    {/each}
+                                                </div>
+                                            </div>
+                                        {/each}
+                                    </div>
+                                </details>
+                                <details class="rounded-lg border bg-background p-3">
+                                    <summary class="cursor-pointer select-none font-medium"
+                                        >Scrapers</summary
+                                    >
+                                    <div class="mt-3 space-y-2 text-xs">
+                                        {#each Object.values(selectedRaceOrganizerState.data.scrapers) as scraper}
+                                            <div class="rounded-md bg-muted/60 p-2">
+                                                <div class="font-medium">{scraper.scraper}</div>
+                                                <div>Routes: {scraper.routeCount}</div>
+                                                <div>Website: {scraper.websiteUrl ?? '—'}</div>
+                                                <div>
+                                                    Price: {scraper.startFee ?? '—'}
+                                                    {scraper.currency ?? ''}
+                                                </div>
+                                            </div>
+                                        {/each}
+                                    </div>
+                                </details>
+                            </div>
+                        {:else}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                Select an organizer to inspect discovery and scraper state.
+                            </div>
+                        {/if}
+                    </div>
+                </div>
+
+                <div
+                    class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
+                >
+                    <div class="flex items-center justify-between gap-3">
+                        <h3 class="font-semibold">Assembled Races</h3>
+                        <div class="text-xs text-muted-foreground">
+                            {assembledRacesState.data
+                                ? `${assembledRacesState.data.length} loaded`
+                                : '—'}
+                        </div>
+                    </div>
+                    <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                        <Input
+                            placeholder="Search assembled race name"
+                            bind:value={assembledRaceSearch}
+                        />
+                        <Input
+                            placeholder="Race type filter"
+                            bind:value={assembledRaceTypeFilter}
+                        />
+                        <Button variant="outline" onclick={() => void getAssembledRaces()}
+                            >Refresh Assembled Races</Button
+                        >
+                    </div>
+
+                    {#if assembledRacesState.status === 'loading'}
+                        <div
+                            class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                        >
+                            Loading assembled races…
+                        </div>
+                    {:else if assembledRacesState.status === 'error'}
+                        <div
+                            class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
+                        >
+                            {assembledRacesState.message}
+                        </div>
+                    {:else if assembledRacesState.data && assembledRacesState.data.length > 0}
+                        <div class="space-y-2 max-h-[30rem] overflow-y-auto pr-1">
+                            {#each assembledRacesState.data as race}
+                                <div class="rounded-lg border p-3 text-sm">
+                                    <div class="flex items-start justify-between gap-3">
+                                        <div>
+                                            <div class="font-medium">
+                                                {race.name ?? race.featureId}
+                                            </div>
+                                            <div class="mt-1 text-xs text-muted-foreground">
+                                                {race.organizerKey} · {race.featureId}
+                                            </div>
+                                            <div class="mt-2 text-xs text-muted-foreground">
+                                                {race.date ?? '—'} · {race.distance ?? '—'} · {race.raceType ??
+                                                    '—'}
+                                            </div>
+                                            <div class="mt-1 text-xs break-all">
+                                                {race.website ?? '—'}
+                                            </div>
+                                        </div>
+                                        <div class="text-right text-xs text-muted-foreground">
+                                            <div>{race.startFee ?? '—'} {race.currency ?? ''}</div>
+                                            <div>{race.sources.length} source urls</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {/each}
+                        </div>
+                    {:else}
+                        <div
+                            class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                        >
+                            No assembled races found.
+                        </div>
+                    {/if}
+                </div>
             </div>
 
             <div class="border rounded-lg p-6">
