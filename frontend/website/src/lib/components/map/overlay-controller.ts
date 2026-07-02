@@ -16,7 +16,7 @@
  *   1. Call `initOverlayController()` once on app mount; call the returned
  *      teardown on destroy.
  *   2. Use `mountOverlay(id)` / `unmountOverlay(id)` for direct control, or
- *      `toggleOverlayPackage` for solo/additive keyboard-driven toggling.
+ *      `toggleOverlayPackage` for keyboard-driven and button-driven toggling.
  *   3. In the page template, render each overlay group inside
  *      `{#if $activeOverlayPackages?.includes(id)}` so it is truly absent
  *      from the DOM (and the map) when off.
@@ -261,33 +261,16 @@ export function isRasterOverlayEnabledOnMap(
 // ---------------------------------------------------------------------------
 
 /**
- * Toggle an overlay package.
- *
- * Solo mode (additive=false): activates the package and deactivates all others.
- * If the package is the only active one, it is turned off entirely.
- *
- * Additive mode (additive=true, Shift held): toggles the package independently
- * without affecting other active packages.
+ * Toggle an overlay package independently without affecting other active packages.
  */
-export function toggleOverlayPackage(id: OverlayPackageId, additive: boolean): void {
+export function toggleOverlayPackage(id: OverlayPackageId): void {
     const current = get(settings.activeOverlayPackages) ?? [];
     const isActive = current.includes(id);
 
-    if (additive) {
-        if (isActive) {
-            unmountOverlay(id);
-        } else {
-            mountOverlay(id);
-        }
+    if (isActive) {
+        unmountOverlay(id);
     } else {
-        if (isActive && current.length === 1) {
-            unmountOverlay(id);
-        } else {
-            for (const pkg of current) {
-                if (pkg !== id) unmountOverlay(pkg);
-            }
-            if (!isActive) mountOverlay(id);
-        }
+        mountOverlay(id);
     }
 }
 

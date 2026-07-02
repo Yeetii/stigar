@@ -2,7 +2,7 @@ import { tileToGeoJSON } from '@mapbox/tilebelt';
 import { writable } from 'svelte/store';
 import { STATSHUNTERS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
 
-type StatsHuntersTile = {
+export type StatsHuntersTile = {
     x: number;
     y: number;
 };
@@ -312,6 +312,66 @@ export const statsHuntersData = writable<GeoJSON.FeatureCollection>(emptyFeature
 export const statsHuntersLoading = writable(false);
 export const statsHuntersError = writable<string | null>(null);
 export const statsHuntersTileCount = writable(0);
+export const statsHuntersVisitedTileKeys = writable<Set<string>>(new Set());
+
+export function routeTilesToFeatureCollection(
+    tiles: StatsHuntersTile[]
+): GeoJSON.FeatureCollection {
+    if (tiles.length === 0) {
+        return emptyFeatureCollection();
+    }
+
+    return {
+        type: 'FeatureCollection',
+        features: [
+            {
+                type: 'Feature',
+                geometry: {
+                    type: 'MultiPolygon',
+                    coordinates: tilesToMultiPolygonCoordinates(tiles),
+                },
+                properties: {
+                    kind: 'route-new',
+                    tileCount: tiles.length,
+                },
+            },
+            {
+                type: 'Feature',
+                geometry: {
+                    type: 'MultiLineString',
+                    coordinates: tilesToExternalEdges(tiles),
+                },
+                properties: {
+                    kind: 'route-new-outline',
+                },
+            },
+        ],
+    };
+}
+
+function getAllVisitedTileKeys(
+    tiles: StatsHuntersTile[],
+    square?: StatsHuntersSquare,
+    cluster: StatsHuntersTile[] = []
+): Set<string> {
+    const keys = new Set<string>();
+
+    for (const tile of tiles) {
+        keys.add(tileKey(tile));
+    }
+
+    for (const tile of cluster) {
+        keys.add(tileKey(tile));
+    }
+
+    if (square) {
+        for (const tile of getSquareTiles(square)) {
+            keys.add(tileKey(tile));
+        }
+    }
+
+    return keys;
+}
 
 export function resetStatsHuntersTiles() {
     currentRequest?.abort();
@@ -321,6 +381,7 @@ export function resetStatsHuntersTiles() {
     statsHuntersLoading.set(false);
     statsHuntersError.set(null);
     statsHuntersTileCount.set(0);
+    statsHuntersVisitedTileKeys.set(new Set());
 }
 
 export async function loadStatsHuntersTiles(apiKey: string) {
@@ -359,6 +420,7 @@ export async function loadStatsHuntersTiles(apiKey: string) {
         const cluster = Array.isArray(payload.cluster) ? payload.cluster : [];
 
         statsHuntersData.set(toFeatureCollection(tiles, payload.square, cluster));
+        statsHuntersVisitedTileKeys.set(getAllVisitedTileKeys(tiles, payload.square, cluster));
         statsHuntersTileCount.set(tiles.length);
         lastLoadedKey = trimmedApiKey;
     } catch (error) {
@@ -368,6 +430,7 @@ export async function loadStatsHuntersTiles(apiKey: string) {
 
         statsHuntersData.set(emptyFeatureCollection());
         statsHuntersTileCount.set(0);
+        statsHuntersVisitedTileKeys.set(new Set());
         statsHuntersError.set(
             error instanceof Error ? error.message : 'Failed to load StatsHunters tiles.'
         );

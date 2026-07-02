@@ -44,7 +44,7 @@
         const packageId = $overlayQuickSwitches[key];
         if (!packageId) return;
 
-        toggleOverlayPackage(packageId, event.shiftKey);
+        toggleOverlayPackage(packageId);
         event.preventDefault();
     }
 
@@ -72,7 +72,7 @@
                     : 'ring-border/80'}"
                 title={`${entry.key.toUpperCase()}: ${OVERLAY_PACKAGE_LABELS[entry.packageId]}`}
                 aria-label={`Toggle ${OVERLAY_PACKAGE_LABELS[entry.packageId]} overlay (key ${entry.key.toUpperCase()})`}
-                onclick={(e) => toggleOverlayPackage(entry.packageId, e.shiftKey)}
+                onclick={() => toggleOverlayPackage(entry.packageId)}
             >
                 <div
                     class="absolute inset-0 flex items-center justify-center {isActive

@@ -30,6 +30,11 @@ import { MAX_ANCHOR_ZOOM, MIN_ANCHOR_ZOOM } from './simplify';
 
 const { streetViewSource } = settings;
 export const canChangeStart = writable(false);
+export const routingPreviewVersion = writable(0);
+
+function notifyRoutingPreviewChanged() {
+    routingPreviewVersion.update((value) => value + 1);
+}
 
 type AnchorProperties = {
     trackIndex: number;
@@ -578,6 +583,7 @@ export class RoutingControls {
         fileActionManager.applyToFile(this.fileId, (file) =>
             file.replaceTrackPoints(trackIndex, segmentIndex, before + 1, before, [point])
         );
+        notifyRoutingPreviewChanged();
 
         this.temporaryAnchor = null;
     }
@@ -603,6 +609,7 @@ export class RoutingControls {
                     []
                 )
             );
+            notifyRoutingPreviewChanged();
         } else if (previousAnchor === null && nextAnchor !== null) {
             // First point, remove trackpoints until nextAnchor
             fileActionManager.applyToFile(this.fileId, (file) =>
@@ -614,6 +621,7 @@ export class RoutingControls {
                     []
                 )
             );
+            notifyRoutingPreviewChanged();
         } else if (nextAnchor === null && previousAnchor !== null) {
             // Last point, remove trackpoints from previousAnchor
             fileActionManager.applyToFile(this.fileId, (file) => {
@@ -629,6 +637,7 @@ export class RoutingControls {
                     []
                 );
             });
+            notifyRoutingPreviewChanged();
         } else if (previousAnchor !== null && nextAnchor !== null) {
             // Route between previousAnchor and nextAnchor
             const file = get(this.file)?.file;
@@ -689,6 +698,7 @@ export class RoutingControls {
                 [anchor.properties.segmentIndex]
             );
         });
+        notifyRoutingPreviewChanged();
     }
 
     async appendAnchor(e: maplibregl.MapMouseEvent) {
@@ -856,6 +866,7 @@ export class RoutingControls {
                     file.replaceTrackPoints(trackIndex, segmentIndex, 0, 0, targetTrackPoints);
                 }
             });
+            notifyRoutingPreviewChanged();
             return true;
         }
 
@@ -959,6 +970,7 @@ export class RoutingControls {
                 startTime
             )
         );
+        notifyRoutingPreviewChanged();
 
         return true;
     }
@@ -1346,6 +1358,10 @@ export class RoutingControls {
     moveAnchorFeature(anchorIndex: number, coordinates: Coordinates) {
         const anchor =
             anchorIndex === this.anchors.length ? this.temporaryAnchor : this.anchors[anchorIndex];
+        if (anchorIndex === this.anchors.length && this.temporaryAnchor) {
+            this.temporaryAnchor.geometry.coordinates = [coordinates.lon, coordinates.lat];
+            notifyRoutingPreviewChanged();
+        }
         let source = get(map)?.getSource(
             this.layers.get(anchor?.properties.minZoom ?? MIN_ANCHOR_ZOOM)?.id ?? ''
         ) as GeoJSONSource | undefined;
@@ -1368,6 +1384,7 @@ export class RoutingControls {
         if (!this.temporaryAnchor) {
             return;
         }
+        notifyRoutingPreviewChanged();
         let source = get(map)?.getSource('routing-controls-0') as GeoJSONSource | undefined;
         if (source) {
             if (this.temporaryAnchor) {
@@ -1395,6 +1412,7 @@ export class RoutingControls {
         mapCursor.notify(MapCursorState.ANCHOR_HOVER, false);
         hoveredPoint.set(null);
         this.temporaryAnchor = null;
+        notifyRoutingPreviewChanged();
     }
 }
 
