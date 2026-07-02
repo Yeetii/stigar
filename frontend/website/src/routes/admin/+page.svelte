@@ -1190,6 +1190,13 @@
         }
     }
 
+    async function rerunDiscoveryAgent(agent: string, pageStart = 1, pageEnd = 1) {
+        discoveryAgent = agent;
+        discoveryPageStart = String(pageStart);
+        discoveryPageEnd = String(pageEnd);
+        await postRaceDiscovery();
+    }
+
     async function postManualGpx() {
         if (!$adminKey) return toast.error('Admin key not set');
         raceActionState.status = 'loading';
@@ -2011,6 +2018,36 @@
                             <Button variant="outline" onclick={() => void postRaceDiscovery()}>
                                 Queue Race Discovery
                             </Button>
+                            <div class="grid gap-2 sm:grid-cols-2">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onclick={() => void rerunDiscoveryAgent('mittlopp', 1, 1)}
+                                >
+                                    Rerun Mittlopp
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onclick={() => void rerunDiscoveryAgent('lopplistan', 1, 1)}
+                                >
+                                    Rerun Lopplistan
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onclick={() => void rerunDiscoveryAgent('skyrunning', 1, 1)}
+                                >
+                                    Rerun Skyrunning
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onclick={() => void rerunDiscoveryAgent('duv', 1, 1)}
+                                >
+                                    Rerun DUV
+                                </Button>
+                            </div>
                         </div>
                     </div>
 
