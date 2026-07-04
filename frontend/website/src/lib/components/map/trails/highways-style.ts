@@ -1,9 +1,6 @@
 import type maplibregl from 'maplibre-gl';
 import { HIGHWAY_TILE_PROTOCOL } from '$lib/components/map/highways-overlay/highway-tiles';
-import {
-    HIGHWAYS_MAX_ZOOM,
-    HIGHWAYS_RENDER_MIN_ZOOM,
-} from '$lib/components/map/zoom-constants';
+import { HIGHWAYS_MAX_ZOOM, HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
 
 export const HIGHWAYS_VECTOR_SOURCE_ID = 'trails-highways-vector';
 export const HIGHWAYS_VECTOR_SOURCE_LAYER = 'highways';
@@ -106,6 +103,20 @@ function highwayLineColorExpression(): maplibregl.ExpressionSpecification {
 
 function isOnewayExpression(): maplibregl.ExpressionSpecification {
     return ['==', ['coalesce', ['get', 'oneway'], ''], 'yes'] as maplibregl.ExpressionSpecification;
+}
+
+function isOnewayPathLikeExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'match',
+        highwayTypeExpression(),
+        'path',
+        true,
+        'footway',
+        true,
+        'pedestrian',
+        true,
+        false,
+    ] as maplibregl.ExpressionSpecification;
 }
 
 function isPavedOrAsphaltSurfaceExpression(): maplibregl.ExpressionSpecification {
@@ -755,7 +766,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     lineStringFilter(),
                     visibleHighwayFilter(),
                     isOnewayExpression(),
-                    ['==', ['get', 'highway'], 'path'],
+                    isOnewayPathLikeExpression(),
                 ] as maplibregl.FilterSpecification,
                 layout: {
                     'symbol-placement': 'line',
