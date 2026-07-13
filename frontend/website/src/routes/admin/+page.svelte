@@ -64,6 +64,8 @@
         liveRuPerSecond: number | null;
         newActivitiesLast24Hours: number;
         processedNewActivitiesLast24Hours: number;
+        totalRaceOrganizers: number;
+        totalRaces: number;
     };
 
     type AdminUserStatus = {
@@ -1958,7 +1960,19 @@
                             race actions.
                         </p>
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap items-center justify-end gap-2">
+                        <div
+                            class="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
+                        >
+                            {adminStatus.data
+                                ? formatNumber(adminStatus.data.totalRaceOrganizers)
+                                : '0'} organizers
+                        </div>
+                        <div
+                            class="rounded-full bg-fuchsia-100 px-3 py-1 text-sm font-medium text-fuchsia-700 dark:bg-fuchsia-950/60 dark:text-fuchsia-200"
+                        >
+                            {adminStatus.data ? formatNumber(adminStatus.data.totalRaces) : '0'} races
+                        </div>
                         <Button
                             variant="outline"
                             size="sm"
