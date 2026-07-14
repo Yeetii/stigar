@@ -11,6 +11,7 @@ export const HIGHWAYS_VECTOR_LAYER_IDS = {
     baseCasing: 'trails-highways-unvisited-casing',
     baseLine: 'trails-highways-unvisited-line',
     baseLineDashedHalo: 'trails-highways-unvisited-line-dashed-halo',
+    baseLineDashedBridgeCasing: 'trails-highways-unvisited-line-dashed-bridge-casing',
     baseLineDashed: 'trails-highways-unvisited-line-dashed',
     onewayArrow: 'trails-highways-oneway-arrow',
     nameLabel: 'trails-highways-name-label',
@@ -46,23 +47,25 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
         'ground',
         'hsl(31, 26%, 43%)',
         'mud',
-        'hsl(24, 31%, 28%)',
+        'hsl(22, 38%, 20%)',
         'sand',
         'hsl(33, 38%, 49%)',
         'clay',
         'hsl(23, 35%, 36%)',
         'gravel',
-        'hsl(0, 0%, 68%)',
+        'hsl(0, 0%, 60%)',
         'fine_gravel',
         'hsl(0, 0%, 70%)',
         'compacted',
-        'hsl(0, 0%, 85%)',
+        'hsl(0, 0%, 78%)',
         'pebblestone',
         'hsl(0, 0%, 26%)',
         'rock',
         'hsl(0, 0%, 26%)',
         'stone',
         'hsl(0, 0%, 26%)',
+        'wood',
+        'hsl(36, 40%, 86%)',
         'paved',
         'hsl(0, 0%, 100%)',
         'asphalt',
@@ -105,6 +108,18 @@ function isOnewayExpression(): maplibregl.ExpressionSpecification {
     return ['==', ['coalesce', ['get', 'oneway'], ''], 'yes'] as maplibregl.ExpressionSpecification;
 }
 
+function isBridgeExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'any',
+        [
+            'all',
+            ['!=', ['coalesce', ['get', 'bridge'], ''], ''],
+            ['!=', ['coalesce', ['get', 'bridge'], ''], 'no'],
+        ],
+        ['==', ['coalesce', ['get', 'brunnel'], ''], 'bridge'],
+    ] as maplibregl.ExpressionSpecification;
+}
+
 function isOnewayPathLikeExpression(): maplibregl.ExpressionSpecification {
     return [
         'match',
@@ -124,6 +139,18 @@ function isPavedOrAsphaltSurfaceExpression(): maplibregl.ExpressionSpecification
         'in',
         surfaceTypeExpression(),
         ['literal', ['paved', 'asphalt']],
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function isInformalExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'any',
+        [
+            'in',
+            ['to-string', ['coalesce', ['get', 'informal'], '']],
+            ['literal', ['yes', 'true', '1']],
+        ],
+        ['==', ['to-string', ['coalesce', ['get', 'footway'], '']], 'informal'],
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -269,7 +296,7 @@ function highwayDashArrayExpression(): maplibregl.ExpressionSpecification {
             'match',
             highwayTypeExpression(),
             'path',
-            ['literal', [0.8, 2.4]],
+            ['case', isInformalExpression(), ['literal', [0.4, 4.2]], ['literal', [2.6, 2.8]]],
             'track',
             ['literal', [9, 3]],
             'footway',
@@ -300,11 +327,6 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
         ['coalesce', ['get', 'name'], ''],
         '',
     ] as maplibregl.ExpressionSpecification;
-    const isInformal = [
-        'in',
-        ['to-string', ['coalesce', ['get', 'informal'], '']],
-        ['literal', ['yes', 'true', '1']],
-    ] as maplibregl.ExpressionSpecification;
     const poorTrailVisibility = [
         'in',
         trailVisibility,
@@ -330,7 +352,7 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
                     'track',
                     2.4 * scale,
                     'path',
-                    2.65 * scale,
+                    2.35 * scale,
                     'footway',
                     2.2 * scale,
                     'cycleway',
@@ -341,7 +363,7 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
                 ],
                 ['case', ['<', numericWidth, 0.2], -0.4 * scale, 0],
                 ['case', poorTrailVisibility, -0.35 * scale, 0],
-                ['case', isInformal, -0.3 * scale, 0],
+                ['case', isInformalExpression(), -0.3 * scale, 0],
                 ['case', ['>', numericWidth, 0.3], 0.35 * scale, 0],
                 ['case', goodTrailVisibility, 0.25 * scale, 0],
                 ['case', hasName, 0.2 * scale, 0],
@@ -358,12 +380,21 @@ function trailLineWidthExpression(scale = 2): maplibregl.ExpressionSpecification
     return [
         'step',
         ['zoom'],
-        adjustedTrailWidthExpression(scale * 0.35),
+        adjustedDashedTrailWidthExpression(scale * 0.35),
         9,
-        adjustedTrailWidthExpression(scale * 0.5),
+        adjustedDashedTrailWidthExpression(scale * 0.5),
         11,
-        adjustedTrailWidthExpression(scale * 0.75),
+        adjustedDashedTrailWidthExpression(scale * 0.75),
         12,
+        adjustedDashedTrailWidthExpression(scale),
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function adjustedDashedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
+    return [
+        'case',
+        ['all', ['==', highwayTypeExpression(), 'path'], isInformalExpression()],
+        adjustedTrailWidthExpression(scale * 1.18),
         adjustedTrailWidthExpression(scale),
     ] as maplibregl.ExpressionSpecification;
 }
@@ -618,23 +649,28 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'line-join': 'bevel',
                 },
                 paint: {
-                    'line-color': highwayColorExpression({
-                        motorway: OUTDOOR_ROAD_OUTLINE,
-                        trunk: OUTDOOR_ROAD_OUTLINE,
-                        primary: OUTDOOR_ROAD_OUTLINE,
-                        secondary: OUTDOOR_ROAD_OUTLINE,
-                        tertiary: OUTDOOR_ROAD_OUTLINE,
-                        residential: OUTDOOR_ROAD_OUTLINE,
-                        service: OUTDOOR_ROAD_OUTLINE,
-                        track: OUTDOOR_TRACK_OUTLINE,
-                        path: 'hsl(0, 0%, 100%)',
-                        footway: 'hsl(0, 0%, 100%)',
-                        pedestrian: 'hsl(0, 0%, 100%)',
-                        cycleway: 'hsl(0, 0%, 100%)',
-                        bridleway: 'hsl(0, 0%, 100%)',
-                        steps: 'hsl(0, 0%, 100%)',
-                        missing: 'hsl(0, 0%, 100%)',
-                    }),
+                    'line-color': [
+                        'case',
+                        isBridgeExpression(),
+                        '#000000',
+                        highwayColorExpression({
+                            motorway: OUTDOOR_ROAD_OUTLINE,
+                            trunk: OUTDOOR_ROAD_OUTLINE,
+                            primary: OUTDOOR_ROAD_OUTLINE,
+                            secondary: OUTDOOR_ROAD_OUTLINE,
+                            tertiary: OUTDOOR_ROAD_OUTLINE,
+                            residential: OUTDOOR_ROAD_OUTLINE,
+                            service: OUTDOOR_ROAD_OUTLINE,
+                            track: OUTDOOR_TRACK_OUTLINE,
+                            path: 'hsl(0, 0%, 100%)',
+                            footway: 'hsl(0, 0%, 100%)',
+                            pedestrian: 'hsl(0, 0%, 100%)',
+                            cycleway: 'hsl(0, 0%, 100%)',
+                            bridleway: 'hsl(0, 0%, 100%)',
+                            steps: 'hsl(0, 0%, 100%)',
+                            missing: 'hsl(0, 0%, 100%)',
+                        }),
+                    ],
                     // No line-dasharray: this layer is filtered to solid
                     // (non-dashed) highways only, so a dash expression would
                     // always evaluate to solid yet still force MapLibre onto its
@@ -699,6 +735,33 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         0.28,
                         14,
                         ['case', isOnewayExpression(), 0, 0.28],
+                    ],
+                },
+            },
+            {
+                id: HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashedBridgeCasing,
+                type: 'line',
+                source: HIGHWAYS_VECTOR_SOURCE_ID,
+                'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
+                minzoom,
+                filter: [
+                    'all',
+                    buildDashedHighwaysFilter(),
+                    isBridgeExpression(),
+                ] as maplibregl.FilterSpecification,
+                layout: {
+                    'line-cap': 'butt',
+                    'line-join': 'bevel',
+                },
+                paint: {
+                    'line-color': '#000000',
+                    'line-width': trailLineWidthExpression(1.25),
+                    'line-opacity': [
+                        'step',
+                        ['zoom'],
+                        0.95,
+                        14,
+                        ['case', isOnewayExpression(), 0, 0.95],
                     ],
                 },
             },

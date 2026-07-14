@@ -645,12 +645,13 @@
             ['pathId', properties.pathId],
             ['rawFeatureId', properties.rawFeatureId],
             ['osmId', properties.osmId],
+            ['informal', properties.informal],
             ['feature.id', feature.id],
         ];
         const rows = [
             ...debugRows,
             ...Object.entries(properties)
-                .filter(([key]) => !['pathId', 'rawFeatureId', 'osmId'].includes(key))
+                .filter(([key]) => !['pathId', 'rawFeatureId', 'osmId', 'informal'].includes(key))
                 .sort(([left], [right]) => left.localeCompare(right)),
         ]
             .filter(([, value]) => value != null && value !== '')
