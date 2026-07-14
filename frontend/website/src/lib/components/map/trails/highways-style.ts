@@ -54,6 +54,8 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
         'hsl(23, 35%, 36%)',
         'gravel',
         'hsl(0, 0%, 60%)',
+        'unpaved',
+        'hsl(0, 0%, 60%)',
         'fine_gravel',
         'hsl(0, 0%, 70%)',
         'compacted',
@@ -131,14 +133,6 @@ function isOnewayPathLikeExpression(): maplibregl.ExpressionSpecification {
         'pedestrian',
         true,
         false,
-    ] as maplibregl.ExpressionSpecification;
-}
-
-function isPavedOrAsphaltSurfaceExpression(): maplibregl.ExpressionSpecification {
-    return [
-        'in',
-        surfaceTypeExpression(),
-        ['literal', ['paved', 'asphalt']],
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -462,14 +456,6 @@ function highwayWidthExpression(scale = 1): maplibregl.ExpressionSpecification {
 }
 
 function highwayCasingWidthExpression(): maplibregl.ExpressionSpecification {
-    const widthBySurface = (scale: number): maplibregl.ExpressionSpecification =>
-        [
-            'case',
-            isPavedOrAsphaltSurfaceExpression(),
-            highwayWidthMatchExpression(1.4 * scale),
-            highwayWidthMatchExpression(1.05 * scale),
-        ] as maplibregl.ExpressionSpecification;
-
     // zoom must be the input to the outermost step — camera expressions
     // cannot be nested inside data expressions like `match`.
     // step is cheaper than interpolate during zoom animation because it avoids
@@ -477,13 +463,13 @@ function highwayCasingWidthExpression(): maplibregl.ExpressionSpecification {
     return [
         'step',
         ['zoom'],
-        widthBySurface(0.35),
+        highwayWidthMatchExpression(1.1 * 0.35),
         9,
-        widthBySurface(0.5),
+        highwayWidthMatchExpression(1.1 * 0.5),
         11,
-        widthBySurface(0.75),
+        highwayWidthMatchExpression(1.1 * 0.75),
         12,
-        widthBySurface(1),
+        highwayWidthMatchExpression(1.1),
     ] as maplibregl.ExpressionSpecification;
 }
 

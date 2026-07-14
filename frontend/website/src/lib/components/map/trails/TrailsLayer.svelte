@@ -34,16 +34,32 @@
     let cachedCurrentBasemap: string | null = null;
     let attachedMap: maplibregl.Map | null = null;
 
+    function isBasemapManagedLayer(layer: maplibregl.LayerSpecification): boolean {
+        return (
+            (layer.metadata as Record<string, unknown> | undefined)?.['trailscope:basemap-managed'] ===
+            true
+        );
+    }
+
     function getBasemapLabelAnchorId(mapInstance: maplibregl.Map): string | undefined {
-        return mapInstance
-            .getStyle()
-            .layers?.find(
-                (layer) =>
-                    layer.type === 'symbol' &&
-                    (layer.metadata as Record<string, unknown> | undefined)?.[
-                        'trailscope:basemap-managed'
-                    ] === true
-            )?.id;
+        const layers = mapInstance.getStyle().layers ?? [];
+        let lastNonSymbolBasemapLayerIndex = -1;
+
+        for (const [index, layer] of layers.entries()) {
+            if (!isBasemapManagedLayer(layer)) {
+                continue;
+            }
+
+            if (layer.type !== 'symbol') {
+                lastNonSymbolBasemapLayerIndex = index;
+            }
+        }
+
+        if (lastNonSymbolBasemapLayerIndex < 0) {
+            return undefined;
+        }
+
+        return layers.slice(lastNonSymbolBasemapLayerIndex + 1).find(isBasemapManagedLayer)?.id;
     }
 
     function placeHighwayLayersBelowBasemapLabels(mapInstance: maplibregl.Map) {
