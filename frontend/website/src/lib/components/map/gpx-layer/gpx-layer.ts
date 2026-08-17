@@ -693,6 +693,14 @@ export class GPXLayer {
         }
 
         const currentSelection = get(selection);
+        if (
+            get(currentTool) === Tool.ROUTING &&
+            currentSelection.hasAnyChildren(new ListRootItem(), true, ['waypoints']) &&
+            !currentSelection.hasAnyParent(item)
+        ) {
+            return;
+        }
+
         const clickedInsideSelectedRoute =
             currentSelection.hasAnyParent(item) ||
             currentSelection.hasAnyChildren(item, false, ['waypoints']);
