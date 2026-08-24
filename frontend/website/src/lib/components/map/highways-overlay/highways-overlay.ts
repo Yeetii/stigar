@@ -340,20 +340,22 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         // eliminating the per-feature state-lookup cost during tile buffer builds.
         const counts = get(visitedPathVisitCounts);
         const visitedSource = mapInstance.getSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID);
-        if (counts.size > 0 && visitedSource?.type === 'geojson') {
+        if (visitedSource?.type === 'geojson') {
             const visitedFeatures: GeoJSON.Feature[] = [];
-            for (const f of features) {
-                const osmId = String(f.properties?.osmId ?? '');
-                if (osmId && counts.has(osmId)) {
-                    visitedFeatures.push({
-                        type: 'Feature',
-                        id: f.id,
-                        geometry: f.geometry,
-                        properties: {
-                            ...f.properties,
-                            [VISIT_COUNT_STATE_KEY]: counts.get(osmId)!,
-                        },
-                    });
+            if (counts.size > 0) {
+                for (const f of features) {
+                    const osmId = String(f.properties?.osmId ?? '');
+                    if (osmId && counts.has(osmId)) {
+                        visitedFeatures.push({
+                            type: 'Feature',
+                            id: f.id,
+                            geometry: f.geometry,
+                            properties: {
+                                ...f.properties,
+                                [VISIT_COUNT_STATE_KEY]: counts.get(osmId)!,
+                            },
+                        });
+                    }
                 }
             }
             (visitedSource as maplibregl.GeoJSONSource).setData({
@@ -436,6 +438,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     mapInstance.on('sourcedataloading', onSourceDataLoading);
     mapInstance.on('sourcedata', onSourceData);
     mapInstance.on('error', onError as (e: maplibregl.ErrorEvent) => void);
+    mapInstance.on('moveend', scheduleRefreshHighwaysData);
 
     return () => {
         if (refreshDebounceTimer !== null) {
@@ -449,6 +452,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         mapInstance.off('sourcedataloading', onSourceDataLoading);
         mapInstance.off('sourcedata', onSourceData);
         mapInstance.off('error', onError as (e: maplibregl.ErrorEvent) => void);
+        mapInstance.off('moveend', scheduleRefreshHighwaysData);
     };
 }
 
