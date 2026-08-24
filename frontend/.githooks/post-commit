@@ -19,31 +19,48 @@ if [[ -z "$API_KEY" ]]; then
   exit 0
 fi
 
-# Count lines of code per extension, excluding generated/data/doc files
-TRACKED=$(git -C "$REPO_ROOT" ls-files \
-  | grep -v -E '\.(md|json|csv|lock|lockb|svg|png|jpg|jpeg|gif|ico|pdf|txt|toml|yaml|yml|env|example|sample|webmanifest|woff|woff2|ttf|eot|map)$' \
-  | grep -v -E '^(node_modules|\.git|dist|build|__pycache__|\.venv)/')
+# Count lines of code per extension, excluding generated/data/doc files.
+# Do the aggregation in a single awk pass to avoid shelling out once per file.
+EXT_JSON_AND_LOC=$(git -C "$REPO_ROOT" ls-files \
+  | awk '
+    /^(node_modules|\.git|dist|build|__pycache__|\.venv)\// { next }
+    /\.(md|json|csv|lock|lockb|svg|png|jpg|jpeg|gif|ico|pdf|txt|toml|yaml|yml|env|example|sample|webmanifest|woff|woff2|ttf|eot|map)$/ { next }
+    {
+      file = $0
+      ext = file
+      sub(/^.*\./, "", ext)
+      if (ext == file) {
+        ext = "other"
+      } else {
+        ext = tolower(ext)
+      }
 
-LOC=$(echo "$TRACKED" | xargs wc -l 2>/dev/null | tail -1 | awk '{print $1}')
+      lines = 0
+      while ((getline < file) > 0) {
+        lines++
+      }
+      close(file)
+
+      total += lines
+      counts[ext] += lines
+    }
+    END {
+      sep = ""
+      printf "{"
+      for (ext in counts) {
+        printf "%s\"%s\":%d", sep, ext, counts[ext]
+        sep = ","
+      }
+      printf "}\n%d\n", total
+    }
+  ')
+
+EXT_JSON=$(printf '%s\n' "$EXT_JSON_AND_LOC" | awk 'NR==1 { print }')
+LOC=$(printf '%s\n' "$EXT_JSON_AND_LOC" | awk 'NR==2 { print }')
 
 if [[ -z "$LOC" || "$LOC" == "0" ]]; then
   exit 0
 fi
-
-# Build per-extension JSON fragment: {"py":1234,"ts":5678,...}
-EXT_JSON=$(echo "$TRACKED" | awk -F. '
-  NF>1 { ext=tolower($NF); counts[ext] += 0 }
-  { file=$0 }
-' | while IFS= read -r file; do
-  ext="${file##*.}"
-  if [[ "$file" == "$ext" ]]; then ext="other"; else ext="${ext,,}"; fi
-  lines=$(wc -l < "$REPO_ROOT/$file" 2>/dev/null || echo 0)
-  echo "$ext $lines"
-done | awk '{counts[$1]+=$2} END {
-  sep=""; printf "{";
-  for (e in counts) { printf "%s\"%s\":%d", sep, e, counts[e]; sep="," }
-  printf "}"
-}')
 
 TODAY="$(date -u +%Y-%m-%d)"
 
