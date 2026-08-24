@@ -1,6 +1,7 @@
 <script lang="ts">
     import { ContextMenu as ContextMenuPrimitive } from 'bits-ui';
     import { cn } from '$lib/utils.js';
+    import { createContextMenuOpenGuard } from './open-guard';
 
     let {
         ref = $bindable(null),
@@ -10,6 +11,8 @@
     }: ContextMenuPrimitive.ContentProps & {
         portalProps?: ContextMenuPrimitive.PortalProps;
     } = $props();
+
+    createContextMenuOpenGuard();
 </script>
 
 <ContextMenuPrimitive.Portal {...portalProps}>

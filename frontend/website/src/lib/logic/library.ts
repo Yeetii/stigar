@@ -1131,6 +1131,28 @@ class LibraryStore {
         });
     }
 
+    setLocationFileLinks(locationId: string, fileIds: string[], linked: boolean) {
+        this.update((state) => {
+            const location = state.locations[locationId];
+            if (!location) {
+                return state;
+            }
+
+            const uniqueFileIds = Array.from(new Set(fileIds));
+            if (linked) {
+                location.linkedFileIds = Array.from(
+                    new Set([...location.linkedFileIds, ...uniqueFileIds])
+                );
+            } else {
+                location.linkedFileIds = location.linkedFileIds.filter(
+                    (linkedFileId) => !uniqueFileIds.includes(linkedFileId)
+                );
+            }
+
+            return state;
+        });
+    }
+
     linkLocationsToFile(locationIds: string[], fileId: string) {
         this.update((state) => {
             locationIds.forEach((locationId) => {

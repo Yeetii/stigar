@@ -78,6 +78,7 @@
     import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
     import { getContext } from 'svelte';
     import { loadDroppedFiles } from '$lib/logic/file-actions';
+    import { nativePickerGuard } from '$lib/components/ui/native-picker-guard.svelte';
 
     let { refId }: { refId: string } = $props();
 
@@ -460,7 +461,14 @@
 {:else if folder}
     <Dialog.Root bind:open={folderColorDialogOpen}>
         <Dialog.Trigger class="hidden" />
-        <Dialog.Content class="sm:max-w-xs">
+        <Dialog.Content
+            class="sm:max-w-xs"
+            onInteractOutside={(event) => {
+                if (nativePickerGuard.active) {
+                    event.preventDefault();
+                }
+            }}
+        >
             <Dialog.Header>
                 <Dialog.Title
                     >{folder.color ? 'Change folder color' : 'Set folder color'}</Dialog.Title
@@ -475,6 +483,8 @@
                             bind:value={folderColorDraft}
                             type="color"
                             class="h-6 w-40 p-0"
+                            onfocus={() => nativePickerGuard.begin()}
+                            onblur={() => nativePickerGuard.end()}
                         />
                         <Button
                             type="button"

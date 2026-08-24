@@ -47,7 +47,6 @@
     import { focusLibraryRefs } from '$lib/components/map/library-focus';
     import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
     import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
-    import { editStyle } from '$lib/components/file-list/style/utils.svelte';
     import { exportState, ExportState } from '$lib/components/export/utils.svelte';
     import { anySelectedLayer } from '$lib/components/map/layer-control/utils';
     import { defaultOverlays } from '$lib/assets/layers';
@@ -310,7 +309,7 @@
                         onclick={() => (editMetadata.current = true)}
                     >
                         <Info size="16" />
-                        {i18n._('menu.metadata.button')}
+                        {i18n._('menu.properties', 'Properties...')}
                         <Shortcut key="E" ctrl={true} />
                     </Menubar.Item>
                     <Menubar.Item
@@ -322,10 +321,10 @@
                                         item instanceof ListFileItem ||
                                         item instanceof ListTrackItem
                                 )}
-                        onclick={() => (editStyle.current = true)}
+                        onclick={() => (editMetadata.current = true)}
                     >
                         <PaintBucket size="16" />
-                        {i18n._('menu.style.button')}
+                        {i18n._('menu.properties', 'Properties...')}
                     </Menubar.Item>
                     <Menubar.Item
                         onclick={() => {

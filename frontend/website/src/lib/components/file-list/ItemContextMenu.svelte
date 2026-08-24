@@ -7,7 +7,6 @@
         MapPin,
         Ungroup,
         Group,
-        PaintBucket,
         Plus,
         Trash2,
         Eye,
@@ -33,8 +32,7 @@
     } from './file-list';
     import { GPXTreeElement, type AnyGPXTreeElement, Waypoint } from 'gpx';
     import { i18n } from '$lib/i18n.svelte';
-    import MetadataDialog from './metadata/MetadataDialog.svelte';
-    import StyleDialog from './style/StyleDialog.svelte';
+    import PropertiesDialog from './PropertiesDialog.svelte';
     import { selection, copied } from '$lib/logic/selection';
     import { fileActions, pasteSelection, syncFileToGarmin } from '$lib/logic/file-actions';
     import { allHidden } from '$lib/logic/hidden';
@@ -79,12 +77,9 @@
         }
     );
 
-    let metadataDialogOpen = $state(false);
-    let styleDialogOpen = $state(false);
-    let metadataAnchorX = $state(0);
-    let metadataAnchorY = $state(0);
-    let styleAnchorX = $state(0);
-    let styleAnchorY = $state(0);
+    let propertiesDialogOpen = $state(false);
+    let propertiesAnchorX = $state(0);
+    let propertiesAnchorY = $state(0);
 
     let singleSelection = $derived($selection.size === 1);
 
@@ -100,6 +95,7 @@
     });
 
     let canMerge = $derived($selection.size > 1);
+    let isMultiSelection = $derived($selection.size > 1);
 
     let folderTargets = $derived(getFolderMoveTargets($library));
     let libraryLocations = $derived(
@@ -107,6 +103,74 @@
             getLocationName(left).localeCompare(getLocationName(right))
         )
     );
+
+    function getContextFileItems() {
+        if (!(item instanceof ListFileItem)) {
+            return [];
+        }
+
+        const selectedFiles = selection
+            .getOrderedSelection(false)
+            .filter(
+                (selectedItem): selectedItem is ListFileItem => selectedItem instanceof ListFileItem
+            );
+
+        if (selectedFiles.some((selectedItem) => selectedItem.getFileId() === item.getFileId())) {
+            return selectedFiles;
+        }
+
+        return [item];
+    }
+
+    function getContextLibraryFileRefs() {
+        if (!(item instanceof ListFileItem)) {
+            return [];
+        }
+
+        const selectedFileRefs = $librarySelection.selectedRefs.filter(isFileRef);
+        if (selectedFileRefs.length > 0 && selectedFileRefs.includes(`file:${item.getFileId()}`)) {
+            return selectedFileRefs;
+        }
+
+        return [`file:${item.getFileId()}` as const];
+    }
+
+    function moveContextFilesToFolder(targetFolderId: string | null) {
+        const fileRefs = getContextLibraryFileRefs();
+        if (fileRefs.length === 0) {
+            return;
+        }
+
+        library.moveRefsToPosition(fileRefs, targetFolderId);
+    }
+
+    function createSavedPathForContext(mode: 'favorite' | 'avoid') {
+        if (item instanceof ListFileItem) {
+            getContextFileItems().forEach((fileItem) => {
+                library.createSavedPathFromItem(fileItem, mode);
+            });
+            return;
+        }
+
+        if (item instanceof ListTrackItem || item instanceof ListTrackSegmentItem) {
+            library.createSavedPathFromItem(item, mode);
+        }
+    }
+
+    function toggleLocationLinkForContext(locationId: string) {
+        if (!(item instanceof ListFileItem)) {
+            return;
+        }
+
+        const fileIds = getContextFileItems().map((fileItem) => fileItem.getFileId());
+        if (fileIds.length === 0) {
+            return;
+        }
+
+        const location = $library.locations[locationId];
+        const shouldLink = !fileIds.every((fileId) => location?.linkedFileIds.includes(fileId));
+        library.setLocationFileLinks(locationId, fileIds, shouldLink);
+    }
 
     function deleteContextSelection() {
         if (
@@ -125,7 +189,10 @@
         if (!(item instanceof ListFileItem)) {
             return;
         }
-        await syncFileToGarmin(item.getFileId());
+
+        for (const fileItem of getContextFileItems()) {
+            await syncFileToGarmin(fileItem.getFileId());
+        }
     }
 
     function shouldPreserveLibrarySelection() {
@@ -171,28 +238,17 @@
     </ContextMenu.Trigger>
     <ContextMenu.Content>
         {#if item instanceof ListFileItem || item instanceof ListTrackItem}
-            {#if singleSelection}
-                <ContextMenu.Item
-                    onclick={(e) => {
-                        metadataAnchorX = e.clientX;
-                        metadataAnchorY = e.clientY;
-                        metadataDialogOpen = true;
-                    }}
-                >
-                    <Info size="16" />
-                    {i18n._('menu.metadata.button')}
-                    <Shortcut key="I" ctrl={true} />
-                </ContextMenu.Item>
-            {/if}
             <ContextMenu.Item
+                disabled={!singleSelection}
                 onclick={(e) => {
-                    styleAnchorX = e.clientX;
-                    styleAnchorY = e.clientY;
-                    styleDialogOpen = true;
+                    propertiesAnchorX = e.clientX;
+                    propertiesAnchorY = e.clientY;
+                    propertiesDialogOpen = true;
                 }}
             >
-                <PaintBucket size="16" />
-                {i18n._('menu.style.button')}
+                <Info size="16" />
+                {i18n._('menu.properties', 'Properties...')}
+                <Shortcut key="I" ctrl={true} />
             </ContextMenu.Item>
         {/if}
         <ContextMenu.Item
@@ -214,15 +270,19 @@
             <Shortcut key="H" ctrl={true} />
         </ContextMenu.Item>
         <ContextMenu.Separator />
-        {#if orientation === 'vertical' && singleSelection}
+        {#if orientation === 'vertical'}
             {#if item instanceof ListFileItem}
-                <ContextMenu.Item onclick={() => fileActions.addNewTrack(item.getFileId())}>
+                <ContextMenu.Item
+                    disabled={isMultiSelection}
+                    onclick={() => fileActions.addNewTrack(item.getFileId())}
+                >
                     <Plus size="16" />
                     {i18n._('menu.new_track')}
                 </ContextMenu.Item>
                 <ContextMenu.Separator />
             {:else if item instanceof ListTrackItem}
                 <ContextMenu.Item
+                    disabled={isMultiSelection}
                     onclick={() =>
                         fileActions.addNewSegment(item.getFileId(), item.getTrackIndex())}
                 >
@@ -253,15 +313,11 @@
                     Move to folder
                 </ContextMenu.SubTrigger>
                 <ContextMenu.SubContent>
-                    <ContextMenu.Item
-                        onclick={() => library.moveFileToFolder(item.getFileId(), null)}
-                    >
+                    <ContextMenu.Item onclick={() => moveContextFilesToFolder(null)}>
                         Library root
                     </ContextMenu.Item>
                     {#each folderTargets as target (target.id)}
-                        <ContextMenu.Item
-                            onclick={() => library.moveFileToFolder(item.getFileId(), target.id)}
-                        >
+                        <ContextMenu.Item onclick={() => moveContextFilesToFolder(target.id)}>
                             {target.name}
                         </ContextMenu.Item>
                     {/each}
@@ -275,20 +331,18 @@
                     Save path to library
                 </ContextMenu.SubTrigger>
                 <ContextMenu.SubContent>
-                    <ContextMenu.Item
-                        onclick={() => library.createSavedPathFromItem(item, 'favorite')}
-                    >
+                    <ContextMenu.Item onclick={() => createSavedPathForContext('favorite')}>
                         <Heart size="16" />
                         Favorite path
                     </ContextMenu.Item>
-                    <ContextMenu.Item
-                        onclick={() => library.createSavedPathFromItem(item, 'avoid')}
-                    >
+                    <ContextMenu.Item onclick={() => createSavedPathForContext('avoid')}>
                         <CircleOff size="16" />
                         Avoid path
                     </ContextMenu.Item>
                 </ContextMenu.SubContent>
             </ContextMenu.Sub>
+        {/if}
+        {#if item instanceof ListFileItem}
             <ContextMenu.Sub>
                 <ContextMenu.SubTrigger>
                     <MapPin size="16" />
@@ -300,10 +354,9 @@
                     {:else}
                         {#each libraryLocations as location (location.id)}
                             <ContextMenu.Item
-                                onclick={() =>
-                                    library.toggleLocationFileLink(location.id, item.getFileId())}
+                                onclick={() => toggleLocationLinkForContext(location.id)}
                             >
-                                {#if location.linkedFileIds.includes(item.getFileId())}
+                                {#if getContextFileItems().every( (fileItem) => location.linkedFileIds.includes(fileItem.getFileId()) )}
                                     <Check size="16" />
                                 {:else}
                                     <MapPin size="16" />
@@ -328,13 +381,14 @@
                 <Shortcut key="G" ctrl={true} />
             </ContextMenu.Item>
         {/if}
-        {#if singleSelection}
-            <ContextMenu.Item onclick={() => boundsManager.centerMapOnSelection()}>
-                <Maximize size="16" />
-                {i18n._('menu.center')}
-                <Shortcut key="⏎" ctrl={true} />
-            </ContextMenu.Item>
-        {/if}
+        <ContextMenu.Item
+            disabled={!singleSelection}
+            onclick={() => boundsManager.centerMapOnSelection()}
+        >
+            <Maximize size="16" />
+            {i18n._('menu.center')}
+            <Shortcut key="⏎" ctrl={true} />
+        </ContextMenu.Item>
         <ContextMenu.Separator />
         {#if item.level !== ListLevel.WAYPOINTS}
             <ContextMenu.Item onclick={() => selection.selectAll()}>
@@ -379,12 +433,11 @@
     </ContextMenu.Content>
 </ContextMenu.Root>
 {#if (item instanceof ListFileItem || item instanceof ListTrackItem) && node}
-    <MetadataDialog
-        bind:open={metadataDialogOpen}
+    <PropertiesDialog
+        bind:open={propertiesDialogOpen}
         {node}
         {item}
-        anchorX={metadataAnchorX}
-        anchorY={metadataAnchorY}
+        anchorX={propertiesAnchorX}
+        anchorY={propertiesAnchorY}
     />
-    <StyleDialog bind:open={styleDialogOpen} {item} anchorX={styleAnchorX} anchorY={styleAnchorY} />
 {/if}
