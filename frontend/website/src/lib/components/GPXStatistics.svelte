@@ -22,6 +22,7 @@
         foot: { speedKmh: 9, climbMh: 400 },
         hike: { speedKmh: 6.5, climbMh: 600 },
     };
+    const ROUTE_ESTIMATE_PADDING = 1.35;
 
     let panelHeight: number = $state(0);
     let panelWidth: number = $state(0);
@@ -47,13 +48,14 @@
     let compactSummary = $derived(summaryOnly && orientation === 'horizontal');
 
     let estimatedTime = $derived.by(() => {
-        if (!summaryOnly) return null;
         const profile = PROFILE_ESTIMATES[$routingProfile];
         if (!profile || !statistics.distance.total) return null;
         if (statistics.time.moving > 0) return null;
-        const distKm = statistics.distance.total / 1000;
+        const distKm = statistics.distance.total;
         const gainM = statistics.elevation.gain;
-        return Math.round((distKm / profile.speedKmh + gainM / profile.climbMh) * 3600);
+        return Math.round(
+            (distKm / profile.speedKmh + gainM / profile.climbMh) * ROUTE_ESTIMATE_PADDING * 3600
+        );
     });
 
     let elevationBalanced = $derived(
