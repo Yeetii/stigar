@@ -168,4 +168,22 @@ describe('GPXFileStateCollectionObserver', () => {
             fileStateCollection.getFile(fileId)?.trk[0].trkseg[0].trkpt[0].time?.toISOString()
         ).toBe('2024-01-02T03:04:05.000Z');
     });
+
+    it('notifies collection subscribers on optimistic updates', () => {
+        const fileId = 'gpx-optimistic-3';
+        const file = createFile(fileId);
+        const updates: number[] = [];
+
+        fileStateCollection.setEmbeddedFiles([]);
+        const unsubscribe = fileStateCollection.subscribe((files) => {
+            updates.push(files.size);
+        });
+
+        fileStateCollection.optimisticallyAdd(fileId, file, fakeDb);
+        fileStateCollection.optimisticallyUpdate(fileId, createFile(fileId));
+
+        expect(updates.length).toBeGreaterThanOrEqual(3);
+
+        unsubscribe();
+    });
 });

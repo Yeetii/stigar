@@ -195,7 +195,9 @@ export class GPXFileStateCollection {
     }
 
     optimisticallyUpdate(fileId: string, file: GPXFile) {
-        get(this._files).get(fileId)?.setFileOptimistic(file);
+        const files = get(this._files);
+        files.get(fileId)?.setFileOptimistic(file);
+        this._files.set(files);
     }
 
     optimisticallyRemove(fileIds: string[]) {
