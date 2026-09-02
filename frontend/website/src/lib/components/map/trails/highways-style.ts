@@ -81,6 +81,7 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
 function highwayLineColorExpression(): maplibregl.ExpressionSpecification {
     const dirtFallback = 'hsl(29, 34%, 39%)';
     const gravelFallback = 'hsl(0, 0%, 55%)';
+    const cyclewayColor = '#2f6fe4';
     const pathColor = surfaceColorExpression(dirtFallback);
     const trackColor = surfaceColorExpression(gravelFallback);
     const roadColor = surfaceColorExpression(OUTDOOR_ROAD_FILL);
@@ -99,7 +100,7 @@ function highwayLineColorExpression(): maplibregl.ExpressionSpecification {
         'bridleway',
         pathColor,
         'cycleway',
-        pathColor,
+        cyclewayColor,
         'steps',
         pathColor,
         roadColor,
@@ -108,6 +109,14 @@ function highwayLineColorExpression(): maplibregl.ExpressionSpecification {
 
 function isOnewayExpression(): maplibregl.ExpressionSpecification {
     return ['==', ['coalesce', ['get', 'oneway'], ''], 'yes'] as maplibregl.ExpressionSpecification;
+}
+
+function shouldHideHighZoomOnewayLineExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'all',
+        isOnewayExpression(),
+        isOnewayPathLikeExpression(),
+    ] as maplibregl.ExpressionSpecification;
 }
 
 function isBridgeExpression(): maplibregl.ExpressionSpecification {
@@ -251,8 +260,6 @@ function isDashedHighwayExpression(): maplibregl.ExpressionSpecification {
             'pedestrian',
             true,
             'bridleway',
-            true,
-            'cycleway',
             true,
             'steps',
             true,
@@ -619,7 +626,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         ['zoom'],
                         0.28,
                         14,
-                        ['case', isOnewayExpression(), 0, 0.28],
+                        ['case', shouldHideHighZoomOnewayLineExpression(), 0, 0.28],
                     ],
                 },
             },
@@ -668,7 +675,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         ['zoom'],
                         0.95,
                         14,
-                        ['case', isOnewayExpression(), 0, 0.95],
+                        ['case', shouldHideHighZoomOnewayLineExpression(), 0, 0.95],
                     ],
                 },
             },
@@ -694,7 +701,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         ['zoom'],
                         0.92,
                         14,
-                        ['case', isOnewayExpression(), 0, 0.92],
+                        ['case', shouldHideHighZoomOnewayLineExpression(), 0, 0.92],
                     ],
                 },
             },
@@ -720,7 +727,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         ['zoom'],
                         0.28,
                         14,
-                        ['case', isOnewayExpression(), 0, 0.28],
+                        ['case', shouldHideHighZoomOnewayLineExpression(), 0, 0.28],
                     ],
                 },
             },
@@ -747,7 +754,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         ['zoom'],
                         0.95,
                         14,
-                        ['case', isOnewayExpression(), 0, 0.95],
+                        ['case', shouldHideHighZoomOnewayLineExpression(), 0, 0.95],
                     ],
                 },
             },
@@ -774,7 +781,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         ['zoom'],
                         0.92,
                         14,
-                        ['case', isOnewayExpression(), 0, 0.92],
+                        ['case', shouldHideHighZoomOnewayLineExpression(), 0, 0.92],
                     ],
                 },
             },
@@ -800,7 +807,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                         ['zoom'],
                         0.92,
                         14,
-                        ['case', isOnewayExpression(), 0, 0.92],
+                        ['case', shouldHideHighZoomOnewayLineExpression(), 0, 0.92],
                     ],
                 },
             },
