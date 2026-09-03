@@ -364,7 +364,7 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
                 ],
                 ['case', ['<', numericWidth, 0.2], -0.4 * scale, 0],
                 ['case', poorTrailVisibility, -0.35 * scale, 0],
-                ['case', isInformalExpression(), -0.3 * scale, 0],
+                ['case', isInformalExpression(), 0, 0],
                 ['case', ['>', numericWidth, 0.3], 0.35 * scale, 0],
                 ['case', goodTrailVisibility, 0.25 * scale, 0],
                 ['case', hasName, 0.2 * scale, 0],

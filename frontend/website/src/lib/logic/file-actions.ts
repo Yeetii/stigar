@@ -44,6 +44,7 @@ import {
 } from '$lib/logic/surface-recalc';
 import { lngLatToTileIndices } from '$lib/components/map/geo';
 import { HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import { formatRoutingProfileLabel } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
 import {
     fetchHighwayTile,
     hasHighwayFeatures,
@@ -624,22 +625,43 @@ export function getFileIds(n: number) {
     return ids;
 }
 
+function todayString(): string {
+    const date = new Date();
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 export function newGPXFile() {
-    const newFileName = i18n._('menu.new_file');
+    const activityType = formatRoutingProfileLabel(get(settings.routingProfile), i18n._);
+    const baseFileName = `${activityType} ${todayString()}`;
+    const numberedNamePattern = new RegExp(`^${escapeRegExp(baseFileName)} (\\d+)$`);
 
     let file = new GPXFile();
 
     let maxNewFileNumber = 0;
     fileStateCollection.forEach((fileId, file) => {
-        if (file.metadata.name && file.metadata.name.startsWith(newFileName)) {
-            let number = parseInt(file.metadata.name.split(' ').pop() ?? '0');
+        if (file.metadata.name === baseFileName) {
+            maxNewFileNumber = Math.max(maxNewFileNumber, 1);
+            return;
+        }
+
+        const match = file.metadata.name?.match(numberedNamePattern);
+        if (match) {
+            const number = parseInt(match[1] ?? '0');
             if (!isNaN(number) && number > maxNewFileNumber) {
                 maxNewFileNumber = number;
             }
         }
     });
 
-    file.metadata.name = `${newFileName} ${maxNewFileNumber + 1}`;
+    file.metadata.name =
+        maxNewFileNumber === 0 ? baseFileName : `${baseFileName} ${maxNewFileNumber + 1}`;
 
     return file;
 }

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => {
     let selectedItems: Array<{ getFileId: () => string }> = [];
+    let routingProfile = 'bike';
     const selectionValue = {
         getSelected: () => selectedItems,
     };
@@ -22,6 +23,10 @@ const mocks = vi.hoisted(() => {
             applyToFiles: vi.fn(),
             applyGlobal: vi.fn(),
         },
+        fileStateCollection: {
+            getFile: vi.fn(),
+            forEach: vi.fn(),
+        },
         library: {
             createLocation: vi.fn(),
         },
@@ -29,14 +34,22 @@ const mocks = vi.hoisted(() => {
         currentTool: {
             set: vi.fn(),
         },
+        setRoutingProfile(value: string) {
+            routingProfile = value;
+        },
+        settings: {
+            routingProfile: {
+                subscribe(run: (value: string) => void) {
+                    run(routingProfile);
+                    return () => {};
+                },
+            },
+        },
     };
 });
 
 vi.mock('$lib/logic/file-state', () => ({
-    fileStateCollection: {
-        getFile: vi.fn(),
-        forEach: vi.fn(),
-    },
+    fileStateCollection: mocks.fileStateCollection,
 }));
 
 vi.mock('$lib/logic/file-action-manager', () => ({
@@ -79,7 +92,7 @@ vi.mock('$lib/i18n.svelte', () => ({
 }));
 
 vi.mock('$lib/logic/settings', () => ({
-    settings: {},
+    settings: mocks.settings,
 }));
 
 vi.mock('$lib/utils', () => ({
@@ -100,14 +113,20 @@ vi.mock('$lib/logic/library', () => ({
     library: mocks.library,
 }));
 
-import { fileActions } from '$lib/logic/file-actions';
+import { fileActions, newGPXFile } from '$lib/logic/file-actions';
 
 describe('fileActions.addOrUpdateWaypoint', () => {
     beforeEach(() => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-09-03T12:00:00Z'));
         mocks.setSelectedItems([]);
+        mocks.setRoutingProfile('bike');
         mocks.fileActionManager.applyToFile.mockReset();
         mocks.fileActionManager.applyToFiles.mockReset();
         mocks.fileActionManager.applyGlobal.mockReset();
+        mocks.fileStateCollection.getFile.mockReset();
+        mocks.fileStateCollection.forEach.mockReset();
+        mocks.fileStateCollection.forEach.mockImplementation(() => {});
         mocks.library.createLocation.mockReset();
         mocks.getElevation.mockReset();
         mocks.getElevation.mockResolvedValue([123]);
@@ -130,5 +149,32 @@ describe('fileActions.addOrUpdateWaypoint', () => {
             })
         );
         expect(mocks.fileActionManager.applyToFiles).not.toHaveBeenCalled();
+    });
+
+    it('names new files after the current activity and date', () => {
+        const file = newGPXFile();
+
+        expect(file.metadata.name).toBe('Bike 2026-09-03');
+    });
+
+    it('increments duplicate activity-date names', () => {
+        mocks.fileStateCollection.forEach.mockImplementation(
+            (callback: (fileId: string, file: { metadata: { name?: string } }) => void) => {
+                callback('file-1', { metadata: { name: 'Bike 2026-09-03' } });
+                callback('file-2', { metadata: { name: 'Bike 2026-09-03 2' } });
+            }
+        );
+
+        const file = newGPXFile();
+
+        expect(file.metadata.name).toBe('Bike 2026-09-03 3');
+    });
+
+    it('uses the selected routing profile label in new file names', () => {
+        mocks.setRoutingProfile('hike');
+
+        const file = newGPXFile();
+
+        expect(file.metadata.name).toBe('Trail run 2026-09-03');
     });
 });
