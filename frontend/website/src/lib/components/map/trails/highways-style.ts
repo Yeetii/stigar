@@ -173,6 +173,114 @@ function visibleHighwayFilter(): maplibregl.FilterSpecification {
     ] as maplibregl.FilterSpecification;
 }
 
+function tagValueExpression(key: string): maplibregl.ExpressionSpecification {
+    return ['to-string', ['coalesce', ['get', key], '']] as maplibregl.ExpressionSpecification;
+}
+
+function hasNonFalseyTagExpression(key: string): maplibregl.ExpressionSpecification {
+    const value = tagValueExpression(key);
+
+    return [
+        'all',
+        ['!=', value, ''],
+        ['!=', value, 'no'],
+        ['!=', value, 'false'],
+        ['!=', value, '0'],
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function isTunnelExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'any',
+        hasNonFalseyTagExpression('tunnel'),
+        ['==', tagValueExpression('brunnel'), 'tunnel'],
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function accessBlockedExpression(key: string): maplibregl.ExpressionSpecification {
+    return [
+        'match',
+        tagValueExpression(key),
+        ['no', 'private'],
+        true,
+        false,
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function accessExplicitlyAllowedExpression(key: string): maplibregl.ExpressionSpecification {
+    return [
+        'match',
+        tagValueExpression(key),
+        ['yes', 'designated', 'permissive', 'official'],
+        true,
+        false,
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function hasDefaultFootAccessExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'match',
+        highwayTypeExpression(),
+        'path',
+        true,
+        'footway',
+        true,
+        'pedestrian',
+        true,
+        'track',
+        true,
+        'bridleway',
+        true,
+        'steps',
+        true,
+        false,
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function hasDefaultBicycleAccessExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'match',
+        highwayTypeExpression(),
+        'path',
+        true,
+        'cycleway',
+        true,
+        'track',
+        true,
+        'bridleway',
+        true,
+        false,
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function allowsFootOrBicycleExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'any',
+        accessExplicitlyAllowedExpression('foot'),
+        accessExplicitlyAllowedExpression('bicycle'),
+        [
+            'all',
+            ['!', accessBlockedExpression('access')],
+            ['!', accessBlockedExpression('foot')],
+            hasDefaultFootAccessExpression(),
+        ],
+        [
+            'all',
+            ['!', accessBlockedExpression('access')],
+            ['!', accessBlockedExpression('bicycle')],
+            hasDefaultBicycleAccessExpression(),
+        ],
+    ] as maplibregl.ExpressionSpecification;
+}
+
+function shouldHideHighwayTunnelExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'all',
+        isTunnelExpression(),
+        ['!', allowsFootOrBicycleExpression()],
+    ] as maplibregl.ExpressionSpecification;
+}
+
 function highwayColorExpression(
     overrides: Record<string, string>
 ): maplibregl.ExpressionSpecification {
@@ -364,7 +472,7 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
                 ],
                 ['case', ['<', numericWidth, 0.2], -0.4 * scale, 0],
                 ['case', poorTrailVisibility, -0.35 * scale, 0],
-                ['case', isInformalExpression(), 0, 0],
+                ['case', isInformalExpression(), 1.4 * scale, 0],
                 ['case', ['>', numericWidth, 0.3], 0.35 * scale, 0],
                 ['case', goodTrailVisibility, 0.25 * scale, 0],
                 ['case', hasName, 0.2 * scale, 0],
@@ -494,6 +602,7 @@ export function buildSolidHighwaysFilter(): maplibregl.FilterSpecification {
         'all',
         lineStringFilter(),
         visibleHighwayFilter(),
+        ['!', shouldHideHighwayTunnelExpression()],
         ['!', isDashedHighwayExpression()],
     ] as maplibregl.FilterSpecification;
 }
@@ -509,6 +618,7 @@ export function buildDashedHighwaysFilter(): maplibregl.FilterSpecification {
         'all',
         lineStringFilter(),
         visibleHighwayFilter(),
+        ['!', shouldHideHighwayTunnelExpression()],
         isDashedHighwayExpression(),
     ] as maplibregl.FilterSpecification;
 }
@@ -517,6 +627,7 @@ export function buildHighwaysNameLabelFilter(): maplibregl.FilterSpecification {
     return [
         'all',
         lineStringFilter(),
+        ['!', shouldHideHighwayTunnelExpression()],
         ['!=', ['coalesce', ['get', 'name'], ''], ''],
     ] as maplibregl.FilterSpecification;
 }
@@ -794,6 +905,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 type: 'line',
                 source: HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
                 minzoom,
+                filter: ['!', shouldHideHighwayTunnelExpression()] as maplibregl.FilterSpecification,
                 layout: {
                     'line-cap': 'butt',
                     'line-join': 'bevel',
@@ -821,6 +933,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'all',
                     lineStringFilter(),
                     visibleHighwayFilter(),
+                    ['!', shouldHideHighwayTunnelExpression()],
                     isOnewayExpression(),
                     isOnewayPathLikeExpression(),
                 ] as maplibregl.FilterSpecification,
@@ -848,7 +961,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 source: HIGHWAYS_VECTOR_SOURCE_ID,
                 'source-layer': HIGHWAYS_VECTOR_SOURCE_LAYER,
                 minzoom: 14,
-                filter: ['!=', ['coalesce', ['get', 'name'], ''], ''],
+                filter: buildHighwaysNameLabelFilter(),
                 layout: {
                     'symbol-placement': 'line',
                     'text-field': ['get', 'name'],
