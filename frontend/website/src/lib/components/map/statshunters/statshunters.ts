@@ -7,6 +7,25 @@ export type StatsHuntersTile = {
     y: number;
 };
 
+export type StatsHuntersTileInsight = {
+    clusterSize: number;
+    connectedTileCount: number;
+    maxSquareSize: number;
+    maxSquareTileCount: number;
+};
+
+type StatsHuntersTileAnalysis = {
+    clusterTiles: StatsHuntersTile[];
+    connectedTileCount: number;
+    maxSquare: StatsHuntersSquareDetails;
+};
+
+type StatsHuntersSquareDetails = {
+    size: number;
+    x1: number;
+    y1: number;
+};
+
 type StatsHuntersSquare = {
     x1: number;
     y1: number;
@@ -38,6 +57,364 @@ function tilesToMultiPolygonCoordinates(
 
 function tileKey(tile: StatsHuntersTile): string {
     return `${tile.x},${tile.y}`;
+}
+
+function parseTileKey(key: string): StatsHuntersTile {
+    const [x, y] = key.split(',').map(Number);
+    return { x, y };
+}
+
+function compareTiles(left: StatsHuntersTile, right: StatsHuntersTile): number {
+    return left.y - right.y || left.x - right.x;
+}
+
+function hasTile(visitedTileKeys: Set<string>, x: number, y: number): boolean {
+    return visitedTileKeys.has(`${x},${y}`);
+}
+
+function getClusterTiles(tile: StatsHuntersTile, visitedTileKeys: Set<string>): StatsHuntersTile[] {
+    const startKey = tileKey(tile);
+    if (!visitedTileKeys.has(startKey) || !isClusterTile(tile, visitedTileKeys)) {
+        return [tile];
+    }
+
+    const seen = new Set<string>([startKey]);
+    const queue: StatsHuntersTile[] = [tile];
+
+    for (let index = 0; index < queue.length; index++) {
+        const current = queue[index];
+        const neighbors = [
+            { x: current.x - 1, y: current.y },
+            { x: current.x + 1, y: current.y },
+            { x: current.x, y: current.y - 1 },
+            { x: current.x, y: current.y + 1 },
+        ];
+
+        for (const neighbor of neighbors) {
+            const neighborKey = tileKey(neighbor);
+            if (
+                !visitedTileKeys.has(neighborKey) ||
+                seen.has(neighborKey) ||
+                !isClusterTile(neighbor, visitedTileKeys)
+            ) {
+                continue;
+            }
+
+            seen.add(neighborKey);
+            queue.push(neighbor);
+        }
+    }
+
+    return queue;
+}
+
+function getConnectedTileCount(tile: StatsHuntersTile, visitedTileKeys: Set<string>): number {
+    return getConnectedRegionSize(tile, visitedTileKeys, true);
+}
+
+function getConnectedRegionSize(
+    tile: StatsHuntersTile,
+    visitedTileKeys: Set<string>,
+    includeDiagonals: boolean
+): number {
+    const startKey = tileKey(tile);
+    if (!visitedTileKeys.has(startKey)) {
+        return 0;
+    }
+
+    const seen = new Set<string>([startKey]);
+    const queue = [tile];
+
+    for (let index = 0; index < queue.length; index++) {
+        const current = queue[index];
+        const neighbors = [
+            { x: current.x - 1, y: current.y },
+            { x: current.x + 1, y: current.y },
+            { x: current.x, y: current.y - 1 },
+            { x: current.x, y: current.y + 1 },
+        ];
+
+        if (includeDiagonals) {
+            neighbors.push(
+                { x: current.x - 1, y: current.y - 1 },
+                { x: current.x + 1, y: current.y - 1 },
+                { x: current.x - 1, y: current.y + 1 },
+                { x: current.x + 1, y: current.y + 1 }
+            );
+        }
+
+        for (const neighbor of neighbors) {
+            const neighborKey = tileKey(neighbor);
+            if (!visitedTileKeys.has(neighborKey) || seen.has(neighborKey)) {
+                continue;
+            }
+
+            seen.add(neighborKey);
+            queue.push(neighbor);
+        }
+    }
+
+    return seen.size;
+}
+
+function isClusterTile(tile: StatsHuntersTile, visitedTileKeys: Set<string>): boolean {
+    return (
+        hasTile(visitedTileKeys, tile.x - 1, tile.y) &&
+        hasTile(visitedTileKeys, tile.x + 1, tile.y) &&
+        hasTile(visitedTileKeys, tile.x, tile.y - 1) &&
+        hasTile(visitedTileKeys, tile.x, tile.y + 1)
+    );
+}
+
+function canExpandSquare(
+    x1: number,
+    y1: number,
+    size: number,
+    mode: 'same' | 'left' | 'up' | 'diagonal',
+    visitedTileKeys: Set<string>
+): boolean {
+    if (mode === 'same') {
+        const eastX = x1 + size - 1;
+        const southY = y1 + size - 1;
+
+        for (let y = y1; y < southY; y++) {
+            if (!hasTile(visitedTileKeys, eastX, y)) {
+                return false;
+            }
+        }
+
+        for (let x = x1; x <= eastX; x++) {
+            if (!hasTile(visitedTileKeys, x, southY)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    if (mode === 'left') {
+        const eastX = x1 + size - 1;
+        const southY = y1 + size - 1;
+
+        for (let y = y1; y <= southY; y++) {
+            if (!hasTile(visitedTileKeys, x1, y)) {
+                return false;
+            }
+        }
+
+        for (let x = x1 + 1; x <= eastX; x++) {
+            if (!hasTile(visitedTileKeys, x, southY)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    if (mode === 'up') {
+        const eastX = x1 + size - 1;
+        const southY = y1 + size - 1;
+
+        for (let x = x1; x <= eastX; x++) {
+            if (!hasTile(visitedTileKeys, x, y1)) {
+                return false;
+            }
+        }
+
+        for (let y = y1 + 1; y <= southY; y++) {
+            if (!hasTile(visitedTileKeys, eastX, y)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    const eastX = x1 + size - 1;
+    const southY = y1 + size - 1;
+
+    for (let x = x1; x <= eastX; x++) {
+        if (!hasTile(visitedTileKeys, x, y1)) {
+            return false;
+        }
+    }
+
+    for (let y = y1 + 1; y <= southY; y++) {
+        if (!hasTile(visitedTileKeys, x1, y)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function getSquareTilesFromDetails(square: StatsHuntersSquareDetails): StatsHuntersTile[] {
+    const tiles: StatsHuntersTile[] = [];
+
+    for (let x = square.x1; x < square.x1 + square.size; x++) {
+        for (let y = square.y1; y < square.y1 + square.size; y++) {
+            tiles.push({ x, y });
+        }
+    }
+
+    return tiles;
+}
+
+function getMaxSquareDetails(
+    tile: StatsHuntersTile,
+    visitedTileKeys: Set<string>
+): StatsHuntersSquareDetails {
+    const startKey = tileKey(tile);
+    if (!visitedTileKeys.has(startKey)) {
+        return {
+            size: 0,
+            x1: tile.x,
+            y1: tile.y,
+        };
+    }
+
+    let largest = 1;
+    let currentStarts = new Set<string>([startKey]);
+
+    for (let size = 2; ; size++) {
+        const nextStarts = new Set<string>();
+
+        for (const key of currentStarts) {
+            const start = parseTileKey(key);
+
+            if (canExpandSquare(start.x, start.y, size, 'same', visitedTileKeys)) {
+                nextStarts.add(tileKey(start));
+            }
+
+            if (canExpandSquare(start.x - 1, start.y, size, 'left', visitedTileKeys)) {
+                nextStarts.add(`${start.x - 1},${start.y}`);
+            }
+
+            if (canExpandSquare(start.x, start.y - 1, size, 'up', visitedTileKeys)) {
+                nextStarts.add(`${start.x},${start.y - 1}`);
+            }
+
+            if (canExpandSquare(start.x - 1, start.y - 1, size, 'diagonal', visitedTileKeys)) {
+                nextStarts.add(`${start.x - 1},${start.y - 1}`);
+            }
+        }
+
+        if (nextStarts.size === 0) {
+            const [bestStart] = Array.from(currentStarts).map(parseTileKey).sort(compareTiles);
+
+            return {
+                size: largest,
+                x1: bestStart?.x ?? tile.x,
+                y1: bestStart?.y ?? tile.y,
+            };
+        }
+
+        largest = size;
+        currentStarts = nextStarts;
+    }
+}
+
+function getStatsHuntersTileAnalysis(
+    tile: StatsHuntersTile,
+    visitedTileKeys: Set<string>
+): StatsHuntersTileAnalysis | null {
+    if (!visitedTileKeys.has(tileKey(tile))) {
+        return null;
+    }
+
+    return {
+        clusterTiles: getClusterTiles(tile, visitedTileKeys),
+        connectedTileCount: getConnectedTileCount(tile, visitedTileKeys),
+        maxSquare: getMaxSquareDetails(tile, visitedTileKeys),
+    };
+}
+
+export function getStatsHuntersTileInsight(
+    tile: StatsHuntersTile,
+    visitedTileKeys: Set<string>
+): StatsHuntersTileInsight | null {
+    const analysis = getStatsHuntersTileAnalysis(tile, visitedTileKeys);
+    if (!analysis) {
+        return null;
+    }
+
+    return {
+        clusterSize: analysis.clusterTiles.length,
+        connectedTileCount: analysis.connectedTileCount,
+        maxSquareSize: analysis.maxSquare.size,
+        maxSquareTileCount: analysis.maxSquare.size * analysis.maxSquare.size,
+    };
+}
+
+export function getStatsHuntersTileHighlightData(
+    tile: StatsHuntersTile,
+    visitedTileKeys: Set<string>
+): GeoJSON.FeatureCollection {
+    const analysis = getStatsHuntersTileAnalysis(tile, visitedTileKeys);
+    if (!analysis) {
+        return emptyFeatureCollection();
+    }
+
+    const features: GeoJSON.Feature[] = [];
+    const squareTiles =
+        analysis.maxSquare.size > 0 ? getSquareTilesFromDetails(analysis.maxSquare) : [];
+    const squareKeys = new Set(squareTiles.map(tileKey));
+    const clusterTiles = excludeTiles(analysis.clusterTiles, squareKeys);
+
+    if (squareTiles.length > 0) {
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiPolygon',
+                coordinates: tilesToMultiPolygonCoordinates(squareTiles),
+            },
+            properties: {
+                kind: 'active-square',
+                tileCount: squareTiles.length,
+            },
+        });
+        features.push({
+            type: 'Feature',
+            geometry: squareToPolygon({
+                x1: analysis.maxSquare.x1,
+                y1: analysis.maxSquare.y1,
+                x2: analysis.maxSquare.x1 + analysis.maxSquare.size - 1,
+                y2: analysis.maxSquare.y1 + analysis.maxSquare.size - 1,
+            }),
+            properties: {
+                kind: 'active-square-border',
+            },
+        });
+    }
+
+    if (clusterTiles.length > 0) {
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiPolygon',
+                coordinates: tilesToMultiPolygonCoordinates(clusterTiles),
+            },
+            properties: {
+                kind: 'active-cluster',
+                tileCount: clusterTiles.length,
+            },
+        });
+        features.push({
+            type: 'Feature',
+            geometry: {
+                type: 'MultiLineString',
+                coordinates: tilesToExternalEdges(clusterTiles),
+            },
+            properties: {
+                kind: 'active-cluster-outline',
+            },
+        });
+    }
+
+    return {
+        type: 'FeatureCollection',
+        features,
+    };
 }
 
 /**

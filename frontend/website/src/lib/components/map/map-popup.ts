@@ -17,6 +17,7 @@ type MapPopupOptions = maplibregl.PopupOptions & {
     hideOnMouseMove?: boolean;
     hideDistance?: number;
     hoverHideDelay?: number;
+    onHide?: () => void;
 };
 
 export class MapPopup {
@@ -27,6 +28,7 @@ export class MapPopup {
     hideOnMouseMove: boolean;
     hideDistance: number;
     hoverHideDelay: number;
+    onHide?: () => void;
     pinned: boolean = false;
     hoveringPopup: boolean = false;
     hideTimeout: number | null = null;
@@ -41,11 +43,13 @@ export class MapPopup {
             hideOnMouseMove = true,
             hideDistance = 60,
             hoverHideDelay = 180,
+            onHide,
             ...popupOptions
         } = options ?? {};
         this.hideOnMouseMove = hideOnMouseMove;
         this.hideDistance = hideDistance;
         this.hoverHideDelay = hoverHideDelay;
+        this.onHide = onHide;
         this.popup = new maplibregl.Popup(popupOptions);
         this.component = mount(MapPopupComponent, {
             target: document.body,
@@ -155,6 +159,7 @@ export class MapPopup {
         this.popup.remove();
         this.map.off('mousemove', this.maybeHideBinded);
         this.map.off('click', this.hideIfEmptyClickBinded);
+        this.onHide?.();
     }
 
     remove() {

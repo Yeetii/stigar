@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import { pointToTileFraction } from '@mapbox/tilebelt';
-    import type { GeoJSONSource } from 'maplibre-gl';
+    import { pointToTile, pointToTileFraction } from '@mapbox/tilebelt';
+    import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
     import { settings } from '$lib/logic/settings';
@@ -18,6 +18,8 @@
         loadStatsHuntersTiles,
         routeTilesToFeatureCollection,
         resetStatsHuntersTiles,
+        getStatsHuntersTileHighlightData,
+        getStatsHuntersTileInsight,
         statsHuntersData,
         statsHuntersVisitedTileKeys,
         generateTileGridLines,
@@ -28,21 +30,133 @@
         routingControls,
         routingPreviewVersion,
     } from '$lib/components/toolbar/tools/routing/routing-controls';
+    import { statsHuntersTilePopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
 
     const sourceId = 'statshunters-tiles';
+    const activeTileSourceId = 'statshunters-active-tile';
     const gridSourceId = 'statshunters-grid';
     const routeSourceId = 'statshunters-route-new-tiles';
     const allFillLayerId = 'statshunters-tiles-fill';
     const allLineLayerId = 'statshunters-tiles-line';
     const squareFillLayerId = 'statshunters-square-fill';
     const squareLineLayerId = 'statshunters-square-line';
+    const activeSquareFillLayerId = 'statshunters-active-square-fill';
+    const activeSquareLineLayerId = 'statshunters-active-square-line';
     const clusterFillLayerId = 'statshunters-cluster-fill';
     const clusterLineLayerId = 'statshunters-cluster-line';
+    const activeClusterFillLayerId = 'statshunters-active-cluster-fill';
+    const activeClusterLineLayerId = 'statshunters-active-cluster-line';
     const gridLayerId = 'statshunters-grid-lines';
     const routeFillLayerId = 'statshunters-route-new-fill';
     const routeLineLayerId = 'statshunters-route-new-line';
+    const interactiveLayerIds = [allFillLayerId, squareFillLayerId, clusterFillLayerId];
 
     const { showStatshuntersTiles, statshuntersApiKey } = settings;
+    let activeTileHighlightData = $state<GeoJSON.FeatureCollection>({
+        type: 'FeatureCollection',
+        features: [],
+    });
+
+    const EMPTY_FEATURE_COLLECTION: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [],
+    };
+
+    const fillLayerDefinitions = [
+        {
+            id: allFillLayerId,
+            source: sourceId,
+            filterKind: 'all',
+            color: '#f59e0b',
+            opacity: 0.25,
+        },
+        {
+            id: squareFillLayerId,
+            source: sourceId,
+            filterKind: 'square',
+            color: '#2563eb',
+            opacity: 0.25,
+        },
+        {
+            id: activeSquareFillLayerId,
+            source: activeTileSourceId,
+            filterKind: 'active-square',
+            color: '#2563eb',
+            opacity: 0.25,
+        },
+        {
+            id: clusterFillLayerId,
+            source: sourceId,
+            filterKind: 'cluster',
+            color: '#16a34a',
+            opacity: 0.15,
+        },
+        {
+            id: activeClusterFillLayerId,
+            source: activeTileSourceId,
+            filterKind: 'active-cluster',
+            color: '#16a34a',
+            opacity: 0.15,
+        },
+        {
+            id: routeFillLayerId,
+            source: routeSourceId,
+            filterKind: 'route-new',
+            color: '#2563eb',
+            opacity: 0.35,
+        },
+    ] as const;
+
+    const lineLayerDefinitions = [
+        {
+            id: allLineLayerId,
+            source: sourceId,
+            filterKind: 'all-outline',
+            color: '#d97706',
+            width: 1,
+            opacity: 0.4,
+        },
+        {
+            id: squareLineLayerId,
+            source: sourceId,
+            filterKind: 'square-border',
+            color: '#1d4ed8',
+            width: 2,
+            opacity: 0.4,
+        },
+        {
+            id: activeSquareLineLayerId,
+            source: activeTileSourceId,
+            filterKind: 'active-square-border',
+            color: '#1d4ed8',
+            width: 2,
+            opacity: 0.4,
+        },
+        {
+            id: clusterLineLayerId,
+            source: sourceId,
+            filterKind: 'cluster-outline',
+            color: '#15803d',
+            width: 1,
+            opacity: 0.35,
+        },
+        {
+            id: activeClusterLineLayerId,
+            source: activeTileSourceId,
+            filterKind: 'active-cluster-outline',
+            color: '#15803d',
+            width: 1,
+            opacity: 0.35,
+        },
+        {
+            id: routeLineLayerId,
+            source: routeSourceId,
+            filterKind: 'route-new-outline',
+            color: '#1d4ed8',
+            width: 1,
+            opacity: 0.5,
+        },
+    ] as const;
 
     function tileKey(tile: StatsHuntersTile): string {
         return `${tile.x},${tile.y}`;
@@ -192,13 +306,178 @@
     function getRouteData(): GeoJSON.FeatureCollection {
         return $showStatshuntersTiles
             ? routeTilesToFeatureCollection(getSelectedRouteTiles())
-            : { type: 'FeatureCollection', features: [] };
+            : EMPTY_FEATURE_COLLECTION;
     }
 
     function getVisibleData(): GeoJSON.FeatureCollection {
-        return $showStatshuntersTiles
-            ? $statsHuntersData
-            : { type: 'FeatureCollection', features: [] };
+        return $showStatshuntersTiles ? $statsHuntersData : EMPTY_FEATURE_COLLECTION;
+    }
+
+    function getActiveHighlightData(): GeoJSON.FeatureCollection {
+        return $showStatshuntersTiles ? activeTileHighlightData : EMPTY_FEATURE_COLLECTION;
+    }
+
+    function clearActiveTileHighlight() {
+        activeTileHighlightData = EMPTY_FEATURE_COLLECTION;
+    }
+
+    function upsertSource(sourceId: string, data: GeoJSON.FeatureCollection) {
+        const mapInstance = $map;
+        if (!mapInstance) {
+            return;
+        }
+
+        const source = mapInstance.getSource(sourceId) as GeoJSONSource | undefined;
+        if (source) {
+            source.setData(data);
+            return;
+        }
+
+        mapInstance.addSource(sourceId, {
+            type: 'geojson',
+            data,
+        });
+    }
+
+    function ensureFillLayer(definition: (typeof fillLayerDefinitions)[number]) {
+        const mapInstance = $map;
+        if (!mapInstance || mapInstance.getLayer(definition.id)) {
+            return;
+        }
+
+        mapInstance.addLayer(
+            {
+                id: definition.id,
+                type: 'fill',
+                source: definition.source,
+                filter: ['==', ['get', 'kind'], definition.filterKind],
+                paint: {
+                    'fill-color': definition.color,
+                    'fill-opacity': definition.opacity,
+                    'fill-antialias': false,
+                },
+            },
+            ANCHOR_LAYER_KEY.tracks
+        );
+    }
+
+    function ensureLineLayer(definition: (typeof lineLayerDefinitions)[number]) {
+        const mapInstance = $map;
+        if (!mapInstance || mapInstance.getLayer(definition.id)) {
+            return;
+        }
+
+        mapInstance.addLayer(
+            {
+                id: definition.id,
+                type: 'line',
+                source: definition.source,
+                filter: ['==', ['get', 'kind'], definition.filterKind],
+                paint: {
+                    'line-color': definition.color,
+                    'line-width': definition.width,
+                    'line-opacity': definition.opacity,
+                },
+            },
+            ANCHOR_LAYER_KEY.tracks
+        );
+    }
+
+    function showTilePopup(
+        lngLat: { lng: number; lat: number },
+        originalEvent: {
+            __mapLayerHandled?: boolean;
+            __mapLayerConsumed?: boolean;
+            __mapPopupHandled?: boolean;
+        }
+    ) {
+        const [x, y] = pointToTile(lngLat.lng, lngLat.lat, STATSHUNTERS_TILE_ZOOM);
+        const tile = { x, y };
+        const insight = getStatsHuntersTileInsight(tile, $statsHuntersVisitedTileKeys);
+
+        if (!insight) {
+            return;
+        }
+
+        originalEvent.__mapLayerHandled = true;
+        activeTileHighlightData = getStatsHuntersTileHighlightData(
+            tile,
+            $statsHuntersVisitedTileKeys
+        );
+        statsHuntersTilePopup?.setItem(
+            {
+                item: {
+                    _type: 'statshunters-tile',
+                    x,
+                    y,
+                    z: STATSHUNTERS_TILE_ZOOM,
+                    lat: lngLat.lat,
+                    lon: lngLat.lng,
+                    clusterSize: insight.clusterSize,
+                    connectedTileCount: insight.connectedTileCount,
+                    maxSquareSize: insight.maxSquareSize,
+                    maxSquareTileCount: insight.maxSquareTileCount,
+                },
+            },
+            { pinned: true }
+        );
+    }
+
+    function handleMapClick(event: MapMouseEvent) {
+        window.setTimeout(() => {
+            if (!$showStatshuntersTiles) {
+                return;
+            }
+
+            const originalEvent = event.originalEvent as {
+                __mapLayerHandled?: boolean;
+                __mapLayerConsumed?: boolean;
+                __mapPopupHandled?: boolean;
+            };
+
+            if (
+                originalEvent.__mapLayerHandled ||
+                originalEvent.__mapLayerConsumed ||
+                originalEvent.__mapPopupHandled
+            ) {
+                return;
+            }
+
+            showTilePopup(event.lngLat, originalEvent);
+        }, 0);
+    }
+
+    function handleTileMouseEnter() {
+        const mapInstance = $map;
+        if (mapInstance) {
+            mapInstance.getCanvas().style.cursor = 'pointer';
+        }
+    }
+
+    function handleTileMouseLeave() {
+        const mapInstance = $map;
+        if (mapInstance) {
+            mapInstance.getCanvas().style.cursor = '';
+        }
+    }
+
+    function bindLayerEvents() {
+        const mapInstance = $map;
+        if (!mapInstance) {
+            return;
+        }
+
+        interactiveLayerIds.forEach((layerId) => {
+            mapInstance.off('mouseenter', layerId, handleTileMouseEnter);
+            mapInstance.off('mouseleave', layerId, handleTileMouseLeave);
+
+            if (!mapInstance.getLayer(layerId)) {
+                return;
+            }
+
+            mapInstance.on('mouseenter', layerId, handleTileMouseEnter);
+            mapInstance.on('mouseleave', layerId, handleTileMouseLeave);
+        });
     }
 
     function updateGridLayer() {
@@ -276,164 +555,17 @@
         }
 
         const data = getVisibleData();
+        const activeHighlightData = getActiveHighlightData();
         const routeData = getRouteData();
-        const source = mapInstance.getSource(sourceId) as GeoJSONSource | undefined;
-        if (source) {
-            source.setData(data);
-        } else {
-            mapInstance.addSource(sourceId, {
-                type: 'geojson',
-                data,
-            });
-        }
+        upsertSource(sourceId, data);
+        upsertSource(activeTileSourceId, activeHighlightData);
+        upsertSource(routeSourceId, routeData);
 
-        const routeSource = mapInstance.getSource(routeSourceId) as GeoJSONSource | undefined;
-        if (routeSource) {
-            routeSource.setData(routeData);
-        } else {
-            mapInstance.addSource(routeSourceId, {
-                type: 'geojson',
-                data: routeData,
-            });
-        }
-
-        if (!mapInstance.getLayer(allFillLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: allFillLayerId,
-                    type: 'fill',
-                    source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'all'],
-                    paint: {
-                        'fill-color': '#f59e0b',
-                        'fill-opacity': 0.25,
-                        'fill-antialias': false,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(allLineLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: allLineLayerId,
-                    type: 'line',
-                    source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'all-outline'],
-                    paint: {
-                        'line-color': '#d97706',
-                        'line-width': 1,
-                        'line-opacity': 0.4,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(squareFillLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: squareFillLayerId,
-                    type: 'fill',
-                    source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'square'],
-                    paint: {
-                        'fill-color': '#2563eb',
-                        'fill-opacity': 0.25,
-                        'fill-antialias': false,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(squareLineLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: squareLineLayerId,
-                    type: 'line',
-                    source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'square-border'],
-                    paint: {
-                        'line-color': '#1d4ed8',
-                        'line-width': 2,
-                        'line-opacity': 0.4,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(clusterFillLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: clusterFillLayerId,
-                    type: 'fill',
-                    source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'cluster'],
-                    paint: {
-                        'fill-color': '#16a34a',
-                        'fill-opacity': 0.15,
-                        'fill-antialias': false,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(clusterLineLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: clusterLineLayerId,
-                    type: 'line',
-                    source: sourceId,
-                    filter: ['==', ['get', 'kind'], 'cluster-outline'],
-                    paint: {
-                        'line-color': '#15803d',
-                        'line-width': 1,
-                        'line-opacity': 0.35,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(routeFillLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: routeFillLayerId,
-                    type: 'fill',
-                    source: routeSourceId,
-                    filter: ['==', ['get', 'kind'], 'route-new'],
-                    paint: {
-                        'fill-color': '#2563eb',
-                        'fill-opacity': 0.35,
-                        'fill-antialias': false,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
-
-        if (!mapInstance.getLayer(routeLineLayerId)) {
-            mapInstance.addLayer(
-                {
-                    id: routeLineLayerId,
-                    type: 'line',
-                    source: routeSourceId,
-                    filter: ['==', ['get', 'kind'], 'route-new-outline'],
-                    paint: {
-                        'line-color': '#1d4ed8',
-                        'line-width': 1,
-                        'line-opacity': 0.5,
-                    },
-                },
-                ANCHOR_LAYER_KEY.tracks
-            );
-        }
+        fillLayerDefinitions.forEach(ensureFillLayer);
+        lineLayerDefinitions.forEach(ensureLineLayer);
 
         updateGridLayer();
+        bindLayerEvents();
     }
 
     function cleanup() {
@@ -443,16 +575,12 @@
         }
 
         [
-            clusterLineLayerId,
-            clusterFillLayerId,
-            routeLineLayerId,
-            routeFillLayerId,
-            squareLineLayerId,
-            squareFillLayerId,
-            allLineLayerId,
-            allFillLayerId,
+            ...lineLayerDefinitions.map((definition) => definition.id),
+            ...fillLayerDefinitions.map((definition) => definition.id),
             gridLayerId,
         ].forEach((layerId) => {
+            mapInstance.off('mouseenter', layerId, handleTileMouseEnter);
+            mapInstance.off('mouseleave', layerId, handleTileMouseLeave);
             if (mapInstance.getLayer(layerId)) {
                 mapInstance.removeLayer(layerId);
             }
@@ -460,6 +588,10 @@
 
         if (mapInstance.getSource(sourceId)) {
             mapInstance.removeSource(sourceId);
+        }
+
+        if (mapInstance.getSource(activeTileSourceId)) {
+            mapInstance.removeSource(activeTileSourceId);
         }
 
         if (mapInstance.getSource(routeSourceId)) {
@@ -473,9 +605,13 @@
 
     const unsubscribe = map.subscribe((mapInstance) => {
         if (mapInstance) {
+            if (statsHuntersTilePopup) {
+                statsHuntersTilePopup.onHide = clearActiveTileHighlight;
+            }
             mapInstance.on('style.load', ensureLayers);
             mapInstance.on('moveend', updateGridLayer);
             mapInstance.on('zoomend', updateGridLayer);
+            mapInstance.on('click', handleMapClick);
             ensureLayers();
         }
     });
@@ -487,6 +623,8 @@
         if (enabled && apiKey.trim().length > 0) {
             void loadStatsHuntersTiles(apiKey);
         } else {
+            clearActiveTileHighlight();
+            statsHuntersTilePopup?.hide();
             resetStatsHuntersTiles();
         }
     });
@@ -495,6 +633,7 @@
         $showStatshuntersTiles;
         $statsHuntersData;
         $statsHuntersVisitedTileKeys;
+        activeTileHighlightData;
         $selection;
         $fileStateCollection;
         $routingPreviewVersion;
@@ -512,6 +651,10 @@
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', updateGridLayer);
             mapInstance.off('zoomend', updateGridLayer);
+            mapInstance.off('click', handleMapClick);
+        }
+        if (statsHuntersTilePopup) {
+            statsHuntersTilePopup.onHide = undefined;
         }
         unsubscribe();
         cleanup();
