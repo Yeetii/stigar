@@ -57,9 +57,9 @@ function surfaceColorExpression(fallback: string): maplibregl.ExpressionSpecific
         'unpaved',
         'hsl(0, 0%, 60%)',
         'fine_gravel',
-        'hsl(0, 0%, 70%)',
+        'hsl(0, 0%, 62%)',
         'compacted',
-        'hsl(0, 0%, 78%)',
+        'hsl(0, 0%, 68%)',
         'pebblestone',
         'hsl(0, 0%, 26%)',
         'rock',
@@ -905,7 +905,10 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 type: 'line',
                 source: HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
                 minzoom,
-                filter: ['!', shouldHideHighwayTunnelExpression()] as maplibregl.FilterSpecification,
+                filter: [
+                    '!',
+                    shouldHideHighwayTunnelExpression(),
+                ] as maplibregl.FilterSpecification,
                 layout: {
                     'line-cap': 'butt',
                     'line-join': 'bevel',
