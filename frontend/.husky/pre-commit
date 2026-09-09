@@ -1,35 +1,196 @@
 set -eu
 
 STAGED=$(git diff --cached --name-only)
-HAS_GPX=$(echo "$STAGED" | grep -q '^gpx/' && echo 1 || echo 0)
-HAS_WEBSITE=$(echo "$STAGED" | grep -q '^website/' && echo 1 || echo 0)
+SHARED_CHANGE_PATTERN='^(\.prettierrc|\.prettierignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$'
+GPX_CHANGE_PATTERN="^gpx/(src/|test/|package\.json$|tsconfig(\..*)?\.json$)|$SHARED_CHANGE_PATTERN"
+WEBSITE_CHANGE_PATTERN="^website/(src/.*\.(js|ts|svelte)$|package\.json$|tsconfig(\..*)?\.json$|vite\.config\.[^.]+$|vitest\.config\.[^.]+$|svelte\.config\.[^.]+$|eslint\.config\.[^.]+$|tailwind\.config\.[^.]+$)|$SHARED_CHANGE_PATTERN"
 
+CACHE_VERSION=2
 ERRORS=0
+CHECK_COUNT=0
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/trailscope-pre-commit.XXXXXX")
+CACHE_DIR=$(git rev-parse --git-path trailscope-pre-commit-cache)
 
-run_check() {
-  local label="$1"
+mkdir -p "$CACHE_DIR"
+
+cleanup() {
+  rm -rf "$TMP_DIR"
+}
+
+trap cleanup EXIT HUP INT TERM
+
+cache_file_for() {
+  printf '%s/%s.success\n' "$CACHE_DIR" "$1"
+}
+
+has_staged_match() {
+  printf '%s\n' "$STAGED" | grep -Eq "$1"
+}
+
+fingerprint_staged_diff() {
+  local scope="$1"
   shift
-  echo "▶ $label"
-  local output
-  if output=$("$@" 2>&1); then
-    echo "✔ $label"
-  else
-    echo "✘ $label FAILED:"
-    echo "$output" | sed 's/^/  /'
-    ERRORS=$((ERRORS + 1))
+
+  {
+    printf '%s\n' "$CACHE_VERSION"
+    printf '%s\n' "$scope"
+    git diff --cached --binary -- "$@"
+  } | git hash-object --stdin
+}
+
+prepare_suite() {
+  local scope="$1"
+  local label="$2"
+  local change_pattern="$3"
+  shift 3
+
+  if ! has_staged_match "$change_pattern"; then
+    echo "○ $label: skipped (no staged code changes)"
+    return 1
   fi
+
+  local fingerprint
+  fingerprint=$(fingerprint_staged_diff "$scope" "$@")
+
+  local cache_file
+  cache_file=$(cache_file_for "$scope")
+
+  if [ -f "$cache_file" ]; then
+    local cached_fingerprint=""
+    IFS= read -r cached_fingerprint < "$cache_file" || true
+
+    if [ "$cached_fingerprint" = "$fingerprint" ]; then
+      echo "○ $label: skipped (staged code unchanged since last successful hook run)"
+      return 1
+    fi
+  fi
+
+  printf '%s\n' "$fingerprint" > "$TMP_DIR/$scope.fingerprint"
+  printf '0\n' > "$TMP_DIR/$scope.errors"
+
+  return 0
+}
+
+start_check() {
+  local suite_key="$1"
+  local label="$2"
+  shift
+  shift
+  CHECK_COUNT=$((CHECK_COUNT + 1))
+
+  local check_id="$CHECK_COUNT"
+  local base_path="$TMP_DIR/$check_id"
+
+  printf '%s\n' "$suite_key" > "$base_path.suite"
+  printf '%s\n' "$label" > "$base_path.label"
+  echo "▶ $label"
+
+  (
+    if "$@" > "$base_path.output" 2>&1; then
+      printf '0\n' > "$base_path.status"
+    else
+      printf '%s\n' "$?" > "$base_path.status"
+    fi
+  ) &
+
+  printf '%s\n' "$!" > "$base_path.pid"
+}
+
+finish_checks() {
+  local check_id=1
+
+  while [ "$check_id" -le "$CHECK_COUNT" ]; do
+    local base_path="$TMP_DIR/$check_id"
+    local pid
+    local status
+    local label
+    local suite_key
+
+    IFS= read -r pid < "$base_path.pid"
+    wait "$pid"
+
+    IFS= read -r status < "$base_path.status"
+    IFS= read -r label < "$base_path.label"
+    IFS= read -r suite_key < "$base_path.suite"
+
+    if [ "$status" = "0" ]; then
+      echo "✔ $label"
+    else
+      echo "✘ $label FAILED:"
+      sed 's/^/  /' "$base_path.output"
+      ERRORS=$((ERRORS + 1))
+
+      local suite_errors=0
+      IFS= read -r suite_errors < "$TMP_DIR/$suite_key.errors"
+      printf '%s\n' "$((suite_errors + 1))" > "$TMP_DIR/$suite_key.errors"
+    fi
+
+    check_id=$((check_id + 1))
+  done
+}
+
+persist_successful_suites() {
+  local fingerprint_file
+
+  for fingerprint_file in "$TMP_DIR"/*.fingerprint; do
+    [ -f "$fingerprint_file" ] || continue
+
+    local suite_key
+    local fingerprint
+    local suite_errors=0
+
+    suite_key=$(basename "$fingerprint_file" .fingerprint)
+    IFS= read -r fingerprint < "$fingerprint_file"
+    IFS= read -r suite_errors < "$TMP_DIR/$suite_key.errors"
+
+    if [ "$suite_errors" = "0" ]; then
+      printf '%s\n' "$fingerprint" > "$(cache_file_for "$suite_key")"
+    fi
+  done
 }
 
 # GPX checks
-if [ "$HAS_GPX" = "1" ]; then
-  run_check "GPX: lint" pnpm --dir gpx lint
-  run_check "GPX: test" pnpm --dir gpx test
+if prepare_suite \
+  gpx \
+  "GPX" \
+  "$GPX_CHANGE_PATTERN" \
+  gpx/src \
+  gpx/test \
+  gpx/package.json \
+  gpx/tsconfig.json \
+  package.json \
+  pnpm-lock.yaml \
+  pnpm-workspace.yaml \
+  .prettierrc \
+  .prettierignore; then
+  start_check gpx "GPX: lint" pnpm --dir gpx lint
+  start_check gpx "GPX: test" pnpm --dir gpx test
 fi
 
 # Website checks
-if [ "$HAS_WEBSITE" = "1" ]; then
-  run_check "Website: lint" pnpm --dir website lint
-  run_check "Website: test" pnpm --dir website test
+if prepare_suite \
+  website \
+  "Website" \
+  "$WEBSITE_CHANGE_PATTERN" \
+  website/src \
+  website/package.json \
+  website/tsconfig.json \
+  website/vite.config.ts \
+  website/svelte.config.js \
+  website/eslint.config.js \
+  website/tailwind.config.js \
+  package.json \
+  pnpm-lock.yaml \
+  pnpm-workspace.yaml \
+  .prettierrc \
+  .prettierignore; then
+  start_check website "Website: lint" pnpm --dir website lint
+  start_check website "Website: test" pnpm --dir website test
+fi
+
+if [ "$CHECK_COUNT" -gt 0 ]; then
+  finish_checks
+  persist_successful_suites
 fi
 
 if [ "$ERRORS" -gt 0 ]; then
