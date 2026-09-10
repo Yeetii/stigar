@@ -16,6 +16,7 @@ import maplibregl from 'maplibre-gl';
 import { writable, derived, get } from 'svelte/store';
 import { config } from '$lib/config';
 import { db } from '$lib/db';
+import { settings } from '$lib/logic/settings';
 import {
     buildHighwayTileUrl,
     getDescendantHighwayTileCoordinates,
@@ -43,10 +44,35 @@ import {
 import { visitedPathVisitCounts } from '$lib/stores/visited-paths';
 import { loadVisitedTilesForViewport } from './visited-tiles';
 
+type TileRequestPriority = {
+    zoomDelta: number;
+    distanceSq: number;
+    sequence: number;
+};
+
+type QueuedNetworkFetch = {
+    signal: AbortSignal;
+    generation: number;
+    priority: TileRequestPriority;
+    resolve: () => void;
+    reject: (error: DOMException) => void;
+};
+
+function compareTileRequestPriority(a: TileRequestPriority, b: TileRequestPriority) {
+    if (a.zoomDelta !== b.zoomDelta) {
+        return a.zoomDelta - b.zoomDelta;
+    }
+    if (a.distanceSq !== b.distanceSq) {
+        return a.distanceSq - b.distanceSq;
+    }
+    return a.sequence - b.sequence;
+}
+
 // ── Protocol registration ────────────────────────────────────────────────────
 
 let protocolRegistered = false;
 let attachedMapInstance: maplibregl.Map | null = null;
+let notifyHighwayProtocolViewportChange: ((kind: 'begin' | 'refresh') => void) | null = null;
 
 export function registerHighwayTileProtocol() {
     if (protocolRegistered) return;
@@ -71,26 +97,120 @@ export function registerHighwayTileProtocol() {
     // connection slot and JS overhead even when the abort signal fires.
     const MAX_CONCURRENT_TILE_FETCHES = 8;
     let activeNetworkFetches = 0;
-    const networkFetchQueue: Array<() => void> = [];
+    const networkFetchQueue: QueuedNetworkFetch[] = [];
+    let queuedRequestSequence = 0;
+    let viewportGeneration = 0;
+    let viewportSnapshot: { zoom: number; centerX: number; centerY: number } | null = null;
 
-    function acquireFetchSlot(signal: AbortSignal): Promise<void> {
+    function updateViewportSnapshot() {
+        const map = attachedMapInstance;
+        if (!map) {
+            viewportSnapshot = null;
+            return;
+        }
+
+        const zoom = Math.round(map.getZoom());
+        const center = map.getCenter();
+        const scale = 2 ** zoom;
+        const centerX = ((center.lng + 180) / 360) * scale;
+        const normalizedLat = Math.max(Math.min(center.lat, 85.05112878), -85.05112878);
+        const latRad = (normalizedLat * Math.PI) / 180;
+        const centerY =
+            ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * scale;
+
+        viewportSnapshot = { zoom, centerX, centerY };
+    }
+
+    function getTileRequestPriority(z: number, x: number, y: number): TileRequestPriority {
+        const snapshot = viewportSnapshot;
+        if (!snapshot) {
+            return {
+                zoomDelta: 0,
+                distanceSq: 0,
+                sequence: queuedRequestSequence++,
+            };
+        }
+
+        const scale = 2 ** (snapshot.zoom - z);
+        const tileCenterX = (x + 0.5) * scale;
+        const tileCenterY = (y + 0.5) * scale;
+        const dx = tileCenterX - snapshot.centerX;
+        const dy = tileCenterY - snapshot.centerY;
+
+        return {
+            zoomDelta: Math.max(0, snapshot.zoom - z),
+            distanceSq: dx * dx + dy * dy,
+            sequence: queuedRequestSequence++,
+        };
+    }
+
+    function removeQueuedFetch(entry: QueuedNetworkFetch) {
+        const idx = networkFetchQueue.indexOf(entry);
+        if (idx >= 0) {
+            networkFetchQueue.splice(idx, 1);
+        }
+    }
+
+    function sortQueuedFetches() {
+        networkFetchQueue.sort((a, b) => compareTileRequestPriority(a.priority, b.priority));
+    }
+
+    function pruneObsoleteQueuedFetches() {
+        for (let index = networkFetchQueue.length - 1; index >= 0; index--) {
+            const entry = networkFetchQueue[index];
+            const obsolete = entry.signal.aborted || entry.generation !== viewportGeneration;
+            if (!obsolete) {
+                continue;
+            }
+
+            networkFetchQueue.splice(index, 1);
+            entry.reject(new DOMException('Aborted', 'AbortError'));
+        }
+    }
+
+    function handleViewportChange(_kind: 'begin' | 'refresh') {
+        updateViewportSnapshot();
+        viewportGeneration++;
+        pruneObsoleteQueuedFetches();
+        sortQueuedFetches();
+    }
+
+    notifyHighwayProtocolViewportChange = handleViewportChange;
+    handleViewportChange('refresh');
+
+    function acquireFetchSlot(
+        signal: AbortSignal,
+        z: number,
+        x: number,
+        y: number,
+        priority: TileRequestPriority
+    ): Promise<void> {
         if (activeNetworkFetches < MAX_CONCURRENT_TILE_FETCHES) {
             activeNetworkFetches++;
             return Promise.resolve();
         }
         return new Promise<void>((resolve, reject) => {
-            function tryResolve() {
-                signal.removeEventListener('abort', onAbort);
-                resolve();
-            }
+            const entry: QueuedNetworkFetch = {
+                signal,
+                generation: viewportGeneration,
+                priority,
+                resolve: () => {
+                    signal.removeEventListener('abort', onAbort);
+                    resolve();
+                },
+                reject: (error) => {
+                    signal.removeEventListener('abort', onAbort);
+                    reject(error);
+                },
+            };
+
             function onAbort() {
-                const idx = networkFetchQueue.indexOf(tryResolve);
-                if (idx >= 0) {
-                    networkFetchQueue.splice(idx, 1);
-                }
-                reject(new DOMException('Aborted', 'AbortError'));
+                removeQueuedFetch(entry);
+                entry.reject(new DOMException('Aborted', 'AbortError'));
             }
-            networkFetchQueue.push(tryResolve);
+
+            networkFetchQueue.push(entry);
+            sortQueuedFetches();
             signal.addEventListener('abort', onAbort, { once: true });
         });
     }
@@ -99,7 +219,11 @@ export function registerHighwayTileProtocol() {
         // Transfer the slot to the next queued request, or decrement if empty.
         while (networkFetchQueue.length > 0) {
             const next = networkFetchQueue.shift()!;
-            next();
+            if (next.signal.aborted || next.generation !== viewportGeneration) {
+                next.reject(new DOMException('Aborted', 'AbortError'));
+                continue;
+            }
+            next.resolve();
             return;
         }
         activeNetworkFetches--;
@@ -108,6 +232,7 @@ export function registerHighwayTileProtocol() {
     maplibregl.addProtocol(HIGHWAY_TILE_PROTOCOL, async (params, abortController) => {
         const { z, x, y } = parseHighwayProtocolTileUrl(params.url);
         const now = Date.now();
+        const requestPriority = getTileRequestPriority(z, x, y);
 
         const cached = await db.highwaytiles.get([z, x, y]);
 
@@ -187,7 +312,7 @@ export function registerHighwayTileProtocol() {
         // and are dropped without fetching if MapLibre cancels them first.
         let fetchSlotAcquired = false;
         try {
-            await acquireFetchSlot(abortController.signal);
+            await acquireFetchSlot(abortController.signal, z, x, y, requestPriority);
             fetchSlotAcquired = true;
 
             // Re-check after potentially waiting in the queue.
@@ -316,69 +441,108 @@ function canonicalKey(e: TileDataEvent): string | null {
  */
 export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     attachedMapInstance = mapInstance;
+    notifyHighwayProtocolViewportChange?.('refresh');
     const pendingTiles = new Set<string>();
     const failedTiles = new Set<string>();
+    const emptyFeatureCollection: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: [],
+    };
 
-    function refreshHighwaysData() {
-        // Kick off visited tile loads for the current viewport (no-ops for
-        // already-loaded tiles, so cheap after warm-up).
-        loadVisitedTilesForViewport(mapInstance);
-
-        const layerIds = [
+    function getQueryableHighwayLayerIds() {
+        return [
             HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
             HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
         ].filter((id) => mapInstance.getLayer(id) != null);
-        const features =
-            layerIds.length > 0
-                ? mapInstance.queryRenderedFeatures(undefined, { layers: layerIds })
-                : [];
-        highwaysData.set({ type: 'FeatureCollection', features });
-        _currentZoom.set(Math.round(mapInstance.getZoom()));
-
-        // Populate the visited-path GeoJSON overlay for this viewport.
-        // Using a GeoJSON source avoids setFeatureState on the vector source,
-        // eliminating the per-feature state-lookup cost during tile buffer builds.
-        const counts = get(visitedPathVisitCounts);
-        const visitedSource = mapInstance.getSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID);
-        if (visitedSource?.type === 'geojson') {
-            const visitedFeatures: GeoJSON.Feature[] = [];
-            if (counts.size > 0) {
-                for (const f of features) {
-                    const osmId = String(f.properties?.osmId ?? '');
-                    if (osmId && counts.has(osmId)) {
-                        visitedFeatures.push({
-                            type: 'Feature',
-                            id: f.id,
-                            geometry: f.geometry,
-                            properties: {
-                                ...f.properties,
-                                [VISIT_COUNT_STATE_KEY]: counts.get(osmId)!,
-                            },
-                        });
-                    }
-                }
-            }
-            (visitedSource as maplibregl.GeoJSONSource).setData({
-                type: 'FeatureCollection',
-                features: visitedFeatures,
-            });
-        }
     }
 
-    // Debounce refreshHighwaysData so that rapid tile-load events during zooming
-    // (which fire isSourceLoaded on every batch) don't call the expensive
-    // querySourceFeatures on every event. 150 ms is enough to coalesce a full
-    // zoom gesture while staying imperceptible for the elevation-profile and
-    // unexplored consumers that read this data.
-    let refreshDebounceTimer: ReturnType<typeof setTimeout> | null = null;
-    function scheduleRefreshHighwaysData() {
-        if (refreshDebounceTimer !== null) {
-            clearTimeout(refreshDebounceTimer);
+    function getVisibleHighwayFeatures() {
+        const layerIds = getQueryableHighwayLayerIds();
+        return layerIds.length > 0
+            ? mapInstance.queryRenderedFeatures(undefined, { layers: layerIds })
+            : [];
+    }
+
+    function refreshVisitedHighwaysData() {
+        const visitedSource = mapInstance.getSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID);
+        if (visitedSource?.type !== 'geojson') {
+            return;
         }
-        refreshDebounceTimer = setTimeout(() => {
-            refreshDebounceTimer = null;
-            refreshHighwaysData();
-        }, 150);
+
+        if (!get(settings.showHighwaysOverlay) || !get(settings.showExploredTrails)) {
+            (visitedSource as maplibregl.GeoJSONSource).setData(emptyFeatureCollection);
+            return;
+        }
+
+        const counts = get(visitedPathVisitCounts);
+        if (counts.size === 0) {
+            (visitedSource as maplibregl.GeoJSONSource).setData(emptyFeatureCollection);
+            return;
+        }
+
+        const visitedFeatures: GeoJSON.Feature[] = [];
+        for (const feature of getVisibleHighwayFeatures()) {
+            const osmId = String(feature.properties?.osmId ?? '');
+            if (!osmId) {
+                continue;
+            }
+
+            const visitCount = counts.get(osmId);
+            if (visitCount == null) {
+                continue;
+            }
+
+            visitedFeatures.push({
+                type: 'Feature',
+                id: feature.id,
+                geometry: feature.geometry,
+                properties: {
+                    ...feature.properties,
+                    [VISIT_COUNT_STATE_KEY]: visitCount,
+                },
+            });
+        }
+
+        (visitedSource as maplibregl.GeoJSONSource).setData({
+            type: 'FeatureCollection',
+            features: visitedFeatures,
+        });
+    }
+
+    function refreshHighwaysData() {
+        const features = getVisibleHighwayFeatures();
+        highwaysData.set({ type: 'FeatureCollection', features });
+        _currentZoom.set(Math.round(mapInstance.getZoom()));
+    }
+
+    function refreshHighwaysDataAfterViewportSettles() {
+        // Kick off visited tile loads only after movement settles. This keeps
+        // zoom interactions responsive while preserving the existing viewport-based
+        // loading behavior for explored trail counts.
+        loadVisitedTilesForViewport(mapInstance);
+        refreshHighwaysData();
+    }
+
+    let refreshVisitedHighwaysFrame: number | null = null;
+    function scheduleRefreshVisitedHighwaysData() {
+        if (refreshVisitedHighwaysFrame !== null) {
+            return;
+        }
+        refreshVisitedHighwaysFrame = requestAnimationFrame(() => {
+            refreshVisitedHighwaysFrame = null;
+            refreshVisitedHighwaysData();
+        });
+    }
+
+    let refreshHighwaysDataTimer: ReturnType<typeof setTimeout> | null = null;
+    function scheduleRefreshHighwaysData() {
+        if (refreshHighwaysDataTimer !== null) {
+            clearTimeout(refreshHighwaysDataTimer);
+        }
+        refreshHighwaysDataTimer = setTimeout(() => {
+            refreshHighwaysDataTimer = null;
+            refreshHighwaysDataAfterViewportSettles();
+        }, 0);
     }
 
     function refreshDebugTiles() {
@@ -414,6 +578,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             failedTiles.delete(key);
         }
         if (ev.isSourceLoaded) {
+            scheduleRefreshVisitedHighwaysData();
             scheduleRefreshHighwaysData();
             refreshDebugTiles();
         }
@@ -429,30 +594,72 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         }
     }
 
+    function onViewportQueueReset() {
+        notifyHighwayProtocolViewportChange?.('begin');
+    }
+
+    function onViewportQueueRefresh() {
+        notifyHighwayProtocolViewportChange?.('refresh');
+    }
+
     // Re-query the visited overlay whenever the visit count store changes
     // (once at startup when the API response arrives).
     const unsubVisitCounts = visitedPathVisitCounts.subscribe(() => {
+        scheduleRefreshVisitedHighwaysData();
+    });
+    const unsubShowExploredTrails = settings.showExploredTrails.subscribe(() => {
+        scheduleRefreshVisitedHighwaysData();
+    });
+    const unsubShowHighwaysOverlay = settings.showHighwaysOverlay.subscribe(() => {
+        scheduleRefreshVisitedHighwaysData();
         scheduleRefreshHighwaysData();
     });
 
     mapInstance.on('sourcedataloading', onSourceDataLoading);
     mapInstance.on('sourcedata', onSourceData);
     mapInstance.on('error', onError as (e: maplibregl.ErrorEvent) => void);
+    mapInstance.on('movestart', onViewportQueueReset);
+    mapInstance.on('zoomstart', onViewportQueueReset);
+    mapInstance.on('move', onViewportQueueRefresh);
+    mapInstance.on('move', scheduleRefreshVisitedHighwaysData);
+    mapInstance.on('zoom', onViewportQueueRefresh);
+    mapInstance.on('zoom', scheduleRefreshVisitedHighwaysData);
     mapInstance.on('moveend', scheduleRefreshHighwaysData);
+    mapInstance.on('idle', scheduleRefreshHighwaysData);
+
+    scheduleRefreshVisitedHighwaysData();
+    scheduleRefreshHighwaysData();
 
     return () => {
-        if (refreshDebounceTimer !== null) {
-            clearTimeout(refreshDebounceTimer);
-            refreshDebounceTimer = null;
+        if (refreshVisitedHighwaysFrame !== null) {
+            cancelAnimationFrame(refreshVisitedHighwaysFrame);
+            refreshVisitedHighwaysFrame = null;
+        }
+        if (refreshHighwaysDataTimer !== null) {
+            clearTimeout(refreshHighwaysDataTimer);
+            refreshHighwaysDataTimer = null;
         }
         unsubVisitCounts();
+        unsubShowExploredTrails();
+        unsubShowHighwaysOverlay();
         if (attachedMapInstance === mapInstance) {
             attachedMapInstance = null;
         }
         mapInstance.off('sourcedataloading', onSourceDataLoading);
         mapInstance.off('sourcedata', onSourceData);
         mapInstance.off('error', onError as (e: maplibregl.ErrorEvent) => void);
+        mapInstance.off('movestart', onViewportQueueReset);
+        mapInstance.off('zoomstart', onViewportQueueReset);
+        mapInstance.off('move', onViewportQueueRefresh);
+        mapInstance.off('move', scheduleRefreshVisitedHighwaysData);
+        mapInstance.off('zoom', onViewportQueueRefresh);
+        mapInstance.off('zoom', scheduleRefreshVisitedHighwaysData);
         mapInstance.off('moveend', scheduleRefreshHighwaysData);
+        mapInstance.off('idle', scheduleRefreshHighwaysData);
+
+        if (attachedMapInstance === null) {
+            notifyHighwayProtocolViewportChange = null;
+        }
     };
 }
 
