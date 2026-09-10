@@ -4,8 +4,8 @@ import { build, files, prerendered, version } from '$service-worker';
 
 const sw = self as unknown as ServiceWorkerGlobalScope;
 
-const APP_CACHE = `trailscope-app-${version}`;
-const DEFAULT_BASEMAP_CACHE = 'trailscope-basemaps-v1';
+const APP_CACHE = `stigar-app-${version}`;
+const DEFAULT_BASEMAP_CACHE = 'stigar-basemaps-v1';
 const scopePath = new URL(sw.registration.scope).pathname;
 const normalizedScopePath = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
 const APP_SHELL_ROUTES = unique([
@@ -97,7 +97,7 @@ sw.addEventListener('activate', (event) => {
             .then((keys) =>
                 Promise.all(
                     keys
-                        .filter((key) => key.startsWith('trailscope-app-') && key !== APP_CACHE)
+                        .filter((key) => key.startsWith('stigar-app-') && key !== APP_CACHE)
                         .map((key) => caches.delete(key))
                 )
             )

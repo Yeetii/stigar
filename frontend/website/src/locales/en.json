@@ -5,7 +5,7 @@
         "embed_title": "maps for routes, peaks, and GPX files",
         "help_title": "help",
         "404_title": "page not found",
-        "description": "Trailscope combines route planning, peak discovery, and powerful GPX editing in a single browser-based map workspace."
+        "description": "stigar combines route planning, peak discovery, and powerful GPX editing in a single browser-based map workspace."
     },
     "menu": {
         "new": "New",
@@ -494,7 +494,7 @@
         "privacy": "Privacy-friendly",
         "privacy_description": "Your GPX files never leave your browser. No tracking, no data collection.",
         "community": "Made possible by the community",
-        "community_description": "Trailscope is built for route planning, peak discovery, and expedition prep, with the map workspace at the center of the experience."
+        "community_description": "stigar is built for route planning, peak discovery, and expedition prep, with the map workspace at the center of the experience."
     },
     "docs": {
         "search": {

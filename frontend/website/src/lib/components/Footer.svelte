@@ -13,7 +13,7 @@
     <div class="w-full max-w-5xl flex flex-row flex-wrap justify-between gap-x-10 gap-y-6">
         <div class="grow flex flex-col items-start">
             <Logo class="h-8" />
-            <span class="mt-1 text-sm text-muted-foreground">MIT © 2026 Trailscope</span>
+            <span class="mt-1 text-sm text-muted-foreground">MIT © 2026 stigar</span>
             <div class="mt-3 flex flex-row gap-1.5">
                 <LanguageSelect />
                 <ModeSwitch />
@@ -41,7 +41,7 @@
                 </Button>
             </div>
             <div class="max-w-md text-sm text-muted-foreground">
-                Trailscope brings peak discovery, route planning, and GPX editing into a single map
+                stigar brings peak discovery, route planning, and GPX editing into a single map
                 workspace. Based on <a
                     href="https://gpx.studio"
                     target="_blank"

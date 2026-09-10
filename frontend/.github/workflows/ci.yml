@@ -19,7 +19,7 @@ permissions:
 env:
     FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     PUBLIC_API_URL: https://geo-api.erikmagnusson.com/api/
-    PUBLIC_SITE_URL: https://adventureplanner.erikmagnusson.com
+    PUBLIC_SITE_URL: https://stigar.erikmagnusson.com
     PUBLIC_STRAVA_CLIENT_ID: '26280'
     AZURE_LOCATION: westeurope
     AZURE_RESOURCE_GROUP: rg-trailscope

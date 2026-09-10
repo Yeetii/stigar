@@ -36,7 +36,7 @@
 
     function isBasemapManagedLayer(layer: maplibregl.LayerSpecification): boolean {
         return (
-            (layer.metadata as Record<string, unknown> | undefined)?.['trailscope:basemap-managed'] ===
+            (layer.metadata as Record<string, unknown> | undefined)?.['stigar:basemap-managed'] ===
             true
         );
     }

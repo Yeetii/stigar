@@ -183,7 +183,7 @@ Current expectations:
 
 - POIs render as symbol markers, not simple circles
 - marker center uses the POI's stored symbol when available
-- fallback center graphic should remain the Trailscope logo style
+- fallback center graphic should remain the stigar logo style
 - hover shows the waypoint popup
 - click selects the library POI
 - link-state changes must update marker appearance immediately without reload

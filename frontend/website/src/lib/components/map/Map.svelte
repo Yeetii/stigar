@@ -246,7 +246,7 @@
         order: 0;
     }
 
-    div :global(.maplibregl-ctrl-bottom-left > .trailscope-visited-scale) {
+    div :global(.maplibregl-ctrl-bottom-left > .stigar-visited-scale) {
         order: 1;
     }
 
@@ -262,7 +262,7 @@
         bottom: calc(var(--mobile-controls-bottom, 42px) + var(--map-controls-lift, 0px));
     }
 
-    div :global(.trailscope-visited-scale) {
+    div :global(.stigar-visited-scale) {
         @apply bg-background;
         @apply text-foreground;
         @apply border border-border/70;
@@ -274,13 +274,13 @@
         padding: 3px 7px;
     }
 
-    div :global(.trailscope-visited-scale__bar) {
+    div :global(.stigar-visited-scale__bar) {
         height: 6px;
         border-radius: 2px;
         border: 1px solid rgba(15, 23, 42, 0.35);
     }
 
-    div :global(.trailscope-visited-scale__labels) {
+    div :global(.stigar-visited-scale__labels) {
         display: flex;
         justify-content: space-between;
         margin-top: 2px;

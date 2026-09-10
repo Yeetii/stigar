@@ -63,7 +63,7 @@
 
     $effect(() => {
         if (i18n.isLoading) return;
-        let title = `Trailscope — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
+        let title = `stigar — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
         document.title = title;
     });
 

@@ -40,7 +40,7 @@ const emptySource: maplibregl.GeoJSONSourceSpecification = {
         features: [],
     },
 };
-const TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY = 'trailscope:basemap-managed';
+const STIGAR_BASEMAP_LAYER_METADATA_KEY = 'stigar:basemap-managed';
 export const ANCHOR_LAYER_KEY = {
     overlays: 'overlays-end',
     mapillary: 'mapillary-end',
@@ -62,7 +62,7 @@ function markLayerAsBasemapManaged(
         ...layer,
         metadata: {
             ...(layer.metadata ?? {}),
-            [TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY]: true,
+            [STIGAR_BASEMAP_LAYER_METADATA_KEY]: true,
         },
     };
 }
@@ -70,7 +70,7 @@ function markLayerAsBasemapManaged(
 function isBasemapManagedLayer(layer: maplibregl.LayerSpecification): boolean {
     return (
         (layer.metadata as Record<string, unknown> | undefined)?.[
-            TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY
+            STIGAR_BASEMAP_LAYER_METADATA_KEY
         ] === true
     );
 }
@@ -247,10 +247,10 @@ export class StyleManager {
         await this.mergeEnabledOverlaysIntoStyle(style, custom);
 
         style.layers.unshift({
-            id: 'trailscope-space-background',
+            id: 'stigar-space-background',
             type: 'background',
             metadata: {
-                [TRAILSCOPE_BASEMAP_LAYER_METADATA_KEY]: true,
+                [STIGAR_BASEMAP_LAYER_METADATA_KEY]: true,
             },
             paint: {
                 'background-color': '#000',

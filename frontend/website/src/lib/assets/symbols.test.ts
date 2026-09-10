@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getSymbolKey, resolveWaypointSymbol } from './symbols';
 
 describe('resolveWaypointSymbol', () => {
-    it('maps Gaia symbol names to built-in Trailscope symbols', () => {
+    it('maps Gaia symbol names to built-in stigar symbols', () => {
         expect(getSymbolKey('building-24')).toBe('building');
         expect(getSymbolKey('restaurant-24')).toBe('restaurant');
         expect(getSymbolKey('campsite-24')).toBe('campground');

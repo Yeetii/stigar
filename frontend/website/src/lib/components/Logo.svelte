@@ -4,26 +4,20 @@
 
     let {
         iconOnly = false,
-        company = 'trailscope',
+        company = 'stigar',
         class: className = '',
         ...others
     }: {
         iconOnly?: boolean;
-        company?: 'trailscope' | 'maptiler' | 'github' | 'crowdin' | 'facebook' | 'reddit';
+        company?: 'stigar' | 'maptiler' | 'github' | 'crowdin' | 'facebook' | 'reddit';
         class?: string;
         [key: string]: any;
     } = $props();
 </script>
 
-{#if company === 'trailscope'}
+{#if company === 'stigar'}
     {#if iconOnly}
-        <svg
-            viewBox="0 0 48 48"
-            role="img"
-            aria-label="Trailscope logo."
-            class={className}
-            {...others}
-        >
+        <svg viewBox="0 0 48 48" role="img" aria-label="stigar logo." class={className} {...others}>
             <circle
                 cx="24"
                 cy="24"
@@ -65,7 +59,7 @@
                 fill="currentColor"
                 class="text-amber-300 dark:text-amber-400"
             />
-            <title>Trailscope</title>
+            <title>stigar</title>
         </svg>
     {:else}
         <span
@@ -75,10 +69,10 @@
             <svg
                 viewBox="0 0 48 48"
                 role="img"
-                aria-label="Trailscope logo."
+                aria-label="stigar logo."
                 class="h-full w-auto shrink-0"
             >
-                <title>Trailscope</title>
+                <title>stigar</title>
                 <circle
                     cx="24"
                     cy="24"
@@ -124,7 +118,7 @@
             <span
                 class="shrink-0 font-black leading-none tracking-[0.04em] text-[0.94rem] sm:text-[0.98rem]"
             >
-                Trailscope
+                stigar
             </span>
         </span>
     {/if}

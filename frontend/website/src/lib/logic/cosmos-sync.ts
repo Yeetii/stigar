@@ -186,7 +186,7 @@ class CosmosSyncManager {
                     this._retryDelayMs = CosmosSyncManager.InitialRetryDelayMs;
                 } while (this._pendingSync && get(activeSession));
             } catch (error) {
-                console.warn('Trailscope sync temporarily unavailable.', error);
+                console.warn('stigar sync temporarily unavailable.', error);
                 this.scheduleRetry();
             }
         } finally {

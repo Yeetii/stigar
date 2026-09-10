@@ -1254,7 +1254,7 @@
 </script>
 
 <svelte:head>
-    <title>Admin Panel - Trailscope</title>
+    <title>Admin Panel - stigar</title>
 </svelte:head>
 
 <div class="container mx-auto px-4 py-8">

@@ -3,4 +3,4 @@ Disallow: /*?*
 Disallow: /embed
 Disallow: /*/embed
 Disallow: /404
-Sitemap: https://trailscope.magnussn.se/sitemap.xml
+Sitemap: https://stigar.erikmagnusson.com/sitemap.xml

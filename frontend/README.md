@@ -1,6 +1,6 @@
-# Trailscope
+# stigar
 
-Trailscope brings peak discovery, route planning, and GPX editing into a single browser-based map workspace.
+stigar brings peak discovery, route planning, and GPX editing into a single browser-based map workspace.
 
 ## Development
 

@@ -8,8 +8,8 @@ WEBSITE_CHANGE_PATTERN="^website/(src/.*\.(js|ts|svelte)$|package\.json$|tsconfi
 CACHE_VERSION=2
 ERRORS=0
 CHECK_COUNT=0
-TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/trailscope-pre-commit.XXXXXX")
-CACHE_DIR=$(git rev-parse --git-path trailscope-pre-commit-cache)
+TMP_DIR=$(mktemp -d "${TMPDIR:-/tmp}/stigar-pre-commit.XXXXXX")
+CACHE_DIR=$(git rev-parse --git-path stigar-pre-commit-cache)
 
 mkdir -p "$CACHE_DIR"
 

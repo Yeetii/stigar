@@ -69,7 +69,7 @@
             >
                 <enhanced:img
                     src="/src/lib/assets/img/docs/getting-started/interface.webp"
-                    alt="The Trailscope interface."
+                    alt="The stigar interface."
                     class="rounded-xl shadow-2xl"
                 /></a
             >

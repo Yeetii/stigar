@@ -1,7 +1,7 @@
 import { browser } from '$app/environment';
 import { writable } from 'svelte/store';
 
-const ADMIN_KEY_STORAGE_KEY = 'trailscope_admin_key';
+const ADMIN_KEY_STORAGE_KEY = 'stigar_admin_key';
 const ADMIN_KEY_COOKIE_NAME = 'x-admin-key';
 
 function getAdminKeyCookie() {

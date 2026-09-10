@@ -32,14 +32,14 @@ class VisitedHighwaysScaleControl implements maplibregl.IControl {
 
     onAdd(): HTMLElement {
         const container = document.createElement('div');
-        container.className = 'maplibregl-ctrl trailscope-visited-scale';
+        container.className = 'maplibregl-ctrl stigar-visited-scale';
 
         const bar = document.createElement('div');
-        bar.className = 'trailscope-visited-scale__bar';
+        bar.className = 'stigar-visited-scale__bar';
         bar.style.background = buildVisitedGradientCss();
 
         const labels = document.createElement('div');
-        labels.className = 'trailscope-visited-scale__labels';
+        labels.className = 'stigar-visited-scale__labels';
 
         const minLabel = document.createElement('span');
         minLabel.textContent = '0';
@@ -114,7 +114,7 @@ let fitBoundsOptions: maplibregl.MapOptions['fitBoundsOptions'] = {
 };
 
 const GLOBE_INTRO_MAX_ZOOM = 1.25;
-const MAP_VIEW_STORAGE_KEY = 'trailscope.mapView.v1';
+const MAP_VIEW_STORAGE_KEY = 'stigar.mapView.v1';
 
 type PersistedMapView = {
     lng: number;

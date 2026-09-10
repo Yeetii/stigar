@@ -16,7 +16,7 @@ export type RuntimeConfig = {
 };
 
 const defaultProductionApiUrl = 'https://geo-api.erikmagnusson.com/api/';
-const defaultProductionSiteUrl = 'https://adventureplanner.erikmagnusson.com';
+const defaultProductionSiteUrl = 'https://stigar.erikmagnusson.com';
 const defaultStravaClientId = '26280';
 const localApiUrl = 'http://localhost:7071/api/';
 const localProxyApiUrl = '/api/';

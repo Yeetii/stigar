@@ -1,6 +1,6 @@
 export const SYNC_CLIENT_STATE_KEY = 'syncClientState';
-const SYNC_DEVICE_ID_STORAGE_KEY = 'trailscope.syncDeviceId';
-const SYNC_IP_ADDRESS_STORAGE_KEY = 'trailscope.syncPublicIpAddress';
+const SYNC_DEVICE_ID_STORAGE_KEY = 'stigar.syncDeviceId';
+const SYNC_IP_ADDRESS_STORAGE_KEY = 'stigar.syncPublicIpAddress';
 
 export type SyncDeviceType = 'desktop' | 'tablet' | 'mobile';
 

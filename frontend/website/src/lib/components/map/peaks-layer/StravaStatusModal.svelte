@@ -191,7 +191,7 @@
             icon: Activity,
         },
         {
-            label: 'Activities synced to Trailscope',
+            label: 'Activities synced to stigar',
             value: formatNumber(syncStatus?.syncedActivities),
             icon: RefreshCw,
         },
@@ -241,7 +241,7 @@
                 Strava Sync Status
             </Dialog.Title>
             <Dialog.Description>
-                Trailscope updates these counts as activities sync from Strava and move through the
+                stigar updates these counts as activities sync from Strava and move through the
                 background processing pipeline.
             </Dialog.Description>
         </Dialog.Header>

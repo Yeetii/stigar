@@ -18,7 +18,7 @@ describe('resolveSiteUrl', () => {
                 browser: true,
                 dev: false,
                 origin: 'https://gentle-hill-42.azurestaticapps.net/',
-                publicSiteUrl: 'https://adventureplanner.erikmagnusson.com/',
+                publicSiteUrl: 'https://stigar.erikmagnusson.com/',
             })
         ).toBe('https://gentle-hill-42.azurestaticapps.net');
     });
@@ -28,9 +28,9 @@ describe('resolveSiteUrl', () => {
             resolveSiteUrl({
                 browser: false,
                 dev: false,
-                publicSiteUrl: 'https://adventureplanner.erikmagnusson.com/',
+                publicSiteUrl: 'https://stigar.erikmagnusson.com/',
             })
-        ).toBe('https://adventureplanner.erikmagnusson.com');
+        ).toBe('https://stigar.erikmagnusson.com');
     });
 });
 

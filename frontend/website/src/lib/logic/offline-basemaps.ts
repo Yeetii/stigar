@@ -61,7 +61,7 @@ type TileUrlSource = {
 export const DEFAULT_OFFLINE_MIN_ZOOM = 8;
 export const DEFAULT_OFFLINE_MAX_ZOOM = 15;
 export const OFFLINE_TILE_SELECTION_ZOOM = 12;
-export const OFFLINE_BASEMAP_CACHE_NAME = 'trailscope-basemaps-v1';
+export const OFFLINE_BASEMAP_CACHE_NAME = 'stigar-basemaps-v1';
 
 const VECTOR_TILE_BYTES = 35_000;
 const RASTER_TILE_BYTES = 28_000;
