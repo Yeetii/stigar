@@ -163,7 +163,7 @@ export class MapPopup {
     }
 
     remove() {
-        this.popup.remove();
+        this.hide();
         unmount(this.component);
     }
 

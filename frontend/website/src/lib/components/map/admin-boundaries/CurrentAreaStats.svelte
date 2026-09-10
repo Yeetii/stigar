@@ -27,18 +27,18 @@
 
     const unsubscribe = map.subscribe((m) => {
         if (mapInstance && mapInstance !== m) {
-            mapInstance.off('move', onZoomOrMove);
+            mapInstance.off('moveend', onZoomOrMove);
         }
         mapInstance = m;
         if (m) {
-            m.on('move', onZoomOrMove);
+            m.on('moveend', onZoomOrMove);
             onZoomOrMove();
         }
     });
 
     onDestroy(() => {
         if (mapInstance) {
-            mapInstance.off('move', onZoomOrMove);
+            mapInstance.off('moveend', onZoomOrMove);
         }
         unsubscribe();
     });

@@ -7,6 +7,7 @@
         currentRadarFrameTime,
         radarData,
         manualRadarFrameIndex,
+        destroyWeatherStore,
         initWeatherStore,
         type RadarTimePath,
     } from './weather-store';
@@ -197,6 +198,7 @@
         if ($showWeatherRadar) {
             initWeatherStore();
         } else {
+            destroyWeatherStore();
             stopAnimation();
             const mapInstance = $map;
             if (mapInstance) clearRadarLayers(mapInstance);
@@ -239,6 +241,7 @@
             mapInstance.off('style.load', ensureLayers);
         }
         unsubscribe();
+        destroyWeatherStore();
         cleanup();
     });
 </script>

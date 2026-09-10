@@ -73,7 +73,7 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
             next();
             return;
         }
-        activeCount--;
+        activeCount = Math.max(0, activeCount - 1);
     }
 
     // Internal: fetch a single tile
@@ -238,8 +238,13 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
         },
 
         clear() {
+            for (const request of activeTileRequests.values()) {
+                request.controller?.abort();
+            }
             queriedTiles.clear();
             activeTileRequests.clear();
+            waitingQueue.length = 0;
+            activeCount = 0;
             features.length = 0;
             featureIdSet.clear();
         },

@@ -510,6 +510,11 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     }
 
     function refreshHighwaysData() {
+        if (!get(settings.showHighwaysOverlay) && !get(settings.showExploredTrails)) {
+            highwaysData.set(emptyFeatureCollection);
+            return;
+        }
+
         const features = getVisibleHighwayFeatures();
         highwaysData.set({ type: 'FeatureCollection', features });
         _currentZoom.set(Math.round(mapInstance.getZoom()));
@@ -621,11 +626,9 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     mapInstance.on('movestart', onViewportQueueReset);
     mapInstance.on('zoomstart', onViewportQueueReset);
     mapInstance.on('move', onViewportQueueRefresh);
-    mapInstance.on('move', scheduleRefreshVisitedHighwaysData);
     mapInstance.on('zoom', onViewportQueueRefresh);
-    mapInstance.on('zoom', scheduleRefreshVisitedHighwaysData);
+    mapInstance.on('moveend', scheduleRefreshVisitedHighwaysData);
     mapInstance.on('moveend', scheduleRefreshHighwaysData);
-    mapInstance.on('idle', scheduleRefreshHighwaysData);
 
     scheduleRefreshVisitedHighwaysData();
     scheduleRefreshHighwaysData();
@@ -651,11 +654,9 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         mapInstance.off('movestart', onViewportQueueReset);
         mapInstance.off('zoomstart', onViewportQueueReset);
         mapInstance.off('move', onViewportQueueRefresh);
-        mapInstance.off('move', scheduleRefreshVisitedHighwaysData);
         mapInstance.off('zoom', onViewportQueueRefresh);
-        mapInstance.off('zoom', scheduleRefreshVisitedHighwaysData);
+        mapInstance.off('moveend', scheduleRefreshVisitedHighwaysData);
         mapInstance.off('moveend', scheduleRefreshHighwaysData);
-        mapInstance.off('idle', scheduleRefreshHighwaysData);
 
         if (attachedMapInstance === null) {
             notifyHighwayProtocolViewportChange = null;

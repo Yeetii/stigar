@@ -23,6 +23,7 @@
 
     let webgl2Supported = $state(true);
     let embeddedApp = $state(false);
+    const showDebugOverlay = import.meta.env.DEV;
 
     onMount(() => {
         let gl = document.createElement('canvas').getContext('webgl2');
@@ -54,7 +55,9 @@
 
 <div class={className}>
     <div id="map" class="h-full {webgl2Supported && !embeddedApp ? '' : 'hidden'}"></div>
-    <DebugOverlay />
+    {#if showDebugOverlay}
+        <DebugOverlay />
+    {/if}
     <div
         class="flex flex-col items-center justify-center gap-3 h-full {webgl2Supported &&
         !embeddedApp

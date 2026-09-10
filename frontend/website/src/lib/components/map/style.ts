@@ -207,11 +207,12 @@ export class StyleManager {
 
     async buildStyle(): Promise<{ style: maplibregl.StyleSpecification; styleKey: string }> {
         const custom = get(customLayers);
+        const projectionType = this.getProjectionType();
 
         const style: maplibregl.StyleSpecification = {
             version: 8,
             projection: {
-                type: 'globe',
+                type: projectionType,
             },
             sources: {
                 'empty-source': emptySource,
@@ -473,6 +474,12 @@ export class StyleManager {
         if (other.glyphs && !style.glyphs) {
             style.glyphs = other.glyphs;
         }
+    }
+
+    private getProjectionType(): 'globe' | 'mercator' {
+        const map_ = get(this._map);
+        const projection = map_?.getProjection();
+        return projection?.type === 'mercator' ? 'mercator' : 'globe';
     }
 
     getCurrentTerrain() {
