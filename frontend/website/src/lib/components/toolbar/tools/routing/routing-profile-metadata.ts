@@ -98,6 +98,12 @@ export const routingProfiles: Record<string, RoutingProfile> = Object.fromEntrie
     ])
 );
 
+const cyclingRoutingProfiles = new Set(['bike', 'racing_bike', 'gravel_bike', 'mountain_bike']);
+
+export function isCyclingRoutingProfile(profile: string | undefined): boolean {
+    return profile != null && cyclingRoutingProfiles.has(profile);
+}
+
 export function getRoutingProfileIcon(profile: string | undefined) {
     if (profile && profile in routingProfileDefinitions) {
         return routingProfileDefinitions[profile as keyof typeof routingProfileDefinitions].icon;

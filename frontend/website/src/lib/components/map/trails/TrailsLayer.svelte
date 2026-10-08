@@ -4,8 +4,10 @@
     import { isAerialBasemap } from '$lib/assets/layers';
     import { map } from '$lib/components/map/map';
     import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
+    import { Tool, currentTool } from '$lib/components/toolbar/tools';
     import { settings } from '$lib/logic/settings';
     import { visitedPathIds } from '$lib/stores/visited-paths';
+    import { isCyclingRoutingProfile } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
     import {
         registerHighwayTileProtocol,
         attachHighwaysToMap,
@@ -20,11 +22,12 @@
         HIGHWAYS_VECTOR_LAYER_IDS,
         HIGHWAYS_VECTOR_SOURCE_ID,
         HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
+        buildVisitedHighwaysColorExpression,
     } from './highways-style';
 
     const styleDocument = createHighwaysStyleDocument(HIGHWAYS_RENDER_MIN_ZOOM);
     const layerIds = Object.values(HIGHWAYS_VECTOR_LAYER_IDS);
-    const { currentBasemap, showHighwaysOverlay, showExploredTrails } = settings;
+    const { currentBasemap, showHighwaysOverlay, showExploredTrails, routingProfile } = settings;
 
     let detachHighways: (() => void) | null = null;
     let cachedVisitedPathIds: Set<string> | null = null;
@@ -32,6 +35,8 @@
     let cachedShowHighwaysOverlay: boolean | null = null;
     let cachedShowExploredTrails: boolean | null = null;
     let cachedCurrentBasemap: string | null = null;
+    let cachedRoutingProfile: string | null = null;
+    let cachedCurrentTool: Tool | null | undefined = undefined;
     let attachedMap: maplibregl.Map | null = null;
 
     function isBasemapManagedLayer(layer: maplibregl.LayerSpecification): boolean {
@@ -113,7 +118,9 @@
             cachedVisitedPathIdsSize === $visitedPathIds.size &&
             cachedShowHighwaysOverlay === $showHighwaysOverlay &&
             cachedShowExploredTrails === $showExploredTrails &&
-            cachedCurrentBasemap === $currentBasemap
+            cachedCurrentBasemap === $currentBasemap &&
+            cachedRoutingProfile === $routingProfile &&
+            cachedCurrentTool === $currentTool
         ) {
             return;
         }
@@ -123,11 +130,18 @@
         cachedShowHighwaysOverlay = $showHighwaysOverlay;
         cachedShowExploredTrails = $showExploredTrails;
         cachedCurrentBasemap = $currentBasemap;
+        cachedRoutingProfile = $routingProfile;
+        cachedCurrentTool = $currentTool;
 
         if (mapInstance.getLayer(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing)) {
             // Base layer color: near-black when exploring so visited overlay
             // stands out; surface/type colors otherwise.
-            const baseColor = buildHighwaysBaseColorExpression(showVisited);
+            const highlightBicycleRestrictions =
+                $currentTool === Tool.ROUTING && isCyclingRoutingProfile($routingProfile);
+            const baseColor = buildHighwaysBaseColorExpression(
+                showVisited,
+                highlightBicycleRestrictions
+            );
             mapInstance.setFilter(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLineHalo,
                 buildSolidHighwaysFilter()
@@ -160,6 +174,11 @@
                 HIGHWAYS_VECTOR_LAYER_IDS.onewayArrow,
                 'text-color',
                 baseColor
+            );
+            mapInstance.setPaintProperty(
+                HIGHWAYS_VECTOR_LAYER_IDS.visitedLine,
+                'line-color',
+                buildVisitedHighwaysColorExpression(500, highlightBicycleRestrictions)
             );
         }
 
@@ -218,6 +237,8 @@
         cachedShowHighwaysOverlay = null;
         cachedShowExploredTrails = null;
         cachedCurrentBasemap = null;
+        cachedRoutingProfile = null;
+        cachedCurrentTool = undefined;
 
         syncFilters();
     }
@@ -273,6 +294,8 @@
         $showExploredTrails;
         $currentBasemap;
         $visitedPathIds;
+        $routingProfile;
+        $currentTool;
         syncFilters();
     });
 

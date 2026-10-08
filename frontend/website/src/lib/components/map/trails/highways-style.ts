@@ -217,6 +217,18 @@ function accessExplicitlyAllowedExpression(key: string): maplibregl.ExpressionSp
     ] as maplibregl.ExpressionSpecification;
 }
 
+function bicycleAccessRestrictedExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'any',
+        accessBlockedExpression('bicycle'),
+        [
+            'all',
+            ['!', accessExplicitlyAllowedExpression('bicycle')],
+            accessBlockedExpression('access'),
+        ],
+    ] as maplibregl.ExpressionSpecification;
+}
+
 function hasDefaultFootAccessExpression(): maplibregl.ExpressionSpecification {
     return [
         'match',
@@ -641,8 +653,20 @@ export const VISIT_COUNT_STATE_KEY = 'visitCount';
  * colorful visited overlay stands out clearly. When false, surface/type colors.
  */
 export function buildHighwaysBaseColorExpression(
-    showExplored: boolean
+    showExplored: boolean,
+    highlightBicycleRestrictions = false
 ): maplibregl.ExpressionSpecification {
+    const defaultColor = showExplored ? '#000004' : highwayLineColorExpression();
+
+    if (highlightBicycleRestrictions) {
+        return [
+            'case',
+            bicycleAccessRestrictedExpression(),
+            '#dc2626',
+            defaultColor,
+        ] as maplibregl.ExpressionSpecification;
+    }
+
     if (!showExplored) {
         return highwayLineColorExpression();
     }
@@ -656,7 +680,8 @@ export function buildHighwaysBaseColorExpression(
  * into the GeoJSON features — no setFeatureState overhead on the vector source.
  */
 export function buildVisitedHighwaysColorExpression(
-    maxVisitCount = 500
+    maxVisitCount = 500,
+    highlightBicycleRestrictions = false
 ): maplibregl.ExpressionSpecification {
     const maxVisitForScale = Math.max(1, maxVisitCount);
     const stopByVisitCount = new Map<number, string>();
@@ -688,14 +713,26 @@ export function buildVisitedHighwaysColorExpression(
     // includes them), so we can use ['get'] directly without a case guard.
     const visitCountGet = ['get', VISIT_COUNT_STATE_KEY] as maplibregl.ExpressionSpecification;
 
-    return interpolatedStops.length === 1
-        ? (interpolatedStops[0][1] as unknown as maplibregl.ExpressionSpecification)
-        : ([
-              'interpolate',
-              ['linear'],
-              visitCountGet,
-              ...interpolatedStops.flatMap(([visitCount, color]) => [visitCount, color]),
-          ] as unknown as maplibregl.ExpressionSpecification);
+    const baseExpression =
+        interpolatedStops.length === 1
+            ? (interpolatedStops[0][1] as unknown as maplibregl.ExpressionSpecification)
+            : ([
+                  'interpolate',
+                  ['linear'],
+                  visitCountGet,
+                  ...interpolatedStops.flatMap(([visitCount, color]) => [visitCount, color]),
+              ] as unknown as maplibregl.ExpressionSpecification);
+
+    if (!highlightBicycleRestrictions) {
+        return baseExpression;
+    }
+
+    return [
+        'case',
+        bicycleAccessRestrictedExpression(),
+        '#dc2626',
+        baseExpression,
+    ] as maplibregl.ExpressionSpecification;
 }
 
 export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecification {
