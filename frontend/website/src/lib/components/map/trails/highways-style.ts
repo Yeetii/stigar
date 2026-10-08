@@ -21,6 +21,7 @@ export const HIGHWAYS_VECTOR_LAYER_IDS = {
 const SIDEWALK_MIN_ZOOM = 16;
 const OUTDOOR_ROAD_FILL = 'hsl(0, 0%, 99%)';
 const OUTDOOR_ROAD_OUTLINE = 'hsl(0, 0%, 18%)';
+const RESTRICTED_ACCESS_COLOR = 'hsl(352, 40%, 62%)';
 
 const OUTDOOR_TRACK_OUTLINE = 'hsl(0, 0%, 28%)';
 const VISITED_TRANSITION = {
@@ -217,15 +218,13 @@ function accessExplicitlyAllowedExpression(key: string): maplibregl.ExpressionSp
     ] as maplibregl.ExpressionSpecification;
 }
 
-function bicycleAccessRestrictedExpression(): maplibregl.ExpressionSpecification {
+type AccessHighlightMode = 'bicycle' | 'foot';
+
+function accessRestrictedExpression(key: AccessHighlightMode): maplibregl.ExpressionSpecification {
     return [
         'any',
-        accessBlockedExpression('bicycle'),
-        [
-            'all',
-            ['!', accessExplicitlyAllowedExpression('bicycle')],
-            accessBlockedExpression('access'),
-        ],
+        accessBlockedExpression(key),
+        ['all', ['!', accessExplicitlyAllowedExpression(key)], accessBlockedExpression('access')],
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -654,15 +653,15 @@ export const VISIT_COUNT_STATE_KEY = 'visitCount';
  */
 export function buildHighwaysBaseColorExpression(
     showExplored: boolean,
-    highlightBicycleRestrictions = false
+    highlightAccessRestrictions: AccessHighlightMode | null = null
 ): maplibregl.ExpressionSpecification {
     const defaultColor = showExplored ? '#000004' : highwayLineColorExpression();
 
-    if (highlightBicycleRestrictions) {
+    if (highlightAccessRestrictions) {
         return [
             'case',
-            bicycleAccessRestrictedExpression(),
-            '#dc2626',
+            accessRestrictedExpression(highlightAccessRestrictions),
+            RESTRICTED_ACCESS_COLOR,
             defaultColor,
         ] as maplibregl.ExpressionSpecification;
     }
@@ -681,7 +680,7 @@ export function buildHighwaysBaseColorExpression(
  */
 export function buildVisitedHighwaysColorExpression(
     maxVisitCount = 500,
-    highlightBicycleRestrictions = false
+    highlightAccessRestrictions: AccessHighlightMode | null = null
 ): maplibregl.ExpressionSpecification {
     const maxVisitForScale = Math.max(1, maxVisitCount);
     const stopByVisitCount = new Map<number, string>();
@@ -723,14 +722,14 @@ export function buildVisitedHighwaysColorExpression(
                   ...interpolatedStops.flatMap(([visitCount, color]) => [visitCount, color]),
               ] as unknown as maplibregl.ExpressionSpecification);
 
-    if (!highlightBicycleRestrictions) {
+    if (!highlightAccessRestrictions) {
         return baseExpression;
     }
 
     return [
         'case',
-        bicycleAccessRestrictedExpression(),
-        '#dc2626',
+        accessRestrictedExpression(highlightAccessRestrictions),
+        RESTRICTED_ACCESS_COLOR,
         baseExpression,
     ] as maplibregl.ExpressionSpecification;
 }

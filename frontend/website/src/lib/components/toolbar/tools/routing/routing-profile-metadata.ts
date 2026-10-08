@@ -99,9 +99,14 @@ export const routingProfiles: Record<string, RoutingProfile> = Object.fromEntrie
 );
 
 const cyclingRoutingProfiles = new Set(['bike', 'racing_bike', 'gravel_bike', 'mountain_bike']);
+const runningRoutingProfiles = new Set(['foot', 'hike']);
 
 export function isCyclingRoutingProfile(profile: string | undefined): boolean {
     return profile != null && cyclingRoutingProfiles.has(profile);
+}
+
+export function isRunningRoutingProfile(profile: string | undefined): boolean {
+    return profile != null && runningRoutingProfiles.has(profile);
 }
 
 export function getRoutingProfileIcon(profile: string | undefined) {
