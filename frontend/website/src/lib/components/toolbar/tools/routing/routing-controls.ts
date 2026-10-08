@@ -27,6 +27,10 @@ import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import { loadStartEndMarkerIcons } from '$lib/components/map/gpx-layer/start-end-markers';
 import { hoveredPoint } from '$lib/logic/statistics';
 import { MAX_ANCHOR_ZOOM, MIN_ANCHOR_ZOOM } from './simplify';
+import {
+    getClosestSegmentBounds,
+    getEnclosingAnchorPointIndices,
+} from './routing-anchor-insertion';
 
 const { streetViewSource } = settings;
 export const canChangeStart = writable(false);
@@ -43,6 +47,8 @@ type AnchorProperties = {
     anchorIndex: number;
     minZoom: number;
     icon?: string;
+    sourceBeforeAnchorPointIndex?: number;
+    sourceAfterAnchorPointIndex?: number;
 };
 type Anchor = GeoJSON.Feature<GeoJSON.Point, AnchorProperties>;
 
@@ -451,7 +457,8 @@ export class RoutingControls {
 
     async moveAnchor(anchor: Anchor, coordinates: Coordinates) {
         // Move the anchor and update the route from and to the neighbouring anchors
-        if (anchor === this.temporaryAnchor) {
+        const isTemporaryAnchor = anchor === this.temporaryAnchor;
+        if (isTemporaryAnchor) {
             // Temporary anchor, need to find the closest point of the segment and create an anchor for it
             anchor = this.getPermanentAnchor(this.temporaryAnchor);
             this.removeTemporaryAnchor();
@@ -468,7 +475,9 @@ export class RoutingControls {
         const initialAnchorCoordinates =
             segment.trkpt[anchor.properties.pointIndex].getCoordinates();
 
-        let [previousAnchor, nextAnchor] = this.getNeighbouringAnchors(anchor);
+        let [previousAnchor, nextAnchor] = isTemporaryAnchor
+            ? this.getSourceNeighbouringAnchors(anchor)
+            : this.getNeighbouringAnchors(anchor);
 
         let anchors = [];
         let targetTrackpoints = [];
@@ -529,6 +538,8 @@ export class RoutingControls {
                 pointIndex: closest._data.index,
                 anchorIndex: this.anchors.length,
                 minZoom: 0,
+                sourceBeforeAnchorPointIndex: anchor.properties.sourceBeforeAnchorPointIndex,
+                sourceAfterAnchorPointIndex: anchor.properties.sourceAfterAnchorPointIndex,
             },
         };
 
@@ -823,6 +834,60 @@ export class RoutingControls {
         }
 
         return [previousAnchor, nextAnchor];
+    }
+
+    getSourceNeighbouringAnchors(anchor: Anchor): [Anchor | null, Anchor | null] {
+        let [previousAnchor, nextAnchor] = this.getNeighbouringAnchors(anchor);
+
+        const sourceBeforeAnchorPointIndex = anchor.properties.sourceBeforeAnchorPointIndex;
+        if (sourceBeforeAnchorPointIndex !== undefined) {
+            previousAnchor =
+                this.findAnchorByPointIndex(
+                    anchor.properties.trackIndex,
+                    anchor.properties.segmentIndex,
+                    sourceBeforeAnchorPointIndex
+                ) ?? previousAnchor;
+        }
+
+        const sourceAfterAnchorPointIndex = anchor.properties.sourceAfterAnchorPointIndex;
+        if (sourceAfterAnchorPointIndex !== undefined) {
+            nextAnchor =
+                this.findAnchorByPointIndex(
+                    anchor.properties.trackIndex,
+                    anchor.properties.segmentIndex,
+                    sourceAfterAnchorPointIndex
+                ) ?? nextAnchor;
+        }
+
+        return [previousAnchor, nextAnchor];
+    }
+
+    getVisibleSegmentAnchors(trackIndex: number, segmentIndex: number): Anchor[] {
+        const zoom = get(map)?.getZoom() ?? 20;
+
+        return this.anchors
+            .filter(
+                (anchor) =>
+                    anchor.properties.trackIndex === trackIndex &&
+                    anchor.properties.segmentIndex === segmentIndex &&
+                    zoom >= anchor.properties.minZoom
+            )
+            .sort((a, b) => a.properties.pointIndex - b.properties.pointIndex);
+    }
+
+    findAnchorByPointIndex(
+        trackIndex: number,
+        segmentIndex: number,
+        pointIndex: number
+    ): Anchor | null {
+        return (
+            this.anchors.find(
+                (anchor) =>
+                    anchor.properties.trackIndex === trackIndex &&
+                    anchor.properties.segmentIndex === segmentIndex &&
+                    anchor.properties.pointIndex === pointIndex
+            ) ?? null
+        );
     }
 
     async routeBetweenAnchors(
@@ -1180,6 +1245,8 @@ export class RoutingControls {
                 pointIndex: feature.properties.beforePointIndex,
                 anchorIndex: this.anchors.length,
                 minZoom: 0,
+                sourceBeforeAnchorPointIndex: feature.properties.beforePointIndex,
+                sourceAfterAnchorPointIndex: feature.properties.afterPointIndex,
             },
         };
         this.addTemporaryAnchor();
@@ -1281,6 +1348,11 @@ export class RoutingControls {
             return;
         }
 
+        const hoveredFeature = e.features?.[0];
+        if (!hoveredFeature) {
+            return;
+        }
+
         if (this.draggedAnchorIndex !== null) {
             // Do not not change the source point if it is already being dragged
             return;
@@ -1295,8 +1367,8 @@ export class RoutingControls {
             !get(selection).hasAnyParent(
                 new ListTrackSegmentItem(
                     this.fileId,
-                    e.features![0].properties.trackIndex,
-                    e.features![0].properties.segmentIndex
+                    hoveredFeature.properties.trackIndex,
+                    hoveredFeature.properties.segmentIndex
                 )
             )
         ) {
@@ -1313,6 +1385,25 @@ export class RoutingControls {
             return;
         }
 
+        const file = get(this.file)?.file;
+        const trackIndex = hoveredFeature.properties.trackIndex;
+        const segmentIndex = hoveredFeature.properties.segmentIndex;
+        const segment = file?.getSegment(trackIndex, segmentIndex);
+        const [beforePointIndex, afterPointIndex] = segment
+            ? getClosestSegmentBounds(segment.trkpt, {
+                  lat: e.lngLat.lat,
+                  lon: e.lngLat.lng,
+              })
+            : [0, 0];
+        const [sourceBeforeAnchorPointIndex, sourceAfterAnchorPointIndex] =
+            getEnclosingAnchorPointIndices(
+                this.getVisibleSegmentAnchors(trackIndex, segmentIndex).map(
+                    (anchor) => anchor.properties.pointIndex
+                ),
+                beforePointIndex,
+                afterPointIndex
+            );
+
         this.temporaryAnchor = {
             type: 'Feature',
             geometry: {
@@ -1320,11 +1411,13 @@ export class RoutingControls {
                 coordinates: [e.lngLat.lng, e.lngLat.lat],
             },
             properties: {
-                trackIndex: e.features![0].properties.trackIndex,
-                segmentIndex: e.features![0].properties.segmentIndex,
+                trackIndex,
+                segmentIndex,
                 pointIndex: 0,
                 anchorIndex: this.anchors.length,
                 minZoom: 0,
+                sourceBeforeAnchorPointIndex: sourceBeforeAnchorPointIndex ?? undefined,
+                sourceAfterAnchorPointIndex: sourceAfterAnchorPointIndex ?? undefined,
             },
         };
 
