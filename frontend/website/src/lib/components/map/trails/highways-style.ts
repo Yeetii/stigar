@@ -174,6 +174,18 @@ function visibleHighwayFilter(): maplibregl.FilterSpecification {
     ] as maplibregl.FilterSpecification;
 }
 
+function isMissingHighwayExpression(): maplibregl.ExpressionSpecification {
+    return ['==', highwayTypeExpression(), 'missing'] as maplibregl.ExpressionSpecification;
+}
+
+function snowmobileOnlyExpression(): maplibregl.ExpressionSpecification {
+    return [
+        'all',
+        isMissingHighwayExpression(),
+        hasNonFalseyTagExpression('snowmobile'),
+    ] as maplibregl.ExpressionSpecification;
+}
+
 function tagValueExpression(key: string): maplibregl.ExpressionSpecification {
     return ['to-string', ['coalesce', ['get', key], '']] as maplibregl.ExpressionSpecification;
 }
@@ -614,6 +626,7 @@ export function buildSolidHighwaysFilter(): maplibregl.FilterSpecification {
         lineStringFilter(),
         visibleHighwayFilter(),
         ['!', shouldHideHighwayTunnelExpression()],
+        ['!', isMissingHighwayExpression()],
         ['!', isDashedHighwayExpression()],
     ] as maplibregl.FilterSpecification;
 }
@@ -624,13 +637,23 @@ export function buildSolidHighwaysFilter(): maplibregl.FilterSpecification {
  * layer render with MapLibre's fast solid-line program instead of the much more
  * expensive SDF (dashed) program, which is a major zoom-performance win.
  */
-export function buildDashedHighwaysFilter(): maplibregl.FilterSpecification {
+export function buildDashedHighwaysFilter(
+    includeSnowmobileOnly = false
+): maplibregl.FilterSpecification {
+    const dashedOrWinterSnowmobile = includeSnowmobileOnly
+        ? [
+              'any',
+              ['all', ['!', isMissingHighwayExpression()], isDashedHighwayExpression()],
+              snowmobileOnlyExpression(),
+          ]
+        : ['all', ['!', isMissingHighwayExpression()], isDashedHighwayExpression()];
+
     return [
         'all',
         lineStringFilter(),
         visibleHighwayFilter(),
         ['!', shouldHideHighwayTunnelExpression()],
-        isDashedHighwayExpression(),
+        dashedOrWinterSnowmobile,
     ] as maplibregl.FilterSpecification;
 }
 
@@ -921,7 +944,12 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                 paint: {
                     'line-color': highwayLineColorExpression(),
                     'line-color-transition': VISITED_TRANSITION,
-                    'line-dasharray': highwayDashArrayExpression(),
+                    'line-dasharray': [
+                        'case',
+                        snowmobileOnlyExpression(),
+                        ['literal', [10, 2]],
+                        highwayDashArrayExpression(),
+                    ],
                     'line-width': trailLineWidthExpression(0.9),
                     'line-opacity': [
                         'step',

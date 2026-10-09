@@ -64,6 +64,8 @@ export function routeActivityToStravaType(routeActivity: string | undefined): {
         return { type: STRAVA_ROUTE_TYPE_RUN, subType: STRAVA_ROUTE_SUB_TYPE_MIXED };
     } else if (routeActivity === 'hike') {
         return { type: STRAVA_ROUTE_TYPE_RUN, subType: STRAVA_ROUTE_SUB_TYPE_TRAIL };
+    } else if (routeActivity === 'winter_running') {
+        return { type: STRAVA_ROUTE_TYPE_RUN, subType: STRAVA_ROUTE_SUB_TYPE_TRAIL };
     } else if (routeActivity === 'mountain_bike') {
         return { type: STRAVA_ROUTE_TYPE_RIDE, subType: STRAVA_ROUTE_SUB_TYPE_MTB };
     } else if (routeActivity === 'gravel_bike') {

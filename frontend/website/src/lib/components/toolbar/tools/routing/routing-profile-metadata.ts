@@ -2,6 +2,7 @@ import {
     Bike,
     Footprints,
     Mountain,
+    Snowflake,
     Trees,
     Route,
     TrainFront,
@@ -34,6 +35,13 @@ export const routingProfileDefinitions = {
         icon: Trees,
         labelKey: 'toolbar.routing.activities.hike',
         fallbackLabel: 'Trail run',
+    },
+    winter_running: {
+        engine: 'graphhopper',
+        profile: 'foot',
+        icon: Snowflake,
+        labelKey: 'toolbar.routing.activities.winter_running',
+        fallbackLabel: 'Winter run',
     },
     bike: {
         engine: 'graphhopper',
@@ -99,7 +107,7 @@ export const routingProfiles: Record<string, RoutingProfile> = Object.fromEntrie
 );
 
 const cyclingRoutingProfiles = new Set(['bike', 'racing_bike', 'gravel_bike', 'mountain_bike']);
-const runningRoutingProfiles = new Set(['foot', 'hike']);
+const runningRoutingProfiles = new Set(['foot', 'hike', 'winter_running']);
 
 export function isCyclingRoutingProfile(profile: string | undefined): boolean {
     return profile != null && cyclingRoutingProfiles.has(profile);

@@ -115,6 +115,7 @@
         const visible = Boolean($showHighwaysOverlay);
         const showVisited = $showExploredTrails && $visitedPathIds.size > 0;
         const showHalo = visible && isAerialBasemap($currentBasemap);
+        const showWinterSnowmobile = $routingProfile === 'winter_running';
 
         if (
             cachedVisitedPathIds === $visitedPathIds &&
@@ -159,11 +160,11 @@
             mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseLine, buildSolidHighwaysFilter());
             mapInstance.setFilter(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashedHalo,
-                buildDashedHighwaysFilter()
+                buildDashedHighwaysFilter(showWinterSnowmobile)
             );
             mapInstance.setFilter(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashed,
-                buildDashedHighwaysFilter()
+                buildDashedHighwaysFilter(showWinterSnowmobile)
             );
             mapInstance.setFilter(
                 HIGHWAYS_VECTOR_LAYER_IDS.nameLabel,

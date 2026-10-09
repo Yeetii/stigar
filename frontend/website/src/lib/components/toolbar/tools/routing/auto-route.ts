@@ -36,11 +36,13 @@ type IntersectionCandidate = CandidatePoint & {
     pathIds: Set<string>;
     highways: Set<string>;
     surfaces: Set<string>;
+    snowmobile: boolean;
 };
 
 type IntersectionProfile =
     | 'foot'
     | 'hike'
+    | 'winter_running'
     | 'bike'
     | 'racing_bike'
     | 'gravel_bike'
@@ -164,6 +166,18 @@ export function getAutoRouteHighwayWeight(
     if (profile === 'hike') {
         return trailFriendly.includes(highway) ? 2.4 : highway === 'cycleway' ? 1.4 : 0.45;
     }
+    if (profile === 'winter_running') {
+        if (footRoadFriendly.includes(highway) || ['primary', 'secondary'].includes(highway)) {
+            return 2;
+        }
+        if (highway === 'footway' || highway === 'cycleway') {
+            return 1.15;
+        }
+        if (highway === 'path' || highway === 'track') {
+            return 0.72;
+        }
+        return 0.45;
+    }
     if (profile === 'gravel_bike') {
         return gravelFriendly.includes(highway) ? (highway === 'track' ? 2.6 : 1.8) : 0.55;
     }
@@ -215,6 +229,10 @@ function getIntersectionWeight(intersection: IntersectionCandidate, profile: Int
         total += getProfileSurfaceWeight(profile, surface) * 0.5;
     }
 
+    if (profile === 'winter_running' && intersection.snowmobile) {
+        total += 4;
+    }
+
     return Math.max(0.1, total / Math.max(1, intersection.highways.size));
 }
 
@@ -254,7 +272,8 @@ function buildIntersectionCandidates(
         point: Coordinates,
         pathId: string,
         highway: string | undefined,
-        surface: string | undefined
+        surface: string | undefined,
+        snowmobile: boolean
     ) {
         const distanceMeters = distance(start, point);
         if (distanceMeters < minDistanceMeters || distanceMeters > maxDistanceMeters) {
@@ -273,6 +292,7 @@ function buildIntersectionCandidates(
                 pathIds: new Set(),
                 highways: new Set(),
                 surfaces: new Set(),
+                snowmobile: false,
             };
             intersections.set(key, intersection);
         }
@@ -283,6 +303,7 @@ function buildIntersectionCandidates(
         if (surface) {
             intersection.surfaces.add(surface);
         }
+        intersection.snowmobile ||= snowmobile;
     }
 
     for (const feature of features) {
@@ -294,6 +315,11 @@ function buildIntersectionCandidates(
             typeof feature.properties?.surface === 'string'
                 ? feature.properties.surface
                 : undefined;
+        const snowmobile =
+            typeof feature.properties?.snowmobile === 'string' &&
+            feature.properties.snowmobile !== 'no' &&
+            feature.properties.snowmobile !== 'false' &&
+            feature.properties.snowmobile !== '0';
         const pathId = getFeaturePathId(feature);
         if (!pathId) {
             continue;
@@ -303,7 +329,7 @@ function buildIntersectionCandidates(
             for (let index = 0; index < line.length; index++) {
                 const position = line[index];
                 const segmentStart = { lon: position[0], lat: position[1] };
-                addCandidatePoint(segmentStart, pathId, highway, surface);
+                addCandidatePoint(segmentStart, pathId, highway, surface, snowmobile);
 
                 const next = line[index + 1];
                 if (!next) {
@@ -322,7 +348,8 @@ function buildIntersectionCandidates(
                         },
                         pathId,
                         highway,
-                        surface
+                        surface,
+                        snowmobile
                     );
                 }
             }

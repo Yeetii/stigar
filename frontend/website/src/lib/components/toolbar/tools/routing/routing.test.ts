@@ -27,6 +27,10 @@ describe('buildGraphHopperCustomModel', () => {
         expect(routingProfiles.hike).toEqual({ engine: 'graphhopper', profile: 'foot' });
     });
 
+    it('aliases the winter running activity to the supported foot profile', () => {
+        expect(routingProfiles.winter_running).toEqual({ engine: 'graphhopper', profile: 'foot' });
+    });
+
     it('keeps the private-road rule and appends favorite and avoid area preferences', () => {
         const customModel = buildGraphHopperCustomModel(
             'bike',
@@ -138,6 +142,40 @@ describe('buildGraphHopperCustomModel', () => {
         expect(customModel.priority).toEqual([
             { if: 'road_class == PATH || road_class == TRACK', multiply_by: '0.92' },
             { if: 'road_class == STEPS || road_class == BRIDLEWAY', multiply_by: '0.9' },
+        ]);
+    });
+
+    it('prioritizes snowmobile corridors for winter running while slightly penalizing likely unplowed trails', () => {
+        const customModel = buildGraphHopperCustomModel(
+            'foot',
+            true,
+            false,
+            [],
+            [
+                { lon: 11.5, lat: 48.1 },
+                { lon: 11.51, lat: 48.11 },
+            ],
+            'winter_running'
+        );
+
+        expect(customModel.distance_influence).toBeUndefined();
+        expect(customModel.priority).toEqual([
+            {
+                if: 'snowmobile == YES',
+                multiply_by: '8.0',
+            },
+            {
+                if: 'road_class == PATH || road_class == TRACK',
+                multiply_by: '0.82',
+            },
+            {
+                if: 'road_class == FOOTWAY || road_class == BRIDLEWAY || road_class == STEPS',
+                multiply_by: '0.88',
+            },
+            {
+                if: 'surface == DIRT || surface == GROUND || surface == UNPAVED || surface == GRASS || surface == SAND',
+                multiply_by: '0.9',
+            },
         ]);
     });
 

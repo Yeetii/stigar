@@ -2,6 +2,7 @@
     import FilterIcon from '@lucide/svelte/icons/filter';
     import * as Popover from '$lib/components/ui/popover';
     import { routingProfiles } from '$lib/components/toolbar/tools/routing/routing';
+    import { formatRoutingProfileLabel } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
     import { i18n } from '$lib/i18n.svelte';
     import { routeTypeFilter, toggleRouteTypeFilter } from '$lib/logic/route-type-filter';
 
@@ -10,24 +11,7 @@
     const routeFilterLabel = $derived(i18n._('toolbar.routing.activity_filter') ?? 'Route types');
 
     function formatRouteTypeLabel(type: string) {
-        if (type === 'foot') {
-            return 'Run';
-        }
-
-        if (type === 'hike') {
-            return 'Trail run';
-        }
-
-        const key = `toolbar.routing.activities.${type}`;
-        const translated = i18n._(key);
-        if (translated && translated !== key) {
-            return translated;
-        }
-
-        return type
-            .split('_')
-            .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-            .join(' ');
+        return formatRoutingProfileLabel(type, i18n._);
     }
 
     function clearRouteTypeFilter() {

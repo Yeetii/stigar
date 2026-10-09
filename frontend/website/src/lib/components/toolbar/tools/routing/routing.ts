@@ -20,7 +20,8 @@ export function route(points: Coordinates[]): Promise<TrackPoint[]> {
                 points,
                 profile.profile,
                 get(privateRoads),
-                selectedProfile === 'hike'
+                selectedProfile === 'hike',
+                selectedProfile
             );
         } else {
             return getBRouterRoute(points, profile.profile);
@@ -118,6 +119,25 @@ const preferTrailsPriority: GraphHopperStatement[] = [
 const footPriority: GraphHopperStatement[] = [
     { if: 'road_class == PATH || road_class == TRACK', multiply_by: '0.92' },
     { if: 'road_class == STEPS || road_class == BRIDLEWAY', multiply_by: '0.9' },
+];
+
+const winterRunningPriority: GraphHopperStatement[] = [
+    {
+        if: 'snowmobile == YES',
+        multiply_by: '8.0',
+    },
+    {
+        if: 'road_class == PATH || road_class == TRACK',
+        multiply_by: '0.82',
+    },
+    {
+        if: 'road_class == FOOTWAY || road_class == BRIDLEWAY || road_class == STEPS',
+        multiply_by: '0.88',
+    },
+    {
+        if: 'surface == DIRT || surface == GROUND || surface == UNPAVED || surface == GRASS || surface == SAND',
+        multiply_by: '0.9',
+    },
 ];
 
 function getMetersPerLongitudeDegree(latitude: number): number {
@@ -375,10 +395,12 @@ export function buildGraphHopperCustomModel(
     privateRoads: boolean,
     preferTrails: boolean,
     savedPaths: SavedPathEntry[],
-    routePoints: Coordinates[]
+    routePoints: Coordinates[],
+    selectedProfile?: string
 ): GraphHopperCustomModel {
     const priority: GraphHopperStatement[] = [];
     const prefersDirectFootRoutes = graphHopperProfile === 'foot' && !preferTrails;
+    const isWinterRunning = selectedProfile === 'winter_running';
 
     if (!privateRoads && graphhopperPrivateAccessConditions[graphHopperProfile]) {
         priority.push({
@@ -387,11 +409,13 @@ export function buildGraphHopperCustomModel(
         });
     }
 
-    if (prefersDirectFootRoutes) {
+    if (prefersDirectFootRoutes && !isWinterRunning) {
         priority.push(...footPriority);
     }
 
-    if (preferTrails) {
+    if (isWinterRunning) {
+        priority.push(...winterRunningPriority);
+    } else if (preferTrails) {
         priority.push(...preferTrailsPriority);
     }
 
@@ -450,7 +474,7 @@ export function buildGraphHopperCustomModel(
             type: 'FeatureCollection',
             features: preferenceAreas.map((area) => area.feature),
         };
-    } else if (prefersDirectFootRoutes) {
+    } else if (prefersDirectFootRoutes && !isWinterRunning) {
         customModel.distance_influence = FOOT_DISTANCE_INFLUENCE;
     }
 
@@ -461,14 +485,17 @@ async function getGraphHopperRoute(
     points: Coordinates[],
     graphHopperProfile: string,
     privateRoads: boolean,
-    preferTrails: boolean
+    preferTrails: boolean,
+    selectedProfile?: string
 ): Promise<TrackPoint[]> {
+    const savedPaths = Object.values(get(library).savedPaths);
     const customModel = buildGraphHopperCustomModel(
         graphHopperProfile,
         privateRoads,
         preferTrails,
-        Object.values(get(library).savedPaths),
-        points
+        savedPaths,
+        points,
+        selectedProfile
     );
 
     let response = await fetch(`${config.apiUrl}route`, {
@@ -490,6 +517,17 @@ async function getGraphHopperRoute(
 
     if (!response.ok) {
         const error = await response.json();
+
+        if (selectedProfile === 'winter_running' && errorContainsSnowmobileValidationIssue(error)) {
+            return getGraphHopperRoute(
+                points,
+                graphHopperProfile,
+                privateRoads,
+                preferTrails,
+                undefined
+            );
+        }
+
         if (error.message.includes('Cannot find point 0')) {
             throw new Error('toolbar.routing.error.from');
         } else if (error.message.includes('Cannot find point 1')) {
@@ -552,6 +590,17 @@ async function getGraphHopperRoute(
     }
 
     return route;
+}
+
+function errorContainsSnowmobileValidationIssue(error: any): boolean {
+    const parts = [
+        error?.message,
+        ...(error?.hints?.map((hint: any) => hint?.message || hint?.details) ?? []),
+    ]
+        .filter((value): value is string => typeof value === 'string')
+        .map((value) => value.toLowerCase());
+
+    return parts.some((value) => value.includes('snowmobile'));
 }
 
 async function getBRouterRoute(

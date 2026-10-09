@@ -15,7 +15,8 @@ describe('auto route helpers', () => {
         id: string,
         highway: string,
         coordinates: GeoJSON.Position[],
-        surface?: string
+        surface?: string,
+        snowmobile?: string
     ): GeoJSON.Feature<GeoJSON.LineString> {
         return {
             type: 'Feature',
@@ -28,6 +29,7 @@ describe('auto route helpers', () => {
                 pathId: id,
                 highway,
                 surface,
+                snowmobile,
             },
         };
     }
@@ -144,6 +146,9 @@ describe('auto route helpers', () => {
         );
         expect(getAutoRouteHighwayWeight('hike', 'path')).toBeGreaterThan(
             getAutoRouteHighwayWeight('hike', 'residential')
+        );
+        expect(getAutoRouteHighwayWeight('winter_running', 'residential')).toBeGreaterThan(
+            getAutoRouteHighwayWeight('winter_running', 'path')
         );
     });
 });

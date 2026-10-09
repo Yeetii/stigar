@@ -6,6 +6,7 @@
     import { MoveDownRight, MoveUpRight, Ruler, Timer, Zap, Compass } from '@lucide/svelte';
 
     import { i18n } from '$lib/i18n.svelte';
+    import { formatRoutingProfileLabel } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
     import type { GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
     import type { Readable } from 'svelte/store';
     import { settings } from '$lib/logic/settings';
@@ -21,6 +22,7 @@
         mountain_bike: { speedKmh: 12, climbMh: 500 },
         foot: { speedKmh: 9, climbMh: 400 },
         hike: { speedKmh: 6.5, climbMh: 600 },
+        winter_running: { speedKmh: 7.5, climbMh: 500 },
     };
     const ROUTE_ESTIMATE_PADDING = 1.35;
 
@@ -46,6 +48,7 @@
     );
 
     let compactSummary = $derived(summaryOnly && orientation === 'horizontal');
+    let estimatedTimeProfileLabel = $derived(formatRoutingProfileLabel($routingProfile, i18n._));
 
     let estimatedTime = $derived.by(() => {
         const profile = PROFILE_ESTIMATES[$routingProfile];
@@ -88,7 +91,7 @@
                 </span>
             </Tooltip>
             {#if estimatedTime !== null}
-                <Tooltip label="Estimated time ({$routingProfile.replace('_', ' ')})">
+                <Tooltip label={`Estimated time (${estimatedTimeProfileLabel})`}>
                     <span class="flex flex-row items-center whitespace-nowrap leading-none">
                         <Timer
                             size={compactSummary ? 14 : 16}

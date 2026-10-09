@@ -21,6 +21,7 @@ describe('isRunningRoutingProfile', () => {
     it('returns true for all running profiles', () => {
         expect(isRunningRoutingProfile('foot')).toBe(true);
         expect(isRunningRoutingProfile('hike')).toBe(true);
+        expect(isRunningRoutingProfile('winter_running')).toBe(true);
     });
 
     it('returns false for non-running profiles', () => {
