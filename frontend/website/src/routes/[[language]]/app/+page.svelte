@@ -34,6 +34,7 @@
     import WeatherStationsLayer from '$lib/components/map/weather/WeatherStationsLayer.svelte';
     import WebcamsLayer from '$lib/components/map/weather/WebcamsLayer.svelte';
     import WeatherRadarLayer from '$lib/components/map/weather/WeatherRadarLayer.svelte';
+    import MeshcoreCoverageLayer from '$lib/components/map/meshcore/MeshcoreCoverageLayer.svelte';
     import OfflineBasemapTileSelection from '$lib/components/map/offline-basemaps/OfflineBasemapTileSelection.svelte';
     import { Toaster } from '$lib/components/ui/sonner';
     import { i18n } from '$lib/i18n.svelte';
@@ -48,8 +49,9 @@
     import { db } from '$lib/db';
     import { fileStateCollection } from '$lib/logic/file-state';
     import { map } from '$lib/components/map/map';
-    import { initOverlayController } from '$lib/components/map/overlay-controller';
+    import { initOverlayController, unmountOverlay } from '$lib/components/map/overlay-controller';
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
+    import { adminKey } from '$lib/stores/admin-key-store';
     import type maplibregl from 'maplibre-gl';
     const { treeFileView, rightPanelSize, activeOverlayPackages } = settings;
 
@@ -192,6 +194,12 @@
             }
         }, 0);
     };
+
+    $effect(() => {
+        if (!$adminKey && $activeOverlayPackages?.includes('meshcore')) {
+            unmountOverlay('meshcore');
+        }
+    });
 
     $effect(() => {
         const unsubscribe = map.subscribe((nextMap) => {
@@ -390,6 +398,9 @@
                 <WeatherStationsLayer />
                 <WebcamsLayer />
                 <WeatherRadarLayer />
+            {/if}
+            {#if $adminKey && $activeOverlayPackages?.includes('meshcore')}
+                <MeshcoreCoverageLayer />
             {/if}
             <CoordinatesPopup />
             <OfflineBasemapTileSelection />

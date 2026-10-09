@@ -6,6 +6,7 @@ export const OVERLAY_QUICK_SWITCH_CONFIG = [
     { key: 't', packageId: 'trails', keyboardCode: 'KeyT', label: 'Trails' },
     { key: 'y', packageId: 'statshunters', keyboardCode: 'KeyY', label: 'Stats Hunters' },
     { key: 'u', packageId: 'weather', keyboardCode: 'KeyU', label: 'Weather' },
+    { key: 'p', packageId: 'meshcore', keyboardCode: 'KeyP', label: 'MeshCore' },
 ] as const;
 
 export type OverlayQuickSwitchKey = (typeof OVERLAY_QUICK_SWITCH_CONFIG)[number]['key'];

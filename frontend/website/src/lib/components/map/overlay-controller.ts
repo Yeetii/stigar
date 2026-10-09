@@ -145,6 +145,13 @@ export const OVERLAY_PACKAGES: Record<OverlayPackageId, PackageDefinition> = {
             settings.showWeatherRadar.set(false);
         },
     },
+    meshcore: {
+        label: 'MeshCore',
+        key: 'p',
+        applyDefaults: () => {
+            settings.showMeshcoreCoverage.set(true);
+        },
+    },
 } satisfies Record<OverlayPackageId, PackageDefinition>;
 
 // Validate at module load that OVERLAY_PACKAGES covers every id in the config.

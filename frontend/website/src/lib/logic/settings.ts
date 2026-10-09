@@ -536,6 +536,7 @@ export const settings = {
     showWeatherStations: new Setting('showWeatherStations', true),
     showWebcams: new Setting('showWebcams', true),
     showWeatherRadar: new Setting('showWeatherRadar', false),
+    showMeshcoreCoverage: new Setting('showMeshcoreCoverage', true),
     manualRadarFrameIndex: new Setting<number | null>('manualRadarFrameIndex', null, (value) =>
         typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
     ),

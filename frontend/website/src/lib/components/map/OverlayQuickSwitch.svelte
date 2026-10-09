@@ -1,6 +1,15 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
-    import { Globe, Mountain, Trophy, MapPin, Route, LayoutGrid, Cloud } from '@lucide/svelte';
+    import {
+        Globe,
+        Mountain,
+        Trophy,
+        MapPin,
+        Route,
+        LayoutGrid,
+        Cloud,
+        Waypoints,
+    } from '@lucide/svelte';
     import { OVERLAY_CODE_TO_KEY } from '$lib/components/map/overlay-quick-switch-config';
     import {
         OVERLAY_QUICK_SWITCH_KEYS,
@@ -13,6 +22,7 @@
     import { settings } from '$lib/logic/settings';
     import { bumpRaceDateFromIfStale } from '$lib/components/map/races/races-filters';
     import { isTypingTarget } from '$lib/components/map/keyboard';
+    import { adminKey } from '$lib/stores/admin-key-store';
     import type { Component } from 'svelte';
 
     const { overlayQuickSwitches, activeOverlayPackages } = settings;
@@ -25,6 +35,7 @@
         trails: Route,
         statshunters: LayoutGrid,
         weather: Cloud,
+        meshcore: Waypoints,
     };
 
     function overlayKeyFromKeyboard(event: KeyboardEvent): OverlayQuickSwitchKey | null {
@@ -43,6 +54,7 @@
 
         const packageId = $overlayQuickSwitches[key];
         if (!packageId) return;
+        if (packageId === 'meshcore' && !$adminKey) return;
 
         toggleOverlayPackage(packageId);
         event.preventDefault();
@@ -57,7 +69,11 @@
         window.removeEventListener('keydown', onKeyDown);
     });
 
-    const entries = $derived(getBoundOverlayEntries($overlayQuickSwitches));
+    const entries = $derived(
+        getBoundOverlayEntries($overlayQuickSwitches).filter(
+            (entry) => entry.packageId !== 'meshcore' || !!$adminKey
+        )
+    );
 </script>
 
 {#if entries.length > 0}
