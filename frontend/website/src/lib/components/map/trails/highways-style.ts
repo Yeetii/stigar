@@ -22,6 +22,7 @@ const SIDEWALK_MIN_ZOOM = 16;
 const OUTDOOR_ROAD_FILL = 'hsl(0, 0%, 99%)';
 const OUTDOOR_ROAD_OUTLINE = 'hsl(0, 0%, 18%)';
 const RESTRICTED_ACCESS_COLOR = 'hsl(352, 40%, 62%)';
+const SNOWMOBILE_COLOR = '#22d3ee';
 
 const OUTDOOR_TRACK_OUTLINE = 'hsl(0, 0%, 28%)';
 const VISITED_TRANSITION = {
@@ -178,12 +179,8 @@ function isMissingHighwayExpression(): maplibregl.ExpressionSpecification {
     return ['==', highwayTypeExpression(), 'missing'] as maplibregl.ExpressionSpecification;
 }
 
-function snowmobileOnlyExpression(): maplibregl.ExpressionSpecification {
-    return [
-        'all',
-        isMissingHighwayExpression(),
-        hasNonFalseyTagExpression('snowmobile'),
-    ] as maplibregl.ExpressionSpecification;
+function hasSnowmobileTagExpression(): maplibregl.ExpressionSpecification {
+    return hasNonFalseyTagExpression('snowmobile');
 }
 
 function tagValueExpression(key: string): maplibregl.ExpressionSpecification {
@@ -509,16 +506,24 @@ function adjustedTrailWidthExpression(scale = 1): maplibregl.ExpressionSpecifica
 // adjustedTrailWidthExpression directly — matching the visual output of
 // highwayWidthExpression for trail types without evaluating the road-type arms.
 function trailLineWidthExpression(scale = 2): maplibregl.ExpressionSpecification {
+    const snowmobileWidthExpression = (width: number) =>
+        [
+            'case',
+            hasSnowmobileTagExpression(),
+            width,
+            adjustedDashedTrailWidthExpression(width / 2.1),
+        ] as maplibregl.ExpressionSpecification;
+
     return [
         'step',
         ['zoom'],
-        adjustedDashedTrailWidthExpression(scale * 0.35),
+        snowmobileWidthExpression(1.15 * scale),
         9,
-        adjustedDashedTrailWidthExpression(scale * 0.5),
+        snowmobileWidthExpression(1.45 * scale),
         11,
-        adjustedDashedTrailWidthExpression(scale * 0.75),
+        snowmobileWidthExpression(1.8 * scale),
         12,
-        adjustedDashedTrailWidthExpression(scale),
+        snowmobileWidthExpression(2.1 * scale),
     ] as maplibregl.ExpressionSpecification;
 }
 
@@ -620,12 +625,15 @@ function lineStringFilter(): maplibregl.FilterSpecification {
  * Dashed highways (paths, tracks, etc.) have casing opacity 0 and are excluded
  * here to avoid processing them in the casing draw pass entirely.
  */
-export function buildSolidHighwaysFilter(): maplibregl.FilterSpecification {
+export function buildSolidHighwaysFilter(
+    includeSnowmobileTagged = false
+): maplibregl.FilterSpecification {
     return [
         'all',
         lineStringFilter(),
         visibleHighwayFilter(),
         ['!', shouldHideHighwayTunnelExpression()],
+        ...(includeSnowmobileTagged ? ([['!', hasSnowmobileTagExpression()]] as const) : []),
         ['!', isMissingHighwayExpression()],
         ['!', isDashedHighwayExpression()],
     ] as maplibregl.FilterSpecification;
@@ -638,13 +646,13 @@ export function buildSolidHighwaysFilter(): maplibregl.FilterSpecification {
  * expensive SDF (dashed) program, which is a major zoom-performance win.
  */
 export function buildDashedHighwaysFilter(
-    includeSnowmobileOnly = false
+    includeSnowmobileTagged = false
 ): maplibregl.FilterSpecification {
-    const dashedOrWinterSnowmobile = includeSnowmobileOnly
+    const dashedOrWinterSnowmobile = includeSnowmobileTagged
         ? [
               'any',
+              hasSnowmobileTagExpression(),
               ['all', ['!', isMissingHighwayExpression()], isDashedHighwayExpression()],
-              snowmobileOnlyExpression(),
           ]
         : ['all', ['!', isMissingHighwayExpression()], isDashedHighwayExpression()];
 
@@ -676,24 +684,25 @@ export const VISIT_COUNT_STATE_KEY = 'visitCount';
  */
 export function buildHighwaysBaseColorExpression(
     showExplored: boolean,
-    highlightAccessRestrictions: AccessHighlightMode | null = null
+    highlightAccessRestrictions: AccessHighlightMode | null = null,
+    highlightSnowmobile = false
 ): maplibregl.ExpressionSpecification {
     const defaultColor = showExplored ? '#000004' : highwayLineColorExpression();
+
+    const colorWithSnowmobileHighlight = highlightSnowmobile
+        ? (['case', hasSnowmobileTagExpression(), SNOWMOBILE_COLOR, defaultColor] as const)
+        : defaultColor;
 
     if (highlightAccessRestrictions) {
         return [
             'case',
             accessRestrictedExpression(highlightAccessRestrictions),
             RESTRICTED_ACCESS_COLOR,
-            defaultColor,
+            colorWithSnowmobileHighlight,
         ] as maplibregl.ExpressionSpecification;
     }
 
-    if (!showExplored) {
-        return highwayLineColorExpression();
-    }
-    // Static literal — fastest possible expression, no per-feature evaluation.
-    return '#000004' as unknown as maplibregl.ExpressionSpecification;
+    return colorWithSnowmobileHighlight as unknown as maplibregl.ExpressionSpecification;
 }
 
 /**
@@ -946,7 +955,7 @@ export function createHighwaysStyleDocument(minzoom = 9): maplibregl.StyleSpecif
                     'line-color-transition': VISITED_TRANSITION,
                     'line-dasharray': [
                         'case',
-                        snowmobileOnlyExpression(),
+                        hasSnowmobileTagExpression(),
                         ['literal', [10, 2]],
                         highwayDashArrayExpression(),
                     ],

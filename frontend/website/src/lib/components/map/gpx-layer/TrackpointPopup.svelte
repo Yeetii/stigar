@@ -23,6 +23,7 @@
     import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
     import { library, locationRef } from '$lib/logic/library';
     import { librarySelection } from '$lib/components/file-list/library-selection';
+    import { hasTruthySnowmobileValue } from '$lib/snowmobile';
     import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
 
     let { trackpoint }: { trackpoint: PopupItem<TrackPoint> } = $props();
@@ -87,6 +88,12 @@
             <div class="flex flex-row items-center gap-1">
                 <BrickWall size="14" />
                 {i18n._(`toolbar.routing.surface.${extensions.surface}`)}
+            </div>
+        {/if}
+        {#if hasTruthySnowmobileValue(extensions.snowmobile) && extensions.highway !== 'snowmobile'}
+            <div class="flex flex-row items-center gap-1">
+                <Construction size="14" />
+                {i18n._('toolbar.routing.highway.snowmobile')}
             </div>
         {/if}
         {#if extensions.mtb_scale}

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SavedPathEntry } from '$lib/logic/library';
-import { buildGraphHopperCustomModel, routingProfiles } from './routing';
+import {
+    buildGraphHopperCustomModel,
+    buildWinterOverlayRouteGeometry,
+    snapWinterOverlayPoint,
+    routingProfiles,
+} from './routing';
 
 function createSavedPath(overrides: Partial<SavedPathEntry> = {}): SavedPathEntry {
     return {
@@ -145,7 +150,7 @@ describe('buildGraphHopperCustomModel', () => {
         ]);
     });
 
-    it('prioritizes snowmobile corridors for winter running while slightly penalizing likely unplowed trails', () => {
+    it('penalizes likely unplowed trails for winter running while relying on corridor preferences', () => {
         const customModel = buildGraphHopperCustomModel(
             'foot',
             true,
@@ -161,10 +166,6 @@ describe('buildGraphHopperCustomModel', () => {
         expect(customModel.distance_influence).toBeUndefined();
         expect(customModel.priority).toEqual([
             {
-                if: 'snowmobile == YES',
-                multiply_by: '8.0',
-            },
-            {
                 if: 'road_class == PATH || road_class == TRACK',
                 multiply_by: '0.82',
             },
@@ -177,6 +178,199 @@ describe('buildGraphHopperCustomModel', () => {
                 multiply_by: '0.9',
             },
         ]);
+    });
+
+    it('falls back to corridor preferences for winter running when snowmobile encoded values are unavailable', () => {
+        const snowmobileCorridor: SavedPathEntry = createSavedPath({
+            id: 'winter-corridor',
+            mode: 'favorite',
+        });
+
+        const customModel = buildGraphHopperCustomModel(
+            'foot',
+            true,
+            false,
+            [],
+            [
+                { lon: 11.5, lat: 48.1 },
+                { lon: 11.51, lat: 48.11 },
+            ],
+            'winter_running',
+            false,
+            [snowmobileCorridor]
+        );
+
+        expect(customModel.priority).toEqual([
+            {
+                if: 'road_class == PATH || road_class == TRACK',
+                multiply_by: '0.82',
+            },
+            {
+                if: 'road_class == FOOTWAY || road_class == BRIDLEWAY || road_class == STEPS',
+                multiply_by: '0.88',
+            },
+            {
+                if: 'surface == DIRT || surface == GROUND || surface == UNPAVED || surface == GRASS || surface == SAND',
+                multiply_by: '0.9',
+            },
+            {
+                if: expect.stringContaining('in_favorite_'),
+                multiply_by: '6.0',
+            },
+        ]);
+        expect(customModel.areas?.features.length).toBeGreaterThan(0);
+        expect(customModel.distance_influence).toBe(1);
+    });
+
+    it('builds a local winter route over snowmobile-only overlay lines', () => {
+        const features: GeoJSON.Feature[] = [
+            {
+                type: 'Feature',
+                id: 'snow-1',
+                properties: {
+                    snowmobile: 'yes',
+                },
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [11.5, 48.1],
+                        [11.505, 48.105],
+                        [11.51, 48.11],
+                    ],
+                },
+            },
+        ];
+
+        const geometry = buildWinterOverlayRouteGeometry(
+            [
+                { lon: 11.5001, lat: 48.1001 },
+                { lon: 11.5099, lat: 48.1099 },
+            ],
+            features
+        );
+
+        expect(geometry).not.toBeNull();
+        expect(geometry?.length).toBeGreaterThanOrEqual(3);
+        expect(geometry?.[0].lon).toBeCloseTo(11.5001, 3);
+        expect(geometry?.[0].lat).toBeCloseTo(48.1001, 3);
+        expect(geometry?.[geometry.length - 1].lon).toBeCloseTo(11.5099, 3);
+        expect(geometry?.[geometry.length - 1].lat).toBeCloseTo(48.1099, 3);
+    });
+
+    it('prefers snowmobile-only routing over regular highways when both are nearby', () => {
+        const features: GeoJSON.Feature[] = [
+            {
+                type: 'Feature',
+                id: 'road-1',
+                properties: {
+                    highway: 'residential',
+                },
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [11.5, 48.101],
+                        [11.51, 48.101],
+                    ],
+                },
+            },
+            {
+                type: 'Feature',
+                id: 'snow-1',
+                properties: {
+                    snowmobile: 'yes',
+                },
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [11.5, 48.1],
+                        [11.51, 48.1],
+                    ],
+                },
+            },
+        ];
+
+        const geometry = buildWinterOverlayRouteGeometry(
+            [
+                { lon: 11.5004, lat: 48.10045 },
+                { lon: 11.5096, lat: 48.10045 },
+            ],
+            features
+        );
+
+        expect(geometry).not.toBeNull();
+        expect(geometry?.some((point) => point.lat < 48.1002)).toBe(true);
+        expect(geometry?.some((point) => point.lat > 48.1008)).toBe(false);
+    });
+
+    it('snaps off-network winter clicks to the nearest overlay segment', () => {
+        const features: GeoJSON.Feature[] = [
+            {
+                type: 'Feature',
+                id: 'snow-1',
+                properties: {
+                    snowmobile: 'yes',
+                },
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [11.5, 48.1],
+                        [11.51, 48.1],
+                    ],
+                },
+            },
+        ];
+
+        const snapped = snapWinterOverlayPoint({ lon: 11.505, lat: 48.1008 }, features);
+
+        expect(snapped).not.toBeNull();
+        expect(snapped?.lon).toBeCloseTo(11.505, 4);
+        expect(snapped?.lat).toBeCloseTo(48.1, 4);
+    });
+
+    it('can transition from a snowmobile trail to a nearby road network', () => {
+        const features: GeoJSON.Feature[] = [
+            {
+                type: 'Feature',
+                id: 'snow-1',
+                properties: {
+                    snowmobile: 'yes',
+                },
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [11.5, 48.1],
+                        [11.505, 48.1],
+                    ],
+                },
+            },
+            {
+                type: 'Feature',
+                id: 'road-1',
+                properties: {
+                    highway: 'residential',
+                },
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [11.50505, 48.1],
+                        [11.51, 48.1],
+                    ],
+                },
+            },
+        ];
+
+        const geometry = buildWinterOverlayRouteGeometry(
+            [
+                { lon: 11.5001, lat: 48.1 },
+                { lon: 11.5099, lat: 48.1 },
+            ],
+            features
+        );
+
+        expect(geometry).not.toBeNull();
+        expect(geometry?.[0].lon).toBeCloseTo(11.5001, 3);
+        expect(geometry?.[geometry.length - 1].lon).toBeCloseTo(11.5099, 3);
+        expect(geometry?.some((point) => point.lon > 11.505)).toBe(true);
     });
 
     it('adds prefer-trails priority rules without saved path areas', () => {

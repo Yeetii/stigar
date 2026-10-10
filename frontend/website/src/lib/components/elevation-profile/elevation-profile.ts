@@ -1,5 +1,6 @@
 import { i18n } from '$lib/i18n.svelte';
 import { settings } from '$lib/logic/settings';
+import { hasTruthySnowmobileValue } from '$lib/snowmobile';
 import {
     getCadenceWithUnits,
     getConvertedDistance,
@@ -67,6 +68,14 @@ function applyHighwayPropertiesToPoint(
     }
     if (pointExtensions.mtb_scale == null && typeof featureProperties.mtb_scale === 'string') {
         pointExtensions.mtb_scale = featureProperties.mtb_scale;
+    }
+    if (pointExtensions.snowmobile == null && typeof featureProperties.snowmobile === 'string') {
+        pointExtensions.snowmobile = featureProperties.snowmobile;
+    }
+
+    if (hasTruthySnowmobileValue(pointExtensions.snowmobile)) {
+        pointExtensions.highway = 'snowmobile';
+        pointExtensions.surface = 'snow';
     }
 }
 

@@ -1,7 +1,9 @@
 import type { Coordinates } from 'gpx';
 import { TrackPoint, distance } from 'gpx';
 import { config } from '$lib/config';
+import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
 import { library, type SavedPathEntry, type SavedPathGeometry } from '$lib/logic/library';
+import { hasTruthySnowmobileTag, hasTruthySnowmobileValue } from '$lib/snowmobile';
 import { settings } from '$lib/logic/settings';
 import { getElevation } from '$lib/utils';
 import { get } from 'svelte/store';
@@ -11,10 +13,21 @@ export { routingProfiles } from './routing-profile-metadata';
 
 const { routing, routingProfile, privateRoads } = settings;
 
-export function route(points: Coordinates[]): Promise<TrackPoint[]> {
+export async function route(points: Coordinates[]): Promise<TrackPoint[]> {
     if (get(routing)) {
         const selectedProfile = get(routingProfile);
         const profile = routingProfiles[selectedProfile];
+
+        if (selectedProfile === 'winter_running') {
+            const winterOverlayRoute = await getWinterOverlayRoute(
+                points,
+                get(highwaysData).features
+            );
+            if (winterOverlayRoute) {
+                return winterOverlayRoute;
+            }
+        }
+
         if (profile.engine === 'graphhopper') {
             return getGraphHopperRoute(
                 points,
@@ -80,6 +93,9 @@ const FAVORITE_PRIORITY_MULTIPLIER = '6.0';
 const AVOID_PRIORITY_MULTIPLIER = '0.1';
 const ROUTING_PREFERENCE_DISTANCE_INFLUENCE = 1;
 const FOOT_DISTANCE_INFLUENCE = 80;
+const MAX_WINTER_SNAP_DISTANCE_METERS = 120;
+const WINTER_NODE_CONNECTION_DISTANCE_METERS = 10;
+const WINTER_NODE_CONNECTION_COST_MULTIPLIER = 3;
 
 const graphhopperPrivateAccessConditions: { [key: string]: string } = {
     bike: 'bike_road_access == PRIVATE',
@@ -123,10 +139,6 @@ const footPriority: GraphHopperStatement[] = [
 
 const winterRunningPriority: GraphHopperStatement[] = [
     {
-        if: 'snowmobile == YES',
-        multiply_by: '8.0',
-    },
-    {
         if: 'road_class == PATH || road_class == TRACK',
         multiply_by: '0.82',
     },
@@ -139,6 +151,565 @@ const winterRunningPriority: GraphHopperStatement[] = [
         multiply_by: '0.9',
     },
 ];
+
+type WinterEdgeMetadata = {
+    highway?: string;
+    surface?: string;
+    snowmobile?: string;
+    osmId?: string;
+    pathId?: string;
+};
+
+type WinterGraphEdge = {
+    id: string;
+    from: string;
+    to: string;
+    fromCoordinates: Coordinates;
+    toCoordinates: Coordinates;
+    lengthMeters: number;
+    cost: number;
+    metadata: WinterEdgeMetadata;
+};
+
+type WinterDirectionalEdge = {
+    from: string;
+    to: string;
+    cost: number;
+    coordinates: Coordinates[];
+    metadata: WinterEdgeMetadata;
+};
+
+type WinterOverlayGraph = {
+    adjacency: Map<string, WinterDirectionalEdge[]>;
+    edges: WinterGraphEdge[];
+};
+
+type WinterSnap = {
+    edge: WinterGraphEdge;
+    projected: Coordinates;
+    ratio: number;
+    distanceMeters: number;
+};
+
+type WinterOverlayRoutePoint = {
+    coordinates: Coordinates;
+    metadata: WinterEdgeMetadata;
+};
+
+function hasSnowmobileMetadata(metadata: WinterEdgeMetadata): boolean {
+    return hasTruthySnowmobileValue(metadata.snowmobile);
+}
+
+function getWinterEdgeMetadata(feature: GeoJSON.Feature): WinterEdgeMetadata {
+    const snowmobile =
+        typeof feature.properties?.snowmobile === 'string' && feature.properties.snowmobile !== ''
+            ? feature.properties.snowmobile
+            : undefined;
+    const hasSnowmobile = hasTruthySnowmobileValue(snowmobile);
+
+    return {
+        highway: hasSnowmobile
+            ? 'snowmobile'
+            : typeof feature.properties?.highway === 'string' && feature.properties.highway !== ''
+              ? feature.properties.highway
+              : undefined,
+        surface: hasSnowmobile
+            ? 'snow'
+            : typeof feature.properties?.surface === 'string' && feature.properties.surface !== ''
+              ? feature.properties.surface
+              : undefined,
+        snowmobile,
+        osmId:
+            typeof feature.properties?.osmId === 'string' && feature.properties.osmId !== ''
+                ? feature.properties.osmId
+                : undefined,
+        pathId:
+            typeof feature.properties?.pathId === 'string' && feature.properties.pathId !== ''
+                ? feature.properties.pathId
+                : undefined,
+    };
+}
+
+function winterEdgeCostMultiplier(metadata: WinterEdgeMetadata): number {
+    if (metadata.snowmobile && metadata.snowmobile !== 'no') {
+        return 0.35;
+    }
+
+    switch (metadata.highway) {
+        case 'path':
+        case 'track':
+            return 1.15;
+        case 'footway':
+        case 'pedestrian':
+        case 'bridleway':
+        case 'steps':
+        case 'cycleway':
+            return 1.08;
+        case 'primary':
+        case 'secondary':
+        case 'tertiary':
+        case 'residential':
+        case 'living_street':
+        case 'service':
+        case 'unclassified':
+        case 'road':
+            return 1;
+        default:
+            return 1.05;
+    }
+}
+
+function coordinateKey(coordinates: Coordinates): string {
+    return `${coordinates.lon.toFixed(6)},${coordinates.lat.toFixed(6)}`;
+}
+
+function winterNodeBucketKey(coordinates: Coordinates): string {
+    return `${Math.floor(coordinates.lon / 0.0002)},${Math.floor(coordinates.lat / 0.0002)}`;
+}
+
+function addDirectionalEdge(
+    adjacency: Map<string, WinterDirectionalEdge[]>,
+    edge: WinterDirectionalEdge
+) {
+    let edges = adjacency.get(edge.from);
+    if (!edges) {
+        edges = [];
+        adjacency.set(edge.from, edges);
+    }
+    edges.push(edge);
+}
+
+function connectNearbyWinterNodes(
+    adjacency: Map<string, WinterDirectionalEdge[]>,
+    nodes: Map<string, Coordinates>
+) {
+    const buckets = new Map<string, Array<{ id: string; coordinates: Coordinates }>>();
+    const connectedPairs = new Set<string>();
+
+    for (const [id, coordinates] of nodes.entries()) {
+        const bucketKey = winterNodeBucketKey(coordinates);
+        let bucket = buckets.get(bucketKey);
+        if (!bucket) {
+            bucket = [];
+            buckets.set(bucketKey, bucket);
+        }
+        bucket.push({ id, coordinates });
+    }
+
+    for (const [id, coordinates] of nodes.entries()) {
+        const [bucketX, bucketY] = winterNodeBucketKey(coordinates).split(',').map(Number);
+
+        for (let dx = -1; dx <= 1; dx++) {
+            for (let dy = -1; dy <= 1; dy++) {
+                const bucket = buckets.get(`${bucketX + dx},${bucketY + dy}`);
+                if (!bucket) {
+                    continue;
+                }
+
+                for (const candidate of bucket) {
+                    if (candidate.id === id) {
+                        continue;
+                    }
+
+                    const pairKey =
+                        id < candidate.id ? `${id}|${candidate.id}` : `${candidate.id}|${id}`;
+                    if (connectedPairs.has(pairKey)) {
+                        continue;
+                    }
+
+                    const distanceMeters = planarDistanceMeters(coordinates, candidate.coordinates);
+                    if (
+                        distanceMeters <= 0 ||
+                        distanceMeters > WINTER_NODE_CONNECTION_DISTANCE_METERS
+                    ) {
+                        continue;
+                    }
+
+                    connectedPairs.add(pairKey);
+                    const cost = distanceMeters * WINTER_NODE_CONNECTION_COST_MULTIPLIER;
+                    const metadata: WinterEdgeMetadata = {};
+
+                    addDirectionalEdge(adjacency, {
+                        from: id,
+                        to: candidate.id,
+                        cost,
+                        coordinates: [coordinates, candidate.coordinates],
+                        metadata,
+                    });
+                    addDirectionalEdge(adjacency, {
+                        from: candidate.id,
+                        to: id,
+                        cost,
+                        coordinates: [candidate.coordinates, coordinates],
+                        metadata,
+                    });
+                }
+            }
+        }
+    }
+}
+
+function buildWinterOverlayGraph(features: GeoJSON.Feature[]): WinterOverlayGraph {
+    const adjacency = new Map<string, WinterDirectionalEdge[]>();
+    const edges: WinterGraphEdge[] = [];
+    const nodes = new Map<string, Coordinates>();
+
+    for (const feature of features) {
+        if (!feature.geometry) {
+            continue;
+        }
+
+        const lineGroups =
+            feature.geometry.type === 'LineString'
+                ? [feature.geometry.coordinates]
+                : feature.geometry.type === 'MultiLineString'
+                  ? feature.geometry.coordinates
+                  : [];
+
+        if (lineGroups.length === 0) {
+            continue;
+        }
+
+        const metadata = getWinterEdgeMetadata(feature);
+
+        for (const line of lineGroups) {
+            for (let index = 0; index < line.length - 1; index++) {
+                const fromCoordinates = {
+                    lon: line[index][0],
+                    lat: line[index][1],
+                } satisfies Coordinates;
+                const toCoordinates = {
+                    lon: line[index + 1][0],
+                    lat: line[index + 1][1],
+                } satisfies Coordinates;
+                const lengthMeters = planarDistanceMeters(fromCoordinates, toCoordinates);
+                if (lengthMeters <= 0) {
+                    continue;
+                }
+
+                const edge: WinterGraphEdge = {
+                    id: `${feature.id ?? metadata.pathId ?? metadata.osmId ?? 'edge'}-${index}-${edges.length}`,
+                    from: coordinateKey(fromCoordinates),
+                    to: coordinateKey(toCoordinates),
+                    fromCoordinates,
+                    toCoordinates,
+                    lengthMeters,
+                    cost: lengthMeters * winterEdgeCostMultiplier(metadata),
+                    metadata,
+                };
+
+                nodes.set(edge.from, edge.fromCoordinates);
+                nodes.set(edge.to, edge.toCoordinates);
+                edges.push(edge);
+                addDirectionalEdge(adjacency, {
+                    from: edge.from,
+                    to: edge.to,
+                    cost: edge.cost,
+                    coordinates: [edge.fromCoordinates, edge.toCoordinates],
+                    metadata: edge.metadata,
+                });
+                addDirectionalEdge(adjacency, {
+                    from: edge.to,
+                    to: edge.from,
+                    cost: edge.cost,
+                    coordinates: [edge.toCoordinates, edge.fromCoordinates],
+                    metadata: edge.metadata,
+                });
+            }
+        }
+    }
+
+    connectNearbyWinterNodes(adjacency, nodes);
+
+    return { adjacency, edges };
+}
+
+function getWinterPreferredPaths(features: GeoJSON.Feature[]): SavedPathEntry[] {
+    return features.flatMap((feature, index) => {
+        const geometry = feature.geometry;
+        if (
+            !hasTruthySnowmobileTag(feature.properties) ||
+            !geometry ||
+            (geometry.type !== 'LineString' && geometry.type !== 'MultiLineString')
+        ) {
+            return [];
+        }
+
+        return [
+            {
+                id: `winter-snowmobile-${feature.id ?? index}`,
+                name:
+                    typeof feature.properties?.name === 'string' &&
+                    feature.properties.name.trim() !== ''
+                        ? feature.properties.name
+                        : 'Snowmobile corridor',
+                mode: 'favorite',
+                hidden: false,
+                geometry,
+                osmId:
+                    typeof feature.properties?.osmId === 'string' && feature.properties.osmId !== ''
+                        ? feature.properties.osmId
+                        : undefined,
+                highway: 'snowmobile',
+                surface: 'snow',
+            } satisfies SavedPathEntry,
+        ];
+    });
+}
+
+function projectPointOntoSegment(
+    point: Coordinates,
+    start: Coordinates,
+    end: Coordinates
+): { projected: Coordinates; ratio: number; distanceMeters: number } {
+    const latitude = (point.lat + start.lat + end.lat) / 3;
+    const metersPerLongitudeDegree = getMetersPerLongitudeDegree(latitude);
+
+    const px = point.lon * metersPerLongitudeDegree;
+    const py = point.lat * 111320;
+    const ax = start.lon * metersPerLongitudeDegree;
+    const ay = start.lat * 111320;
+    const bx = end.lon * metersPerLongitudeDegree;
+    const by = end.lat * 111320;
+
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lengthSquared = dx * dx + dy * dy;
+
+    if (lengthSquared === 0) {
+        return {
+            projected: start,
+            ratio: 0,
+            distanceMeters: Math.hypot(px - ax, py - ay),
+        };
+    }
+
+    const ratio = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / lengthSquared));
+    const projectedX = ax + ratio * dx;
+    const projectedY = ay + ratio * dy;
+
+    return {
+        projected: {
+            lon: projectedX / metersPerLongitudeDegree,
+            lat: projectedY / 111320,
+        },
+        ratio,
+        distanceMeters: Math.hypot(px - projectedX, py - projectedY),
+    };
+}
+
+function findWinterSnap(
+    point: Coordinates,
+    graph: WinterOverlayGraph,
+    maxDistanceMeters = MAX_WINTER_SNAP_DISTANCE_METERS,
+    preferSnowmobile = false
+): WinterSnap | null {
+    let bestSnap: WinterSnap | null = null;
+    let bestSnowmobileSnap: WinterSnap | null = null;
+
+    for (const edge of graph.edges) {
+        const projection = projectPointOntoSegment(point, edge.fromCoordinates, edge.toCoordinates);
+        const candidate: WinterSnap = {
+            edge,
+            projected: projection.projected,
+            ratio: projection.ratio,
+            distanceMeters: projection.distanceMeters,
+        };
+
+        if (
+            bestSnap === null ||
+            projection.distanceMeters < bestSnap.distanceMeters ||
+            (projection.distanceMeters === bestSnap.distanceMeters &&
+                edge.cost < bestSnap.edge.cost)
+        ) {
+            bestSnap = candidate;
+        }
+
+        if (
+            hasSnowmobileMetadata(edge.metadata) &&
+            (bestSnowmobileSnap === null ||
+                projection.distanceMeters < bestSnowmobileSnap.distanceMeters ||
+                (projection.distanceMeters === bestSnowmobileSnap.distanceMeters &&
+                    edge.cost < bestSnowmobileSnap.edge.cost))
+        ) {
+            bestSnowmobileSnap = candidate;
+        }
+    }
+
+    const preferredSnap = preferSnowmobile ? (bestSnowmobileSnap ?? bestSnap) : bestSnap;
+    return preferredSnap && preferredSnap.distanceMeters <= maxDistanceMeters
+        ? preferredSnap
+        : null;
+}
+
+export function snapWinterOverlayPoint(
+    point: Coordinates,
+    features: GeoJSON.Feature[]
+): Coordinates | null {
+    if (features.length === 0) {
+        return null;
+    }
+
+    const graph = buildWinterOverlayGraph(features);
+    if (graph.edges.length === 0) {
+        return null;
+    }
+
+    return findWinterSnap(point, graph, Number.POSITIVE_INFINITY)?.projected ?? null;
+}
+
+function sameCoordinates(a: Coordinates, b: Coordinates): boolean {
+    return Math.abs(a.lon - b.lon) < 1e-7 && Math.abs(a.lat - b.lat) < 1e-7;
+}
+
+function pushRouteEdgePoints(
+    target: WinterOverlayRoutePoint[],
+    coordinates: Coordinates[],
+    metadata: WinterEdgeMetadata
+) {
+    coordinates.forEach((coordinates, index) => {
+        if (
+            index > 0 &&
+            target.length > 0 &&
+            sameCoordinates(target[target.length - 1].coordinates, coordinates)
+        ) {
+            return;
+        }
+
+        target.push({
+            coordinates,
+            metadata,
+        });
+    });
+}
+
+function buildWinterRouteSegment(
+    start: Coordinates,
+    end: Coordinates,
+    graph: WinterOverlayGraph,
+    preferSnowmobile = false
+): WinterOverlayRoutePoint[] | null {
+    const startSnap = findWinterSnap(
+        start,
+        graph,
+        MAX_WINTER_SNAP_DISTANCE_METERS,
+        preferSnowmobile
+    );
+    const endSnap = findWinterSnap(end, graph, MAX_WINTER_SNAP_DISTANCE_METERS, preferSnowmobile);
+
+    if (!startSnap || !endSnap) {
+        return null;
+    }
+
+    const startId = '__winter_start__';
+    const endId = '__winter_end__';
+    const extraAdjacency = new Map<string, WinterDirectionalEdge[]>();
+
+    addDirectionalEdge(extraAdjacency, {
+        from: startId,
+        to: startSnap.edge.from,
+        cost: startSnap.distanceMeters + startSnap.edge.cost * startSnap.ratio,
+        coordinates: [start, startSnap.projected, startSnap.edge.fromCoordinates],
+        metadata: startSnap.edge.metadata,
+    });
+    addDirectionalEdge(extraAdjacency, {
+        from: startId,
+        to: startSnap.edge.to,
+        cost: startSnap.distanceMeters + startSnap.edge.cost * (1 - startSnap.ratio),
+        coordinates: [start, startSnap.projected, startSnap.edge.toCoordinates],
+        metadata: startSnap.edge.metadata,
+    });
+    addDirectionalEdge(extraAdjacency, {
+        from: endSnap.edge.from,
+        to: endId,
+        cost: endSnap.distanceMeters + endSnap.edge.cost * endSnap.ratio,
+        coordinates: [endSnap.edge.fromCoordinates, endSnap.projected, end],
+        metadata: endSnap.edge.metadata,
+    });
+    addDirectionalEdge(extraAdjacency, {
+        from: endSnap.edge.to,
+        to: endId,
+        cost: endSnap.distanceMeters + endSnap.edge.cost * (1 - endSnap.ratio),
+        coordinates: [endSnap.edge.toCoordinates, endSnap.projected, end],
+        metadata: endSnap.edge.metadata,
+    });
+
+    if (startSnap.edge.id === endSnap.edge.id) {
+        addDirectionalEdge(extraAdjacency, {
+            from: startId,
+            to: endId,
+            cost:
+                startSnap.distanceMeters +
+                endSnap.distanceMeters +
+                startSnap.edge.cost * Math.abs(endSnap.ratio - startSnap.ratio),
+            coordinates: [start, startSnap.projected, endSnap.projected, end],
+            metadata: startSnap.edge.metadata,
+        });
+    }
+
+    const distances = new Map<string, number>([[startId, 0]]);
+    const previous = new Map<string, { from: string; edge: WinterDirectionalEdge }>();
+    const queue: Array<{ node: string; cost: number }> = [{ node: startId, cost: 0 }];
+    const visited = new Set<string>();
+
+    while (queue.length > 0) {
+        let bestIndex = 0;
+        for (let index = 1; index < queue.length; index++) {
+            if (queue[index].cost < queue[bestIndex].cost) {
+                bestIndex = index;
+            }
+        }
+
+        const current = queue.splice(bestIndex, 1)[0];
+        if (visited.has(current.node)) {
+            continue;
+        }
+        visited.add(current.node);
+
+        if (current.node === endId) {
+            break;
+        }
+
+        const edges = [
+            ...(graph.adjacency.get(current.node) ?? []),
+            ...(extraAdjacency.get(current.node) ?? []),
+        ];
+
+        for (const edge of edges) {
+            const nextCost = current.cost + edge.cost;
+            if (nextCost >= (distances.get(edge.to) ?? Infinity)) {
+                continue;
+            }
+
+            distances.set(edge.to, nextCost);
+            previous.set(edge.to, { from: current.node, edge });
+            queue.push({ node: edge.to, cost: nextCost });
+        }
+    }
+
+    if (!previous.has(endId)) {
+        return null;
+    }
+
+    const edgePath: WinterDirectionalEdge[] = [];
+    let currentNode = endId;
+    while (currentNode !== startId) {
+        const step = previous.get(currentNode);
+        if (!step) {
+            return null;
+        }
+        edgePath.push(step.edge);
+        currentNode = step.from;
+    }
+    edgePath.reverse();
+
+    const routePoints: WinterOverlayRoutePoint[] = [];
+    for (const edge of edgePath) {
+        pushRouteEdgePoints(routePoints, edge.coordinates, edge.metadata);
+    }
+
+    return routePoints;
+}
 
 function getMetersPerLongitudeDegree(latitude: number): number {
     return Math.max(1e-6, Math.cos((latitude * Math.PI) / 180) * 111320);
@@ -396,7 +967,9 @@ export function buildGraphHopperCustomModel(
     preferTrails: boolean,
     savedPaths: SavedPathEntry[],
     routePoints: Coordinates[],
-    selectedProfile?: string
+    selectedProfile?: string,
+    includeSnowmobileTagPriority = true,
+    winterPreferredPaths: SavedPathEntry[] = []
 ): GraphHopperCustomModel {
     const priority: GraphHopperStatement[] = [];
     const prefersDirectFootRoutes = graphHopperProfile === 'foot' && !preferTrails;
@@ -413,13 +986,25 @@ export function buildGraphHopperCustomModel(
         priority.push(...footPriority);
     }
 
-    if (isWinterRunning) {
+    if (isWinterRunning && includeSnowmobileTagPriority) {
         priority.push(...winterRunningPriority);
+    } else if (isWinterRunning) {
+        priority.push(
+            ...winterRunningPriority.filter(
+                (statement) =>
+                    statement.if !==
+                    'snowmobile == YES || snowmobile == DESIGNATED || snowmobile == PERMISSIVE || snowmobile == OFFICIAL'
+            )
+        );
     } else if (preferTrails) {
         priority.push(...preferTrailsPriority);
     }
 
-    const relevantSavedPaths = savedPaths
+    const candidateSavedPaths = isWinterRunning
+        ? [...winterPreferredPaths, ...savedPaths]
+        : savedPaths;
+
+    const relevantSavedPaths = candidateSavedPaths
         .filter((path) => !path.hidden && (path.mode === 'favorite' || path.mode === 'avoid'))
         .map((path) => ({
             path,
@@ -481,72 +1066,7 @@ export function buildGraphHopperCustomModel(
     return customModel;
 }
 
-async function getGraphHopperRoute(
-    points: Coordinates[],
-    graphHopperProfile: string,
-    privateRoads: boolean,
-    preferTrails: boolean,
-    selectedProfile?: string
-): Promise<TrackPoint[]> {
-    const savedPaths = Object.values(get(library).savedPaths);
-    const customModel = buildGraphHopperCustomModel(
-        graphHopperProfile,
-        privateRoads,
-        preferTrails,
-        savedPaths,
-        points,
-        selectedProfile
-    );
-
-    let response = await fetch(`${config.apiUrl}route`, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-            points: points.map((point) => [point.lon, point.lat]),
-            profile: graphHopperProfile,
-            elevation: true,
-            points_encoded: false,
-            details: graphhopperDetails,
-            ...(Object.keys(customModel).length > 0
-                ? { custom_model: customModel, 'ch.disable': true }
-                : {}),
-        }),
-    });
-
-    if (!response.ok) {
-        const error = await response.json();
-
-        if (selectedProfile === 'winter_running' && errorContainsSnowmobileValidationIssue(error)) {
-            return getGraphHopperRoute(
-                points,
-                graphHopperProfile,
-                privateRoads,
-                preferTrails,
-                undefined
-            );
-        }
-
-        if (error.message.includes('Cannot find point 0')) {
-            throw new Error('toolbar.routing.error.from');
-        } else if (error.message.includes('Cannot find point 1')) {
-            if (points.length == 3) {
-                throw new Error('toolbar.routing.error.via');
-            } else {
-                throw new Error('toolbar.routing.error.to');
-            }
-        } else if (error.hints[0].details.includes('PointDistanceExceededException')) {
-            throw new Error('toolbar.routing.error.distance');
-        } else if (error.hints[0].details.includes('ConnectionNotFoundException')) {
-            throw new Error('toolbar.routing.error.connection');
-        } else {
-            throw new Error(error.message);
-        }
-    }
-
-    let json = await response.json();
-
+function buildRouteFromGraphHopperResponse(json: any): TrackPoint[] {
     let route: TrackPoint[] = [];
     let coordinates = json.paths[0].points.coordinates;
     let details = json.paths[0].details;
@@ -592,15 +1112,167 @@ async function getGraphHopperRoute(
     return route;
 }
 
-function errorContainsSnowmobileValidationIssue(error: any): boolean {
-    const parts = [
-        error?.message,
-        ...(error?.hints?.map((hint: any) => hint?.message || hint?.details) ?? []),
-    ]
-        .filter((value): value is string => typeof value === 'string')
-        .map((value) => value.toLowerCase());
+function buildWinterRouteGeometryFromFeatures(
+    points: Coordinates[],
+    features: GeoJSON.Feature[],
+    preferSnowmobile = false
+): WinterOverlayRoutePoint[] | null {
+    if (points.length < 2 || features.length === 0) {
+        return null;
+    }
 
-    return parts.some((value) => value.includes('snowmobile'));
+    const graph = buildWinterOverlayGraph(features);
+    if (graph.edges.length === 0) {
+        return null;
+    }
+
+    if (preferSnowmobile && !graph.edges.some((edge) => hasSnowmobileMetadata(edge.metadata))) {
+        return null;
+    }
+
+    const routePoints: WinterOverlayRoutePoint[] = [];
+
+    for (let index = 0; index < points.length - 1; index++) {
+        const segment = buildWinterRouteSegment(
+            points[index],
+            points[index + 1],
+            graph,
+            preferSnowmobile
+        );
+        if (!segment) {
+            return null;
+        }
+
+        segment.forEach((point) => {
+            if (
+                routePoints.length > 0 &&
+                sameCoordinates(routePoints[routePoints.length - 1].coordinates, point.coordinates)
+            ) {
+                return;
+            }
+
+            routePoints.push(point);
+        });
+    }
+
+    return routePoints;
+}
+
+export function buildWinterOverlayRouteGeometry(
+    points: Coordinates[],
+    features: GeoJSON.Feature[]
+): Coordinates[] | null {
+    const snowmobileFeatures = features.filter((feature) =>
+        hasTruthySnowmobileTag(feature.properties)
+    );
+    const preferredRoute = buildWinterRouteGeometryFromFeatures(points, snowmobileFeatures, true);
+    if (preferredRoute) {
+        return preferredRoute.map((point) => point.coordinates);
+    }
+
+    const fallbackRoute = buildWinterRouteGeometryFromFeatures(points, features);
+    return fallbackRoute ? fallbackRoute.map((point) => point.coordinates) : null;
+}
+
+async function getWinterOverlayRoute(
+    points: Coordinates[],
+    features: GeoJSON.Feature[]
+): Promise<TrackPoint[] | null> {
+    const snowmobileFeatures = features.filter((feature) =>
+        hasTruthySnowmobileTag(feature.properties)
+    );
+    const routePoints =
+        buildWinterRouteGeometryFromFeatures(points, snowmobileFeatures, true) ??
+        buildWinterRouteGeometryFromFeatures(points, features);
+
+    if (!routePoints) {
+        return null;
+    }
+
+    const route = routePoints.map((point) => {
+        const trackPoint = new TrackPoint({
+            attributes: {
+                lat: point.coordinates.lat,
+                lon: point.coordinates.lon,
+            },
+            extensions: {},
+        });
+
+        Object.entries(point.metadata).forEach(([key, value]) => {
+            if (value) {
+                trackPoint.setExtension(key, value);
+            }
+        });
+
+        return trackPoint;
+    });
+
+    const elevations = await getElevation(route);
+    route.forEach((point, index) => {
+        point.ele = elevations[index];
+    });
+
+    return route;
+}
+
+async function getGraphHopperRoute(
+    points: Coordinates[],
+    graphHopperProfile: string,
+    privateRoads: boolean,
+    preferTrails: boolean,
+    selectedProfile?: string
+): Promise<TrackPoint[]> {
+    const savedPaths = Object.values(get(library).savedPaths);
+    const winterPreferredPaths = getWinterPreferredPaths(get(highwaysData).features);
+    const customModel = buildGraphHopperCustomModel(
+        graphHopperProfile,
+        privateRoads,
+        preferTrails,
+        savedPaths,
+        points,
+        selectedProfile,
+        false,
+        winterPreferredPaths
+    );
+
+    let response = await fetch(`${config.apiUrl}route`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            points: points.map((point) => [point.lon, point.lat]),
+            profile: graphHopperProfile,
+            elevation: true,
+            points_encoded: false,
+            details: graphhopperDetails,
+            ...(Object.keys(customModel).length > 0
+                ? { custom_model: customModel, 'ch.disable': true }
+                : {}),
+        }),
+    });
+
+    if (!response.ok) {
+        const error = await response.json();
+
+        if (error.message.includes('Cannot find point 0')) {
+            throw new Error('toolbar.routing.error.from');
+        } else if (error.message.includes('Cannot find point 1')) {
+            if (points.length == 3) {
+                throw new Error('toolbar.routing.error.via');
+            } else {
+                throw new Error('toolbar.routing.error.to');
+            }
+        } else if (error.hints[0].details.includes('PointDistanceExceededException')) {
+            throw new Error('toolbar.routing.error.distance');
+        } else if (error.hints[0].details.includes('ConnectionNotFoundException')) {
+            throw new Error('toolbar.routing.error.connection');
+        } else {
+            throw new Error(error.message);
+        }
+    }
+
+    return buildRouteFromGraphHopperResponse(await response.json());
 }
 
 async function getBRouterRoute(

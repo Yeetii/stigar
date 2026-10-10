@@ -1,4 +1,5 @@
 import { distance, type Coordinates, type TrackPoint } from 'gpx';
+import { hasTruthySnowmobileValue } from '$lib/snowmobile';
 
 export type AutoRouteCandidate = {
     waypoints: Coordinates[];
@@ -315,11 +316,7 @@ function buildIntersectionCandidates(
             typeof feature.properties?.surface === 'string'
                 ? feature.properties.surface
                 : undefined;
-        const snowmobile =
-            typeof feature.properties?.snowmobile === 'string' &&
-            feature.properties.snowmobile !== 'no' &&
-            feature.properties.snowmobile !== 'false' &&
-            feature.properties.snowmobile !== '0';
+        const snowmobile = hasTruthySnowmobileValue(feature.properties?.snowmobile);
         const pathId = getFeaturePathId(feature);
         if (!pathId) {
             continue;

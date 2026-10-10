@@ -6,7 +6,7 @@ import maplibregl, {
     type MapLayerMouseEvent,
     type MapLayerTouchEvent,
 } from 'maplibre-gl';
-import { route } from './routing';
+import { route, snapWinterOverlayPoint } from './routing';
 import { toast } from 'svelte-sonner';
 import {
     ListFileItem,
@@ -23,6 +23,7 @@ import { streetViewEnabled } from '$lib/components/map/street-view-control/utils
 import { fileActionManager } from '$lib/logic/file-action-manager';
 import { i18n } from '$lib/i18n.svelte';
 import { map } from '$lib/components/map/map';
+import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import { loadStartEndMarkerIcons } from '$lib/components/map/gpx-layer/start-end-markers';
 import { hoveredPoint } from '$lib/logic/statistics';
@@ -32,7 +33,7 @@ import {
     getEnclosingAnchorPointIndices,
 } from './routing-anchor-insertion';
 
-const { streetViewSource } = settings;
+const { streetViewSource, routing, routingProfile } = settings;
 export const canChangeStart = writable(false);
 export const routingPreviewVersion = writable(0);
 
@@ -741,6 +742,16 @@ export class RoutingControls {
     }
 
     async appendAnchorWithCoordinates(coordinates: Coordinates) {
+        if (get(routing) && get(routingProfile) === 'winter_running') {
+            const snappedCoordinates = snapWinterOverlayPoint(
+                coordinates,
+                get(highwaysData).features
+            );
+            if (snappedCoordinates) {
+                coordinates = snappedCoordinates;
+            }
+        }
+
         // Add a new anchor to the end of the last segment
         let newAnchorPoint = new TrackPoint({
             attributes: coordinates,

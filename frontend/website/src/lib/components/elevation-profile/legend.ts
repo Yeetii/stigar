@@ -1,7 +1,10 @@
+import type { GPXStatisticsGroup } from 'gpx';
+import { buildPathGrid, nearestPathMatch } from '$lib/logic/path-grid';
+import { hasTruthySnowmobileValue } from '$lib/snowmobile';
 import { getSlopeColor, highwayColors, surfaceColors } from '$lib/assets/colors';
 
 type LegendFill = 'slope' | 'surface' | 'highway' | 'unexplored' | undefined;
-type LegendCounts = Record<string, Record<string, number>> | undefined;
+export type LegendCounts = Record<string, Record<string, number>> | undefined;
 type Translate = (key: string, fallback?: string) => string;
 const UNKNOWN_KEY = 'unknown';
 const UNKNOWN_LEGEND_COLOR = surfaceColors.missing;
@@ -11,6 +14,81 @@ export interface LegendItem {
     label: string;
     style: string;
     percentage?: string;
+}
+
+function mergeLegendExtensions(
+    extensions: Record<string, unknown>,
+    featureProperties: Record<string, unknown> | undefined
+) {
+    const merged = { ...extensions };
+
+    if (merged.surface == null && typeof featureProperties?.surface === 'string') {
+        merged.surface = featureProperties.surface;
+    }
+    if (merged.highway == null && typeof featureProperties?.highway === 'string') {
+        merged.highway = featureProperties.highway;
+    }
+    if (merged.snowmobile == null && typeof featureProperties?.snowmobile === 'string') {
+        merged.snowmobile = featureProperties.snowmobile;
+    }
+
+    if (hasTruthySnowmobileValue(merged.snowmobile)) {
+        merged.highway = 'snowmobile';
+        merged.surface = 'snow';
+    }
+
+    return merged;
+}
+
+export function getLegendCountsFromStatistics(
+    stats: GPXStatisticsGroup | undefined,
+    paths: GeoJSON.FeatureCollection | undefined
+): LegendCounts {
+    if (!stats) {
+        return undefined;
+    }
+
+    const surface: Record<string, number> = {};
+    const highway: Record<string, number> = {};
+    const grid = paths && paths.features.length > 0 ? buildPathGrid(paths.features) : null;
+    let previousDistance = 0;
+
+    stats.forEachTrackPoint((trkpt, distance) => {
+        const segmentDistance = distance - previousDistance;
+        previousDistance = distance;
+        if (segmentDistance <= 0) {
+            return;
+        }
+
+        const coordinates = trkpt.getCoordinates();
+        const match = grid ? nearestPathMatch(coordinates.lon, coordinates.lat, grid) : null;
+        const merged = mergeLegendExtensions(
+            { ...trkpt.getExtensions() },
+            match?.feature?.properties as Record<string, unknown> | undefined
+        );
+
+        const surfaceKey =
+            typeof merged.surface === 'string' && merged.surface !== ''
+                ? merged.surface
+                : 'unknown';
+        const highwayKey =
+            typeof merged.highway === 'string' && merged.highway !== ''
+                ? merged.highway
+                : 'unknown';
+
+        surface[surfaceKey] = (surface[surfaceKey] ?? 0) + segmentDistance;
+        highway[highwayKey] = (highway[highwayKey] ?? 0) + segmentDistance;
+    });
+
+    return { surface, highway };
+}
+
+export function getLegendCounts(
+    stats: GPXStatisticsGroup | undefined,
+    paths: GeoJSON.FeatureCollection | undefined,
+    fallbackExtensions: LegendCounts
+): LegendCounts {
+    return getLegendCountsFromStatistics(stats, paths) ?? fallbackExtensions;
 }
 
 function stripedBackground(baseColor: string, stripeColor: string) {

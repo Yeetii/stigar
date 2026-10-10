@@ -31,6 +31,7 @@
         HIGHWAYS_VECTOR_SOURCE_ID,
         HIGHWAYS_VECTOR_SOURCE_LAYER,
     } from '$lib/components/map/trails/highways-style';
+    import { hasTruthySnowmobileTag } from '$lib/snowmobile';
     import maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
@@ -268,11 +269,7 @@
             empty: false,
         });
         syncHighwayVectorTilesStore();
-        void hydrateHighwayDebugTileMetadata(
-            normalizedTile.z,
-            normalizedTile.x,
-            normalizedTile.y
-        );
+        void hydrateHighwayDebugTileMetadata(normalizedTile.z, normalizedTile.x, normalizedTile.y);
         // Defer the empty-check so MapLibre has time to make features queryable.
         setTimeout(
             () => checkHighwayTileEmpty(normalizedTile.z, normalizedTile.x, normalizedTile.y),
@@ -378,9 +375,13 @@
                 }
 
                 return forceRefreshHighwayTile(z, x, y, currentAdminKey).then((tile) => {
+                    const snowmobileFeatureCount = tile.data.features.filter((feature) =>
+                        hasTruthySnowmobileTag(feature.properties)
+                    ).length;
                     setHighwayDebugTileSourceWrittenAt(z, x, y, tile.sourceWrittenAt);
                     return {
                         featureCount: tile.data.features.length,
+                        snowmobileFeatureCount,
                         label: 'highways',
                     };
                 });
@@ -395,8 +396,16 @@
         }
 
         refreshPromise
-            .then(({ featureCount, label }) => {
-                pushRefreshResult(`✓ ${tileKey} ${label}: ${featureCount} features`, 'success');
+            .then(({ featureCount, label, snowmobileFeatureCount }) => {
+                const snowmobileSuffix =
+                    label === 'highways' && typeof snowmobileFeatureCount === 'number'
+                        ? `, ${snowmobileFeatureCount} snowmobile-tagged feature${snowmobileFeatureCount === 1 ? '' : 's'}`
+                        : '';
+
+                pushRefreshResult(
+                    `✓ ${tileKey} ${label}: ${featureCount} features${snowmobileSuffix}`,
+                    'success'
+                );
                 refreshDebugOverlay();
             })
             .catch((err) => {
@@ -1048,12 +1057,7 @@
                         '#facc15',
                         '#94a3b8',
                     ],
-                    'line-width': [
-                        'case',
-                        ['==', ['get', 'selected'], true],
-                        3,
-                        1.5,
-                    ],
+                    'line-width': ['case', ['==', ['get', 'selected'], true], 3, 1.5],
                     'line-dasharray': [4, 2],
                 },
             });
@@ -1233,8 +1237,8 @@
                     highwayVectorTileState.set(
                         `${normalizedTile.z}/${normalizedTile.x}/${normalizedTile.y}`,
                         {
-                        status: 'loaded',
-                        empty: false,
+                            status: 'loaded',
+                            empty: false,
                         }
                     );
                 }
@@ -1404,7 +1408,8 @@
             <div class="text-white/60 text-[10px] uppercase tracking-wider mb-1">Tile overlay</div>
             <div class="flex flex-wrap gap-1">
                 {#each Object.entries(DEBUG_SOURCES) as [src, source]}
-                    {@const displayLabel = src === 'highways' ? `Highways z${HIGHWAYS_TILE_ZOOM}` : source.label}
+                    {@const displayLabel =
+                        src === 'highways' ? `Highways z${HIGHWAYS_TILE_ZOOM}` : source.label}
                     <button
                         class="px-1.5 py-0.5 rounded text-[10px] border {activeSource === src
                             ? 'bg-white/20 border-white/50 text-white'

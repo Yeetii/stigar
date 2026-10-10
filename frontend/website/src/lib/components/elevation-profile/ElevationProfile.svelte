@@ -24,7 +24,8 @@
     import { settings } from '$lib/logic/settings';
     import { i18n } from '$lib/i18n.svelte';
     import { ElevationProfile } from '$lib/components/elevation-profile/elevation-profile';
-    import { getLegendItems } from '$lib/components/elevation-profile/legend';
+    import { getLegendCounts, getLegendItems } from '$lib/components/elevation-profile/legend';
+    import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
 
     const { velocityUnits } = settings;
 
@@ -93,7 +94,7 @@
     let legendItems = $derived(
         getLegendItems(
             $elevationFill,
-            $gpxStatistics?.global.extensions,
+            getLegendCounts($gpxStatistics, $highwaysData, $gpxStatistics?.global.extensions),
             $gpxStatistics?.global.distance.total ?? 0,
             i18n._
         )

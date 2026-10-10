@@ -115,7 +115,8 @@
         const visible = Boolean($showHighwaysOverlay);
         const showVisited = $showExploredTrails && $visitedPathIds.size > 0;
         const showHalo = visible && isAerialBasemap($currentBasemap);
-        const showWinterSnowmobile = $routingProfile === 'winter_running';
+        const showWinterSnowmobile =
+            $routingProfile === 'winter_running' && $currentTool === Tool.ROUTING;
 
         if (
             cachedVisitedPathIds === $visitedPathIds &&
@@ -150,14 +151,21 @@
                         : null;
             const baseColor = buildHighwaysBaseColorExpression(
                 showVisited,
-                highlightAccessRestrictions
+                highlightAccessRestrictions,
+                showWinterSnowmobile
             );
             mapInstance.setFilter(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLineHalo,
-                buildSolidHighwaysFilter()
+                buildSolidHighwaysFilter(showWinterSnowmobile)
             );
-            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseCasing, buildSolidHighwaysFilter());
-            mapInstance.setFilter(HIGHWAYS_VECTOR_LAYER_IDS.baseLine, buildSolidHighwaysFilter());
+            mapInstance.setFilter(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseCasing,
+                buildSolidHighwaysFilter(showWinterSnowmobile)
+            );
+            mapInstance.setFilter(
+                HIGHWAYS_VECTOR_LAYER_IDS.baseLine,
+                buildSolidHighwaysFilter(showWinterSnowmobile)
+            );
             mapInstance.setFilter(
                 HIGHWAYS_VECTOR_LAYER_IDS.baseLineDashedHalo,
                 buildDashedHighwaysFilter(showWinterSnowmobile)

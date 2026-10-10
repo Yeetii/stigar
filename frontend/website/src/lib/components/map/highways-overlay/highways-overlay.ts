@@ -704,17 +704,56 @@ export async function forceRefreshHighwayTile(
     const storedTile = getStoredHighwayTileCoordinates(z, x, y, HIGHWAYS_TILE_ZOOM);
 
     try {
-        const refreshedTile = await fetchHighwayTile(
-            config.apiUrl,
-            storedTile.z,
-            storedTile.x,
-            storedTile.y,
-            undefined,
-            {
-                forceRefresh: true,
-                adminKey,
-            }
-        );
+        let refreshedTile: HighwayTileResult;
+
+        if (storedTile.z < HIGHWAYS_TILE_ZOOM) {
+            const canonicalDescendants = getDescendantHighwayTileCoordinates(
+                storedTile.z,
+                storedTile.x,
+                storedTile.y,
+                HIGHWAYS_TILE_ZOOM
+            ).filter(({ z: descendantZ }) => descendantZ === HIGHWAYS_TILE_ZOOM);
+
+            await Promise.all(
+                canonicalDescendants.map(({ z: descendantZ, x: descendantX, y: descendantY }) =>
+                    fetchHighwayTile(
+                        config.apiUrl,
+                        descendantZ,
+                        descendantX,
+                        descendantY,
+                        undefined,
+                        {
+                            forceRefresh: true,
+                            adminKey,
+                        }
+                    )
+                )
+            );
+
+            refreshedTile = await fetchHighwayTile(
+                config.apiUrl,
+                storedTile.z,
+                storedTile.x,
+                storedTile.y,
+                undefined,
+                {
+                    forceRefresh: true,
+                    adminKey,
+                }
+            );
+        } else {
+            refreshedTile = await fetchHighwayTile(
+                config.apiUrl,
+                storedTile.z,
+                storedTile.x,
+                storedTile.y,
+                undefined,
+                {
+                    forceRefresh: true,
+                    adminKey,
+                }
+            );
+        }
 
         // Evict ancestor tiles only after the backend refresh succeeds. If a mirror
         // fetch fails, keeping the existing local cache lets the next retry start

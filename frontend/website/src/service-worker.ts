@@ -79,11 +79,17 @@ function shouldCacheBasemapRequest(url: URL) {
 }
 
 function isHighwayForceRefreshRequest(url: URL) {
-    return url.pathname.includes('/tiles/highways/') && url.searchParams.get('forceRefresh') === 'true';
+    return (
+        url.pathname.includes('/tiles/highways/') && url.searchParams.get('forceRefresh') === 'true'
+    );
 }
 
 function isHighwayTileRequest(url: URL) {
     return url.pathname.includes('/tiles/highways/');
+}
+
+function isLocalDevApiRequest(url: URL) {
+    return url.origin === 'http://localhost:7071' && url.pathname.startsWith('/api/');
 }
 
 sw.addEventListener('install', (event) => {
@@ -188,6 +194,15 @@ sw.addEventListener('fetch', (event) => {
             }
             if (isHighwayForceRefreshRequest(url)) {
                 return fetch(event.request);
+            }
+            if (isLocalDevApiRequest(url)) {
+                return fetch(event.request).catch(
+                    () =>
+                        new Response('', {
+                            status: 503,
+                            statusText: 'Local API unavailable',
+                        })
+                );
             }
             if (cached) return cached;
             if (shouldCacheBasemapRequest(url)) {

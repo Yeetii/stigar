@@ -30,6 +30,7 @@ export const surfaceColors: { [key: string]: string } = {
 
     grass: '#b0e8a8',
     grass_paver: '#c0f0b0',
+    snow: '#d9f7ff',
 };
 
 export const highwayColors: { [key: string]: string } = {
@@ -56,6 +57,7 @@ export const highwayColors: { [key: string]: string } = {
 
     cycleway: '#80d8f0',
     track: '#68c8e0',
+    snowmobile: '#22d3ee',
 
     footway: '#88d898',
     path: '#70c880',

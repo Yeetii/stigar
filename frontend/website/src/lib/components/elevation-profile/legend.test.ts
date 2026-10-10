@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getLegendItems } from './legend';
+import { getLegendCountsFromStatistics, getLegendItems } from './legend';
 
 const translate = (key: string) => key;
 
@@ -55,6 +55,35 @@ describe('getLegendItems', () => {
         ]);
     });
 
+    it('includes snow and snowmobile categories when present', () => {
+        const items = getLegendItems(
+            'surface',
+            {
+                surface: {
+                    snow: 200,
+                },
+                highway: {
+                    snowmobile: 200,
+                },
+            },
+            200,
+            translate
+        );
+
+        expect(items).toContainEqual({
+            key: 'surface-snow',
+            label: 'toolbar.routing.surface.snow',
+            style: 'background-color: #d9f7ff',
+            percentage: '100.0%',
+        });
+        expect(items).toContainEqual({
+            key: 'highway-snowmobile',
+            label: 'toolbar.routing.highway.snowmobile',
+            style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #22d3ee 4px 7px)',
+            percentage: '100.0%',
+        });
+    });
+
     it('keeps non-categorical legend entries unchanged', () => {
         expect(getLegendItems('slope', undefined, 0, translate)).toHaveLength(3);
         expect(getLegendItems('unexplored', undefined, 0, translate)).toHaveLength(3);
@@ -75,5 +104,48 @@ describe('getLegendItems', () => {
                 percentage: '100.0%',
             },
         ]);
+    });
+
+    it('derives snow and snowmobile counts from matched overlay properties', () => {
+        const stats = {
+            forEachTrackPoint(callback: (trkpt: any, distance: number) => void) {
+                callback(
+                    {
+                        getCoordinates: () => ({ lon: 11.5, lat: 48.1 }),
+                        getExtensions: () => ({}),
+                    },
+                    0
+                );
+                callback(
+                    {
+                        getCoordinates: () => ({ lon: 11.5005, lat: 48.1 }),
+                        getExtensions: () => ({}),
+                    },
+                    100
+                );
+            },
+        } as any;
+
+        const counts = getLegendCountsFromStatistics(stats, {
+            type: 'FeatureCollection',
+            features: [
+                {
+                    type: 'Feature',
+                    properties: {
+                        snowmobile: 'yes',
+                    },
+                    geometry: {
+                        type: 'LineString',
+                        coordinates: [
+                            [11.5, 48.1],
+                            [11.5005, 48.1],
+                        ],
+                    },
+                },
+            ],
+        });
+
+        expect(counts?.surface.snow).toBeGreaterThan(0);
+        expect(counts?.highway.snowmobile).toBeGreaterThan(0);
     });
 });

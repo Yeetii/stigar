@@ -137,6 +137,7 @@
                 "sand": "Sand",
                 "grass": "Grass",
                 "grass_paver": "Grass paver",
+                "snow": "Snow",
                 "clay": "Clay",
                 "stone": "Stone"
             },
@@ -173,6 +174,7 @@
                 "bus_stop": "Bus stop",
                 "busway": "Busway",
                 "elevator": "Elevator",
+                "snowmobile": "Snowmobile trail",
                 "via_ferrata": "Via ferrata",
                 "proposed": "Road to be built",
                 "construction": "Road under construction"
