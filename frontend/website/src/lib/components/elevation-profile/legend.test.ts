@@ -106,6 +106,41 @@ describe('getLegendItems', () => {
         ]);
     });
 
+    it('merges explicit unknown counts with any remaining unclassified distance', () => {
+        const items = getLegendItems(
+            'surface',
+            {
+                surface: {
+                    unknown: 200,
+                    asphalt: 50,
+                },
+                highway: {
+                    unknown: 100,
+                    track: 50,
+                },
+            },
+            300,
+            translate
+        );
+
+        expect(items.filter((item) => item.key === 'surface-unknown')).toEqual([
+            {
+                key: 'surface-unknown',
+                label: 'toolbar.routing.surface.unknown',
+                style: 'background-color: #f5f5f5',
+                percentage: '83.3%',
+            },
+        ]);
+        expect(items.filter((item) => item.key === 'highway-unknown')).toEqual([
+            {
+                key: 'highway-unknown',
+                label: 'toolbar.routing.highway.unknown',
+                style: 'background: repeating-linear-gradient(45deg, #ffffff 0 4px, #f5f5f5 4px 7px)',
+                percentage: '83.3%',
+            },
+        ]);
+    });
+
     it('derives snow and snowmobile counts from matched overlay properties', () => {
         const stats = {
             forEachTrackPoint(callback: (trkpt: any, distance: number) => void) {

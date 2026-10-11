@@ -107,7 +107,9 @@ function buildCategorizedLegendItems(
     styleForColor: (color: string) => string,
     translate: Translate
 ): LegendItem[] {
-    const entries = Object.entries(counts ?? {}).filter(([, count]) => count > 0);
+    const entries = Object.entries(counts ?? {}).filter(
+        ([value, count]) => value !== UNKNOWN_KEY && count > 0
+    );
     const knownTotal = entries.reduce((sum, [, count]) => sum + count, 0);
     const unknownDistance = Math.max(0, totalDistance - knownTotal);
 
