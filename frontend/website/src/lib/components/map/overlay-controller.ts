@@ -84,6 +84,10 @@ export const OVERLAY_PACKAGES: Record<OverlayPackageId, PackageDefinition> = {
         label: 'POI',
         key: 'e',
         applyDefaults: () => {
+            if (settings.currentOverpassQueries.hasPersistedValue()) {
+                return;
+            }
+
             settings.currentOverpassQueries.set(setAllLeaves(overpassTree, true));
         },
     },
