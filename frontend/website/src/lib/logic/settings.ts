@@ -517,7 +517,6 @@ export const settings = {
     ),
     directionMarkers: new Setting('directionMarkers', false),
     distanceMarkers: new Setting('distanceMarkers', false),
-    showRouteWaterCrossings: new Setting('showRouteWaterCrossings', false),
     streetViewSource: new Setting<StreetViewSource>(
         'streetViewSource',
         'mapillary',

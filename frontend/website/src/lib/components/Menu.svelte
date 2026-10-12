@@ -41,7 +41,6 @@
         Maximize,
         Search,
         Database as DatabaseIcon,
-        Waves,
     } from '@lucide/svelte';
     import { map } from '$lib/components/map/map';
     import { focusLibraryRefs } from '$lib/components/map/library-focus';
@@ -97,7 +96,6 @@
         previousOverlays,
         distanceMarkers,
         directionMarkers,
-        showRouteWaterCrossings,
         streetViewSource,
         routing,
     } = settings;
@@ -478,12 +476,6 @@
                         <Milestone size="16" />{i18n._('menu.direction_markers')}<Shortcut
                             key="F4"
                         />
-                    </Menubar.CheckboxItem>
-                    <Menubar.CheckboxItem bind:checked={$showRouteWaterCrossings}>
-                        <Waves size="16" />{i18n._(
-                            'menu.route_water_crossings',
-                            'Route water crossings'
-                        )}
                     </Menubar.CheckboxItem>
                     <Menubar.Separator />
                     <Menubar.Item inset onclick={() => map.toggle3D()}>

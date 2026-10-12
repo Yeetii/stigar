@@ -2,7 +2,6 @@ import { get, type Readable } from 'svelte/store';
 import maplibregl, {
     type GeoJSONSource,
     type FilterSpecification,
-    type MapGeoJSONFeature,
     type MapLayerMouseEvent,
     type MapLayerTouchEvent,
 } from 'maplibre-gl';
@@ -56,12 +55,6 @@ const colors = [
     '#8c645a',
 ];
 
-const WATERWAY_CLASSES = new Set(['river', 'stream']);
-const CROSSING_HITBOX_PX = 12;
-const BRIDGE_TUNNEL_EXCLUSION_PX = 36;
-
-type Coordinate = [number, number];
-
 const colorCount: { [key: string]: number } = {};
 for (let color of colors) {
     colorCount[color] = 0;
@@ -97,55 +90,6 @@ function removeColor(fileId: string, color: string) {
         colors.delete(fileId);
         return colors;
     });
-}
-
-function getLineCoordinates(geometry: GeoJSON.Geometry | null | undefined): Coordinate[][] {
-    if (!geometry) return [];
-    if (geometry.type === 'LineString') return [geometry.coordinates as Coordinate[]];
-    if (geometry.type === 'MultiLineString') return geometry.coordinates as Coordinate[][];
-    return [];
-}
-
-function getSegmentIntersection(
-    routeStart: Coordinate,
-    routeEnd: Coordinate,
-    waterStart: Coordinate,
-    waterEnd: Coordinate
-): Coordinate | null {
-    const routeDx = routeEnd[0] - routeStart[0];
-    const routeDy = routeEnd[1] - routeStart[1];
-    const waterDx = waterEnd[0] - waterStart[0];
-    const waterDy = waterEnd[1] - waterStart[1];
-    const denominator = routeDx * waterDy - routeDy * waterDx;
-
-    if (Math.abs(denominator) < 1e-12) return null;
-
-    const deltaX = waterStart[0] - routeStart[0];
-    const deltaY = waterStart[1] - routeStart[1];
-    const routeT = (deltaX * waterDy - deltaY * waterDx) / denominator;
-    const waterT = (deltaX * routeDy - deltaY * routeDx) / denominator;
-
-    if (routeT < 0 || routeT > 1 || waterT < 0 || waterT > 1) return null;
-
-    return [routeStart[0] + routeT * routeDx, routeStart[1] + routeT * routeDy];
-}
-
-function isRiverOrStreamFeature(feature: MapGeoJSONFeature) {
-    const value = feature.properties?.class ?? feature.properties?.type;
-    return typeof value === 'string' && WATERWAY_CLASSES.has(value);
-}
-
-function isBridgeOrTunnelFeature(feature: MapGeoJSONFeature) {
-    const properties = feature.properties ?? {};
-    return (
-        properties.bridge === 'yes' ||
-        properties.bridge === true ||
-        properties.bridge === 1 ||
-        properties.tunnel === 'yes' ||
-        properties.tunnel === true ||
-        properties.tunnel === 1 ||
-        (typeof properties.brunnel === 'string' && properties.brunnel !== 'no')
-    );
 }
 
 function escapeSvgText(value: string): string {
@@ -201,8 +145,7 @@ export function getSvgForSymbol(symbolValue?: string | undefined, layerColor?: s
     </svg>`;
 }
 
-const { directionMarkers, treeFileView, defaultOpacity, defaultWidth, showRouteWaterCrossings } =
-    settings;
+const { directionMarkers, treeFileView, defaultOpacity, defaultWidth } = settings;
 
 export class GPXLayer {
     fileId: string;
@@ -215,7 +158,8 @@ export class GPXLayer {
     draggedWaypointIndex: number | null = null;
     draggingStartingPosition: maplibregl.Point = new maplibregl.Point(0, 0);
     unsubscribe: Function[] = [];
-    private crossingMoveUpdate: (() => void) | null = null;
+    private waypointDragFrame: number | null = null;
+    private pendingWaypointDragUpdate: { lng: number; lat: number } | null = null;
 
     updateBinded: () => void = this.update.bind(this);
     layerOnMouseEnterBinded: (e: any) => void = this.layerOnMouseEnter.bind(this);
@@ -267,7 +211,6 @@ export class GPXLayer {
             })
         );
         this.unsubscribe.push(directionMarkers.subscribe(this.updateBinded));
-        this.unsubscribe.push(showRouteWaterCrossings.subscribe(this.updateBinded));
         this.unsubscribe.push(routeTypeFilter.subscribe(this.updateBinded));
         this.unsubscribe.push(library.subscribe(this.updateBinded));
     }
@@ -486,8 +429,6 @@ export class GPXLayer {
                 ['in', ['get', 'waypointIndex'], ['literal', visibleWaypoints]],
                 { validate: false }
             );
-
-            this.updateCrossingsLayer(segmentFilter);
         } catch (_e) {
             // No reliable way to check if the map is ready to add sources and layers
             return;
@@ -500,6 +441,7 @@ export class GPXLayer {
         }
 
         this.destroyed = true;
+        this.cancelPendingWaypointDragUpdate();
 
         const _map = get(map);
 
@@ -508,7 +450,6 @@ export class GPXLayer {
 
         if (_map) {
             _map.off('style.load', this.updateBinded);
-            this.removeCrossingMoveUpdate(_map);
         }
 
         const layerEventManager = map.layerEventManager;
@@ -571,8 +512,6 @@ export class GPXLayer {
             tryRemoveLayer(this.fileId + '-direction');
             tryRemoveLayer(this.fileId);
             tryRemoveSource(this.fileId);
-            tryRemoveLayer(this.fileId + '-crossings');
-            tryRemoveSource(this.fileId + '-crossings');
             tryRemoveLayer(this.fileId + '-waypoints');
             tryRemoveSource(this.fileId + '-waypoints');
         }
@@ -593,9 +532,6 @@ export class GPXLayer {
         }
         if (_map.getLayer(this.fileId + '-direction')) {
             _map.moveLayer(this.fileId + '-direction', ANCHOR_LAYER_KEY.directionMarkers);
-        }
-        if (_map.getLayer(this.fileId + '-crossings')) {
-            _map.moveLayer(this.fileId + '-crossings', ANCHOR_LAYER_KEY.waypoints);
         }
     }
 
@@ -883,9 +819,32 @@ export class GPXLayer {
 
         mapCursor.notify(MapCursorState.WAYPOINT_DRAGGING, true);
 
+        this.pendingWaypointDragUpdate = {
+            lng: e.lngLat.lng,
+            lat: e.lngLat.lat,
+        };
+
+        if (this.waypointDragFrame !== null) {
+            return;
+        }
+
+        this.waypointDragFrame = requestAnimationFrame(() => {
+            this.waypointDragFrame = null;
+            this.flushPendingWaypointDragUpdate();
+        });
+    }
+
+    flushPendingWaypointDragUpdate() {
+        if (this.draggedWaypointIndex === null || !this.pendingWaypointDragUpdate) {
+            return;
+        }
+
+        const { lng, lat } = this.pendingWaypointDragUpdate;
+        this.pendingWaypointDragUpdate = null;
+
         (
             this.currentWaypointData!.features[this.draggedWaypointIndex].geometry as GeoJSON.Point
-        ).coordinates = [e.lngLat.lng, e.lngLat.lat];
+        ).coordinates = [lng, lat];
 
         let waypointSource = get(map)?.getSource(this.fileId + '-waypoints') as
             | GeoJSONSource
@@ -897,7 +856,7 @@ export class GPXLayer {
                         id: this.draggedWaypointIndex,
                         newGeometry: {
                             type: 'Point',
-                            coordinates: [e.lngLat.lng, e.lngLat.lat],
+                            coordinates: [lng, lat],
                         },
                     },
                 ],
@@ -905,8 +864,17 @@ export class GPXLayer {
         }
     }
 
+    cancelPendingWaypointDragUpdate() {
+        this.pendingWaypointDragUpdate = null;
+        if (this.waypointDragFrame !== null) {
+            cancelAnimationFrame(this.waypointDragFrame);
+            this.waypointDragFrame = null;
+        }
+    }
+
     waypointLayerOnMouseUp(e: MapLayerMouseEvent | MapLayerTouchEvent) {
         mapCursor.notify(MapCursorState.WAYPOINT_DRAGGING, false);
+        this.flushPendingWaypointDragUpdate();
 
         const _map = get(map);
         if (!_map) {
@@ -923,6 +891,7 @@ export class GPXLayer {
             return;
         }
         if (e.point.equals(this.draggingStartingPosition)) {
+            this.cancelPendingWaypointDragUpdate();
             this.draggedWaypointIndex = null;
             return;
         }
@@ -950,6 +919,7 @@ export class GPXLayer {
 
     waypointLayerOnTouchCancel() {
         mapCursor.notify(MapCursorState.WAYPOINT_DRAGGING, false);
+        this.cancelPendingWaypointDragUpdate();
 
         const _map = get(map);
         if (!_map) {
@@ -960,170 +930,6 @@ export class GPXLayer {
         _map.off('touchmove', this.waypointLayerOnMouseMoveBinded);
         _map.getCanvas().removeEventListener('touchcancel', this.waypointLayerOnTouchCancelBinded);
         this.draggedWaypointIndex = null;
-    }
-
-    updateCrossingsLayer(segmentFilter: FilterSpecification) {
-        const _map = get(map);
-        if (!_map) return;
-
-        const enabled = get(showRouteWaterCrossings);
-
-        this.loadCrossingIcon();
-
-        const sourceId = this.fileId + '-crossings';
-        const layerId = sourceId;
-        const data: GeoJSON.FeatureCollection = enabled
-            ? this.getCrossingsGeoJSON()
-            : { type: 'FeatureCollection', features: [] };
-        const source = _map.getSource(sourceId) as GeoJSONSource | undefined;
-
-        if (source) {
-            source.setData(data);
-        } else {
-            _map.addSource(sourceId, {
-                type: 'geojson',
-                data,
-            });
-        }
-
-        if (!_map.getLayer(layerId)) {
-            _map.addLayer(
-                {
-                    id: layerId,
-                    type: 'symbol',
-                    source: sourceId,
-                    layout: {
-                        'icon-image': 'route-water-crossing',
-                        'icon-size': 0.36,
-                        'icon-allow-overlap': true,
-                        'icon-ignore-placement': true,
-                    },
-                },
-                ANCHOR_LAYER_KEY.waypoints
-            );
-        }
-
-        _map.setFilter(
-            layerId,
-            enabled && this.selected ? segmentFilter : ['==', ['get', 'hidden'], false],
-            {
-                validate: false,
-            }
-        );
-
-        if (enabled && this.selected && !this.crossingMoveUpdate) {
-            this.crossingMoveUpdate = () => {
-                const currentSource = get(map)?.getSource(sourceId) as GeoJSONSource | undefined;
-                currentSource?.setData(this.getCrossingsGeoJSON());
-            };
-            _map.on('moveend', this.crossingMoveUpdate);
-        } else if (!enabled || !this.selected) {
-            this.removeCrossingMoveUpdate(_map);
-        }
-    }
-
-    removeCrossingMoveUpdate(_map: maplibregl.Map) {
-        if (!this.crossingMoveUpdate) return;
-        _map.off('moveend', this.crossingMoveUpdate);
-        this.crossingMoveUpdate = null;
-    }
-
-    getCrossingsGeoJSON(): GeoJSON.FeatureCollection {
-        const _map = get(map);
-        if (
-            !get(showRouteWaterCrossings) ||
-            !_map ||
-            !this.selected ||
-            !_map.getLayer(this.fileId)
-        ) {
-            return { type: 'FeatureCollection', features: [] };
-        }
-
-        const routeFeatures = _map.queryRenderedFeatures(undefined, { layers: [this.fileId] });
-        const waterwayFeatures = _map.queryRenderedFeatures().filter(isRiverOrStreamFeature);
-        const features: GeoJSON.Feature[] = [];
-        const seenPixels: maplibregl.Point[] = [];
-
-        for (const routeFeature of routeFeatures) {
-            const routeLines = getLineCoordinates(routeFeature.geometry);
-            if (routeLines.length === 0) continue;
-
-            for (const waterwayFeature of waterwayFeatures) {
-                const waterwayLines = getLineCoordinates(waterwayFeature.geometry);
-                if (waterwayLines.length === 0) continue;
-
-                for (const routeLine of routeLines) {
-                    for (let routeIndex = 1; routeIndex < routeLine.length; routeIndex++) {
-                        for (const waterwayLine of waterwayLines) {
-                            for (
-                                let waterIndex = 1;
-                                waterIndex < waterwayLine.length;
-                                waterIndex++
-                            ) {
-                                const crossing = getSegmentIntersection(
-                                    routeLine[routeIndex - 1],
-                                    routeLine[routeIndex],
-                                    waterwayLine[waterIndex - 1],
-                                    waterwayLine[waterIndex]
-                                );
-                                if (!crossing || this.isBridgeOrTunnelAt(crossing)) continue;
-
-                                const crossingPoint = _map.project(crossing);
-                                if (
-                                    seenPixels.some(
-                                        (point) => point.dist(crossingPoint) < CROSSING_HITBOX_PX
-                                    )
-                                ) {
-                                    continue;
-                                }
-                                seenPixels.push(crossingPoint);
-
-                                features.push({
-                                    type: 'Feature',
-                                    geometry: {
-                                        type: 'Point',
-                                        coordinates: crossing,
-                                    },
-                                    properties: {
-                                        trackSegmentId: routeFeature.properties?.trackSegmentId,
-                                        hidden: false,
-                                    },
-                                });
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        return { type: 'FeatureCollection', features };
-    }
-
-    isBridgeOrTunnelAt(coordinates: Coordinate) {
-        const _map = get(map);
-        if (!_map) return false;
-
-        const point = _map.project(coordinates);
-        const hitbox: [maplibregl.PointLike, maplibregl.PointLike] = [
-            [point.x - BRIDGE_TUNNEL_EXCLUSION_PX, point.y - BRIDGE_TUNNEL_EXCLUSION_PX],
-            [point.x + BRIDGE_TUNNEL_EXCLUSION_PX, point.y + BRIDGE_TUNNEL_EXCLUSION_PX],
-        ];
-
-        return _map.queryRenderedFeatures(hitbox).some(isBridgeOrTunnelFeature);
-    }
-
-    loadCrossingIcon() {
-        const _map = get(map);
-        if (!_map) return;
-
-        loadSVGIcon(
-            _map,
-            'route-water-crossing',
-            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
-                <circle cx="12" cy="12" r="9" fill="#0ea5e9" stroke="white" stroke-width="3"/>
-                <path d="M7 12c1.2-1.2 2.8-1.2 4 0s2.8 1.2 4 0 2.8-1.2 4 0" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"/>
-            </svg>`
-        );
     }
 
     getGeoJSON(): GeoJSON.FeatureCollection {

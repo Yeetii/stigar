@@ -35,11 +35,6 @@ import {
 
 const { streetViewSource, routing, routingProfile } = settings;
 export const canChangeStart = writable(false);
-export const routingPreviewVersion = writable(0);
-
-function notifyRoutingPreviewChanged() {
-    routingPreviewVersion.update((value) => value + 1);
-}
 
 type AnchorProperties = {
     trackIndex: number;
@@ -93,6 +88,8 @@ export class RoutingControls {
 
     draggedAnchorIndex: number | null = null;
     draggingStartingPosition: maplibregl.Point = new maplibregl.Point(0, 0);
+    dragMoveFrame: number | null = null;
+    pendingDragMove: Coordinates | null = null;
     onMouseEnterBinded: () => void = this.onMouseEnter.bind(this);
     onMouseLeaveBinded: () => void = this.onMouseLeave.bind(this);
     onClickBinded: (e: MapLayerMouseEvent) => void = this.onClick.bind(this);
@@ -406,6 +403,7 @@ export class RoutingControls {
 
         this.active = false;
         hoveredPoint.set(null);
+        this.cancelPendingDragMove();
 
         map_?.off('style.load', this.updateControlsBinded);
         map_?.off('click', this.appendAnchorBinded);
@@ -599,7 +597,6 @@ export class RoutingControls {
         fileActionManager.applyToFile(this.fileId, (file) =>
             file.replaceTrackPoints(trackIndex, segmentIndex, before + 1, before, [point])
         );
-        notifyRoutingPreviewChanged();
 
         this.temporaryAnchor = null;
     }
@@ -625,7 +622,6 @@ export class RoutingControls {
                     []
                 )
             );
-            notifyRoutingPreviewChanged();
         } else if (previousAnchor === null && nextAnchor !== null) {
             // First point, remove trackpoints until nextAnchor
             fileActionManager.applyToFile(this.fileId, (file) =>
@@ -637,7 +633,6 @@ export class RoutingControls {
                     []
                 )
             );
-            notifyRoutingPreviewChanged();
         } else if (nextAnchor === null && previousAnchor !== null) {
             // Last point, remove trackpoints from previousAnchor
             fileActionManager.applyToFile(this.fileId, (file) => {
@@ -653,7 +648,6 @@ export class RoutingControls {
                     []
                 );
             });
-            notifyRoutingPreviewChanged();
         } else if (previousAnchor !== null && nextAnchor !== null) {
             // Route between previousAnchor and nextAnchor
             const file = get(this.file)?.file;
@@ -714,7 +708,6 @@ export class RoutingControls {
                 [anchor.properties.segmentIndex]
             );
         });
-        notifyRoutingPreviewChanged();
     }
 
     async appendAnchor(e: maplibregl.MapMouseEvent) {
@@ -946,7 +939,6 @@ export class RoutingControls {
                     file.replaceTrackPoints(trackIndex, segmentIndex, 0, 0, targetTrackPoints);
                 }
             });
-            notifyRoutingPreviewChanged();
             return true;
         }
 
@@ -1050,7 +1042,6 @@ export class RoutingControls {
                 startTime
             )
         );
-        notifyRoutingPreviewChanged();
 
         return true;
     }
@@ -1281,14 +1272,42 @@ export class RoutingControls {
 
         mapCursor.notify(MapCursorState.ANCHOR_DRAGGING, true);
 
-        this.moveAnchorFeature(this.draggedAnchorIndex, {
+        this.pendingDragMove = {
             lat: e.lngLat.lat,
             lon: e.lngLat.lng,
+        };
+
+        if (this.dragMoveFrame !== null) {
+            return;
+        }
+
+        this.dragMoveFrame = requestAnimationFrame(() => {
+            this.dragMoveFrame = null;
+            this.flushPendingDragMove();
         });
+    }
+
+    flushPendingDragMove() {
+        if (this.draggedAnchorIndex === null || !this.pendingDragMove) {
+            return;
+        }
+
+        const coordinates = this.pendingDragMove;
+        this.pendingDragMove = null;
+        this.moveAnchorFeature(this.draggedAnchorIndex, coordinates);
+    }
+
+    cancelPendingDragMove() {
+        this.pendingDragMove = null;
+        if (this.dragMoveFrame !== null) {
+            cancelAnimationFrame(this.dragMoveFrame);
+            this.dragMoveFrame = null;
+        }
     }
 
     onMouseUp(e: MapLayerMouseEvent | MapLayerTouchEvent) {
         mapCursor.notify(MapCursorState.ANCHOR_DRAGGING, false);
+        this.flushPendingDragMove();
 
         const _map = get(map);
         if (!_map) {
@@ -1305,6 +1324,7 @@ export class RoutingControls {
             return;
         }
         if (e.point.equals(this.draggingStartingPosition)) {
+            this.cancelPendingDragMove();
             if (this.draggedAnchorIndex === this.anchors.length) {
                 this.removeTemporaryAnchor();
             } else if (e.originalEvent instanceof TouchEvent) {
@@ -1337,6 +1357,7 @@ export class RoutingControls {
 
     onTouchCancel() {
         mapCursor.notify(MapCursorState.ANCHOR_DRAGGING, false);
+        this.cancelPendingDragMove();
 
         const _map = get(map);
         if (!_map) {
@@ -1500,7 +1521,6 @@ export class RoutingControls {
             anchorIndex === this.anchors.length ? this.temporaryAnchor : this.anchors[anchorIndex];
         if (anchorIndex === this.anchors.length && this.temporaryAnchor) {
             this.temporaryAnchor.geometry.coordinates = [coordinates.lon, coordinates.lat];
-            notifyRoutingPreviewChanged();
         }
         let source = get(map)?.getSource(
             this.layers.get(anchor?.properties.minZoom ?? MIN_ANCHOR_ZOOM)?.id ?? ''
@@ -1524,7 +1544,6 @@ export class RoutingControls {
         if (!this.temporaryAnchor) {
             return;
         }
-        notifyRoutingPreviewChanged();
         let source = get(map)?.getSource('routing-controls-0') as GeoJSONSource | undefined;
         if (source) {
             if (this.temporaryAnchor) {
@@ -1552,7 +1571,6 @@ export class RoutingControls {
         mapCursor.notify(MapCursorState.ANCHOR_HOVER, false);
         hoveredPoint.set(null);
         this.temporaryAnchor = null;
-        notifyRoutingPreviewChanged();
     }
 }
 

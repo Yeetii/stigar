@@ -26,10 +26,6 @@
         type StatsHuntersTile,
     } from './statshunters';
     import { STATSHUNTERS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
-    import {
-        routingControls,
-        routingPreviewVersion,
-    } from '$lib/components/toolbar/tools/routing/routing-controls';
     import { statsHuntersTilePopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
 
     const sourceId = 'statshunters-tiles';
@@ -273,27 +269,6 @@
                     }
 
                     addCrossedTiles(selectedTiles, coords, nextPoint.getCoordinates());
-                }
-
-                const routingControl = routingControls.get(item.getFileId());
-                const previewAnchor =
-                    routingControl &&
-                    routingControl.draggedAnchorIndex === routingControl.anchors.length
-                        ? routingControl.temporaryAnchor
-                        : null;
-                if (
-                    previewAnchor &&
-                    previewAnchor.properties.trackIndex === trackIndex &&
-                    previewAnchor.properties.segmentIndex === segmentIndex &&
-                    segment.trkpt.length > 0
-                ) {
-                    const previousPoint = segment.trkpt[segment.trkpt.length - 1]?.getCoordinates();
-                    if (previousPoint) {
-                        addCrossedTiles(selectedTiles, previousPoint, {
-                            lon: previewAnchor.geometry.coordinates[0],
-                            lat: previewAnchor.geometry.coordinates[1],
-                        });
-                    }
                 }
             });
         }
@@ -636,7 +611,6 @@
         activeTileHighlightData;
         $selection;
         $fileStateCollection;
-        $routingPreviewVersion;
         ensureLayers();
     });
 

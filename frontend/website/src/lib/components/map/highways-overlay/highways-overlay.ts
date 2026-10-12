@@ -529,7 +529,12 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     }
 
     let refreshVisitedHighwaysFrame: number | null = null;
+    let refreshVisitedHighwaysAfterMove = false;
     function scheduleRefreshVisitedHighwaysData() {
+        if (mapInstance.isMoving()) {
+            refreshVisitedHighwaysAfterMove = true;
+            return;
+        }
         if (refreshVisitedHighwaysFrame !== null) {
             return;
         }
@@ -540,7 +545,12 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     }
 
     let refreshHighwaysDataTimer: ReturnType<typeof setTimeout> | null = null;
+    let refreshHighwaysAfterMove = false;
     function scheduleRefreshHighwaysData() {
+        if (mapInstance.isMoving()) {
+            refreshHighwaysAfterMove = true;
+            return;
+        }
         if (refreshHighwaysDataTimer !== null) {
             clearTimeout(refreshHighwaysDataTimer);
         }
@@ -548,6 +558,20 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             refreshHighwaysDataTimer = null;
             refreshHighwaysDataAfterViewportSettles();
         }, 0);
+    }
+
+    function flushDeferredViewportRefreshes() {
+        const shouldRefreshVisited = refreshVisitedHighwaysAfterMove;
+        const shouldRefreshHighways = refreshHighwaysAfterMove;
+        refreshVisitedHighwaysAfterMove = false;
+        refreshHighwaysAfterMove = false;
+
+        if (shouldRefreshVisited) {
+            scheduleRefreshVisitedHighwaysData();
+        }
+        if (shouldRefreshHighways) {
+            scheduleRefreshHighwaysData();
+        }
     }
 
     function refreshDebugTiles() {
@@ -589,6 +613,12 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         }
     }
 
+    function onMoveEnd() {
+        flushDeferredViewportRefreshes();
+        scheduleRefreshVisitedHighwaysData();
+        scheduleRefreshHighwaysData();
+    }
+
     function onError(e: ErrorEvent & { sourceId?: string; tile?: TileDataEvent['tile'] }) {
         if (e.sourceId !== HIGHWAYS_VECTOR_SOURCE_ID) return;
         const key = canonicalKey(e as unknown as TileDataEvent);
@@ -627,8 +657,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     mapInstance.on('zoomstart', onViewportQueueReset);
     mapInstance.on('move', onViewportQueueRefresh);
     mapInstance.on('zoom', onViewportQueueRefresh);
-    mapInstance.on('moveend', scheduleRefreshVisitedHighwaysData);
-    mapInstance.on('moveend', scheduleRefreshHighwaysData);
+    mapInstance.on('moveend', onMoveEnd);
 
     scheduleRefreshVisitedHighwaysData();
     scheduleRefreshHighwaysData();
@@ -638,10 +667,12 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             cancelAnimationFrame(refreshVisitedHighwaysFrame);
             refreshVisitedHighwaysFrame = null;
         }
+        refreshVisitedHighwaysAfterMove = false;
         if (refreshHighwaysDataTimer !== null) {
             clearTimeout(refreshHighwaysDataTimer);
             refreshHighwaysDataTimer = null;
         }
+        refreshHighwaysAfterMove = false;
         unsubVisitCounts();
         unsubShowExploredTrails();
         unsubShowHighwaysOverlay();
@@ -655,8 +686,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         mapInstance.off('zoomstart', onViewportQueueReset);
         mapInstance.off('move', onViewportQueueRefresh);
         mapInstance.off('zoom', onViewportQueueRefresh);
-        mapInstance.off('moveend', scheduleRefreshVisitedHighwaysData);
-        mapInstance.off('moveend', scheduleRefreshHighwaysData);
+        mapInstance.off('moveend', onMoveEnd);
 
         if (attachedMapInstance === null) {
             notifyHighwayProtocolViewportChange = null;
