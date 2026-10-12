@@ -58,6 +58,11 @@ type QueuedNetworkFetch = {
     reject: (error: DOMException) => void;
 };
 
+type ActiveNetworkFetch = {
+    abortController: AbortController;
+    interactionGeneration: number;
+};
+
 function compareTileRequestPriority(a: TileRequestPriority, b: TileRequestPriority) {
     if (a.zoomDelta !== b.zoomDelta) {
         return a.zoomDelta - b.zoomDelta;
@@ -98,8 +103,10 @@ export function registerHighwayTileProtocol() {
     const MAX_CONCURRENT_TILE_FETCHES = 8;
     let activeNetworkFetches = 0;
     const networkFetchQueue: QueuedNetworkFetch[] = [];
+    const activeFetchControllers = new Set<ActiveNetworkFetch>();
     let queuedRequestSequence = 0;
     let viewportGeneration = 0;
+    let interactionGeneration = 0;
     let viewportSnapshot: { zoom: number; centerX: number; centerY: number } | null = null;
 
     function updateViewportSnapshot() {
@@ -168,8 +175,22 @@ export function registerHighwayTileProtocol() {
         }
     }
 
-    function handleViewportChange(_kind: 'begin' | 'refresh') {
+    function abortObsoleteActiveFetches() {
+        for (const entry of activeFetchControllers) {
+            if (entry.interactionGeneration === interactionGeneration) {
+                continue;
+            }
+
+            entry.abortController.abort();
+        }
+    }
+
+    function handleViewportChange(kind: 'begin' | 'refresh') {
         updateViewportSnapshot();
+        if (kind === 'begin') {
+            interactionGeneration++;
+            abortObsoleteActiveFetches();
+        }
         viewportGeneration++;
         pruneObsoleteQueuedFetches();
         sortQueuedFetches();
@@ -311,6 +332,7 @@ export function registerHighwayTileProtocol() {
         // dozens of in-flight requests. Queued requests respect the abort signal
         // and are dropped without fetching if MapLibre cancels them first.
         let fetchSlotAcquired = false;
+        let activeFetchEntry: ActiveNetworkFetch | null = null;
         try {
             await acquireFetchSlot(abortController.signal, z, x, y, requestPriority);
             fetchSlotAcquired = true;
@@ -319,6 +341,12 @@ export function registerHighwayTileProtocol() {
             if (abortController.signal.aborted) {
                 throw new DOMException('Aborted', 'AbortError');
             }
+
+            activeFetchEntry = {
+                abortController,
+                interactionGeneration,
+            };
+            activeFetchControllers.add(activeFetchEntry);
 
             const response = await fetch(buildHighwayTileUrl(config.apiUrl, z, x, y), {
                 signal: abortController.signal,
@@ -393,6 +421,9 @@ export function registerHighwayTileProtocol() {
 
             return { data: payload };
         } finally {
+            if (activeFetchEntry) {
+                activeFetchControllers.delete(activeFetchEntry);
+            }
             if (fetchSlotAcquired) {
                 releaseFetchSlot();
             }
@@ -528,36 +559,55 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         refreshHighwaysData();
     }
 
-    let refreshVisitedHighwaysFrame: number | null = null;
+    const VISITED_REFRESH_DEBOUNCE_MS = 100;
+    const HIGHWAYS_REFRESH_DEBOUNCE_MS = 100;
+
+    let refreshVisitedHighwaysTimer: ReturnType<typeof setTimeout> | null = null;
     let refreshVisitedHighwaysAfterMove = false;
+    let refreshVisitedHighwaysAfterIdle = false;
     function scheduleRefreshVisitedHighwaysData() {
         if (mapInstance.isMoving()) {
             refreshVisitedHighwaysAfterMove = true;
             return;
         }
-        if (refreshVisitedHighwaysFrame !== null) {
+
+        if (!mapInstance.areTilesLoaded()) {
+            refreshVisitedHighwaysAfterIdle = true;
             return;
         }
-        refreshVisitedHighwaysFrame = requestAnimationFrame(() => {
-            refreshVisitedHighwaysFrame = null;
+
+        refreshVisitedHighwaysAfterIdle = false;
+        if (refreshVisitedHighwaysTimer !== null) {
+            clearTimeout(refreshVisitedHighwaysTimer);
+        }
+        refreshVisitedHighwaysTimer = setTimeout(() => {
+            refreshVisitedHighwaysTimer = null;
             refreshVisitedHighwaysData();
-        });
+        }, VISITED_REFRESH_DEBOUNCE_MS);
     }
 
     let refreshHighwaysDataTimer: ReturnType<typeof setTimeout> | null = null;
     let refreshHighwaysAfterMove = false;
+    let refreshHighwaysAfterIdle = false;
     function scheduleRefreshHighwaysData() {
         if (mapInstance.isMoving()) {
             refreshHighwaysAfterMove = true;
             return;
         }
+
+        if (!mapInstance.areTilesLoaded()) {
+            refreshHighwaysAfterIdle = true;
+            return;
+        }
+
+        refreshHighwaysAfterIdle = false;
         if (refreshHighwaysDataTimer !== null) {
             clearTimeout(refreshHighwaysDataTimer);
         }
         refreshHighwaysDataTimer = setTimeout(() => {
             refreshHighwaysDataTimer = null;
             refreshHighwaysDataAfterViewportSettles();
-        }, 0);
+        }, HIGHWAYS_REFRESH_DEBOUNCE_MS);
     }
 
     function flushDeferredViewportRefreshes() {
@@ -570,6 +620,15 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             scheduleRefreshVisitedHighwaysData();
         }
         if (shouldRefreshHighways) {
+            scheduleRefreshHighwaysData();
+        }
+    }
+
+    function onIdle() {
+        if (refreshVisitedHighwaysAfterIdle) {
+            scheduleRefreshVisitedHighwaysData();
+        }
+        if (refreshHighwaysAfterIdle) {
             scheduleRefreshHighwaysData();
         }
     }
@@ -658,21 +717,24 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     mapInstance.on('move', onViewportQueueRefresh);
     mapInstance.on('zoom', onViewportQueueRefresh);
     mapInstance.on('moveend', onMoveEnd);
+    mapInstance.on('idle', onIdle);
 
     scheduleRefreshVisitedHighwaysData();
     scheduleRefreshHighwaysData();
 
     return () => {
-        if (refreshVisitedHighwaysFrame !== null) {
-            cancelAnimationFrame(refreshVisitedHighwaysFrame);
-            refreshVisitedHighwaysFrame = null;
+        if (refreshVisitedHighwaysTimer !== null) {
+            clearTimeout(refreshVisitedHighwaysTimer);
+            refreshVisitedHighwaysTimer = null;
         }
         refreshVisitedHighwaysAfterMove = false;
+        refreshVisitedHighwaysAfterIdle = false;
         if (refreshHighwaysDataTimer !== null) {
             clearTimeout(refreshHighwaysDataTimer);
             refreshHighwaysDataTimer = null;
         }
         refreshHighwaysAfterMove = false;
+        refreshHighwaysAfterIdle = false;
         unsubVisitCounts();
         unsubShowExploredTrails();
         unsubShowHighwaysOverlay();
@@ -687,6 +749,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         mapInstance.off('move', onViewportQueueRefresh);
         mapInstance.off('zoom', onViewportQueueRefresh);
         mapInstance.off('moveend', onMoveEnd);
+        mapInstance.off('idle', onIdle);
 
         if (attachedMapInstance === null) {
             notifyHighwayProtocolViewportChange = null;
