@@ -14,6 +14,41 @@ import { settings } from '$lib/logic/settings';
 import type { GPXFile } from 'gpx';
 import { get, writable, type Readable, type Writable } from 'svelte/store';
 import { SelectionTreeType } from '$lib/logic/selection-tree';
+import { routingProfileDefinitions } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
+
+type RoutingProfile = Parameters<typeof settings.routingProfile.set>[0];
+
+function isRoutingProfile(value: string): value is RoutingProfile {
+    return value in routingProfileDefinitions;
+}
+
+function syncRoutingProfileFromSelection(selectionTree: SelectionTreeType) {
+    const selectedItems = selectionTree.getSelected();
+    if (selectedItems.length === 0) {
+        return;
+    }
+
+    const selectedFileIds = new Set(
+        selectedItems.map((item) => item.getFileId()).filter((fileId) => fileId.length > 0)
+    );
+    if (selectedFileIds.size !== 1) {
+        return;
+    }
+
+    const [selectedFileId] = selectedFileIds;
+    if (!selectedFileId) {
+        return;
+    }
+
+    const routeActivity = fileStateCollection.getFile(selectedFileId)?._data?.routeActivity;
+    if (!routeActivity || !isRoutingProfile(routeActivity)) {
+        return;
+    }
+
+    if (get(settings.routingProfile) !== routeActivity) {
+        settings.routingProfile.set(routeActivity);
+    }
+}
 
 export class Selection {
     private _selection: Writable<SelectionTreeType>;
@@ -367,6 +402,8 @@ export class Selection {
 export const selection = new Selection();
 export const copied = selection.copied;
 export const cut = selection.cut;
+
+selection.subscribe(($selection) => syncRoutingProfileFromSelection($selection));
 
 export function applyToOrderedItemsFromFile(
     selectedItems: ListItem[],
