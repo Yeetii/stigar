@@ -5,6 +5,7 @@
     import { page } from '$app/state';
     import { map } from '$lib/components/map/map';
     import DebugOverlay from '$lib/components/map/DebugOverlay.svelte';
+    import { adminKey } from '$lib/stores/admin-key-store';
 
     let {
         geolocate = true,
@@ -23,7 +24,7 @@
 
     let webgl2Supported = $state(true);
     let embeddedApp = $state(false);
-    const showDebugOverlay = import.meta.env.DEV;
+    const showDebugOverlay = $derived(import.meta.env.DEV || !!$adminKey);
 
     onMount(() => {
         let gl = document.createElement('canvas').getContext('webgl2');
