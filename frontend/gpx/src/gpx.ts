@@ -1,5 +1,5 @@
-import { ramerDouglasPeucker } from './simplify';
-import { GPXStatistics, GPXStatisticsGroup, TrackPointLocalStatistics } from './statistics';
+import { ramerDouglasPeucker } from './simplify.js';
+import { GPXStatistics, GPXStatisticsGroup, TrackPointLocalStatistics } from './statistics.js';
 import {
     Coordinates,
     GPXFileAttributes,
@@ -14,7 +14,7 @@ import {
     TrackSegmentType,
     TrackType,
     WaypointType,
-} from './types';
+} from './types.js';
 import { immerable, isDraft, original, freeze } from 'immer';
 
 function cloneJSON<T>(obj: T): T {

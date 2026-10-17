@@ -1,6 +1,6 @@
 import { XMLParser, XMLBuilder } from 'fast-xml-parser';
-import { GPXFileType } from './types';
-import { GPXFile } from './gpx';
+import { GPXFileType } from './types.js';
+import { GPXFile } from './gpx.js';
 
 const attributesWithNamespace = {
     RoutePointExtension: 'gpxx:RoutePointExtension',

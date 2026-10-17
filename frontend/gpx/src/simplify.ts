@@ -1,5 +1,5 @@
-import { TrackPoint } from './gpx';
-import { Coordinates } from './types';
+import { TrackPoint } from './gpx.js';
+import { Coordinates } from './types.js';
 
 export type SimplifiedTrackPoint = { point: TrackPoint; distance?: number };
 
