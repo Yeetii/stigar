@@ -1,14 +1,14 @@
 <script lang="ts">
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
-    import { Slider } from '$lib/components/ui/slider';
-    import { i18n } from '$lib/i18n.svelte';
-    import { settings } from '$lib/logic/settings';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { settings } from '#lib/logic/settings.js';
     import {
         getConvertedDistance,
         getConvertedDistanceToKilometers,
         getDistanceUnits,
-    } from '$lib/units';
+    } from '#lib/units.js';
     import { TrackPoint, type Coordinates } from 'gpx';
     import { route } from './routing';
     import {
@@ -21,11 +21,11 @@
         type AutoRouteResult,
     } from './auto-route';
     import { toast } from 'svelte-sonner';
-    import { fileActions, newGPXFile } from '$lib/logic/file-actions';
-    import { selection } from '$lib/logic/selection';
+    import { fileActions, newGPXFile } from '#lib/logic/file-actions.js';
+    import { selection } from '#lib/logic/selection.js';
     import { formatRoutingProfileLabel } from './routing-profile-metadata';
     import { routingControls } from './routing-controls';
-    import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
+    import { highwaysData } from '#lib/components/map/highways-overlay/highways-overlay.js';
 
     let {
         open = $bindable(false),

@@ -1,21 +1,21 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import { Button } from '$lib/components/ui/button';
-    import Shortcut from '$lib/components/Shortcut.svelte';
-    import WithUnits from '$lib/components/WithUnits.svelte';
-    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
-    import * as Tooltip from '$lib/components/ui/tooltip';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import Shortcut from '#lib/components/Shortcut.svelte';
+    import WithUnits from '#lib/components/WithUnits.svelte';
+    import LocationEditDialog from '#lib/components/file-list/LocationEditDialog.svelte';
+    import * as Tooltip from '#lib/components/ui/tooltip/index.js';
     import { Dot, ExternalLink, Pencil, Trash2, LoaderCircle } from '@lucide/svelte';
-    import { currentTool, Tool } from '$lib/components/toolbar/tools';
-    import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
-    import { i18n } from '$lib/i18n.svelte';
+    import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
+    import { resolveWaypointSymbol, symbols } from '#lib/assets/symbols.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import type { Waypoint } from 'gpx';
-    import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
-    import { fileActions } from '$lib/logic/file-actions';
-    import type { PopupItem } from '$lib/components/map/map-popup';
-    import { selection } from '$lib/logic/selection';
-    import { ListFileItem } from '$lib/components/file-list/file-list';
-    import { library, getLocationName } from '$lib/logic/library';
+    import { ScrollArea } from '#lib/components/ui/scroll-area/index.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { ListFileItem } from '#lib/components/file-list/file-list.js';
+    import { library, getLocationName } from '#lib/logic/library.js';
 
     let {
         waypoint,

@@ -1,11 +1,11 @@
 <script lang="ts">
-    import GPXLayers from '$lib/components/map/gpx-layer/GPXLayers.svelte';
-    import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
-    import FileList from '$lib/components/file-list/FileList.svelte';
-    import GPXStatistics from '$lib/components/GPXStatistics.svelte';
-    import Map from '$lib/components/map/Map.svelte';
-    import OverpassLayerInit from '$lib/components/map/layer-control/OverpassLayerInit.svelte';
-    import OpenIn from '$lib/components/embedding/OpenIn.svelte';
+    import GPXLayers from '#lib/components/map/gpx-layer/GPXLayers.svelte';
+    import ElevationProfile from '#lib/components/elevation-profile/ElevationProfile.svelte';
+    import FileList from '#lib/components/file-list/FileList.svelte';
+    import GPXStatistics from '#lib/components/GPXStatistics.svelte';
+    import Map from '#lib/components/map/Map.svelte';
+    import OverpassLayerInit from '#lib/components/map/layer-control/OverpassLayerInit.svelte';
+    import OpenIn from '#lib/components/embedding/OpenIn.svelte';
     import { writable } from 'svelte/store';
     import type { GPXFile } from 'gpx';
     import {
@@ -14,13 +14,13 @@
         type EmbeddingOptions,
     } from './embedding';
     import { setMode } from 'mode-watcher';
-    import { settings } from '$lib/logic/settings';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '$lib/logic/statistics';
-    import { loadFile } from '$lib/logic/file-actions';
-    import { selection } from '$lib/logic/selection';
+    import { settings } from '#lib/logic/settings.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '#lib/logic/statistics.js';
+    import { loadFile } from '#lib/logic/file-actions.js';
+    import { selection } from '#lib/logic/selection.js';
     import { untrack } from 'svelte';
-    import { isSelected, toggle } from '$lib/components/map/layer-control/utils';
+    import { isSelected, toggle } from '#lib/components/map/layer-control/utils.js';
 
     let {
         useHash = true,

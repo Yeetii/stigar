@@ -1,16 +1,16 @@
 import { get } from 'svelte/store';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import type { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
 import * as maplibregl from 'maplibre-gl';
 import type { GeoJSONSource } from 'maplibre-gl';
-import peakNormalIconUrl from '$lib/assets/peak-normal.svg';
-import peakNormalSummitedIconUrl from '$lib/assets/peak-normal-summited.svg';
-import peakRegionIconUrl from '$lib/assets/peak-region.svg';
-import peakRegionSummitedIconUrl from '$lib/assets/peak-region-summited.svg';
-import peakCountryIconUrl from '$lib/assets/peak-country.svg';
-import peakCountrySummitedIconUrl from '$lib/assets/peak-country-summited.svg';
-import { regionBoundariesData } from '$lib/components/map/admin-boundaries/admin-boundaries';
-import { MapPopup } from '$lib/components/map/map-popup';
+import peakNormalIconUrl from '#lib/assets/peak-normal.svg';
+import peakNormalSummitedIconUrl from '#lib/assets/peak-normal-summited.svg';
+import peakRegionIconUrl from '#lib/assets/peak-region.svg';
+import peakRegionSummitedIconUrl from '#lib/assets/peak-region-summited.svg';
+import peakCountryIconUrl from '#lib/assets/peak-country.svg';
+import peakCountrySummitedIconUrl from '#lib/assets/peak-country-summited.svg';
+import { regionBoundariesData } from '#lib/components/map/admin-boundaries/admin-boundaries.js';
+import { MapPopup } from '#lib/components/map/map-popup.js';
 import {
     ensurePeaksForIds,
     ensurePeaksNear,
@@ -20,7 +20,7 @@ import {
     selectedPeakGroupIds,
     summitedPeaksData,
 } from './peaks-store';
-import { settings } from '$lib/logic/settings';
+import { settings } from '#lib/logic/settings.js';
 import {
     getPeakElevation,
     getPeakOsmId,
@@ -28,8 +28,8 @@ import {
     getPeakTags,
     type PeakFeatureProperties,
 } from './peak-poi-details';
-import { focusPeakFeature } from '$lib/components/map/map-focus';
-import { PEAKS_MIN_FETCH_ZOOM } from '$lib/components/map/zoom-constants';
+import { focusPeakFeature } from '#lib/components/map/map-focus.js';
+import { PEAKS_MIN_FETCH_ZOOM } from '#lib/components/map/zoom-constants.js';
 const LABEL_TEXT_COLOR = '#0f172a';
 const LABEL_HALO_COLOR = 'rgba(255, 255, 255, 0.96)';
 const SOURCE_IDS = {

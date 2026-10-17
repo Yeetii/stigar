@@ -1,14 +1,14 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import * as ContextMenu from '$lib/components/ui/context-menu';
-    import Shortcut from '$lib/components/Shortcut.svelte';
-    import { CollapsibleTreeNode } from '$lib/components/collapsible-tree';
-    import FileListNode from '$lib/components/file-list/FileListNode.svelte';
-    import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
-    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+    import Shortcut from '#lib/components/Shortcut.svelte';
+    import { CollapsibleTreeNode } from '#lib/components/collapsible-tree/index.js';
+    import FileListNode from '#lib/components/file-list/FileListNode.svelte';
+    import LibraryNameDialog from '#lib/components/file-list/LibraryNameDialog.svelte';
+    import LocationEditDialog from '#lib/components/file-list/LocationEditDialog.svelte';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
     import {
         getChildren,
         getFileIdFromRef,
@@ -26,14 +26,14 @@
         isPathRef,
         type LibraryRef,
         library,
-    } from '$lib/logic/library';
-    import { fileStateCollection } from '$lib/logic/file-state';
+    } from '#lib/logic/library.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
     import type { GPXFile } from 'gpx';
-    import { ListFileItem } from '$lib/components/file-list/file-list';
-    import { map } from '$lib/components/map/map';
-    import { focusLibraryRef } from '$lib/components/map/library-focus';
-    import { selection } from '$lib/logic/selection';
-    import { boundsManager } from '$lib/logic/bounds';
+    import { ListFileItem } from '#lib/components/file-list/file-list.js';
+    import { map } from '#lib/components/map/map.js';
+    import { focusLibraryRef } from '#lib/components/map/library-focus.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { boundsManager } from '#lib/logic/bounds.js';
     import {
         Folder,
         FolderOpen,
@@ -63,22 +63,22 @@
         libraryDragRefs,
         libraryDropTarget,
         type LibraryDropPosition,
-    } from '$lib/components/file-list/library-dnd';
+    } from '#lib/components/file-list/library-dnd.js';
     import {
         getVisibleLibraryRefs,
         librarySelection,
         libraryCopied,
         libraryCut,
         selectAllVisibleLibraryRefs,
-    } from '$lib/components/file-list/library-selection';
+    } from '#lib/components/file-list/library-selection.js';
     import {
         routeTypeFilter,
         shouldShowLibraryRefForRouteTypeFilter,
-    } from '$lib/logic/route-type-filter';
-    import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
+    } from '#lib/logic/route-type-filter.js';
+    import { editLocation } from '#lib/components/file-list/edit-location-signal.svelte.js';
     import { getContext } from 'svelte';
-    import { loadDroppedFiles } from '$lib/logic/file-actions';
-    import { nativePickerGuard } from '$lib/components/ui/native-picker-guard.svelte';
+    import { loadDroppedFiles } from '#lib/logic/file-actions.js';
+    import { nativePickerGuard } from '#lib/components/ui/native-picker-guard.svelte.js';
 
     let { refId }: { refId: string } = $props();
 

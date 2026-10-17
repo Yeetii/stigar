@@ -1,29 +1,29 @@
 <script lang="ts">
-    import { ScrollArea } from '$lib/components/ui/scroll-area/index';
-    import * as ContextMenu from '$lib/components/ui/context-menu';
-    import Shortcut from '$lib/components/Shortcut.svelte';
-    import LibraryTreeNode from '$lib/components/file-list/LibraryTreeNode.svelte';
-    import LibraryNameDialog from '$lib/components/file-list/LibraryNameDialog.svelte';
-    import RouteTypeFilterButton from '$lib/components/file-list/RouteTypeFilterButton.svelte';
-    import SyncStatusButton from '$lib/components/file-list/SyncStatusButton.svelte';
-    import { CollapsibleTree } from '$lib/components/collapsible-tree';
-    import { createFile, loadDroppedFiles } from '$lib/logic/file-actions';
-    import { library, getChildren, getFolderMoveTargets } from '$lib/logic/library';
-    import { map } from '$lib/components/map/map';
+    import { ScrollArea } from '#lib/components/ui/scroll-area/index.js';
+    import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+    import Shortcut from '#lib/components/Shortcut.svelte';
+    import LibraryTreeNode from '#lib/components/file-list/LibraryTreeNode.svelte';
+    import LibraryNameDialog from '#lib/components/file-list/LibraryNameDialog.svelte';
+    import RouteTypeFilterButton from '#lib/components/file-list/RouteTypeFilterButton.svelte';
+    import SyncStatusButton from '#lib/components/file-list/SyncStatusButton.svelte';
+    import { CollapsibleTree } from '#lib/components/collapsible-tree/index.js';
+    import { createFile, loadDroppedFiles } from '#lib/logic/file-actions.js';
+    import { library, getChildren, getFolderMoveTargets } from '#lib/logic/library.js';
+    import { map } from '#lib/components/map/map.js';
     import { FolderPlus, MapPin, Plus } from '@lucide/svelte';
     import { setContext } from 'svelte';
     import {
         clearLibraryDndState,
         libraryDragRefs,
         libraryDropTarget,
-    } from '$lib/components/file-list/library-dnd';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { selection } from '$lib/logic/selection';
+    } from '#lib/components/file-list/library-dnd.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { selection } from '#lib/logic/selection.js';
     import {
         routeTypeFilter,
         shouldShowFileForRouteTypeFilter,
         shouldShowLibraryRefForRouteTypeFilter,
-    } from '$lib/logic/route-type-filter';
+    } from '#lib/logic/route-type-filter.js';
 
     let {
         class: className = '',

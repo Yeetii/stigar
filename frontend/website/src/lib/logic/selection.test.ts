@@ -50,17 +50,17 @@ const mocks = vi.hoisted(() => {
     };
 });
 
-vi.mock('$lib/logic/settings', () => ({
+vi.mock('#lib/logic/settings.js', () => ({
     settings: mocks.settings,
 }));
 
-vi.mock('$lib/logic/file-state', () => ({
+vi.mock('#lib/logic/file-state.js', () => ({
     fileStateCollection: mocks.fileStateCollection,
     GPXFileStateCollectionObserver: class {},
 }));
 
-import { ListFileItem, ListTrackItem } from '$lib/components/file-list/file-list';
-import { selection } from '$lib/logic/selection';
+import { ListFileItem, ListTrackItem } from '#lib/components/file-list/file-list.js';
+import { selection } from '#lib/logic/selection.js';
 
 describe('selection routing profile sync', () => {
     beforeEach(() => {

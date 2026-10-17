@@ -1,5 +1,5 @@
 import { get, writable } from 'svelte/store';
-import type { LibraryRef } from '$lib/logic/library';
+import type { LibraryRef } from '#lib/logic/library.js';
 
 export const libraryCopied = writable<LibraryRef[] | undefined>(undefined);
 export const libraryCut = writable<boolean>(false);

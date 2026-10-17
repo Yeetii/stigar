@@ -1,10 +1,10 @@
 <script lang="ts">
     import { goto } from '$app/navigation';
-    import { base } from '$app/paths';
+    import { resolve } from '$app/paths';
     import { onMount } from 'svelte';
-    import { Button } from '$lib/components/ui/button';
-    import { config } from '$lib/config';
-    import { activeSession, userProfile } from '$lib/stores/session-store';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { config } from '#lib/config.js';
+    import { activeSession, userProfile } from '#lib/stores/session-store.js';
 
     let working = $state(true);
     let error = $state('');
@@ -43,7 +43,7 @@
             }
 
             activeSession.set(true);
-            goto(`${base}/app`);
+            goto(resolve(`app`));
         } catch {
             activeSession.set(false);
             working = false;

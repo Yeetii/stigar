@@ -1,21 +1,21 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import type maplibregl from 'maplibre-gl';
-    import { isAerialBasemap } from '$lib/assets/layers';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { Tool, currentTool } from '$lib/components/toolbar/tools';
-    import { settings } from '$lib/logic/settings';
-    import { visitedPathIds } from '$lib/stores/visited-paths';
+    import { isAerialBasemap } from '#lib/assets/layers.js';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { Tool, currentTool } from '#lib/components/toolbar/tools.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { visitedPathIds } from '#lib/stores/visited-paths.js';
     import {
         isCyclingRoutingProfile,
         isRunningRoutingProfile,
-    } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
+    } from '#lib/components/toolbar/tools/routing/routing-profile-metadata.js';
     import {
         registerHighwayTileProtocol,
         attachHighwaysToMap,
-    } from '$lib/components/map/highways-overlay/highways-overlay';
-    import { HIGHWAYS_RENDER_MIN_ZOOM } from '$lib/components/map/zoom-constants';
+    } from '#lib/components/map/highways-overlay/highways-overlay.js';
+    import { HIGHWAYS_RENDER_MIN_ZOOM } from '#lib/components/map/zoom-constants.js';
     import {
         buildHighwaysBaseColorExpression,
         buildHighwaysNameLabelFilter,

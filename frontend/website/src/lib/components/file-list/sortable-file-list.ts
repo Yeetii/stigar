@@ -1,11 +1,11 @@
-import { isMac } from '$lib/utils';
+import { isMac } from '#lib/utils.js';
 import Sortable, { type Direction } from 'sortablejs/Sortable';
 import { ListItem, ListLevel, ListRootItem } from './file-list';
-import { selection } from '$lib/logic/selection';
-import { getFileIds, moveItems } from '$lib/logic/file-actions';
+import { selection } from '#lib/logic/selection.js';
+import { getFileIds, moveItems } from '#lib/logic/file-actions.js';
 import { get, writable, type Readable } from 'svelte/store';
-import { settings } from '$lib/logic/settings';
-import type { GPXFileWithStatistics } from '$lib/logic/statistics-tree';
+import { settings } from '#lib/logic/settings.js';
+import type { GPXFileWithStatistics } from '#lib/logic/statistics-tree.js';
 import type { AnyGPXTreeElement, GPXTreeElement, Waypoint } from 'gpx';
 import { tick } from 'svelte';
 

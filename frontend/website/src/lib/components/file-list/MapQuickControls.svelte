@@ -1,7 +1,7 @@
 <script lang="ts">
-    import BasemapQuickSwitch from '$lib/components/map/BasemapQuickSwitch.svelte';
-    import OverlayQuickSwitch from '$lib/components/map/OverlayQuickSwitch.svelte';
-    import OverlayControls from '$lib/components/map/OverlayControls.svelte';
+    import BasemapQuickSwitch from '#lib/components/map/BasemapQuickSwitch.svelte';
+    import OverlayQuickSwitch from '#lib/components/map/OverlayQuickSwitch.svelte';
+    import OverlayControls from '#lib/components/map/OverlayControls.svelte';
 
     let { bottom, marginBottom }: { bottom: string; marginBottom: string } = $props();
 </script>

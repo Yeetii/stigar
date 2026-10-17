@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { PeaksLayer } from './peaks-layer';
-    import { map } from '$lib/components/map/map';
+    import { map } from '#lib/components/map/map.js';
 
     let peaksLayer: PeaksLayer | undefined;
 

@@ -1,17 +1,17 @@
 <script lang="ts">
     import { tick } from 'svelte';
-    import * as ContextMenu from '$lib/components/ui/context-menu';
-    import Shortcut from '$lib/components/Shortcut.svelte';
-    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
-    import { library, getLocationName, getFolderMoveTargets } from '$lib/logic/library';
+    import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+    import Shortcut from '#lib/components/Shortcut.svelte';
+    import LocationEditDialog from '#lib/components/file-list/LocationEditDialog.svelte';
+    import { library, getLocationName, getFolderMoveTargets } from '#lib/logic/library.js';
     import {
         librarySelection,
         libraryCopied,
         libraryCut,
         selectAllVisibleLibraryRefs,
-    } from '$lib/components/file-list/library-selection';
-    import { focusLibraryLocation } from '$lib/components/map/library-focus';
-    import { mapLocationContextMenuRequest } from '$lib/stores/map-location-context-menu.svelte';
+    } from '#lib/components/file-list/library-selection.js';
+    import { focusLibraryLocation } from '#lib/components/map/library-focus.js';
+    import { mapLocationContextMenuRequest } from '#lib/stores/map-location-context-menu.svelte.js';
     import {
         Maximize,
         Pencil,
@@ -28,7 +28,7 @@
         Trash2,
         Check,
     } from '@lucide/svelte';
-    import { fileStateCollection } from '$lib/logic/file-state';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
 
     let triggerEl: HTMLElement | undefined = $state();
     let locationId: string | null = $state(null);

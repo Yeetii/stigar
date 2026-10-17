@@ -13,9 +13,9 @@ import type maplibregl from 'maplibre-gl';
 import { writable } from 'svelte/store';
 import { browser } from '$app/environment';
 import { get } from 'svelte/store';
-import { config } from '$lib/config';
-import { db } from '$lib/db';
-import { activeSession } from '$lib/stores/session-store';
+import { config } from '#lib/config.js';
+import { db } from '#lib/db.js';
+import { activeSession } from '#lib/stores/session-store.js';
 
 export const VISITED_TILES_Z = 12;
 export const VISITED_TILE_TTL = 60 * 60 * 1000; // 1 hour
@@ -138,6 +138,7 @@ function lngToTileX(lng: number, z: number): number {
 
 function latToTileY(lat: number, z: number): number {
     const latRad = (lat * Math.PI) / 180;
+
     return Math.floor(
         ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * 2 ** z
     );

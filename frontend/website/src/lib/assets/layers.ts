@@ -23,7 +23,7 @@ import {
     Toilet,
 } from 'lucide-static';
 import { type RasterDEMSourceSpecification, type StyleSpecification } from 'maplibre-gl';
-import { buildMapTilerFastlyUrl } from '$lib/maptiler';
+import { buildMapTilerFastlyUrl } from '#lib/maptiler.js';
 import ignFrTopo from './custom/ign-fr-topo.json';
 import ignFrPlan from './custom/ign-fr-plan.json';
 import ignFrSatellite from './custom/ign-fr-satellite.json';

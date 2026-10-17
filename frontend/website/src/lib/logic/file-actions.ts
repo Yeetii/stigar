@@ -1,8 +1,8 @@
-import { fileStateCollection } from '$lib/logic/file-state';
-import { fileActionManager } from '$lib/logic/file-action-manager';
-import { applyToOrderedItemsFromFile, copied, cut, selection } from '$lib/logic/selection';
-import { currentTool, Tool } from '$lib/components/toolbar/tools';
-import { SplitType } from '$lib/components/toolbar/tools/scissors/scissors';
+import { fileStateCollection } from '#lib/logic/file-state.js';
+import { fileActionManager } from '#lib/logic/file-action-manager.js';
+import { applyToOrderedItemsFromFile, copied, cut, selection } from '#lib/logic/selection.js';
+import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
+import { SplitType } from '#lib/components/toolbar/tools/scissors/scissors.js';
 import {
     ListFileItem,
     ListLevel,
@@ -13,8 +13,8 @@ import {
     ListWaypointsItem,
     sortItems,
     type ListItem,
-} from '$lib/components/file-list/file-list';
-import { i18n } from '$lib/i18n.svelte';
+} from '#lib/components/file-list/file-list.js';
+import { i18n } from '#lib/i18n.svelte.js';
 import { freeze, type WritableDraft } from 'immer';
 import {
     GPXFile,
@@ -28,28 +28,32 @@ import {
     type WaypointType,
 } from 'gpx';
 import { get } from 'svelte/store';
-import { settings } from '$lib/logic/settings';
-import { getClosestLinePoint, getClosestTrackSegments, getElevation } from '$lib/utils';
-import { gpxStatistics } from '$lib/logic/statistics';
+import { settings } from '#lib/logic/settings.js';
+import { getClosestLinePoint, getClosestTrackSegments, getElevation } from '#lib/utils.js';
+import { gpxStatistics } from '#lib/logic/statistics.js';
 import { boundsManager } from './bounds';
 import { buildFileForExport, getLinkedLocationsForFile, library } from './library';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import { toast } from 'svelte-sonner';
-import { db } from '$lib/db';
-import { buildPathGrid, nearestPathMatch, type PathMatch } from '$lib/logic/path-grid';
+import { db } from '#lib/db.js';
+import { buildPathGrid, nearestPathMatch, type PathMatch } from '#lib/logic/path-grid.js';
 import {
     getHighwayFeaturePathId,
     mergeHighwayFeatures,
     type HighwayFeature as TileFeature,
-} from '$lib/logic/surface-recalc';
-import { lngLatToTileIndices } from '$lib/components/map/geo';
-import { HIGHWAYS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
-import { formatRoutingProfileLabel } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
+} from '#lib/logic/surface-recalc.js';
+import { lngLatToTileIndices } from '#lib/components/map/geo.js';
+import { HIGHWAYS_TILE_ZOOM } from '#lib/components/map/zoom-constants.js';
+import { formatRoutingProfileLabel } from '#lib/components/toolbar/tools/routing/routing-profile-metadata.js';
 import {
     fetchHighwayTile,
     hasHighwayFeatures,
-} from '$lib/components/map/highways-overlay/highway-tiles';
-import { deleteGarminCourse, sendGarminDeviceMessage, syncGarminCourse } from '$lib/logic/garmin';
+} from '#lib/components/map/highways-overlay/highway-tiles.js';
+import {
+    deleteGarminCourse,
+    sendGarminDeviceMessage,
+    syncGarminCourse,
+} from '#lib/logic/garmin.js';
 
 const SURFACE_RECALC_MATCH_THRESHOLD_M = 50;
 const SURFACE_RECALC_FETCH_BUFFER_M = 150;

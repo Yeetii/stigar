@@ -1,10 +1,10 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { settings } from '$lib/logic/settings';
-    import { MapPopup } from '$lib/components/map/map-popup';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { MapPopup } from '#lib/components/map/map-popup.js';
     import { type WeatherObservation } from './weather-store';
     import { createTileFetcher } from '../tile-fetcher';
 

@@ -8,13 +8,13 @@ import {
     ListLevel,
     sortItems,
     ListWaypointsItem,
-} from '$lib/components/file-list/file-list';
-import { fileStateCollection, GPXFileStateCollectionObserver } from '$lib/logic/file-state';
-import { settings } from '$lib/logic/settings';
+} from '#lib/components/file-list/file-list.js';
+import { fileStateCollection, GPXFileStateCollectionObserver } from '#lib/logic/file-state.js';
+import { settings } from '#lib/logic/settings.js';
 import type { GPXFile } from 'gpx';
 import { get, writable, type Readable, type Writable } from 'svelte/store';
-import { SelectionTreeType } from '$lib/logic/selection-tree';
-import { routingProfileDefinitions } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
+import { SelectionTreeType } from '#lib/logic/selection-tree.js';
+import { routingProfileDefinitions } from '#lib/components/toolbar/tools/routing/routing-profile-metadata.js';
 
 type RoutingProfile = Parameters<typeof settings.routingProfile.set>[0];
 

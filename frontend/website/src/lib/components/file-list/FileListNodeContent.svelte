@@ -6,7 +6,7 @@
     import FileListNode from './FileListNode.svelte';
     import FileListNodeContent from './FileListNodeContent.svelte';
     import { ListFileItem, ListLevel, ListWaypointsItem, type ListItem } from './file-list';
-    import type { GPXFileWithStatistics } from '$lib/logic/statistics-tree';
+    import type { GPXFileWithStatistics } from '#lib/logic/statistics-tree.js';
     import { allowedMoves, dragging, SortableFileList } from './sortable-file-list';
 
     let {

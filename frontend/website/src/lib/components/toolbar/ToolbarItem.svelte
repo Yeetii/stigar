@@ -1,6 +1,6 @@
 <script lang="ts">
-    import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
-    import { currentTool, Tool } from '$lib/components/toolbar/tools';
+    import ButtonWithTooltip from '#lib/components/ButtonWithTooltip.svelte';
+    import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
     import type { Snippet } from 'svelte';
 
     let {

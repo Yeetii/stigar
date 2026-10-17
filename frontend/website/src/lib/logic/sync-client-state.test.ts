@@ -3,7 +3,7 @@ import {
     formatSyncClientSource,
     normalizeSyncClientState,
     type SyncClientState,
-} from '$lib/logic/sync-client-state';
+} from '#lib/logic/sync-client-state.js';
 
 const sampleState: SyncClientState = {
     syncedAt: 42,

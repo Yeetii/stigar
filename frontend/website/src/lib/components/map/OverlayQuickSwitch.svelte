@@ -10,7 +10,7 @@
         Cloud,
         Waypoints,
     } from '@lucide/svelte';
-    import { OVERLAY_CODE_TO_KEY } from '$lib/components/map/overlay-quick-switch-config';
+    import { OVERLAY_CODE_TO_KEY } from '#lib/components/map/overlay-quick-switch-config.js';
     import {
         OVERLAY_QUICK_SWITCH_KEYS,
         OVERLAY_PACKAGE_LABELS,
@@ -18,11 +18,11 @@
         toggleOverlayPackage,
         type OverlayPackageId,
         type OverlayQuickSwitchKey,
-    } from '$lib/components/map/overlay-controller';
-    import { settings } from '$lib/logic/settings';
-    import { bumpRaceDateFromIfStale } from '$lib/components/map/races/races-filters';
-    import { isTypingTarget } from '$lib/components/map/keyboard';
-    import { adminKey } from '$lib/stores/admin-key-store';
+    } from '#lib/components/map/overlay-controller.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { bumpRaceDateFromIfStale } from '#lib/components/map/races/races-filters.js';
+    import { isTypingTarget } from '#lib/components/map/keyboard.js';
+    import { adminKey } from '#lib/stores/admin-key-store.js';
     import type { Component } from 'svelte';
 
     const { overlayQuickSwitches, activeOverlayPackages } = settings;

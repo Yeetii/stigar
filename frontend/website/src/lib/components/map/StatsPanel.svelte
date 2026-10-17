@@ -1,17 +1,17 @@
 <script lang="ts">
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
-    import { db } from '$lib/db';
-    import { map } from '$lib/components/map/map';
-    import { focusPeakFeature, zoomToGeometry } from '$lib/components/map/map-focus';
-    import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
-    import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { db } from '#lib/db.js';
+    import { map } from '#lib/components/map/map.js';
+    import { focusPeakFeature, zoomToGeometry } from '#lib/components/map/map-focus.js';
+    import CustomControl from '#lib/components/map/custom-control/CustomControl.svelte';
+    import ButtonWithTooltip from '#lib/components/ButtonWithTooltip.svelte';
     import { BarChart2 } from '@lucide/svelte';
-    import { settings } from '$lib/logic/settings';
-    import type { OverlayPackageId } from '$lib/logic/settings';
-    import { activeSession } from '$lib/stores/session-store';
+    import { settings } from '#lib/logic/settings.js';
+    import type { OverlayPackageId } from '#lib/logic/settings.js';
+    import { activeSession } from '#lib/stores/session-store.js';
     import { get } from 'svelte/store';
-    import { idsMatch } from '$lib/components/map/id-matching';
+    import { idsMatch } from '#lib/components/map/id-matching.js';
     import { exploredTrailsData, loadExploredTrails } from './explored-trails/explored-trails';
     import {
         loadSummitStats,
@@ -29,7 +29,7 @@
         visitedProtectedAreasLoading,
         visitedRegions,
         visitedRegionsLoading,
-    } from '$lib/stores/visited-areas';
+    } from '#lib/stores/visited-areas.js';
     import {
         getVisitedPathName,
         getVisitedPathSummary,
@@ -37,7 +37,7 @@
         type VisitedPath,
         visitedPaths,
         visitedPathsLoading,
-    } from '$lib/stores/visited-path-stats';
+    } from '#lib/stores/visited-path-stats.js';
 
     let open = $state(false);
     let showAllProtectedAreas = $state(false);

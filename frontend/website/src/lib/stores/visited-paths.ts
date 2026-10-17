@@ -5,4 +5,4 @@
 export {
     visitedTileCounts as visitedPathVisitCounts,
     visitedTileIds as visitedPathIds,
-} from '$lib/components/map/highways-overlay/visited-tiles';
+} from '#lib/components/map/highways-overlay/visited-tiles.js';

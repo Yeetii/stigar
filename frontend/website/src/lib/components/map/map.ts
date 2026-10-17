@@ -3,10 +3,10 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { Protocol } from 'pmtiles';
 import { get, writable, type Writable } from 'svelte/store';
-import { settings } from '$lib/logic/settings';
-import { rewriteMapTilerUrl } from '$lib/maptiler';
-import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
-import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
+import { settings } from '#lib/logic/settings.js';
+import { rewriteMapTilerUrl } from '#lib/maptiler.js';
+import { ANCHOR_LAYER_KEY, StyleManager } from '#lib/components/map/style.js';
+import { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
 
 const { distanceUnits, showExploredTrails, activeOverlayPackages } = settings;
 

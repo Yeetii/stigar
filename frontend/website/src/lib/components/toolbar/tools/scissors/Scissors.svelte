@@ -1,20 +1,20 @@
 <script lang="ts">
-    import { splitAs, SplitType } from '$lib/components/toolbar/tools/scissors/scissors';
-    import { ListRootItem } from '$lib/components/file-list/file-list';
-    import { Label } from '$lib/components/ui/label/index.js';
-    import { Button } from '$lib/components/ui/button';
-    import { Slider } from '$lib/components/ui/slider';
-    import * as Select from '$lib/components/ui/select';
-    import { Separator } from '$lib/components/ui/separator';
-    import { map } from '$lib/components/map/map';
+    import { splitAs, SplitType } from '#lib/components/toolbar/tools/scissors/scissors.js';
+    import { ListRootItem } from '#lib/components/file-list/file-list.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import * as Select from '#lib/components/ui/select/index.js';
+    import { Separator } from '#lib/components/ui/separator/index.js';
+    import { map } from '#lib/components/map/map.js';
     import { get } from 'svelte/store';
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
     import { onDestroy, onMount, untrack } from 'svelte';
     import { Crop } from '@lucide/svelte';
     import { SplitControls } from './split-controls';
-    import { selection } from '$lib/logic/selection';
-    import { fileActions } from '$lib/logic/file-actions';
-    import { gpxStatistics, slicedGPXStatistics } from '$lib/logic/statistics';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import { gpxStatistics, slicedGPXStatistics } from '#lib/logic/statistics.js';
 
     let props: {
         class?: string;

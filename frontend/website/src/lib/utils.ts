@@ -1,13 +1,13 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { base } from '$app/paths';
-import { languages } from '$lib/languages';
+import { resolve } from '$app/paths';
+import { languages } from '#lib/languages.js';
 import { TrackPoint, Waypoint, type Coordinates, crossarcDistance, distance, GPXFile } from 'gpx';
 import * as maplibregl from 'maplibre-gl';
 import { pointToTile, pointToTileFraction } from '@mapbox/tilebelt';
-import type { GPXStatisticsTree } from '$lib/logic/statistics-tree';
-import { ListTrackSegmentItem } from '$lib/components/file-list/file-list';
-import { buildMapTilerFastlyUrl } from '$lib/maptiler';
+import type { GPXStatisticsTree } from '#lib/logic/statistics-tree.js';
+import { ListTrackSegmentItem } from '#lib/components/file-list/file-list.js';
+import { buildMapTilerFastlyUrl } from '#lib/maptiler.js';
 
 export function cn(...inputs: ClassValue[]) {
     return twMerge(clsx(inputs));
@@ -219,30 +219,15 @@ export function isSafari() {
 }
 
 export function getURLForLanguage(lang: string, path: string): string {
-    let newPath = path.replace(base, '');
+    const url = new URL(path, 'http://localhost');
+    const segments = url.pathname.split('/').filter(Boolean);
+    const firstSegment = segments[0];
+    const hasLanguagePrefix = firstSegment !== undefined && Object.hasOwn(languages, firstSegment);
 
-    let languageInPath = newPath.split('/')[1];
-    if (!languages.hasOwnProperty(languageInPath)) {
-        languageInPath = 'en';
-    }
+    const contentSegments = hasLanguagePrefix ? segments.slice(1) : segments;
+    const localizedSegments = lang === 'en' ? contentSegments : [lang, ...contentSegments];
+    const localizedPath = localizedSegments.join('/');
+    const resolvedPath = localizedPath === '' ? resolve('') : resolve(localizedPath);
 
-    if (newPath === '/' && lang !== 'en') {
-        newPath = '';
-    }
-
-    if (languageInPath === 'en') {
-        if (lang === 'en') {
-            return `${base}${newPath}`;
-        } else {
-            return `${base}/${lang}${newPath}`;
-        }
-    } else {
-        if (lang === 'en') {
-            newPath = newPath.replace(`/${languageInPath}`, '');
-            return newPath === '' ? `${base}/` : `${base}${newPath}`;
-        } else {
-            newPath = newPath.replace(`/${languageInPath}`, `/${lang}`);
-            return `${base}${newPath}`;
-        }
-    }
+    return `${resolvedPath}${url.search}${url.hash}`;
 }

@@ -1,30 +1,30 @@
 <script lang="ts">
-    import DatePicker from '$lib/components/ui/date-picker/DatePicker.svelte';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label/index.js';
-    import { Button } from '$lib/components/ui/button';
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import TimePicker from '$lib/components/ui/time-picker/TimePicker.svelte';
+    import DatePicker from '#lib/components/ui/date-picker/DatePicker.svelte';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+    import TimePicker from '#lib/components/ui/time-picker/TimePicker.svelte';
     import {
         distancePerHourToSecondsPerDistance,
         getConvertedVelocity,
         milesToKilometers,
         nauticalMilesToKilometers,
-    } from '$lib/units';
+    } from '#lib/units.js';
     import { CalendarDate, type DateValue } from '@internationalized/date';
     import { CalendarClock, CirclePlay, CircleStop, CircleX, Timer, Zap } from '@lucide/svelte';
     import { untrack } from 'svelte';
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
     import {
         ListFileItem,
         ListRootItem,
         ListTrackItem,
         ListTrackSegmentItem,
-    } from '$lib/components/file-list/file-list';
-    import { selection } from '$lib/logic/selection';
-    import { settings } from '$lib/logic/settings';
-    import { fileActionManager } from '$lib/logic/file-action-manager';
-    import { gpxStatistics } from '$lib/logic/statistics';
+    } from '#lib/components/file-list/file-list.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { fileActionManager } from '#lib/logic/file-action-manager.js';
+    import { gpxStatistics } from '#lib/logic/statistics.js';
 
     let props: {
         class?: string;

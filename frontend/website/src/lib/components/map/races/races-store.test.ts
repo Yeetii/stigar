@@ -20,11 +20,11 @@ const {
     refinedRaceCourseDelete: vi.fn(),
 }));
 
-vi.mock('$lib/logic/file-actions', () => ({
+vi.mock('#lib/logic/file-actions.js', () => ({
     applySurfaceMetadataToTrackPoints,
 }));
 
-vi.mock('$lib/utils', () => ({
+vi.mock('#lib/utils.js', () => ({
     getElevation,
 }));
 
@@ -35,7 +35,7 @@ vi.mock('svelte-sonner', () => ({
     },
 }));
 
-vi.mock('$lib/db', () => ({
+vi.mock('#lib/db.js', () => ({
     db: {
         refinedracecourses: {
             get: refinedRaceCourseGet,

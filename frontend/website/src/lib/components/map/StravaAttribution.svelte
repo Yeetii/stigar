@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
     import type maplibregl from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
-    import { activeSession } from '$lib/stores/session-store';
+    import { map } from '#lib/components/map/map.js';
+    import { activeSession } from '#lib/stores/session-store.js';
 
     const ATTRIBUTION_CLASS = 'strava-api-attribution';
     const STRAVA_URL = 'https://www.strava.com';

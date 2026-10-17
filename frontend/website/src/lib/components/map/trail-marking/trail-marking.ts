@@ -1,6 +1,6 @@
-import { library } from '$lib/logic/library';
-import type { SavedPathGeometry } from '$lib/logic/library';
-import { fetchOverpassJson } from '$lib/components/map/overpass';
+import { library } from '#lib/logic/library.js';
+import type { SavedPathGeometry } from '#lib/logic/library.js';
+import { fetchOverpassJson } from '#lib/components/map/overpass.js';
 
 export type TrailMarkingPopupItem = {
     _type: 'trail-marking';

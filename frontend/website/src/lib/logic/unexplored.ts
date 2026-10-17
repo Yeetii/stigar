@@ -7,10 +7,10 @@
  */
 
 import { derived } from 'svelte/store';
-import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
-import { visitedPathIds } from '$lib/stores/visited-paths';
-import { gpxStatistics } from '$lib/logic/statistics';
-import { buildPathGrid, nearestPathId } from '$lib/logic/path-grid';
+import { highwaysData } from '#lib/components/map/highways-overlay/highways-overlay.js';
+import { visitedPathIds } from '#lib/stores/visited-paths.js';
+import { gpxStatistics } from '#lib/logic/statistics.js';
+import { buildPathGrid, nearestPathId } from '#lib/logic/path-grid.js';
 import type { GPXStatisticsGroup } from 'gpx';
 
 // ---- computation ----

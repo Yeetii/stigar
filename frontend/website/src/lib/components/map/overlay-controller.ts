@@ -24,8 +24,8 @@
  */
 
 import { get } from 'svelte/store';
-import { settings } from '$lib/logic/settings';
-import { overpassTree, type LayerTreeType } from '$lib/assets/layers';
+import { settings } from '#lib/logic/settings.js';
+import { overpassTree, type LayerTreeType } from '#lib/assets/layers.js';
 import {
     OVERLAY_QUICK_SWITCH_CONFIG,
     OVERLAY_QUICK_SWITCH_KEYS,

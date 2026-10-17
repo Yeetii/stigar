@@ -1,15 +1,15 @@
 <script lang="ts">
     import { untrack } from 'svelte';
     import { Activity, Mountain, Route, Map, RefreshCw } from '@lucide/svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
-    import { config } from '$lib/config';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { config } from '#lib/config.js';
     import {
         refreshUserProfile,
         userProfile,
         type UserFoundTotals,
         type UserStravaSyncStatus,
-    } from '$lib/stores/session-store';
+    } from '#lib/stores/session-store.js';
     import StravaPolylinePreview from './StravaPolylinePreview.svelte';
 
     let { open = $bindable(false) }: { open?: boolean } = $props();

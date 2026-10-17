@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { writable } from 'svelte/store';
-    import * as Tooltip from '$lib/components/ui/tooltip/index.js';
+    import * as Tooltip from '#lib/components/ui/tooltip/index.js';
     import type { Snippet } from 'svelte';
 
     const DEFAULT_TOUCH_TOOLTIP_HOLD_DELAY_MS = 600;

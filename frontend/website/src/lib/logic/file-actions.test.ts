@@ -48,33 +48,33 @@ const mocks = vi.hoisted(() => {
     };
 });
 
-vi.mock('$lib/logic/file-state', () => ({
+vi.mock('#lib/logic/file-state.js', () => ({
     fileStateCollection: mocks.fileStateCollection,
 }));
 
-vi.mock('$lib/logic/file-action-manager', () => ({
+vi.mock('#lib/logic/file-action-manager.js', () => ({
     fileActionManager: mocks.fileActionManager,
 }));
 
-vi.mock('$lib/logic/selection', () => ({
+vi.mock('#lib/logic/selection.js', () => ({
     selection: mocks.selection,
     copied: { subscribe: () => () => {}, set: vi.fn() },
     cut: { subscribe: () => () => {}, set: vi.fn() },
     applyToOrderedItemsFromFile: vi.fn(),
 }));
 
-vi.mock('$lib/components/toolbar/tools', () => ({
+vi.mock('#lib/components/toolbar/tools.js', () => ({
     currentTool: mocks.currentTool,
     Tool: {
         ROUTING: 'ROUTING',
     },
 }));
 
-vi.mock('$lib/components/toolbar/tools/scissors/scissors', () => ({
+vi.mock('#lib/components/toolbar/tools/scissors/scissors.js', () => ({
     SplitType: {},
 }));
 
-vi.mock('$lib/components/file-list/file-list', () => ({
+vi.mock('#lib/components/file-list/file-list.js', () => ({
     ListFileItem: class {},
     ListLevel: {},
     ListRootItem: class {},
@@ -85,35 +85,35 @@ vi.mock('$lib/components/file-list/file-list', () => ({
     sortItems: vi.fn(),
 }));
 
-vi.mock('$lib/i18n.svelte', () => ({
+vi.mock('#lib/i18n.svelte.js', () => ({
     i18n: {
         _: vi.fn((key: string) => key),
     },
 }));
 
-vi.mock('$lib/logic/settings', () => ({
+vi.mock('#lib/logic/settings.js', () => ({
     settings: mocks.settings,
 }));
 
-vi.mock('$lib/utils', () => ({
+vi.mock('#lib/utils.js', () => ({
     getClosestLinePoint: vi.fn(),
     getClosestTrackSegments: vi.fn(),
     getElevation: mocks.getElevation,
 }));
 
-vi.mock('$lib/logic/statistics', () => ({
+vi.mock('#lib/logic/statistics.js', () => ({
     gpxStatistics: {},
 }));
 
-vi.mock('$lib/logic/bounds', () => ({
+vi.mock('#lib/logic/bounds.js', () => ({
     boundsManager: {},
 }));
 
-vi.mock('$lib/logic/library', () => ({
+vi.mock('#lib/logic/library.js', () => ({
     library: mocks.library,
 }));
 
-import { fileActions, newGPXFile } from '$lib/logic/file-actions';
+import { fileActions, newGPXFile } from '#lib/logic/file-actions.js';
 
 describe('fileActions.addOrUpdateWaypoint', () => {
     beforeEach(() => {

@@ -2,12 +2,12 @@
     import { onDestroy } from 'svelte';
     import * as maplibregl from 'maplibre-gl';
     import './webcam-markers.css';
-    import { map } from '$lib/components/map/map';
-    import { settings } from '$lib/logic/settings';
+    import { map } from '#lib/components/map/map.js';
+    import { settings } from '#lib/logic/settings.js';
     import { initWeatherStore } from './weather-store';
     import { createTileFetcher } from '../tile-fetcher';
     import { get } from 'svelte/store';
-    import { currentTool, Tool } from '$lib/components/toolbar/tools';
+    import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
 
     const { showWebcams } = settings;
 

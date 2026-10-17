@@ -1,10 +1,10 @@
 <script lang="ts">
-    import * as Select from '$lib/components/ui/select';
-    import { Switch } from '$lib/components/ui/switch';
-    import { Button } from '$lib/components/ui/button';
-    import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
-    import Tooltip from '$lib/components/Tooltip.svelte';
-    import Shortcut from '$lib/components/Shortcut.svelte';
+    import * as Select from '#lib/components/ui/select/index.js';
+    import { Switch } from '#lib/components/ui/switch/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import ButtonWithTooltip from '#lib/components/ButtonWithTooltip.svelte';
+    import Tooltip from '#lib/components/Tooltip.svelte';
+    import Shortcut from '#lib/components/Shortcut.svelte';
     import {
         Check,
         Ban,
@@ -22,23 +22,23 @@
         formatRoutingProfileLabel,
         getRoutingProfileIcon,
         routingProfileOptions,
-    } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
-    import { i18n } from '$lib/i18n.svelte';
+    } from '#lib/components/toolbar/tools/routing/routing-profile-metadata.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import {
         ListFileItem,
         ListRootItem,
         ListTrackItem,
         ListTrackSegmentItem,
-    } from '$lib/components/file-list/file-list';
+    } from '#lib/components/file-list/file-list.js';
     import { onDestroy, onMount } from 'svelte';
     import { Track, TrackPoint, TrackSegment } from 'gpx';
-    import { settings } from '$lib/logic/settings';
-    import { map } from '$lib/components/map/map';
-    import { fileActionManager } from '$lib/logic/file-action-manager';
-    import { fileStateCollection, GPXFileStateCollectionObserver } from '$lib/logic/file-state';
-    import { selection } from '$lib/logic/selection';
-    import { fileActions, getFileIds, newGPXFile } from '$lib/logic/file-actions';
-    import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
+    import { settings } from '#lib/logic/settings.js';
+    import { map } from '#lib/components/map/map.js';
+    import { fileActionManager } from '#lib/logic/file-action-manager.js';
+    import { fileStateCollection, GPXFileStateCollectionObserver } from '#lib/logic/file-state.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileActions, getFileIds, newGPXFile } from '#lib/logic/file-actions.js';
+    import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
     import { RoutingControls, routingControls } from './routing-controls';
     import AutoRouteDialog from './AutoRouteDialog.svelte';
     import { routingProfiles } from './routing';

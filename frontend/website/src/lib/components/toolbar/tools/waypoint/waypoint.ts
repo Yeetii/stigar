@@ -1,7 +1,7 @@
-import { ListWaypointItem } from '$lib/components/file-list/file-list';
-import { fileStateCollection } from '$lib/logic/file-state';
-import { selection } from '$lib/logic/selection';
-import { settings } from '$lib/logic/settings';
+import { ListWaypointItem } from '#lib/components/file-list/file-list.js';
+import { fileStateCollection } from '#lib/logic/file-state.js';
+import { selection } from '#lib/logic/selection.js';
+import { settings } from '#lib/logic/settings.js';
 import type { Waypoint } from 'gpx';
 import { get, writable, type Writable } from 'svelte/store';
 

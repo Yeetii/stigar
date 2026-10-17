@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { map } from '$lib/components/map/map';
-    import { trackpointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
+    import { map } from '#lib/components/map/map.js';
+    import { trackpointPopup } from '#lib/components/map/gpx-layer/gpx-layer-popup.js';
     import { TrackPoint } from 'gpx';
 
     map.onLoad((map_) => {

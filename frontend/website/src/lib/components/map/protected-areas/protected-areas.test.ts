@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
     config: {
         apiUrl: 'http://localhost:7071/api/',
     },

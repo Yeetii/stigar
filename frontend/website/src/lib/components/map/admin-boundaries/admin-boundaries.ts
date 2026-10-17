@@ -1,12 +1,12 @@
-import { config } from '$lib/config';
-import { db } from '$lib/db';
+import { config } from '#lib/config.js';
+import { db } from '#lib/db.js';
 import { get, writable } from 'svelte/store';
 import {
     pointInFeature,
     findContainingFeature,
     lngLatToTileIndices,
-} from '$lib/components/map/geo';
-import { ADMIN_BOUNDARIES_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+} from '#lib/components/map/geo.js';
+import { ADMIN_BOUNDARIES_TILE_ZOOM } from '#lib/components/map/zoom-constants.js';
 
 export { pointInFeature, findContainingFeature };
 

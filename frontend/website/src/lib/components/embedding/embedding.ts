@@ -1,4 +1,4 @@
-import { basemaps } from '$lib/assets/layers';
+import { basemaps } from '#lib/assets/layers.js';
 
 export type EmbeddingOptions = {
     key: string;

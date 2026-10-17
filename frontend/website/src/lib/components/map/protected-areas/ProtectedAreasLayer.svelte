@@ -6,9 +6,9 @@
         MapLayerMouseEvent,
         PointLike,
     } from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { settings } from '$lib/logic/settings';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { settings } from '#lib/logic/settings.js';
     import {
         canLoadProtectedAreas,
         buildProtectedAreaLabelSourceData,
@@ -17,7 +17,7 @@
         resetProtectedAreas,
     } from './protected-areas';
     import { LABEL_BUCKET_SIZES_Z6 } from './protected-area-labels';
-    import { MapPopup } from '$lib/components/map/map-popup';
+    import { MapPopup } from '#lib/components/map/map-popup.js';
     import {
         buildProtectedAreaVisitCandidate,
         findMatchingProtectedAreaVisit,
@@ -25,11 +25,11 @@
         protectedAreaVisitMatches,
         type ProtectedAreaPopupItem,
     } from './protected-area-poi-details';
-    import { activeSession } from '$lib/stores/session-store';
-    import { loadVisitedProtectedAreas, visitedProtectedAreas } from '$lib/stores/visited-areas';
+    import { activeSession } from '#lib/stores/session-store.js';
+    import { loadVisitedProtectedAreas, visitedProtectedAreas } from '#lib/stores/visited-areas.js';
     import { get } from 'svelte/store';
-    import { zoomToGeometry } from '$lib/components/map/map-focus';
-    import { PROTECTED_AREAS_UNVISITED_MIN_ZOOM } from '$lib/components/map/zoom-constants';
+    import { zoomToGeometry } from '#lib/components/map/map-focus.js';
+    import { PROTECTED_AREAS_UNVISITED_MIN_ZOOM } from '#lib/components/map/zoom-constants.js';
 
     const sourceId = 'protected-areas';
     const protectedAreaFillLayerId = 'protected-areas-fill';

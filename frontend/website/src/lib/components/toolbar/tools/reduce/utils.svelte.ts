@@ -1,9 +1,9 @@
-import { ListItem, ListTrackSegmentItem } from '$lib/components/file-list/file-list';
-import { map } from '$lib/components/map/map';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import { fileActions } from '$lib/logic/file-actions';
-import { GPXFileStateCollectionObserver, type GPXFileState } from '$lib/logic/file-state';
-import { selection } from '$lib/logic/selection';
+import { ListItem, ListTrackSegmentItem } from '#lib/components/file-list/file-list.js';
+import { map } from '#lib/components/map/map.js';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import { fileActions } from '#lib/logic/file-actions.js';
+import { GPXFileStateCollectionObserver, type GPXFileState } from '#lib/logic/file-state.js';
+import { selection } from '#lib/logic/selection.js';
 import { ramerDouglasPeucker, TrackPoint, type SimplifiedTrackPoint } from 'gpx';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { get, writable } from 'svelte/store';

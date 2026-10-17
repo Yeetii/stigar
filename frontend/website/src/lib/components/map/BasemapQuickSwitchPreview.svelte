@@ -4,8 +4,8 @@
     import {
         getBasemapPreviewStyle,
         type PreviewStyleInput,
-    } from '$lib/components/map/basemap-quick-switch';
-    import { rewriteMapTilerUrl } from '$lib/maptiler';
+    } from '#lib/components/map/basemap-quick-switch.js';
+    import { rewriteMapTilerUrl } from '#lib/maptiler.js';
 
     let {
         basemapKey,

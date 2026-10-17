@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
-    import { map } from '$lib/components/map/map';
-    import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
+    import { map } from '#lib/components/map/map.js';
+    import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
     import {
         beginRectangleInteraction,
         clearRectangleSelection,

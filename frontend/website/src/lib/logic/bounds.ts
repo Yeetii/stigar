@@ -1,10 +1,10 @@
 import { get } from 'svelte/store';
-import { selection } from '$lib/logic/selection';
+import { selection } from '#lib/logic/selection.js';
 import * as maplibregl from 'maplibre-gl';
-import { ListFileItem, ListWaypointItem } from '$lib/components/file-list/file-list';
-import { fileStateCollection, GPXFileStateCollectionObserver } from '$lib/logic/file-state';
-import { gpxStatistics } from '$lib/logic/statistics';
-import { map } from '$lib/components/map/map';
+import { ListFileItem, ListWaypointItem } from '#lib/components/file-list/file-list.js';
+import { fileStateCollection, GPXFileStateCollectionObserver } from '#lib/logic/file-state.js';
+import { gpxStatistics } from '#lib/logic/statistics.js';
+import { map } from '#lib/components/map/map.js';
 import type { GPXFileWithStatistics } from './statistics-tree';
 import type { Coordinates } from 'gpx';
 import { page } from '$app/state';

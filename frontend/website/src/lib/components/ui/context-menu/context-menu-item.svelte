@@ -1,6 +1,6 @@
 <script lang="ts">
     import { ContextMenu as ContextMenuPrimitive } from 'bits-ui';
-    import { cn } from '$lib/utils.js';
+    import { cn } from '#lib/utils.js';
     import { getContextMenuOpenGuard, isWithinContextMenuOpenCooldown } from './open-guard';
     import type { Snippet } from 'svelte';
 

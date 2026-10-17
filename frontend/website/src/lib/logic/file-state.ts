@@ -1,9 +1,9 @@
-import { updateAnchorPoints } from '$lib/components/toolbar/tools/routing/simplify';
-import { type Database } from '$lib/db';
+import { updateAnchorPoints } from '#lib/components/toolbar/tools/routing/simplify.js';
+import { type Database } from '#lib/db.js';
 import { liveQuery } from 'dexie';
 import { GPXFile } from 'gpx';
-import { GPXStatisticsTree, type GPXFileWithStatistics } from '$lib/logic/statistics-tree';
-import { settings } from '$lib/logic/settings';
+import { GPXStatisticsTree, type GPXFileWithStatistics } from '#lib/logic/statistics-tree.js';
+import { settings } from '#lib/logic/settings.js';
 import { get, writable, type Subscriber, type Writable } from 'svelte/store';
 
 function normalizeGpxTimes<T>(value: T): T {

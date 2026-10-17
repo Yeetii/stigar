@@ -1,15 +1,15 @@
 <script lang="ts">
-    import { buttonVariants } from '$lib/components/ui/button';
-    import * as Popover from '$lib/components/ui/popover';
-    import SyncStateIcon from '$lib/components/file-list/SyncStateIcon.svelte';
+    import { buttonVariants } from '#lib/components/ui/button/index.js';
+    import * as Popover from '#lib/components/ui/popover/index.js';
+    import SyncStateIcon from '#lib/components/file-list/SyncStateIcon.svelte';
     import type { GPXFile } from 'gpx';
-    import { formatSyncClientSource, isCurrentSyncClient } from '$lib/logic/sync-client-state';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { library } from '$lib/logic/library';
-    import { getSyncOverview } from '$lib/logic/sync-status';
-    import { syncClientState } from '$lib/stores/sync-client-state-store';
-    import { activeSession } from '$lib/stores/session-store';
-    import { syncMetadata } from '$lib/stores/sync-metadata-store';
+    import { formatSyncClientSource, isCurrentSyncClient } from '#lib/logic/sync-client-state.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { library } from '#lib/logic/library.js';
+    import { getSyncOverview } from '#lib/logic/sync-status.js';
+    import { syncClientState } from '#lib/stores/sync-client-state-store.js';
+    import { activeSession } from '#lib/stores/session-store.js';
+    import { syncMetadata } from '#lib/stores/sync-metadata-store.js';
 
     let files = $state<GPXFile[]>([]);
 

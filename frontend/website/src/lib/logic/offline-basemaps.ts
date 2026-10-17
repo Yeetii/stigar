@@ -1,18 +1,18 @@
-import { base } from '$app/paths';
-import { dev } from '$app/environment';
+import { resolve } from '$app/paths';
+import { dev } from '$app/env';
 import {
     basemaps,
     isCompositeBasemapDefinition,
     lookupBasemap,
     type BasemapId,
-} from '$lib/assets/layers';
+} from '#lib/assets/layers.js';
 import {
     getCountryCodeAtLocation,
     resolveBasemapKeyForView,
-} from '$lib/components/map/basemap-quick-switch';
-import { db } from '$lib/db';
-import { settings } from '$lib/logic/settings';
-import { rewriteMapTilerUrl } from '$lib/maptiler';
+} from '#lib/components/map/basemap-quick-switch.js';
+import { db } from '#lib/db.js';
+import { settings } from '#lib/logic/settings.js';
+import { rewriteMapTilerUrl } from '#lib/maptiler.js';
 import { get, writable } from 'svelte/store';
 
 export type OfflineMapBounds = {
@@ -199,6 +199,7 @@ export function estimateOfflineTileSelectionBytes(
     maxZoom: number
 ) {
     if (tiles.length === 0 || minZoom > maxZoom) return 0;
+
     return (
         expandSelectedTiles(tiles, minZoom, maxZoom).length * VECTOR_TILE_BYTES +
         STYLE_RESOURCE_BYTES
@@ -395,6 +396,7 @@ async function sourceUrlsForStyle(
                         minzoom?: number;
                         maxzoom?: number;
                     };
+
                     if (Array.isArray(tileJson.tiles)) {
                         urls.push(
                             ...tileUrlsForTiles(
@@ -442,7 +444,11 @@ async function loadStyle(styleInfo: string | maplibregl.StyleSpecification) {
     if (!response.ok) {
         throw new Error(`Failed to load basemap style: ${response.status}`);
     }
-    return { style: (await response.json()) as maplibregl.StyleSpecification, styleUrl };
+
+    return {
+        style: (await response.json()) as maplibregl.StyleSpecification,
+        styleUrl,
+    };
 }
 
 function resolveBasemapForBounds(basemapId: string, bounds: OfflineMapBounds) {
@@ -639,6 +645,7 @@ function estimatePlanBytes(style: maplibregl.StyleSpecification, urls: string[])
         (source) => source.type === 'vector'
     );
     const tileBytes = hasVectorSources ? VECTOR_TILE_BYTES : RASTER_TILE_BYTES;
+
     return urls.reduce((sum, url) => {
         if (/\/(\d+)\/(\d+)\/(\d+)(\.|$|\?)/.test(url) || url.includes('/tiles/')) {
             return sum + tileBytes;
@@ -754,7 +761,6 @@ async function downloadOfflineBasemapPack(pack: OfflineMapPack, urls: string[]) 
         packId: pack.id,
         cacheName: OFFLINE_BASEMAP_CACHE_NAME,
         urls,
-        base,
     });
 }
 
@@ -886,7 +892,7 @@ export function registerOfflineBasemapServiceWorker() {
 
     if (!dev && !serviceWorkerRegistered) {
         serviceWorkerRegistered = true;
-        navigator.serviceWorker.register(`${base}/service-worker.js`).catch((error) => {
+        navigator.serviceWorker.register(resolve(`service-worker.js`)).catch((error) => {
             console.error('Failed to register offline basemap service worker', error);
         });
     }

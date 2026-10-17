@@ -1,16 +1,16 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import { Button } from '$lib/components/ui/button';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { LoaderCircle } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import type { PopupItem } from '$lib/components/map/map-popup';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
     import type { PeakPopupItem } from './peak-poi-details';
     import {
         fetchWikidataPoiDetails,
         getOverpassPoiImage,
         getOverpassPoiLinks,
         type OverpassPoiWikidataDetails,
-    } from '$lib/components/map/layer-control/overpass-poi-details';
+    } from '#lib/components/map/layer-control/overpass-poi-details.js';
 
     let {
         peak,

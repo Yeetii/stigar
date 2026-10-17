@@ -1,12 +1,12 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import { Button } from '$lib/components/ui/button';
-    import type { PopupItem } from '$lib/components/map/map-popup';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
     import { GPXFile, parseGPX } from 'gpx';
     import type { WaypointType } from 'gpx';
-    import { fileActions, getFileIds } from '$lib/logic/file-actions';
-    import { selection } from '$lib/logic/selection';
-    import { boundsManager } from '$lib/logic/bounds';
+    import { fileActions, getFileIds } from '#lib/logic/file-actions.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { boundsManager } from '#lib/logic/bounds.js';
     import {
         ExternalLink,
         Download,
@@ -15,7 +15,7 @@
         LoaderCircle,
         Navigation,
     } from '@lucide/svelte';
-    import Tooltip from '$lib/components/Tooltip.svelte';
+    import Tooltip from '#lib/components/Tooltip.svelte';
     import { toast } from 'svelte-sonner';
     import { parseDistanceKm } from './races-filters';
 

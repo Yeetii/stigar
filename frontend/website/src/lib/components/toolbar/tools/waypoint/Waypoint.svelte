@@ -1,18 +1,18 @@
 <script lang="ts">
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label/index.js';
-    import { Button } from '$lib/components/ui/button';
-    import { ListWaypointItem } from '$lib/components/file-list/file-list';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { ListWaypointItem } from '#lib/components/file-list/file-list.js';
     import { onDestroy, onMount, untrack } from 'svelte';
     import { Check, MapPin, Pencil } from '@lucide/svelte';
     import { selectedWaypoint } from './waypoint';
-    import { fileActions } from '$lib/logic/file-actions';
-    import { map } from '$lib/components/map/map';
-    import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import { map } from '#lib/components/map/map.js';
+    import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
     import * as maplibregl from 'maplibre-gl';
-    import { getSvgForSymbol } from '$lib/components/map/gpx-layer/gpx-layer';
-    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
-    import { parseCoordinates } from '$lib/coordinates';
+    import { getSvgForSymbol } from '#lib/components/map/gpx-layer/gpx-layer.js';
+    import LocationEditDialog from '#lib/components/file-list/LocationEditDialog.svelte';
+    import { parseCoordinates } from '#lib/coordinates.js';
 
     let props: {
         class?: string;

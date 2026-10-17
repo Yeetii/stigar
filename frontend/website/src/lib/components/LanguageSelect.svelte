@@ -1,10 +1,10 @@
 <script lang="ts">
     import { page } from '$app/state';
-    import * as Select from '$lib/components/ui/select';
-    import { languages, sortedLanguageEntries } from '$lib/languages';
-    import { getURLForLanguage } from '$lib/utils';
+    import * as Select from '#lib/components/ui/select/index.js';
+    import { languages, sortedLanguageEntries } from '#lib/languages.js';
+    import { getURLForLanguage } from '#lib/utils.js';
     import { Languages } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
 </script>
 
 <Select.Root type="single" value={i18n.lang}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SavedPathEntry } from '$lib/logic/library';
+import type { SavedPathEntry } from '#lib/logic/library.js';
 import {
     buildGraphHopperCustomModel,
     buildWinterOverlayRouteGeometry,

@@ -3,15 +3,15 @@
     import type { GeoJSONSource, MapLayerMouseEvent } from 'maplibre-gl';
     import { Waypoint } from 'gpx';
     import { MapPin } from 'lucide-static';
-    import { map } from '$lib/components/map/map';
-    import { library } from '$lib/logic/library';
-    import { selection } from '$lib/logic/selection';
-    import { mapLocationContextMenuRequest } from '$lib/stores/map-location-context-menu.svelte';
-    import { waypointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
-    import { librarySelection } from '$lib/components/file-list/library-selection';
-    import { loadSVGIcon } from '$lib/utils';
-    import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
-    import { getLocationFolderColor } from '$lib/logic/library';
+    import { map } from '#lib/components/map/map.js';
+    import { library } from '#lib/logic/library.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { mapLocationContextMenuRequest } from '#lib/stores/map-location-context-menu.svelte.js';
+    import { waypointPopup } from '#lib/components/map/gpx-layer/gpx-layer-popup.js';
+    import { librarySelection } from '#lib/components/file-list/library-selection.js';
+    import { loadSVGIcon } from '#lib/utils.js';
+    import { resolveWaypointSymbol, symbols } from '#lib/assets/symbols.js';
+    import { getLocationFolderColor } from '#lib/logic/library.js';
 
     const sourceId = 'library-locations';
     const layerId = 'library-locations';

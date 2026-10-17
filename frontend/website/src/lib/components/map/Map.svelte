@@ -1,11 +1,11 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
-    import { Button } from '$lib/components/ui/button';
-    import { i18n } from '$lib/i18n.svelte';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import { page } from '$app/state';
-    import { map } from '$lib/components/map/map';
-    import DebugOverlay from '$lib/components/map/DebugOverlay.svelte';
-    import { adminKey } from '$lib/stores/admin-key-store';
+    import { map } from '#lib/components/map/map.js';
+    import DebugOverlay from '#lib/components/map/DebugOverlay.svelte';
+    import { adminKey } from '#lib/stores/admin-key-store.js';
 
     let {
         geolocate = true,

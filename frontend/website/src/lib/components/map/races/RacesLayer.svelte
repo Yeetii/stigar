@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { RacesLayer } from './races-layer';
-    import { map } from '$lib/components/map/map';
+    import { map } from '#lib/components/map/map.js';
 
     let racesLayer: RacesLayer | undefined;
 

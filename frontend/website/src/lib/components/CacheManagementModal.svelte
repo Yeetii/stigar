@@ -1,13 +1,13 @@
 <script lang="ts">
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { Database as DatabaseIcon, RefreshCcw, Trash2 } from '@lucide/svelte';
-    import { db } from '$lib/db';
+    import { db } from '#lib/db.js';
     import type Dexie from 'dexie';
     import { toast } from 'svelte-sonner';
     import { liveQuery } from 'dexie';
     import { onDestroy, onMount } from 'svelte';
-    import { settings } from '$lib/logic/settings';
+    import { settings } from '#lib/logic/settings.js';
     import {
         createOfflineBasemapPlan,
         deleteOfflineBasemapPack,
@@ -18,8 +18,8 @@
         saveAndDownloadOfflineBasemapPack,
         startOfflineTileSelectionForBasemap,
         type OfflineMapPack,
-    } from '$lib/logic/offline-basemaps';
-    import { i18n } from '$lib/i18n.svelte';
+    } from '#lib/logic/offline-basemaps.js';
+    import { i18n } from '#lib/i18n.svelte.js';
 
     let { open = $bindable(false) }: { open?: boolean } = $props();
 

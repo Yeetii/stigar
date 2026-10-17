@@ -6,15 +6,15 @@
 </script>
 
 <script lang="ts">
-    import { Label } from '$lib/components/ui/label/index.js';
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import * as RadioGroup from '$lib/components/ui/radio-group';
-    import { Button } from '$lib/components/ui/button';
-    import { i18n } from '$lib/i18n.svelte';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+    import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import { onDestroy } from 'svelte';
     import { Trash2 } from '@lucide/svelte';
-    import { selection } from '$lib/logic/selection';
-    import { fileActions } from '$lib/logic/file-actions';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
     import { cleanSelectionBounds } from './clean-selection-state';
 
     let props: {

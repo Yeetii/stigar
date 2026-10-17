@@ -1,37 +1,37 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
     import { get, writable } from 'svelte/store';
-    import { map } from '$lib/components/map/map';
-    import { basemapDebugInfo } from '$lib/components/map/style';
-    import { db } from '$lib/db';
+    import { map } from '#lib/components/map/map.js';
+    import { basemapDebugInfo } from '#lib/components/map/style.js';
+    import { db } from '#lib/db.js';
     import {
         debugCountryTiles,
         debugRegionTiles,
         countryBoundariesData,
         regionBoundariesData,
         forceRefreshTile,
-    } from '$lib/components/map/admin-boundaries/admin-boundaries';
+    } from '#lib/components/map/admin-boundaries/admin-boundaries.js';
     import {
         forceRefreshHighwayTile,
         highwayCurrentZoom,
-    } from '$lib/components/map/highways-overlay/highways-overlay';
-    import { getStoredHighwayTileCoordinates } from '$lib/components/map/highways-overlay/highway-tiles';
-    import { adminKey } from '$lib/stores/admin-key-store';
-    import { debugProtectedAreasTiles } from '$lib/components/map/protected-areas/protected-areas';
-    import { debugPeaksTiles } from '$lib/components/map/peaks-layer/peaks-store';
+    } from '#lib/components/map/highways-overlay/highways-overlay.js';
+    import { getStoredHighwayTileCoordinates } from '#lib/components/map/highways-overlay/highway-tiles.js';
+    import { adminKey } from '#lib/stores/admin-key-store.js';
+    import { debugProtectedAreasTiles } from '#lib/components/map/protected-areas/protected-areas.js';
+    import { debugPeaksTiles } from '#lib/components/map/peaks-layer/peaks-store.js';
     import {
         ADMIN_BOUNDARIES_TILE_ZOOM,
         HIGHWAYS_TILE_ZOOM,
         PROTECTED_AREAS_TILE_ZOOM,
         PEAKS_TILE_ZOOM,
-    } from '$lib/components/map/zoom-constants';
-    import { settings } from '$lib/logic/settings';
+    } from '#lib/components/map/zoom-constants.js';
+    import { settings } from '#lib/logic/settings.js';
     import {
         HIGHWAYS_VECTOR_LAYER_IDS,
         HIGHWAYS_VECTOR_SOURCE_ID,
         HIGHWAYS_VECTOR_SOURCE_LAYER,
-    } from '$lib/components/map/trails/highways-style';
-    import { hasTruthySnowmobileTag } from '$lib/snowmobile';
+    } from '#lib/components/map/trails/highways-style.js';
+    import { hasTruthySnowmobileTag } from '#lib/snowmobile.js';
     import * as maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 

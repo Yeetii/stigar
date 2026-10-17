@@ -2,18 +2,18 @@
     import { onDestroy } from 'svelte';
     import { pointToTile, pointToTileFraction } from '@mapbox/tilebelt';
     import type { GeoJSONSource, MapMouseEvent } from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { settings } from '$lib/logic/settings';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { selection } from '$lib/logic/selection';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { selection } from '#lib/logic/selection.js';
     import {
         ListFileItem,
         ListTrackItem,
         ListTrackSegmentItem,
         ListWaypointsItem,
         ListWaypointItem,
-    } from '$lib/components/file-list/file-list';
+    } from '#lib/components/file-list/file-list.js';
     import {
         loadStatsHuntersTiles,
         routeTilesToFeatureCollection,
@@ -25,8 +25,8 @@
         generateTileGridLines,
         type StatsHuntersTile,
     } from './statshunters';
-    import { STATSHUNTERS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
-    import { statsHuntersTilePopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
+    import { STATSHUNTERS_TILE_ZOOM } from '#lib/components/map/zoom-constants.js';
+    import { statsHuntersTilePopup } from '#lib/components/map/gpx-layer/gpx-layer-popup.js';
 
     const sourceId = 'statshunters-tiles';
     const activeTileSourceId = 'statshunters-active-tile';

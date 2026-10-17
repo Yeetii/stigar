@@ -1,4 +1,4 @@
-import { MapPopup } from '$lib/components/map/map-popup';
+import { MapPopup } from '#lib/components/map/map-popup.js';
 
 export let waypointPopup: MapPopup | null = null;
 export let trackpointPopup: MapPopup | null = null;

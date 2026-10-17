@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { ClipboardCopy } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
     import type { Coordinates } from 'gpx';
 
     let {

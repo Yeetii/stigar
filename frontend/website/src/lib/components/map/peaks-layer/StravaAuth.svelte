@@ -9,8 +9,8 @@
         ArrowDownToLine,
         BarChart2,
     } from '@lucide/svelte';
-    import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
-    import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
+    import ButtonWithTooltip from '#lib/components/ButtonWithTooltip.svelte';
+    import CustomControl from '#lib/components/map/custom-control/CustomControl.svelte';
     import {
         activeSession,
         refreshActiveSession,
@@ -18,13 +18,13 @@
         userProfile,
         logout,
         deleteAccount,
-    } from '$lib/stores/session-store';
-    import { config } from '$lib/config';
-    import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-    import Tooltip from '$lib/components/Tooltip.svelte';
-    import StravaRoutesModal from '$lib/components/map/peaks-layer/StravaRoutesModal.svelte';
-    import StravaStatusModal from '$lib/components/map/peaks-layer/StravaStatusModal.svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
+    } from '#lib/stores/session-store.js';
+    import { config } from '#lib/config.js';
+    import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+    import Tooltip from '#lib/components/Tooltip.svelte';
+    import StravaRoutesModal from '#lib/components/map/peaks-layer/StravaRoutesModal.svelte';
+    import StravaStatusModal from '#lib/components/map/peaks-layer/StravaStatusModal.svelte';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
 
     let minimized = $state(false);
     let menuOpen = $state(false);

@@ -1,6 +1,6 @@
 import * as maplibregl from 'maplibre-gl';
 import { get } from 'svelte/store';
-import { currentTool, Tool } from '$lib/components/toolbar/tools';
+import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
 
 type MapLayerMouseEventListener = (e: maplibregl.MapLayerMouseEvent) => void;
 type MapLayerTouchEventListener = (e: maplibregl.MapLayerTouchEvent) => void;

@@ -1,10 +1,10 @@
 <script lang="ts">
     import { Download, Trash2, Route, TrendingUp, Calendar, Star } from '@lucide/svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
-    import { config } from '$lib/config';
-    import { fileActions } from '$lib/logic/file-actions';
-    import { fileStateCollection } from '$lib/logic/file-state';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { config } from '#lib/config.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
     import { parseGPX } from 'gpx';
     import { toast } from 'svelte-sonner';
 

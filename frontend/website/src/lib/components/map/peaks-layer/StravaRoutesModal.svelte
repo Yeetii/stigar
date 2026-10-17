@@ -1,10 +1,10 @@
 <script lang="ts">
     import { Download, Route, TrendingUp, Calendar, Star, Lock } from '@lucide/svelte';
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
-    import { config } from '$lib/config';
-    import { loadFiles } from '$lib/logic/file-actions';
-    import { type StravaRoute } from '$lib/logic/strava-routes';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { config } from '#lib/config.js';
+    import { loadFiles } from '#lib/logic/file-actions.js';
+    import { type StravaRoute } from '#lib/logic/strava-routes.js';
     import { toast } from 'svelte-sonner';
     import StravaPolylinePreview from './StravaPolylinePreview.svelte';
 

@@ -1,7 +1,7 @@
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import { writable } from 'svelte/store';
 import { buildProtectedAreaLabelData } from './protected-area-labels';
-import { lngLatToTileIndices } from '$lib/components/map/geo';
+import { lngLatToTileIndices } from '#lib/components/map/geo.js';
 
 /**
  * Protected Areas tile API contract
@@ -23,7 +23,7 @@ import { lngLatToTileIndices } from '$lib/components/map/geo';
 import {
     PROTECTED_AREAS_TILE_ZOOM,
     PROTECTED_AREAS_MIN_FETCH_ZOOM,
-} from '$lib/components/map/zoom-constants';
+} from '#lib/components/map/zoom-constants.js';
 
 export type DebugTileInfo = { x: number; y: number; status: 'loaded' | 'pending' };
 export const debugProtectedAreasTiles = writable<DebugTileInfo[]>([]);

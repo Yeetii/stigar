@@ -1,4 +1,4 @@
-import { ListItem, ListLevel } from '$lib/components/file-list/file-list';
+import { ListItem, ListLevel } from '#lib/components/file-list/file-list.js';
 import { GPXFile, GPXStatistics, GPXStatisticsGroup, type Track } from 'gpx';
 import * as maplibregl from 'maplibre-gl';
 

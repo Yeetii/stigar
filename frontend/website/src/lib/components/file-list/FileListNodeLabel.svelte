@@ -1,21 +1,21 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.js';
     import ItemContextMenu from './ItemContextMenu.svelte';
     import { MapPin, Waypoints, Eye, EyeOff, Link2 } from '@lucide/svelte';
-    import { getRoutingProfileIcon } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
+    import { getRoutingProfileIcon } from '#lib/components/toolbar/tools/routing/routing-profile-metadata.js';
     import { ListFileItem, ListLevel, ListWaypointItem, type ListItem } from './file-list';
     import { getContext } from 'svelte';
     import { GPXTreeElement, Track, type AnyGPXTreeElement, Waypoint, GPXFile } from 'gpx';
-    import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
-    import { selection, copied, cut } from '$lib/logic/selection';
-    import { fileActions } from '$lib/logic/file-actions';
-    import { boundsManager } from '$lib/logic/bounds';
-    import { gpxColors, gpxLayers } from '$lib/components/map/gpx-layer/gpx-layers';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { waypointPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
-    import { librarySelection } from '$lib/components/file-list/library-selection';
-    import { getLinkedLocationsForFile, library } from '$lib/logic/library';
-    import WithUnits from '$lib/components/WithUnits.svelte';
+    import { resolveWaypointSymbol, symbols } from '#lib/assets/symbols.js';
+    import { selection, copied, cut } from '#lib/logic/selection.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import { boundsManager } from '#lib/logic/bounds.js';
+    import { gpxColors, gpxLayers } from '#lib/components/map/gpx-layer/gpx-layers.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { waypointPopup } from '#lib/components/map/gpx-layer/gpx-layer-popup.js';
+    import { librarySelection } from '#lib/components/file-list/library-selection.js';
+    import { getLinkedLocationsForFile, library } from '#lib/logic/library.js';
+    import WithUnits from '#lib/components/WithUnits.svelte';
 
     let {
         node,

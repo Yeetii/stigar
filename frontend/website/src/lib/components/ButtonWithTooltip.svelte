@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button/index.js';
-    import Tooltip from '$lib/components/Tooltip.svelte';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import Tooltip from '#lib/components/Tooltip.svelte';
     import type { Snippet } from 'svelte';
 
     const {

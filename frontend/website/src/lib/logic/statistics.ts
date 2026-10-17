@@ -1,13 +1,13 @@
-import { selection } from '$lib/logic/selection';
+import { selection } from '#lib/logic/selection.js';
 import { GPXGlobalStatistics, GPXStatisticsGroup, type Coordinates } from 'gpx';
-import { fileStateCollection, GPXFileState } from '$lib/logic/file-state';
+import { fileStateCollection, GPXFileState } from '#lib/logic/file-state.js';
 import {
     ListFileItem,
     ListWaypointItem,
     ListWaypointsItem,
-} from '$lib/components/file-list/file-list';
+} from '#lib/components/file-list/file-list.js';
 import { get, writable, type Writable } from 'svelte/store';
-import { settings } from '$lib/logic/settings';
+import { settings } from '#lib/logic/settings.js';
 
 const { fileOrder } = settings;
 

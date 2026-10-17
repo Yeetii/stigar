@@ -1,9 +1,9 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import { Button } from '$lib/components/ui/button';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { Heart, CircleOff, Trash2 } from '@lucide/svelte';
-    import { library } from '$lib/logic/library';
-    import type { PopupItem } from '$lib/components/map/map-popup';
+    import { library } from '#lib/logic/library.js';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
     import type { TrailMarkingPopupItem } from './trail-marking';
 
     const HIGHWAY_DISPLAY_NAMES: Record<string, string> = {

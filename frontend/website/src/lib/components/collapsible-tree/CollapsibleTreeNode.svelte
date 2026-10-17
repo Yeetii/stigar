@@ -1,6 +1,6 @@
 <script lang="ts">
-    import * as Collapsible from '$lib/components/ui/collapsible';
-    import { Button } from '$lib/components/ui/button';
+    import * as Collapsible from '#lib/components/ui/collapsible/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { ChevronDown, ChevronLeft, ChevronRight } from '@lucide/svelte';
     import { getContext, setContext, untrack, type Snippet } from 'svelte';
     import type { ClassValue } from 'svelte/elements';

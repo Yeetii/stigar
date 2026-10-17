@@ -1,6 +1,6 @@
 <script lang="ts">
     import CustomControl from './custom-control';
-    import { map } from '$lib/components/map/map';
+    import { map } from '#lib/components/map/map.js';
     import { onDestroy, onMount, type Snippet } from 'svelte';
 
     let {

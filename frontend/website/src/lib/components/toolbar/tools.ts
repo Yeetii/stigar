@@ -1,5 +1,5 @@
 import { writable, type Writable } from 'svelte/store';
-import { mountOverlay } from '$lib/components/map/overlay-controller';
+import { mountOverlay } from '#lib/components/map/overlay-controller.js';
 
 export enum Tool {
     ROUTING,

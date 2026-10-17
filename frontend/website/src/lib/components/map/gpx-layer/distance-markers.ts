@@ -1,11 +1,11 @@
-import { settings } from '$lib/logic/settings';
-import { gpxStatistics } from '$lib/logic/statistics';
-import { getConvertedDistanceToKilometers } from '$lib/units';
+import { settings } from '#lib/logic/settings.js';
+import { gpxStatistics } from '#lib/logic/statistics.js';
+import { getConvertedDistanceToKilometers } from '#lib/units.js';
 import { get } from 'svelte/store';
-import { map } from '$lib/components/map/map';
-import { allHidden } from '$lib/logic/hidden';
+import { map } from '#lib/components/map/map.js';
+import { allHidden } from '#lib/logic/hidden.js';
 import type { GeoJSONSource } from 'maplibre-gl';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
 
 const { distanceMarkers, distanceUnits } = settings;
 

@@ -21,7 +21,7 @@ vi.mock('dexie', () => ({
     })),
 }));
 
-vi.mock('$lib/db', () => ({
+vi.mock('#lib/db.js', () => ({
     db: {
         patches: {
             where: vi.fn(() => ({
@@ -51,7 +51,7 @@ vi.mock('$lib/db', () => ({
     },
 }));
 
-vi.mock('$lib/logic/file-state', () => ({
+vi.mock('#lib/logic/file-state.js', () => ({
     GPXFileStateCollectionObserver: class {
         destroy() {}
     },
@@ -62,20 +62,20 @@ vi.mock('$lib/logic/file-state', () => ({
     },
 }));
 
-vi.mock('$lib/logic/selection', () => ({
+vi.mock('#lib/logic/selection.js', () => ({
     selection: {
         updateFiles: mocks.updateFiles,
     },
 }));
 
-vi.mock('$lib/logic/sync-metadata', () => ({
+vi.mock('#lib/logic/sync-metadata.js', () => ({
     getFileSyncKey: vi.fn((file: any) => file?._data?.syncId ?? file?._data?.id ?? ''),
     isSyncMetadataSuppressed: vi.fn(() => false),
     markFilesUpdatedBySyncKey: mocks.markFilesUpdatedBySyncKey,
 }));
 
 import { GPXFile } from 'gpx';
-import { FileActionManager } from '$lib/logic/file-action-manager';
+import { FileActionManager } from '#lib/logic/file-action-manager.js';
 
 function createFile(localId: string, syncId: string) {
     const file = new GPXFile();
@@ -98,7 +98,7 @@ describe('FileActionManager.commitFileStateChange', () => {
     });
 
     it('marks deleted files by sync id when available', async () => {
-        const manager = new FileActionManager((await import('$lib/db')).db as any);
+        const manager = new FileActionManager((await import('#lib/db.js')).db as any);
         const deletedFile = createFile('gpx-local-1', 'sync-route-1');
         const previousFiles = new Map([[deletedFile._data.id, deletedFile]]);
         const newFiles = new Map<string, GPXFile>();
@@ -115,7 +115,7 @@ describe('FileActionManager.commitFileStateChange', () => {
     });
 
     it('enables undo immediately after storing a patch', async () => {
-        const db = (await import('$lib/db')).db as any;
+        const db = (await import('#lib/db.js')).db as any;
         const manager = new FileActionManager(db);
 
         const file = createFile('gpx-local-1', 'sync-route-1');
@@ -127,7 +127,7 @@ describe('FileActionManager.commitFileStateChange', () => {
     });
 
     it('updates local history state immediately on undo and redo', async () => {
-        const db = (await import('$lib/db')).db as any;
+        const db = (await import('#lib/db.js')).db as any;
         db.patches.get.mockResolvedValue({ patch: [], inversePatch: [], index: 0 });
 
         const manager = new FileActionManager(db);
@@ -150,7 +150,7 @@ describe('FileActionManager.commitFileStateChange', () => {
     });
 
     it('waits for pending patch writes before undoing', async () => {
-        const db = (await import('$lib/db')).db as any;
+        const db = (await import('#lib/db.js')).db as any;
         const putDeferred = deferred<void>();
         const storedPatches = new Map<
             number,

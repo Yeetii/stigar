@@ -2,10 +2,10 @@ import { get, writable } from 'svelte/store';
 import { PMTiles } from 'pmtiles';
 import { buildGPX, GPXFile, type GPXStatisticsGroup, parseGPX } from 'gpx';
 import { RACES_PM_TILES_URL } from './races-layer';
-import { applySurfaceMetadataToTrackPoints } from '$lib/logic/file-actions';
-import { getElevation } from '$lib/utils';
+import { applySurfaceMetadataToTrackPoints } from '#lib/logic/file-actions.js';
+import { getElevation } from '#lib/utils.js';
 import { toast } from 'svelte-sonner';
-import { db } from '$lib/db';
+import { db } from '#lib/db.js';
 
 export const racesSourceFeatureCount = writable<number | null>(null);
 

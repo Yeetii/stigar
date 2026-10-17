@@ -1,6 +1,6 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import type { PopupItem } from '$lib/components/map/map-popup';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
 
     type StatsHuntersTilePopupItem = {
         _type: 'statshunters-tile';

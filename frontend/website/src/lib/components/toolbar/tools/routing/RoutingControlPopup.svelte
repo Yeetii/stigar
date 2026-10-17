@@ -1,11 +1,11 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import { Button } from '$lib/components/ui/button';
-    import Shortcut from '$lib/components/Shortcut.svelte';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import Shortcut from '#lib/components/Shortcut.svelte';
     import { canChangeStart } from './routing-controls';
     import { CirclePlay, Trash2 } from '@lucide/svelte';
 
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
 
     let {
         element = $bindable(),

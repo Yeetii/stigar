@@ -1,6 +1,6 @@
 <script lang="ts">
-    import MapRectangleSelect from '$lib/components/map/MapRectangleSelect.svelte';
-    import { cleanSelectionBounds } from '$lib/components/toolbar/tools/clean-selection-state';
+    import MapRectangleSelect from '#lib/components/map/MapRectangleSelect.svelte';
+    import { cleanSelectionBounds } from '#lib/components/toolbar/tools/clean-selection-state.js';
 
     function onSelectionStart() {
         cleanSelectionBounds.set(null);

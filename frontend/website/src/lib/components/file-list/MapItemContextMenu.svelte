@@ -1,8 +1,8 @@
 <script lang="ts">
     import { tick } from 'svelte';
-    import ItemContextMenu from '$lib/components/file-list/ItemContextMenu.svelte';
-    import { mapContextMenuRequest } from '$lib/stores/map-context-menu.svelte';
-    import type { ListItem } from '$lib/components/file-list/file-list';
+    import ItemContextMenu from '#lib/components/file-list/ItemContextMenu.svelte';
+    import { mapContextMenuRequest } from '#lib/stores/map-context-menu.svelte.js';
+    import type { ListItem } from '#lib/components/file-list/file-list.js';
 
     let triggerEl: HTMLElement | undefined = $state();
     let currentItem: ListItem | null = $state(null);

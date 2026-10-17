@@ -1,17 +1,17 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import Tooltip from '$lib/components/Tooltip.svelte';
-    import WithUnits from '$lib/components/WithUnits.svelte';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import Tooltip from '#lib/components/Tooltip.svelte';
+    import WithUnits from '#lib/components/WithUnits.svelte';
 
     import { MoveDownRight, MoveUpRight, Ruler, Timer, Zap, Compass } from '@lucide/svelte';
 
-    import { i18n } from '$lib/i18n.svelte';
-    import { formatRoutingProfileLabel } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { formatRoutingProfileLabel } from '#lib/components/toolbar/tools/routing/routing-profile-metadata.js';
     import type { GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
     import type { Readable } from 'svelte/store';
-    import { settings } from '$lib/logic/settings';
-    import { unexploredPercent } from '$lib/logic/unexplored';
-    import { secondsToShortTime } from '$lib/units';
+    import { settings } from '#lib/logic/settings.js';
+    import { unexploredPercent } from '#lib/logic/unexplored.js';
+    import { secondsToShortTime } from '#lib/units.js';
 
     const { velocityUnits, routingProfile } = settings;
 

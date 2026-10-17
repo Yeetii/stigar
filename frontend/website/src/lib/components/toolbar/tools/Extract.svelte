@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { Ungroup } from '@lucide/svelte';
     import {
         ListFileItem,
@@ -7,11 +7,11 @@
         ListTrackSegmentItem,
         ListWaypointItem,
         ListWaypointsItem,
-    } from '$lib/components/file-list/file-list';
-    import { i18n } from '$lib/i18n.svelte';
-    import { selection } from '$lib/logic/selection';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { fileActions } from '$lib/logic/file-actions';
+    } from '#lib/components/file-list/file-list.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
 
     let props: {
         class?: string;

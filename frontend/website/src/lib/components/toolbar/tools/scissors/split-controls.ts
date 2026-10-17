@@ -1,17 +1,17 @@
-import { ListTrackSegmentItem } from '$lib/components/file-list/file-list';
-import { currentTool, Tool } from '$lib/components/toolbar/tools';
-import { splitAs } from '$lib/components/toolbar/tools/scissors/scissors';
+import { ListTrackSegmentItem } from '#lib/components/file-list/file-list.js';
+import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
+import { splitAs } from '#lib/components/toolbar/tools/scissors/scissors.js';
 import { Scissors } from 'lucide-static';
-import { selection } from '$lib/logic/selection';
-import { gpxStatistics } from '$lib/logic/statistics';
+import { selection } from '#lib/logic/selection.js';
+import { gpxStatistics } from '#lib/logic/statistics.js';
 import { get } from 'svelte/store';
-import { fileStateCollection } from '$lib/logic/file-state';
-import { fileActions } from '$lib/logic/file-actions';
-import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
+import { fileStateCollection } from '#lib/logic/file-state.js';
+import { fileActions } from '#lib/logic/file-actions.js';
+import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
 import type { GeoJSONSource } from 'maplibre-gl';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import { loadSVGIcon } from '$lib/utils';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import type { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
+import { loadSVGIcon } from '#lib/utils.js';
 
 export class SplitControls {
     map: maplibregl.Map;

@@ -2,7 +2,7 @@
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
     import type { GeoJSONSource } from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
+    import { map } from '#lib/components/map/map.js';
     import {
         countryBoundariesData,
         regionBoundariesData,
@@ -14,12 +14,12 @@
         visitedCountries,
         loadVisitedRegions,
         loadVisitedCountries,
-    } from '$lib/stores/visited-areas';
-    import { activeSession } from '$lib/stores/session-store';
+    } from '#lib/stores/visited-areas.js';
+    import { activeSession } from '#lib/stores/session-store.js';
     import {
         COUNTRY_MIN_FETCH_ZOOM,
         REGION_MIN_FETCH_ZOOM,
-    } from '$lib/components/map/zoom-constants';
+    } from '#lib/components/map/zoom-constants.js';
 
     const COUNTRY_SOURCE_ID = 'admin-boundaries-countries';
     const REGION_SOURCE_ID = 'admin-boundaries-regions';

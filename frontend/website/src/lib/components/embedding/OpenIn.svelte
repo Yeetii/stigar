@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import Logo from '$lib/components/Logo.svelte';
-    import { getURLForLanguage } from '$lib/utils';
-    import { i18n } from '$lib/i18n.svelte';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import Logo from '#lib/components/Logo.svelte';
+    import { getURLForLanguage } from '#lib/utils.js';
+    import { i18n } from '#lib/i18n.svelte.js';
 
     let {
         files,

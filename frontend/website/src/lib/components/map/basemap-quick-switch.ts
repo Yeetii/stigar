@@ -4,17 +4,17 @@ import {
     isCompositeBasemapDefinition,
     lookupBasemap,
     type BasemapId,
-} from '$lib/assets/layers';
-import { countryBoundariesData } from '$lib/components/map/admin-boundaries/admin-boundaries';
-import { findContainingFeature } from '$lib/components/map/geo';
-import { isSelected, toggle } from '$lib/components/map/layer-control/utils';
+} from '#lib/assets/layers.js';
+import { countryBoundariesData } from '#lib/components/map/admin-boundaries/admin-boundaries.js';
+import { findContainingFeature } from '#lib/components/map/geo.js';
+import { isSelected, toggle } from '#lib/components/map/layer-control/utils.js';
 import {
     settings,
     type BasemapQuickSwitchBindings,
     type BasemapQuickSwitchKey,
-} from '$lib/logic/settings';
+} from '#lib/logic/settings.js';
 import { get } from 'svelte/store';
-import { COMPOSITE_BASEMAP_MIN_ZOOM } from '$lib/components/map/zoom-constants';
+import { COMPOSITE_BASEMAP_MIN_ZOOM } from '#lib/components/map/zoom-constants.js';
 
 export type PreviewStyleInput = maplibregl.StyleSpecification | null;
 

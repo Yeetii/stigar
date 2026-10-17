@@ -1,13 +1,13 @@
 <script lang="ts">
-    import { Label } from '$lib/components/ui/label/index.js';
-    import { Button } from '$lib/components/ui/button';
-    import { Slider } from '$lib/components/ui/slider';
-    import { ListRootItem } from '$lib/components/file-list/file-list';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import { ListRootItem } from '#lib/components/file-list/file-list.js';
     import { Funnel } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import WithUnits from '$lib/components/WithUnits.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import WithUnits from '#lib/components/WithUnits.svelte';
     import { onDestroy } from 'svelte';
-    import { selection } from '$lib/logic/selection';
+    import { selection } from '#lib/logic/selection.js';
     import { minTolerance, ReducedGPXLayerCollection, tolerance } from './utils.svelte';
 
     let props: { class?: string } = $props();

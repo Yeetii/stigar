@@ -1,8 +1,8 @@
 <script lang="ts">
-    import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
-    import * as Popover from '$lib/components/ui/popover/index.js';
-    import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
-    import Separator from '$lib/components/ui/separator/separator.svelte';
+    import ButtonWithTooltip from '#lib/components/ButtonWithTooltip.svelte';
+    import * as Popover from '#lib/components/ui/popover/index.js';
+    import * as ToggleGroup from '#lib/components/ui/toggle-group/index.js';
+    import Separator from '#lib/components/ui/separator/separator.svelte';
     import { onDestroy, onMount, type Snippet } from 'svelte';
     import {
         BrickWall,
@@ -21,11 +21,11 @@
     } from '@lucide/svelte';
     import { writable, type Readable, type Writable } from 'svelte/store';
     import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
-    import { settings } from '$lib/logic/settings';
-    import { i18n } from '$lib/i18n.svelte';
-    import { ElevationProfile } from '$lib/components/elevation-profile/elevation-profile';
-    import { getLegendCounts, getLegendItems } from '$lib/components/elevation-profile/legend';
-    import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
+    import { settings } from '#lib/logic/settings.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { ElevationProfile } from '#lib/components/elevation-profile/elevation-profile.js';
+    import { getLegendCounts, getLegendItems } from '#lib/components/elevation-profile/legend.js';
+    import { highwaysData } from '#lib/components/map/highways-overlay/highways-overlay.js';
 
     const { velocityUnits } = settings;
 

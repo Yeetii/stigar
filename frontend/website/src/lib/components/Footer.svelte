@@ -1,12 +1,12 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import LanguageSelect from '$lib/components/LanguageSelect.svelte';
-    import ModeSwitch from '$lib/components/ModeSwitch.svelte';
-    import Logo from '$lib/components/Logo.svelte';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import LanguageSelect from '#lib/components/LanguageSelect.svelte';
+    import ModeSwitch from '#lib/components/ModeSwitch.svelte';
+    import Logo from '#lib/components/Logo.svelte';
     import { House, Map } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { getURLForLanguage } from '$lib/utils';
-    import { base } from '$app/paths';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { getURLForLanguage } from '#lib/utils.js';
+    import { resolve } from '$app/paths';
 </script>
 
 <footer class="w-full px-12 py-10 border-t flex flex-col items-center">
@@ -47,8 +47,9 @@
                     target="_blank"
                     rel="noopener noreferrer"
                     class="underline underline-offset-2 hover:text-foreground"
-                    ><img
-                        src="{base}/gpx-studio-logo.svg"
+                >
+                    <img
+                        src="{resolve('')}/gpx-studio-logo.svg"
                         alt="gpx.studio logo"
                         class="inline-block h-4 w-auto align-middle mr-0.5"
                     /></a

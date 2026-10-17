@@ -1,9 +1,9 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { MountainSnow } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { selection } from '$lib/logic/selection';
-    import { fileActions } from '$lib/logic/file-actions';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
 
     let props: {
         class?: string;

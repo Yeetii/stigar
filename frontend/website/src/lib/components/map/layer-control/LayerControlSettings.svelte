@@ -1,31 +1,31 @@
 <script lang="ts">
     import LayerTree from './LayerTree.svelte';
-    import { Separator } from '$lib/components/ui/separator';
-    import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
-    import * as Sheet from '$lib/components/ui/sheet';
-    import * as Accordion from '$lib/components/ui/accordion';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import * as Select from '$lib/components/ui/select';
-    import { Slider } from '$lib/components/ui/slider';
-    import { basemapTree, defaultBasemap, overlays, terrainSources } from '$lib/assets/layers';
-    import { isSelected, toggle } from '$lib/components/map/layer-control/utils';
-    import { i18n } from '$lib/i18n.svelte';
-    import { map } from '$lib/components/map/map';
+    import { Separator } from '#lib/components/ui/separator/index.js';
+    import { ScrollArea } from '#lib/components/ui/scroll-area/index.js';
+    import * as Sheet from '#lib/components/ui/sheet/index.js';
+    import * as Accordion from '#lib/components/ui/accordion/index.js';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import * as Select from '#lib/components/ui/select/index.js';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import { basemapTree, defaultBasemap, overlays, terrainSources } from '#lib/assets/layers.js';
+    import { isSelected, toggle } from '#lib/components/map/layer-control/utils.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { map } from '#lib/components/map/map.js';
     import CustomLayers from './CustomLayers.svelte';
-    import { settings } from '$lib/logic/settings';
-    import type { BasemapQuickSwitchKey } from '$lib/logic/settings';
-    import { extensionAPI } from '$lib/components/map/layer-control/extension-api';
+    import { settings } from '#lib/logic/settings.js';
+    import type { BasemapQuickSwitchKey } from '#lib/logic/settings.js';
+    import { extensionAPI } from '#lib/components/map/layer-control/extension-api.js';
     import {
         OVERLAY_PACKAGE_LABELS,
         OVERLAY_QUICK_SWITCH_KEYS,
         type OverlayPackageId,
-    } from '$lib/components/map/overlay-controller';
+    } from '#lib/components/map/overlay-controller.js';
     import {
         statsHuntersError,
         statsHuntersLoading,
         statsHuntersTileCount,
-    } from '$lib/components/map/statshunters/statshunters';
+    } from '#lib/components/map/statshunters/statshunters.js';
 
     const {
         selectedBasemapTree,

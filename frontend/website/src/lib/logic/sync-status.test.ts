@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { GPXFile } from 'gpx';
-import { createEmptySyncMetadata } from '$lib/logic/sync-metadata';
-import { getFileSyncState, getLibraryPoisSyncState, getSyncOverview } from '$lib/logic/sync-status';
+import { createEmptySyncMetadata } from '#lib/logic/sync-metadata.js';
+import {
+    getFileSyncState,
+    getLibraryPoisSyncState,
+    getSyncOverview,
+} from '#lib/logic/sync-status.js';
 
 function createFile(syncId: string): GPXFile {
     const file = new GPXFile();

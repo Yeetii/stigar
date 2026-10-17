@@ -6,7 +6,7 @@ import {
     type MapLayerMouseEvent,
     type MapLayerTouchEvent,
 } from 'maplibre-gl';
-import { map } from '$lib/components/map/map';
+import { map } from '#lib/components/map/map.js';
 import { waypointPopup, trackpointPopup } from './gpx-layer-popup';
 import {
     ListTrackSegmentItem,
@@ -15,32 +15,32 @@ import {
     ListTrackItem,
     ListFileItem,
     ListRootItem,
-} from '$lib/components/file-list/file-list';
-import { getClosestLinePoint, getElevation, loadSVGIcon } from '$lib/utils';
-import { selectedWaypoint } from '$lib/components/toolbar/tools/waypoint/waypoint';
+} from '#lib/components/file-list/file-list.js';
+import { getClosestLinePoint, getElevation, loadSVGIcon } from '#lib/utils.js';
+import { selectedWaypoint } from '#lib/components/toolbar/tools/waypoint/waypoint.js';
 import { MapPin, Square } from 'lucide-static';
-import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
-import type { GPXFileWithStatistics } from '$lib/logic/statistics-tree';
-import { selection } from '$lib/logic/selection';
-import { librarySelection } from '$lib/components/file-list/library-selection';
-import { settings } from '$lib/logic/settings';
-import { currentTool, Tool } from '$lib/components/toolbar/tools';
-import { fileActionManager } from '$lib/logic/file-action-manager';
-import { fileActions } from '$lib/logic/file-actions';
-import { splitAs } from '$lib/components/toolbar/tools/scissors/scissors';
-import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import { gpxColors } from '$lib/components/map/gpx-layer/gpx-layers';
-import { routeTypeFilter, shouldShowFileForRouteTypeFilter } from '$lib/logic/route-type-filter';
+import { resolveWaypointSymbol, symbols } from '#lib/assets/symbols.js';
+import type { GPXFileWithStatistics } from '#lib/logic/statistics-tree.js';
+import { selection } from '#lib/logic/selection.js';
+import { librarySelection } from '#lib/components/file-list/library-selection.js';
+import { settings } from '#lib/logic/settings.js';
+import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
+import { fileActionManager } from '#lib/logic/file-action-manager.js';
+import { fileActions } from '#lib/logic/file-actions.js';
+import { splitAs } from '#lib/components/toolbar/tools/scissors/scissors.js';
+import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import { gpxColors } from '#lib/components/map/gpx-layer/gpx-layers.js';
+import { routeTypeFilter, shouldShowFileForRouteTypeFilter } from '#lib/logic/route-type-filter.js';
 import {
     library,
     getParentFolderId,
     getInheritedFolderColor,
     type LibraryRef,
-} from '$lib/logic/library';
+} from '#lib/logic/library.js';
 import type { Waypoint } from 'gpx';
-import { mapContextMenuRequest } from '$lib/stores/map-context-menu.svelte';
-import { hoveredPoint } from '$lib/logic/statistics';
+import { mapContextMenuRequest } from '#lib/stores/map-context-menu.svelte.js';
+import { hoveredPoint } from '#lib/logic/statistics.js';
 
 const colors = [
     '#ff0000',

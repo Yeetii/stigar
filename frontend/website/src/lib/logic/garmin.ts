@@ -1,5 +1,5 @@
 import { buildGPX, type GPXFile } from 'gpx';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 export const GARMIN_ALLOWED_USER_ID = '11908635';
 const GARMIN_DEVICE_ID = 3616062752;

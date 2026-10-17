@@ -1,4 +1,4 @@
-import { type Database } from '$lib/db';
+import { type Database } from '#lib/db.js';
 import { liveQuery } from 'dexie';
 import {
     basemaps,
@@ -14,23 +14,23 @@ import {
     type BasemapId,
     type CustomLayer,
     type LayerTreeType,
-} from '$lib/assets/layers';
+} from '#lib/assets/layers.js';
 import { browser } from '$app/environment';
 import { get, writable, type Writable } from 'svelte/store';
 import {
     isSyncMetadataSuppressed,
     isUserSyncSettingKey,
     markSettingsUpdated,
-} from '$lib/logic/sync-metadata';
-import { getDefaultCurrency, supportedCurrencies } from '$lib/logic/currency';
-import type { CurrencyCode } from '$lib/logic/currency';
+} from '#lib/logic/sync-metadata.js';
+import { getDefaultCurrency, supportedCurrencies } from '#lib/logic/currency.js';
+import type { CurrencyCode } from '#lib/logic/currency.js';
 import {
     DEFAULT_OVERLAY_QUICK_SWITCHES,
     normalizeOverlayQuickSwitchBindings,
     OVERLAY_PACKAGE_IDS,
     type OverlayPackageId,
     type OverlayQuickSwitchBindings,
-} from '$lib/components/map/overlay-quick-switch-config';
+} from '#lib/components/map/overlay-quick-switch-config.js';
 
 export class Setting<V> {
     private _db: Database | null = null;

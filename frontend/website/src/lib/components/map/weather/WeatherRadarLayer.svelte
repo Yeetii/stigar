@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { settings } from '$lib/logic/settings';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { settings } from '#lib/logic/settings.js';
     import {
         currentRadarFrameTime,
         radarData,

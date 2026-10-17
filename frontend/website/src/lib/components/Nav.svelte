@@ -1,9 +1,9 @@
 <script lang="ts">
-    import Logo from '$lib/components/Logo.svelte';
-    import { Button } from '$lib/components/ui/button';
+    import Logo from '#lib/components/Logo.svelte';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { Map } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { getURLForLanguage } from '$lib/utils';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { getURLForLanguage } from '#lib/utils.js';
 </script>
 
 <nav

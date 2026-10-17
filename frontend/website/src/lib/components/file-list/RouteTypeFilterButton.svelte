@@ -1,10 +1,10 @@
 <script lang="ts">
     import FilterIcon from '@lucide/svelte/icons/filter';
-    import * as Popover from '$lib/components/ui/popover';
-    import { routingProfiles } from '$lib/components/toolbar/tools/routing/routing';
-    import { formatRoutingProfileLabel } from '$lib/components/toolbar/tools/routing/routing-profile-metadata';
-    import { i18n } from '$lib/i18n.svelte';
-    import { routeTypeFilter, toggleRouteTypeFilter } from '$lib/logic/route-type-filter';
+    import * as Popover from '#lib/components/ui/popover/index.js';
+    import { routingProfiles } from '#lib/components/toolbar/tools/routing/routing.js';
+    import { formatRoutingProfileLabel } from '#lib/components/toolbar/tools/routing/routing-profile-metadata.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { routeTypeFilter, toggleRouteTypeFilter } from '#lib/logic/route-type-filter.js';
 
     let filterOpen = $state(false);
     const routeTypes = Object.keys(routingProfiles);

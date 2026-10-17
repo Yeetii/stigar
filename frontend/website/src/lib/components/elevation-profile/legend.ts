@@ -1,7 +1,7 @@
 import type { GPXStatisticsGroup } from 'gpx';
-import { buildPathGrid, nearestPathMatch } from '$lib/logic/path-grid';
-import { hasTruthySnowmobileValue } from '$lib/snowmobile';
-import { getSlopeColor, highwayColors, surfaceColors } from '$lib/assets/colors';
+import { buildPathGrid, nearestPathMatch } from '#lib/logic/path-grid.js';
+import { hasTruthySnowmobileValue } from '#lib/snowmobile.js';
+import { getSlopeColor, highwayColors, surfaceColors } from '#lib/assets/colors.js';
 
 type LegendFill = 'slope' | 'surface' | 'highway' | 'unexplored' | undefined;
 export type LegendCounts = Record<string, Record<string, number>> | undefined;

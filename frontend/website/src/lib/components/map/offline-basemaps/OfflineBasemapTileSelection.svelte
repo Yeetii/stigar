@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import type { GeoJSONSource } from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
+    import { map } from '#lib/components/map/map.js';
     import {
         estimateOfflineTileSelectionBytes,
         formatOfflineBytes,
@@ -13,7 +13,7 @@
         tileToLngLat,
         toggleOfflineSelectionTile,
         finishOfflineTileSelection,
-    } from '$lib/logic/offline-basemaps';
+    } from '#lib/logic/offline-basemaps.js';
     import type maplibregl from 'maplibre-gl';
 
     const SOURCE_ID = 'offline-basemap-tile-selection';

@@ -1,8 +1,8 @@
-import { db, type Database } from '$lib/db';
+import { db, type Database } from '#lib/db.js';
 import { liveQuery } from 'dexie';
 import type { GPXFile } from 'gpx';
 import { applyPatches, produceWithPatches, type Patch, type WritableDraft } from 'immer';
-import { GPXFileStateCollectionObserver, fileStateCollection } from '$lib/logic/file-state';
+import { GPXFileStateCollectionObserver, fileStateCollection } from '#lib/logic/file-state.js';
 import {
     derived,
     get,
@@ -11,12 +11,12 @@ import {
     type Unsubscriber,
     type Writable,
 } from 'svelte/store';
-import { selection } from '$lib/logic/selection';
+import { selection } from '#lib/logic/selection.js';
 import {
     getFileSyncKey,
     isSyncMetadataSuppressed,
     markFilesUpdatedBySyncKey,
-} from '$lib/logic/sync-metadata';
+} from '#lib/logic/sync-metadata.js';
 
 const MAX_PATCHES = 100;
 

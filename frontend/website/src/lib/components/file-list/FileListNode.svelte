@@ -7,7 +7,7 @@
         type AnyGPXTreeElement,
         type GPXTreeElement,
     } from 'gpx';
-    import { CollapsibleTreeNode } from '$lib/components/collapsible-tree/index';
+    import { CollapsibleTreeNode } from '#lib/components/collapsible-tree/index.js';
     import { type Readable } from 'svelte/store';
     import FileListNodeContent from './FileListNodeContent.svelte';
     import FileListNodeLabel from './FileListNodeLabel.svelte';
@@ -20,10 +20,10 @@
         type ListItem,
         type ListTrackItem,
     } from './file-list';
-    import { i18n } from '$lib/i18n.svelte';
-    import { settings } from '$lib/logic/settings';
-    import type { GPXFileWithStatistics } from '$lib/logic/statistics-tree';
-    import { selection } from '$lib/logic/selection';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { settings } from '#lib/logic/settings.js';
+    import type { GPXFileWithStatistics } from '#lib/logic/statistics-tree.js';
+    import { selection } from '#lib/logic/selection.js';
 
     let {
         node,

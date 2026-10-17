@@ -1,6 +1,6 @@
 import type { Coordinates } from 'gpx';
 import { TrackPoint } from 'gpx';
-import { getClosestLinePoint } from '$lib/utils';
+import { getClosestLinePoint } from '#lib/utils.js';
 
 export function getClosestSegmentBounds(
     points: TrackPoint[],

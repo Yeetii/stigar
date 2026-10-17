@@ -1,5 +1,5 @@
 import { distance, type Coordinates, type TrackPoint } from 'gpx';
-import { hasTruthySnowmobileValue } from '$lib/snowmobile';
+import { hasTruthySnowmobileValue } from '#lib/snowmobile.js';
 
 export type AutoRouteCandidate = {
     waypoints: Coordinates[];

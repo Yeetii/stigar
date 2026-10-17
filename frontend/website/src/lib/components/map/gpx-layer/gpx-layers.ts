@@ -1,4 +1,4 @@
-import { fileStateCollection } from '$lib/logic/file-state';
+import { fileStateCollection } from '#lib/logic/file-state.js';
 import { writable } from 'svelte/store';
 import { GPXLayer } from './gpx-layer';
 

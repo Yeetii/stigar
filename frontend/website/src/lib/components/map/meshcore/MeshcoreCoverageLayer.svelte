@@ -1,9 +1,9 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { settings } from '$lib/logic/settings';
-    import { adminKey } from '$lib/stores/admin-key-store';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { adminKey } from '#lib/stores/admin-key-store.js';
 
     const MESHCORE_SOURCE_ID = 'meshcore-coverage-source';
     const MESHCORE_LAYER_ID = 'meshcore-coverage-layer';

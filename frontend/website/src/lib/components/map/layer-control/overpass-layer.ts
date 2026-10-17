@@ -2,15 +2,15 @@ import { SphericalMercator } from '@mapbox/sphericalmercator';
 import { getLayers } from './utils';
 import { get, writable } from 'svelte/store';
 import { liveQuery } from 'dexie';
-import { overpassQueryData } from '$lib/assets/layers';
-import { MapPopup } from '$lib/components/map/map-popup';
-import { settings } from '$lib/logic/settings';
-import { db } from '$lib/db';
+import { overpassQueryData } from '#lib/assets/layers.js';
+import { MapPopup } from '#lib/components/map/map-popup.js';
+import { settings } from '#lib/logic/settings.js';
+import { db } from '#lib/db.js';
 import type { GeoJSONSource } from 'maplibre-gl';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import { loadSVGIcon } from '$lib/utils';
-import { fetchOverpassJson } from '$lib/components/map/overpass';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import type { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
+import { loadSVGIcon } from '#lib/utils.js';
+import { fetchOverpassJson } from '#lib/components/map/overpass.js';
 
 const { currentOverpassQueries } = settings;
 

@@ -1,7 +1,7 @@
-import { selection } from '$lib/logic/selection';
-import { fileStateCollection } from '$lib/logic/file-state';
-import { buildFileForExport, getFileExportPath, library } from '$lib/logic/library';
-import { settings } from '$lib/logic/settings';
+import { selection } from '#lib/logic/selection.js';
+import { fileStateCollection } from '#lib/logic/file-state.js';
+import { buildFileForExport, getFileExportPath, library } from '#lib/logic/library.js';
+import { settings } from '#lib/logic/settings.js';
 import { buildGPX, type GPXFile } from 'gpx';
 import JSZip from 'jszip';
 import { get } from 'svelte/store';

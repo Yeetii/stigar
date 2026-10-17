@@ -1,10 +1,10 @@
 import { browser } from '$app/environment';
-import { db } from '$lib/db';
+import { db } from '#lib/db.js';
 import {
     createEmptySyncMetadata,
     normalizeSyncMetadata,
     SYNC_METADATA_KEY,
-} from '$lib/logic/sync-metadata';
+} from '#lib/logic/sync-metadata.js';
 import { liveQuery } from 'dexie';
 import { readable } from 'svelte/store';
 

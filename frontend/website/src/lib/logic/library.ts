@@ -4,12 +4,12 @@ import {
     ListTrackItem,
     ListTrackSegmentItem,
     ListWaypointItem,
-} from '$lib/components/file-list/file-list';
-import { fileStateCollection } from '$lib/logic/file-state';
-import { fileActionManager } from '$lib/logic/file-action-manager';
-import { settings } from '$lib/logic/settings';
+} from '#lib/components/file-list/file-list.js';
+import { fileStateCollection } from '#lib/logic/file-state.js';
+import { fileActionManager } from '#lib/logic/file-action-manager.js';
+import { settings } from '#lib/logic/settings.js';
 import { derived, get } from 'svelte/store';
-import { deleteGarminCourse } from '$lib/logic/garmin';
+import { deleteGarminCourse } from '#lib/logic/garmin.js';
 
 export type SavedPathMode = 'favorite' | 'avoid';
 export type LibraryRef =

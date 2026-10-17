@@ -1,7 +1,7 @@
-import { settings } from '$lib/logic/settings';
-import type { RaceFilters } from '$lib/logic/settings';
+import { settings } from '#lib/logic/settings.js';
+import type { RaceFilters } from '#lib/logic/settings.js';
 
-export type { RaceFilters } from '$lib/logic/settings';
+export type { RaceFilters } from '#lib/logic/settings.js';
 
 export const raceFilters = settings.raceFilters;
 

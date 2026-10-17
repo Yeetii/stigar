@@ -1,7 +1,7 @@
 <script lang="ts">
-    import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
-    import GPXStatistics from '$lib/components/GPXStatistics.svelte';
-    import Routing from '$lib/components/toolbar/tools/routing/Routing.svelte';
+    import ElevationProfile from '#lib/components/elevation-profile/ElevationProfile.svelte';
+    import GPXStatistics from '#lib/components/GPXStatistics.svelte';
+    import Routing from '#lib/components/toolbar/tools/routing/Routing.svelte';
     import {
         HeartHandshake,
         ChartArea,
@@ -11,14 +11,14 @@
         Scale,
         HatGlasses,
     } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { getURLForLanguage } from '$lib/utils';
-    import { exampleGPXFile } from '$lib/assets/example';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { getURLForLanguage } from '#lib/utils.js';
+    import { exampleGPXFile } from '#lib/assets/example.js';
     import { writable } from 'svelte/store';
-    import Scissors from '$lib/components/toolbar/tools/scissors/Scissors.svelte';
-    import { currentTool, Tool } from '$lib/components/toolbar/tools';
+    import Scissors from '#lib/components/toolbar/tools/scissors/Scissors.svelte';
+    import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
     import { onDestroy, onMount } from 'svelte';
-    import { Button } from '$lib/components/ui/button';
+    import { Button } from '#lib/components/ui/button/index.js';
 
     let gpxStatistics = writable(exampleGPXFile.getStatistics());
     let slicedGPXStatistics = writable(undefined);

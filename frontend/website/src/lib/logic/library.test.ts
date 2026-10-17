@@ -85,22 +85,22 @@ const mocks = vi.hoisted(() => {
     };
 });
 
-vi.mock('$lib/logic/settings', () => ({
+vi.mock('#lib/logic/settings.js', () => ({
     settings: {
         libraryData: mocks.libraryData,
         fileOrder: mocks.fileOrder,
     },
 }));
 
-vi.mock('$lib/logic/file-state', () => ({
+vi.mock('#lib/logic/file-state.js', () => ({
     fileStateCollection: mocks.fileStateCollection,
 }));
 
-vi.mock('$lib/logic/file-action-manager', () => ({
+vi.mock('#lib/logic/file-action-manager.js', () => ({
     fileActionManager: mocks.fileActionManager,
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
     config: { apiUrl: 'https://api.example.com/' },
 }));
 
@@ -130,7 +130,7 @@ import {
     library,
     type LibraryState,
     type LibraryLocationEntry,
-} from '$lib/logic/library';
+} from '#lib/logic/library.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

@@ -1,22 +1,22 @@
 <script lang="ts">
     import '../app.css';
     import { ModeWatcher } from 'mode-watcher';
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
     import { page } from '$app/state';
-    import Nav from '$lib/components/Nav.svelte';
-    import Footer from '$lib/components/Footer.svelte';
+    import Nav from '#lib/components/Nav.svelte';
+    import Footer from '#lib/components/Footer.svelte';
     import { onDestroy, onMount, type Snippet } from 'svelte';
-    import { convertOldEmbeddingOptions } from '$lib/components/embedding/embedding';
-    import { base } from '$app/paths';
-    import { languages } from '$lib/languages';
+    import { convertOldEmbeddingOptions } from '#lib/components/embedding/embedding.js';
+    import { resolve } from '$app/paths';
+    import { languages } from '#lib/languages.js';
     import { browser } from '$app/environment';
     import { goto } from '$app/navigation';
-    import { getURLForLanguage } from '$lib/utils';
-    import { initializeConfig } from '$lib/config';
-    import { refreshActiveSession } from '$lib/stores/session-store';
-    import { db } from '$lib/db';
-    import { cosmosSyncManager } from '$lib/logic/cosmos-sync';
-    import { registerOfflineBasemapServiceWorker } from '$lib/logic/offline-basemaps';
+    import { getURLForLanguage } from '#lib/utils.js';
+    import { initializeConfig } from '#lib/config.js';
+    import { refreshActiveSession } from '#lib/stores/session-store.js';
+    import { db } from '#lib/db.js';
+    import { cosmosSyncManager } from '#lib/logic/cosmos-sync.js';
+    import { registerOfflineBasemapServiceWorker } from '#lib/logic/offline-basemaps.js';
 
     let { children }: { children: Snippet } = $props();
 
@@ -32,8 +32,10 @@
         if (page.url.searchParams.has('embed')) {
             // convert old embedding options to new format and redirect to new embed page
             let folders = page.url.pathname.split('/');
+
             let locale =
                 folders.indexOf('l') >= 0 ? (folders[folders.indexOf('l') + 1] ?? 'en') : 'en';
+
             window.location.href = `${getURLForLanguage(locale, '/embed')}?options=${encodeURIComponent(JSON.stringify(convertOldEmbeddingOptions(page.url.searchParams)))}`;
         }
     });
@@ -50,7 +52,7 @@
                     if (languages.hasOwnProperty(lang)) {
                         i18n.lang = lang;
                     } else if (browser) {
-                        goto(`${base}/404`);
+                        goto(resolve(`404`));
                     }
                 }
             } else if (i18n.lang !== 'en') {

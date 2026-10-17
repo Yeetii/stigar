@@ -1,13 +1,13 @@
 import { get, writable, type Writable } from 'svelte/store';
-import { SelectedGPXFilesObserver, selection } from '$lib/logic/selection';
-import { fileStateCollection } from '$lib/logic/file-state';
+import { SelectedGPXFilesObserver, selection } from '#lib/logic/selection.js';
+import { fileStateCollection } from '#lib/logic/file-state.js';
 import {
     ListFileItem,
     ListTrackItem,
     ListTrackSegmentItem,
     ListWaypointItem,
     ListWaypointsItem,
-} from '$lib/components/file-list/file-list';
+} from '#lib/components/file-list/file-list.js';
 
 export class AllHidden {
     private _value: Writable<boolean>;

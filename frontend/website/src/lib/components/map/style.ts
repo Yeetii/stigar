@@ -1,4 +1,4 @@
-import { settings } from '$lib/logic/settings';
+import { settings } from '#lib/logic/settings.js';
 import { get, writable, type Writable } from 'svelte/store';
 import {
     basemaps,
@@ -8,21 +8,21 @@ import {
     overlays,
     terrainSources,
     type BasemapValue,
-} from '$lib/assets/layers';
-import { getLayers } from '$lib/components/map/layer-control/utils';
-import { i18n } from '$lib/i18n.svelte';
+} from '#lib/assets/layers.js';
+import { getLayers } from '#lib/components/map/layer-control/utils.js';
+import { i18n } from '#lib/i18n.svelte.js';
 import {
     countryBoundariesData,
     loadAdminBoundariesForBounds,
     loadAdminBoundariesForPoint,
     preloadAdminBoundariesForPoint,
-} from '$lib/components/map/admin-boundaries/admin-boundaries';
+} from '#lib/components/map/admin-boundaries/admin-boundaries.js';
 import {
     COMPOSITE_BASEMAP_MIN_ZOOM,
     getCountryCodeAtLocation,
     resolveBasemapKeyForView,
-} from '$lib/components/map/basemap-quick-switch';
-import { isRasterOverlayEnabledOnMap } from '$lib/components/map/overlay-controller';
+} from '#lib/components/map/basemap-quick-switch.js';
+import { isRasterOverlayEnabledOnMap } from '#lib/components/map/overlay-controller.js';
 
 const {
     currentBasemap,

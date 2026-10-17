@@ -1,28 +1,28 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
-    import { Textarea } from '$lib/components/ui/textarea';
-    import { Label } from '$lib/components/ui/label';
-    import { Slider } from '$lib/components/ui/slider';
-    import * as Popover from '$lib/components/ui/popover';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Textarea } from '#lib/components/ui/textarea/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import * as Popover from '#lib/components/ui/popover/index.js';
     import { Save } from '@lucide/svelte';
     import {
         ListFileItem,
         ListTrackItem,
         type ListItem,
-    } from '$lib/components/file-list/file-list';
+    } from '#lib/components/file-list/file-list.js';
     import { GPXFile, GPXTreeElement, Track, type AnyGPXTreeElement, Waypoint } from 'gpx';
-    import { i18n } from '$lib/i18n.svelte';
-    import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
-    import { editStyle } from '$lib/components/file-list/style/utils.svelte';
-    import { fileActionManager } from '$lib/logic/file-action-manager';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { editMetadata } from '#lib/components/file-list/metadata/utils.svelte.js';
+    import { editStyle } from '#lib/components/file-list/style/utils.svelte.js';
+    import { fileActionManager } from '#lib/logic/file-action-manager.js';
     import type { LineStyleExtension } from 'gpx';
-    import { settings } from '$lib/logic/settings';
-    import { selection } from '$lib/logic/selection';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { gpxLayers } from '$lib/components/map/gpx-layer/gpx-layers';
-    import { fileActions } from '$lib/logic/file-actions';
-    import { nativePickerGuard } from '$lib/components/ui/native-picker-guard.svelte';
+    import { settings } from '#lib/logic/settings.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { gpxLayers } from '#lib/components/map/gpx-layer/gpx-layers.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import { nativePickerGuard } from '#lib/components/ui/native-picker-guard.svelte.js';
     import { untrack } from 'svelte';
 
     let {

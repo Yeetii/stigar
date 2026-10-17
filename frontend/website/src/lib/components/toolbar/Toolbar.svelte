@@ -1,7 +1,7 @@
 <script lang="ts">
-    import ToolbarItem from '$lib/components/toolbar/ToolbarItem.svelte';
-    import ToolbarItemMenu from '$lib/components/toolbar/ToolbarItemMenu.svelte';
-    import { Tool, currentTool } from '$lib/components/toolbar/tools';
+    import ToolbarItem from '#lib/components/toolbar/ToolbarItem.svelte';
+    import ToolbarItemMenu from '#lib/components/toolbar/ToolbarItemMenu.svelte';
+    import { Tool, currentTool } from '#lib/components/toolbar/tools.js';
     import {
         Group,
         CalendarClock,
@@ -12,9 +12,9 @@
         Scissors,
         MountainSnow,
     } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { selection } from '$lib/logic/selection';
-    import { settings } from '$lib/logic/settings';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { settings } from '#lib/logic/settings.js';
 
     let props: {
         class?: string;

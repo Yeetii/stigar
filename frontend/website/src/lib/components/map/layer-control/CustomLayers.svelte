@@ -1,10 +1,10 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label';
-    import { Button } from '$lib/components/ui/button';
-    import { Separator } from '$lib/components/ui/separator';
-    import * as RadioGroup from '$lib/components/ui/radio-group';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Separator } from '#lib/components/ui/separator/index.js';
+    import * as RadioGroup from '#lib/components/ui/radio-group/index.js';
     import {
         CirclePlus,
         CircleX,
@@ -17,11 +17,11 @@
         Map,
         Layers2,
     } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { defaultBasemap, type CustomLayer } from '$lib/assets/layers';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { defaultBasemap, type CustomLayer } from '#lib/assets/layers.js';
     import { onMount } from 'svelte';
     import { remove } from './utils';
-    import { settings } from '$lib/logic/settings';
+    import { settings } from '#lib/logic/settings.js';
     import { dndzone } from 'svelte-dnd-action';
 
     const {

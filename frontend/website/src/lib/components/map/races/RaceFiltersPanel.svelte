@@ -1,25 +1,25 @@
 <script lang="ts">
     import { X, ChevronDown, Info } from '@lucide/svelte';
-    import DatePicker from '$lib/components/ui/date-picker/DatePicker.svelte';
-    import Tooltip from '$lib/components/Tooltip.svelte';
+    import DatePicker from '#lib/components/ui/date-picker/DatePicker.svelte';
+    import Tooltip from '#lib/components/Tooltip.svelte';
     import {
         conversionLastUpdated,
         supportedCurrencies,
         type CurrencyCode,
-    } from '$lib/logic/currency';
-    import { settings } from '$lib/logic/settings';
+    } from '#lib/logic/currency.js';
+    import { settings } from '#lib/logic/settings.js';
     import { get } from 'svelte/store';
     import { raceDistanceMatchesFilters, raceFilters, type RaceFilters } from './races-filters';
     import { RACE_ROUTE_COLOR_LEDGER } from './race-route-colors';
     import { ensureRacesMetadataLoaded, racesSourceFeatureCount } from './races-store';
     import { visibleMapBounds } from './visible-bounds-store';
-    import { map } from '$lib/components/map/map';
-    import { i18n } from '$lib/i18n.svelte';
+    import { map } from '#lib/components/map/map.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import {
         parseFeeAmount,
         convertToUserCurrency,
         entryFeeMaxFilterStep,
-    } from '$lib/logic/currency';
+    } from '#lib/logic/currency.js';
 
     const { currency } = settings;
     /** `Setting` is not a raw `Writable`; drive step from an explicit subscription so it is never left at the browser default of 1. */

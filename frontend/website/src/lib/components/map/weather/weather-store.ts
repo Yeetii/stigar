@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import { settings } from '$lib/logic/settings';
+import { settings } from '#lib/logic/settings.js';
 
 const RAINVIEWER_API_URL = 'https://api.rainviewer.com/public/weather-maps.json';
 

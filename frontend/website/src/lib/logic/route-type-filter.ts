@@ -7,8 +7,8 @@ import {
     isFolderRef,
     type LibraryRef,
     type LibraryState,
-} from '$lib/logic/library';
-import type { GPXFileState } from '$lib/logic/file-state';
+} from '#lib/logic/library.js';
+import type { GPXFileState } from '#lib/logic/file-state.js';
 import { writable } from 'svelte/store';
 
 export const routeTypeFilter = writable<string[]>([]);

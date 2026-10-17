@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { isMac, isSafari } from '$lib/utils';
+    import { isMac, isSafari } from '#lib/utils.js';
     import { onMount } from 'svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import * as Kbd from '$lib/components/ui/kbd/index.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import * as Kbd from '#lib/components/ui/kbd/index.js';
 
     let {
         key = undefined,

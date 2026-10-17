@@ -2,13 +2,13 @@
     import { onDestroy } from 'svelte';
     import type * as maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { library, isPathRef, getPathIdFromRef } from '$lib/logic/library';
-    import { selection } from '$lib/logic/selection';
-    import { librarySelection } from '$lib/components/file-list/library-selection';
-    import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
-    import { zoomToGeometry } from '$lib/components/map/map-focus';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { library, isPathRef, getPathIdFromRef } from '#lib/logic/library.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { librarySelection } from '#lib/components/file-list/library-selection.js';
+    import { trailMarkingPopup } from '#lib/components/map/gpx-layer/gpx-layer-popup.js';
+    import { zoomToGeometry } from '#lib/components/map/map-focus.js';
 
     const sourceId = 'library-saved-paths';
     const casingLayerId = 'library-saved-paths-casing';

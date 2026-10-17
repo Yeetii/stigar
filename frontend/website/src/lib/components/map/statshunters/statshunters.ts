@@ -1,6 +1,6 @@
 import { tileToGeoJSON } from '@mapbox/tilebelt';
 import { writable } from 'svelte/store';
-import { STATSHUNTERS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import { STATSHUNTERS_TILE_ZOOM } from '#lib/components/map/zoom-constants.js';
 
 export type StatsHuntersTile = {
     x: number;

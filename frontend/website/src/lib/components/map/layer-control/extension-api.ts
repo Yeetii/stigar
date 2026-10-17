@@ -1,9 +1,9 @@
-import { settings } from '$lib/logic/settings';
+import { settings } from '#lib/logic/settings.js';
 import { derived, get, writable, type Writable } from 'svelte/store';
 import { isSelected, remove, removeAll } from './utils';
-import { overlays, overlayTree } from '$lib/assets/layers';
+import { overlays, overlayTree } from '#lib/assets/layers.js';
 import { browser } from '$app/environment';
-import { map } from '$lib/components/map/map';
+import { map } from '#lib/components/map/map.js';
 
 const { currentOverlays, previousOverlays, selectedOverlayTree } = settings;
 

@@ -1,14 +1,14 @@
 import { get } from 'svelte/store';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import type { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
 import * as maplibregl from 'maplibre-gl';
 import type { VectorTileSource } from 'maplibre-gl';
-import { MapPopup, type PopupItem } from '$lib/components/map/map-popup';
+import { MapPopup, type PopupItem } from '#lib/components/map/map-popup.js';
 import { raceDistanceMatchesFilters, raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';
-import { settings } from '$lib/logic/settings';
-import type { RaceFilters } from '$lib/logic/settings';
-import { buildStartFeeConversionExpression } from '$lib/logic/currency';
+import { settings } from '#lib/logic/settings.js';
+import type { RaceFilters } from '#lib/logic/settings.js';
+import { buildStartFeeConversionExpression } from '#lib/logic/currency.js';
 import { raceRouteFillColorExpression } from './race-route-colors';
 import {
     addRaceFeaturesToCache,
@@ -21,7 +21,7 @@ import {
     getPreferredRacePopupItemIndex,
     resolveRaceProfileSource,
 } from './race-profile-resolution';
-import { hoveredPoint } from '$lib/logic/statistics';
+import { hoveredPoint } from '#lib/logic/statistics.js';
 
 // =============================================================================
 // Source & layer ids

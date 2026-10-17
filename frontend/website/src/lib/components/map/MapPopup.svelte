@@ -1,16 +1,16 @@
 <script lang="ts">
     import { TrackPoint, Waypoint } from 'gpx';
-    import WaypointPopup from '$lib/components/map/gpx-layer/WaypointPopup.svelte';
-    import TrackpointPopup from '$lib/components/map/gpx-layer/TrackpointPopup.svelte';
-    import OverpassPopup from '$lib/components/map/layer-control/OverpassPopup.svelte';
-    import PeakPopup from '$lib/components/map/peaks-layer/PeakPopup.svelte';
-    import TrailMarkingPopup from '$lib/components/map/trail-marking/TrailMarkingPopup.svelte';
-    import ProtectedAreaPopup from '$lib/components/map/protected-areas/ProtectedAreaPopup.svelte';
-    import RacePopup from '$lib/components/map/races/RacePopup.svelte';
-    import StatsHuntersTilePopup from '$lib/components/map/statshunters/StatsHuntersTilePopup.svelte';
-    import WeatherStationPopup from '$lib/components/map/weather/WeatherStationPopup.svelte';
-    import WebcamPopup from '$lib/components/map/weather/WebcamPopup.svelte';
-    import type { PopupItem } from '$lib/components/map/map-popup';
+    import WaypointPopup from '#lib/components/map/gpx-layer/WaypointPopup.svelte';
+    import TrackpointPopup from '#lib/components/map/gpx-layer/TrackpointPopup.svelte';
+    import OverpassPopup from '#lib/components/map/layer-control/OverpassPopup.svelte';
+    import PeakPopup from '#lib/components/map/peaks-layer/PeakPopup.svelte';
+    import TrailMarkingPopup from '#lib/components/map/trail-marking/TrailMarkingPopup.svelte';
+    import ProtectedAreaPopup from '#lib/components/map/protected-areas/ProtectedAreaPopup.svelte';
+    import RacePopup from '#lib/components/map/races/RacePopup.svelte';
+    import StatsHuntersTilePopup from '#lib/components/map/statshunters/StatsHuntersTilePopup.svelte';
+    import WeatherStationPopup from '#lib/components/map/weather/WeatherStationPopup.svelte';
+    import WebcamPopup from '#lib/components/map/weather/WebcamPopup.svelte';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
     import type { Writable } from 'svelte/store';
 
     let {

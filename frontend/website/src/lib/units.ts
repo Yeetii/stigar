@@ -1,5 +1,5 @@
-import { settings } from '$lib/logic/settings';
-import { i18n } from '$lib/i18n.svelte';
+import { settings } from '#lib/logic/settings.js';
+import { i18n } from '#lib/i18n.svelte.js';
 import { get } from 'svelte/store';
 
 const { distanceUnits, velocityUnits, temperatureUnits } = settings;

@@ -3,9 +3,9 @@
     import { get } from 'svelte/store';
     import type { ExpressionSpecification } from 'maplibre-gl';
     import type maplibregl from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
-    import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-    import { settings } from '$lib/logic/settings';
+    import { map } from '#lib/components/map/map.js';
+    import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+    import { settings } from '#lib/logic/settings.js';
     import { countryBoundariesData, regionBoundariesData } from './admin-boundaries';
 
     const { showVisitedCountryRegionFills } = settings;

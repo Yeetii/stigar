@@ -1,4 +1,4 @@
-import type { Database } from '$lib/db';
+import type { Database } from '#lib/db.js';
 import type { GPXFile } from 'gpx';
 
 export const SYNC_METADATA_KEY = '__cosmosSyncMetadata';

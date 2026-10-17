@@ -1,14 +1,14 @@
 <script lang="ts">
-    import { streetViewEnabled } from '$lib/components/map/street-view-control/utils';
-    import { map } from '$lib/components/map/map';
-    import CustomControl from '$lib/components/map/custom-control/CustomControl.svelte';
+    import { streetViewEnabled } from '#lib/components/map/street-view-control/utils.js';
+    import { map } from '#lib/components/map/map.js';
+    import CustomControl from '#lib/components/map/custom-control/CustomControl.svelte';
     import { PersonStanding, X } from '@lucide/svelte';
     import { MapillaryLayer } from './mapillary';
     import { GoogleRedirect } from './google';
-    import { settings } from '$lib/logic/settings';
-    import { i18n } from '$lib/i18n.svelte';
+    import { settings } from '#lib/logic/settings.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import { onMount } from 'svelte';
-    import ButtonWithTooltip from '$lib/components/ButtonWithTooltip.svelte';
+    import ButtonWithTooltip from '#lib/components/ButtonWithTooltip.svelte';
 
     const { streetViewSource } = settings;
 

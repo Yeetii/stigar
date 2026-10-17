@@ -1,8 +1,8 @@
-import { config } from '$lib/config';
-import { activeSession } from '$lib/stores/session-store';
+import { config } from '#lib/config.js';
+import { activeSession } from '#lib/stores/session-store.js';
 import { get, writable } from 'svelte/store';
 import { normalizePeakFeature } from './peak-poi-details';
-import { PEAKS_TILE_ZOOM } from '$lib/components/map/zoom-constants';
+import { PEAKS_TILE_ZOOM } from '#lib/components/map/zoom-constants.js';
 import { createTileFetcher } from '../tile-fetcher';
 
 const PEAKS_TILE_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days in ms

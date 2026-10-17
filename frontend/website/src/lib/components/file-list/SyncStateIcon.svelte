@@ -1,6 +1,6 @@
 <script lang="ts">
-    import * as Tooltip from '$lib/components/ui/tooltip';
-    import type { SyncDisplayState } from '$lib/logic/sync-status';
+    import * as Tooltip from '#lib/components/ui/tooltip/index.js';
+    import type { SyncDisplayState } from '#lib/logic/sync-status.js';
     import { CloudAlert, CloudCheck, CloudOff } from '@lucide/svelte';
 
     let {

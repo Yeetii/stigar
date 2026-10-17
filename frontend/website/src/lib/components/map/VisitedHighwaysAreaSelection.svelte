@@ -2,17 +2,17 @@
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
     import * as maplibregl from 'maplibre-gl';
-    import { map } from '$lib/components/map/map';
-    import { HIGHWAYS_VECTOR_LAYER_IDS } from '$lib/components/map/trails/highways-style';
-    import { visitedPathIds } from '$lib/stores/visited-paths';
-    import { computeVisitedHighwaySelectionStats } from '$lib/components/map/visited-highways-selection/visited-highways-selection';
-    import { getDistanceWithUnits } from '$lib/units';
-    import { i18n } from '$lib/i18n.svelte';
+    import { map } from '#lib/components/map/map.js';
+    import { HIGHWAYS_VECTOR_LAYER_IDS } from '#lib/components/map/trails/highways-style.js';
+    import { visitedPathIds } from '#lib/stores/visited-paths.js';
+    import { computeVisitedHighwaySelectionStats } from '#lib/components/map/visited-highways-selection/visited-highways-selection.js';
+    import { getDistanceWithUnits } from '#lib/units.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import {
         type RectangleGeographicBounds,
         type RectangleSelectionResult,
-    } from '$lib/components/map/rectangle-selection';
-    import MapRectangleSelect from '$lib/components/map/MapRectangleSelect.svelte';
+    } from '#lib/components/map/rectangle-selection.js';
+    import MapRectangleSelect from '#lib/components/map/MapRectangleSelect.svelte';
     let persistedSelectionBounds = $state<RectangleGeographicBounds | null>(null);
     let highwayStatsPopup: maplibregl.Popup | null = null;
     const POPUP_EDGE_GAP_PX = 28;

@@ -1,9 +1,9 @@
 <script lang="ts">
     import type { TrackPoint } from 'gpx';
-    import { Button } from '$lib/components/ui/button';
-    import CopyCoordinates from '$lib/components/map/gpx-layer/CopyCoordinates.svelte';
-    import * as Card from '$lib/components/ui/card';
-    import WithUnits from '$lib/components/WithUnits.svelte';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import CopyCoordinates from '#lib/components/map/gpx-layer/CopyCoordinates.svelte';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import WithUnits from '#lib/components/WithUnits.svelte';
     import {
         Compass,
         Earth,
@@ -16,15 +16,15 @@
         RouteOff,
         LoaderCircle,
     } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import type { PopupItem } from '$lib/components/map/map-popup';
-    import { map } from '$lib/components/map/map';
-    import { fetchNearestTrail } from '$lib/components/map/trail-marking/trail-marking';
-    import { trailMarkingPopup } from '$lib/components/map/gpx-layer/gpx-layer-popup';
-    import { library, locationRef } from '$lib/logic/library';
-    import { librarySelection } from '$lib/components/file-list/library-selection';
-    import { hasTruthySnowmobileValue } from '$lib/snowmobile';
-    import LocationEditDialog from '$lib/components/file-list/LocationEditDialog.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
+    import { map } from '#lib/components/map/map.js';
+    import { fetchNearestTrail } from '#lib/components/map/trail-marking/trail-marking.js';
+    import { trailMarkingPopup } from '#lib/components/map/gpx-layer/gpx-layer-popup.js';
+    import { library, locationRef } from '#lib/logic/library.js';
+    import { librarySelection } from '#lib/components/file-list/library-selection.js';
+    import { hasTruthySnowmobileValue } from '#lib/snowmobile.js';
+    import LocationEditDialog from '#lib/components/file-list/LocationEditDialog.svelte';
 
     let { trackpoint }: { trackpoint: PopupItem<TrackPoint> } = $props();
     let extensions = $derived(trackpoint.item.getExtensions());

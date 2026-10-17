@@ -1,5 +1,5 @@
 import { writable } from 'svelte/store';
-import type { LibraryRef } from '$lib/logic/library';
+import type { LibraryRef } from '#lib/logic/library.js';
 
 export type LibraryDropPosition = 'before' | 'inside' | 'after' | 'root';
 

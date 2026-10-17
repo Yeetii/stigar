@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
 
     onMount(() => {
         mapCursor.notify(MapCursorState.TOOL_WITH_CROSSHAIR, true);

@@ -1,8 +1,8 @@
 import { browser } from '$app/environment';
 import { writable } from 'svelte/store';
-import { config } from '$lib/config';
-import { db } from '$lib/db';
-import { isUserSyncSettingKey, SYNC_METADATA_KEY } from '$lib/logic/sync-metadata';
+import { config } from '#lib/config.js';
+import { db } from '#lib/db.js';
+import { isUserSyncSettingKey, SYNC_METADATA_KEY } from '#lib/logic/sync-metadata.js';
 
 export type UserStravaSyncStatus = {
     totalActivitiesOnStrava: number | null;
@@ -185,6 +185,7 @@ async function clearSyncedLocalData(): Promise<void> {
         const keysToDelete = settingKeys.filter(
             (key) => isUserSyncSettingKey(key) || key === SYNC_METADATA_KEY
         );
+
         await db.settings.bulkDelete(keysToDelete);
     });
 }

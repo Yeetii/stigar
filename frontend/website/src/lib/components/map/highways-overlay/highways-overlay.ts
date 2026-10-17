@@ -14,9 +14,9 @@
 
 import * as maplibregl from 'maplibre-gl';
 import { writable, derived, get } from 'svelte/store';
-import { config } from '$lib/config';
-import { db } from '$lib/db';
-import { settings } from '$lib/logic/settings';
+import { config } from '#lib/config.js';
+import { db } from '#lib/db.js';
+import { settings } from '#lib/logic/settings.js';
 import {
     buildHighwayTileUrl,
     getDescendantHighwayTileCoordinates,
@@ -29,19 +29,19 @@ import {
     normalizeWrappedTileX,
     parseHighwayProtocolTileUrl,
     type HighwayTileResult,
-} from '$lib/components/map/highways-overlay/highway-tiles';
+} from '#lib/components/map/highways-overlay/highway-tiles.js';
 import {
     HIGHWAYS_VECTOR_SOURCE_ID,
     HIGHWAYS_VECTOR_LAYER_IDS,
     HIGHWAYS_VISITED_GEOJSON_SOURCE_ID,
     VISIT_COUNT_STATE_KEY,
-} from '$lib/components/map/trails/highways-style';
+} from '#lib/components/map/trails/highways-style.js';
 import {
     HIGHWAYS_MAX_ZOOM,
     HIGHWAYS_RENDER_MIN_ZOOM,
     HIGHWAYS_TILE_ZOOM,
-} from '$lib/components/map/zoom-constants';
-import { visitedPathVisitCounts } from '$lib/stores/visited-paths';
+} from '#lib/components/map/zoom-constants.js';
+import { visitedPathVisitCounts } from '#lib/stores/visited-paths.js';
 import { loadVisitedTilesForViewport } from './visited-tiles';
 
 type TileRequestPriority = {

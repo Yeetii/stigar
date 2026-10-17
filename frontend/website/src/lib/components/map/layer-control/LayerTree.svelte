@@ -1,7 +1,7 @@
 <script lang="ts">
     import LayerTreeNode from './LayerTreeNode.svelte';
-    import { type LayerTreeType } from '$lib/assets/layers';
-    import CollapsibleTree from '$lib/components/collapsible-tree/CollapsibleTree.svelte';
+    import { type LayerTreeType } from '#lib/assets/layers.js';
+    import CollapsibleTree from '#lib/components/collapsible-tree/CollapsibleTree.svelte';
     import type { Snippet } from 'svelte';
 
     let {

@@ -1,13 +1,13 @@
 <script lang="ts">
-    import * as Card from '$lib/components/ui/card';
-    import { Button } from '$lib/components/ui/button';
+    import * as Card from '#lib/components/ui/card/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
     import { PencilLine, MapPin } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { ScrollArea } from '#lib/components/ui/scroll-area/index.js';
     import type { WaypointType } from 'gpx';
-    import type { PopupItem } from '$lib/components/map/map-popup';
-    import { fileActions } from '$lib/logic/file-actions';
-    import { selection } from '$lib/logic/selection';
+    import type { PopupItem } from '#lib/components/map/map-popup.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import { selection } from '#lib/logic/selection.js';
     import {
         fetchWikidataPoiDetails,
         getOverpassPoiImage,

@@ -8,9 +8,9 @@
         getElevationUnits,
         getVelocityUnits,
         secondsToHHMMSS,
-    } from '$lib/units';
-    import { i18n } from '$lib/i18n.svelte';
-    import { settings } from '$lib/logic/settings';
+    } from '#lib/units.js';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { settings } from '#lib/logic/settings.js';
 
     let {
         value,

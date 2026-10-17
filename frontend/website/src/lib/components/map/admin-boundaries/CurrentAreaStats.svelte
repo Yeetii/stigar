@@ -1,18 +1,18 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
-    import { map } from '$lib/components/map/map';
+    import { map } from '#lib/components/map/map.js';
     import { countryBoundariesData, regionBoundariesData } from './admin-boundaries';
-    import { pointInFeature } from '$lib/components/map/geo';
-    import { summitedPeaksData } from '$lib/components/map/peaks-layer/peaks-store';
-    import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
-    import { visitedProtectedAreas } from '$lib/stores/visited-areas';
+    import { pointInFeature } from '#lib/components/map/geo.js';
+    import { summitedPeaksData } from '#lib/components/map/peaks-layer/peaks-store.js';
+    import { protectedAreasData } from '#lib/components/map/protected-areas/protected-areas.js';
+    import { visitedProtectedAreas } from '#lib/stores/visited-areas.js';
     import {
         buildProtectedAreaVisitCandidate,
         protectedAreaVisitMatches,
-    } from '$lib/components/map/protected-areas/protected-area-poi-details';
-    import { zoomToCoordinates } from '$lib/components/map/map-focus';
-    import { WORLD_MAX_ZOOM, REGION_SWITCH_ZOOM } from '$lib/components/map/zoom-constants';
+    } from '#lib/components/map/protected-areas/protected-area-poi-details.js';
+    import { zoomToCoordinates } from '#lib/components/map/map-focus.js';
+    import { WORLD_MAX_ZOOM, REGION_SWITCH_ZOOM } from '#lib/components/map/zoom-constants.js';
 
     let zoom = $state(0);
     let mapCenter = $state<{ lng: number; lat: number } | null>(null);

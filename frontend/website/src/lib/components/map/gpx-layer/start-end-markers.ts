@@ -1,11 +1,11 @@
-import { currentTool, Tool } from '$lib/components/toolbar/tools';
-import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '$lib/logic/statistics';
+import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
+import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '#lib/logic/statistics.js';
 import type { GeoJSONSource } from 'maplibre-gl';
 import { get } from 'svelte/store';
-import { map } from '$lib/components/map/map';
-import { allHidden } from '$lib/logic/hidden';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import { loadSVGIcon } from '$lib/utils';
+import { map } from '#lib/components/map/map.js';
+import { allHidden } from '#lib/logic/hidden.js';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import { loadSVGIcon } from '#lib/utils.js';
 
 const startMarkerSVG = `<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
   <circle cx="8" cy="8" r="6" fill="#22c55e" stroke="white" stroke-width="1.5"/>

@@ -1,11 +1,11 @@
 <script lang="ts">
     import { page } from '$app/state';
     import { onMount } from 'svelte';
-    import Embedding from '$lib/components/embedding/Embedding.svelte';
+    import Embedding from '#lib/components/embedding/Embedding.svelte';
     import {
         getMergedEmbeddingOptions,
         type EmbeddingOptions,
-    } from '$lib/components/embedding/embedding';
+    } from '#lib/components/embedding/embedding.js';
 
     let embeddingOptions: EmbeddingOptions | undefined = undefined;
 

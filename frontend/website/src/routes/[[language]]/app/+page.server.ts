@@ -1,4 +1,4 @@
-import { languages } from '$lib/languages';
+import { languages } from '#lib/languages.js';
 import type { EntryGenerator } from './$types';
 
 export const entries: EntryGenerator = () => {

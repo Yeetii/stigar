@@ -1,6 +1,6 @@
 import { get } from 'svelte/store';
-import { map } from '$lib/components/map/map';
-import { zoomToCoordinates } from '$lib/components/map/map-focus';
+import { map } from '#lib/components/map/map.js';
+import { zoomToCoordinates } from '#lib/components/map/map-focus.js';
 import {
     getLocationIdFromRef,
     getPathIdFromRef,
@@ -8,7 +8,7 @@ import {
     isPathRef,
     library,
     type LibraryRef,
-} from '$lib/logic/library';
+} from '#lib/logic/library.js';
 
 export function focusLibraryRefs(refs: LibraryRef[]) {
     const mapInstance = get(map);

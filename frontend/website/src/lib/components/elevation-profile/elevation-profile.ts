@@ -1,6 +1,6 @@
-import { i18n } from '$lib/i18n.svelte';
-import { settings } from '$lib/logic/settings';
-import { hasTruthySnowmobileValue } from '$lib/snowmobile';
+import { i18n } from '#lib/i18n.svelte.js';
+import { settings } from '#lib/logic/settings.js';
+import { hasTruthySnowmobileValue } from '#lib/snowmobile.js';
 import {
     getCadenceWithUnits,
     getConvertedDistance,
@@ -14,7 +14,7 @@ import {
     getPowerWithUnits,
     getTemperatureWithUnits,
     getVelocityWithUnits,
-} from '$lib/units';
+} from '#lib/units.js';
 import Chart, {
     type ChartEvent,
     type ChartOptions,
@@ -24,11 +24,11 @@ import Chart, {
 import { get, type Readable, type Writable } from 'svelte/store';
 import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
 import { mode } from 'mode-watcher';
-import { getSlopeColor, getSurfaceCategoryColor } from '$lib/assets/colors';
-import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
-import { visitedPathIds } from '$lib/stores/visited-paths';
-import { buildPathGrid, nearestPathMatch } from '$lib/logic/path-grid';
-import { findClosestHoveredElevationPoint } from '$lib/components/elevation-profile/hover-highlight';
+import { getSlopeColor, getSurfaceCategoryColor } from '#lib/assets/colors.js';
+import { highwaysData } from '#lib/components/map/highways-overlay/highways-overlay.js';
+import { visitedPathIds } from '#lib/stores/visited-paths.js';
+import { buildPathGrid, nearestPathMatch } from '#lib/logic/path-grid.js';
+import { findClosestHoveredElevationPoint } from '#lib/components/elevation-profile/hover-highlight.js';
 
 const { distanceUnits, velocityUnits, temperatureUnits } = settings;
 

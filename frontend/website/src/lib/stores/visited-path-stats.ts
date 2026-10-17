@@ -1,5 +1,5 @@
-import { config } from '$lib/config';
-import { activeSession } from '$lib/stores/session-store';
+import { config } from '#lib/config.js';
+import { activeSession } from '#lib/stores/session-store.js';
 import { get, writable } from 'svelte/store';
 
 export type VisitedPath = {

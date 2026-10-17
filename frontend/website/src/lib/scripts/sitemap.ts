@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { glob } from 'glob';
-import { languages } from '$lib/languages';
+import { languages } from '#lib/languages.js';
 
 function getURLForLanguage(lang: string, path: string): string {
     return `https://stigar.erikmagnusson.com${lang === 'en' ? '' : `/${lang}`}${path}`;

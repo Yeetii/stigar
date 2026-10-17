@@ -3,7 +3,7 @@ import {
     getFileSyncKey,
     type SyncMetadata,
     type SyncMetadataEntry,
-} from '$lib/logic/sync-metadata';
+} from '#lib/logic/sync-metadata.js';
 
 export type SyncDisplayState = 'offline' | 'pending' | 'synced';
 

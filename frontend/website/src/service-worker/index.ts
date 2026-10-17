@@ -1,8 +1,7 @@
-/// <reference lib="webworker" />
+import { version } from '$app/env';
+import { assets, immutable, prerendered } from '$app/manifest';
 
-import { build, files, prerendered, version } from '$service-worker';
-
-const sw = self as unknown as ServiceWorkerGlobalScope;
+const sw = self as ServiceWorkerGlobalScope;
 
 const APP_CACHE = `stigar-app-${version}`;
 const DEFAULT_BASEMAP_CACHE = 'stigar-basemaps-v1';
@@ -10,9 +9,14 @@ const scopePath = new URL(sw.registration.scope).pathname;
 const normalizedScopePath = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
 const APP_SHELL_ROUTES = unique([
     ...['/', '/index.html', '/app', '/app/', '/app.html'].map(addScopeToPath),
-    ...prerendered.flatMap(htmlRouteCandidates),
+    ...prerendered.flatMap((entry) => htmlRouteCandidates(entry.path)),
 ]);
-const APP_ASSETS = unique([...build, ...files, ...prerendered, ...APP_SHELL_ROUTES]);
+const APP_ASSETS = unique([
+    ...immutable.map((entry) => entry.path),
+    ...assets.map((entry) => addScopeToPath(`/${entry.path}`)),
+    ...prerendered.map((entry) => entry.path),
+    ...APP_SHELL_ROUTES,
+]);
 const DOWNLOAD_CONCURRENCY = 4;
 
 function unique<T>(values: T[]) {
@@ -211,8 +215,6 @@ sw.addEventListener('fetch', (event) => {
             return fetch(event.request);
         })
     );
-
-    return;
 });
 
 function broadcast(message: unknown) {

@@ -1,19 +1,19 @@
 <script lang="ts">
     import { onMount, onDestroy } from 'svelte';
     import { SlidersHorizontal } from '@lucide/svelte';
-    import { settings } from '$lib/logic/settings';
-    import { peakFiltersOpen } from '$lib/components/map/peaks-layer/peaks-store';
-    import { i18n } from '$lib/i18n.svelte';
+    import { settings } from '#lib/logic/settings.js';
+    import { peakFiltersOpen } from '#lib/components/map/peaks-layer/peaks-store.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import {
         currentRadarFrameTime,
         radarData,
         manualRadarFrameIndex,
-    } from '$lib/components/map/weather/weather-store';
-    import { isTypingTarget } from '$lib/components/map/keyboard';
-    import SubToggleButton from '$lib/components/map/SubToggleButton.svelte';
-    import type { OverlayPackageId } from '$lib/components/map/overlay-quick-switch-config';
-    import type { LayerTreeType } from '$lib/assets/layers';
-    import { activeSession } from '$lib/stores/session-store';
+    } from '#lib/components/map/weather/weather-store.js';
+    import { isTypingTarget } from '#lib/components/map/keyboard.js';
+    import SubToggleButton from '#lib/components/map/SubToggleButton.svelte';
+    import type { OverlayPackageId } from '#lib/components/map/overlay-quick-switch-config.js';
+    import type { LayerTreeType } from '#lib/assets/layers.js';
+    import { activeSession } from '#lib/stores/session-store.js';
     import RaceFiltersPanel from './races/RaceFiltersPanel.svelte';
 
     const {

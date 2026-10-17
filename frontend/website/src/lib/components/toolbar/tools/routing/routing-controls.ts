@@ -13,21 +13,21 @@ import {
     ListFileItem,
     ListTrackItem,
     ListTrackSegmentItem,
-} from '$lib/components/file-list/file-list';
-import { getClosestLinePoint, loadSVGIcon } from '$lib/utils';
-import type { GPXFileWithStatistics } from '$lib/logic/statistics-tree';
-import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
-import { settings } from '$lib/logic/settings';
-import { selection } from '$lib/logic/selection';
-import { currentTool, Tool } from '$lib/components/toolbar/tools';
-import { streetViewEnabled } from '$lib/components/map/street-view-control/utils';
-import { fileActionManager } from '$lib/logic/file-action-manager';
-import { i18n } from '$lib/i18n.svelte';
-import { map } from '$lib/components/map/map';
-import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import { loadStartEndMarkerIcons } from '$lib/components/map/gpx-layer/start-end-markers';
-import { hoveredPoint } from '$lib/logic/statistics';
+} from '#lib/components/file-list/file-list.js';
+import { getClosestLinePoint, loadSVGIcon } from '#lib/utils.js';
+import type { GPXFileWithStatistics } from '#lib/logic/statistics-tree.js';
+import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
+import { settings } from '#lib/logic/settings.js';
+import { selection } from '#lib/logic/selection.js';
+import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
+import { streetViewEnabled } from '#lib/components/map/street-view-control/utils.js';
+import { fileActionManager } from '#lib/logic/file-action-manager.js';
+import { i18n } from '#lib/i18n.svelte.js';
+import { map } from '#lib/components/map/map.js';
+import { highwaysData } from '#lib/components/map/highways-overlay/highways-overlay.js';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import { loadStartEndMarkerIcons } from '#lib/components/map/gpx-layer/start-end-markers.js';
+import { hoveredPoint } from '#lib/logic/statistics.js';
 import { MAX_ANCHOR_ZOOM, MIN_ANCHOR_ZOOM } from './simplify';
 import {
     getClosestSegmentBounds,

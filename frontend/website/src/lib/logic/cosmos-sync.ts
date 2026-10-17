@@ -1,7 +1,7 @@
-import { config } from '$lib/config';
-import type { Database } from '$lib/db';
-import { createSyncClientState, SYNC_CLIENT_STATE_KEY } from '$lib/logic/sync-client-state';
-import { activeSession } from '$lib/stores/session-store';
+import { config } from '#lib/config.js';
+import type { Database } from '#lib/db.js';
+import { createSyncClientState, SYNC_CLIENT_STATE_KEY } from '#lib/logic/sync-client-state.js';
+import { activeSession } from '#lib/stores/session-store.js';
 import { liveQuery } from 'dexie';
 import type { GPXFile } from 'gpx';
 import { get } from 'svelte/store';
@@ -11,7 +11,7 @@ import {
     isUserSyncSettingKey,
     SYNC_METADATA_KEY,
     withSyncMetadataSuppressed,
-} from '$lib/logic/sync-metadata';
+} from '#lib/logic/sync-metadata.js';
 
 type SyncEntry = {
     key: string;

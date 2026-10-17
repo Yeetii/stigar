@@ -1,4 +1,4 @@
-import type { ListItem } from '$lib/components/file-list/file-list';
+import type { ListItem } from '#lib/components/file-list/file-list.js';
 
 export class SelectionTreeType {
     item: ListItem;

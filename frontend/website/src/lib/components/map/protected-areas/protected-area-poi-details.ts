@@ -1,4 +1,4 @@
-import { idsMatch } from '$lib/components/map/id-matching';
+import { idsMatch } from '#lib/components/map/id-matching.js';
 
 export type ProtectedAreaPopupItem = {
     _type: 'protected-area';

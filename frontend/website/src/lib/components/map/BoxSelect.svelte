@@ -1,13 +1,13 @@
 <script lang="ts">
     import { get } from 'svelte/store';
-    import MapRectangleSelect from '$lib/components/map/MapRectangleSelect.svelte';
-    import { selection } from '$lib/logic/selection';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { ListFileItem } from '$lib/components/file-list/file-list';
-    import { settings } from '$lib/logic/settings';
-    import { librarySelection } from '$lib/components/file-list/library-selection';
-    import { map } from '$lib/components/map/map';
-    import type { RectangleSelectionResult } from '$lib/components/map/rectangle-selection';
+    import MapRectangleSelect from '#lib/components/map/MapRectangleSelect.svelte';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { ListFileItem } from '#lib/components/file-list/file-list.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { librarySelection } from '#lib/components/file-list/library-selection.js';
+    import { map } from '#lib/components/map/map.js';
+    import type { RectangleSelectionResult } from '#lib/components/map/rectangle-selection.js';
 
     const { treeFileView } = settings;
     function onSelectionComplete(selectionResult: RectangleSelectionResult) {

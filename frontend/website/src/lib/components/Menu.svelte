@@ -1,7 +1,7 @@
 <script lang="ts">
-    import * as Menubar from '$lib/components/ui/menubar/index.js';
-    import Logo from '$lib/components/Logo.svelte';
-    import Shortcut from '$lib/components/Shortcut.svelte';
+    import * as Menubar from '#lib/components/ui/menubar/index.js';
+    import Logo from '#lib/components/Logo.svelte';
+    import Shortcut from '#lib/components/Shortcut.svelte';
     import {
         Plus,
         Copy,
@@ -42,23 +42,23 @@
         Search,
         Database as DatabaseIcon,
     } from '@lucide/svelte';
-    import { map } from '$lib/components/map/map';
-    import { focusLibraryRefs } from '$lib/components/map/library-focus';
-    import { editMetadata } from '$lib/components/file-list/metadata/utils.svelte';
-    import { editLocation } from '$lib/components/file-list/edit-location-signal.svelte';
-    import { exportState, ExportState } from '$lib/components/export/utils.svelte';
-    import { anySelectedLayer } from '$lib/components/map/layer-control/utils';
-    import { defaultOverlays } from '$lib/assets/layers';
-    import LayerControlSettings from '$lib/components/map/layer-control/LayerControlSettings.svelte';
-    import CacheManagementModal from '$lib/components/CacheManagementModal.svelte';
-    import { ListFileItem, ListTrackItem } from '$lib/components/file-list/file-list';
-    import Export from '$lib/components/export/Export.svelte';
+    import { map } from '#lib/components/map/map.js';
+    import { focusLibraryRefs } from '#lib/components/map/library-focus.js';
+    import { editMetadata } from '#lib/components/file-list/metadata/utils.svelte.js';
+    import { editLocation } from '#lib/components/file-list/edit-location-signal.svelte.js';
+    import { exportState, ExportState } from '#lib/components/export/utils.svelte.js';
+    import { anySelectedLayer } from '#lib/components/map/layer-control/utils.js';
+    import { defaultOverlays } from '#lib/assets/layers.js';
+    import LayerControlSettings from '#lib/components/map/layer-control/LayerControlSettings.svelte';
+    import CacheManagementModal from '#lib/components/CacheManagementModal.svelte';
+    import { ListFileItem, ListTrackItem } from '#lib/components/file-list/file-list.js';
+    import Export from '#lib/components/export/Export.svelte';
     import { mode, setMode } from 'mode-watcher';
-    import { i18n } from '$lib/i18n.svelte';
-    import { sortedLanguageEntries } from '$lib/languages';
-    import { getURLForLanguage } from '$lib/utils';
-    import { settings } from '$lib/logic/settings';
-    import { supportedCurrencies } from '$lib/logic/currency';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { sortedLanguageEntries } from '#lib/languages.js';
+    import { getURLForLanguage } from '#lib/utils.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { supportedCurrencies } from '#lib/logic/currency.js';
     import {
         createFile,
         openPOITool,
@@ -68,20 +68,20 @@
         syncFileToGarmin,
         triggerFolderInput,
         triggerFileInput,
-    } from '$lib/logic/file-actions';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { fileActionManager } from '$lib/logic/file-action-manager';
-    import { copied, selection } from '$lib/logic/selection';
-    import { userProfile } from '$lib/stores/session-store';
-    import { allHidden } from '$lib/logic/hidden';
-    import { boundsManager } from '$lib/logic/bounds';
+    } from '#lib/logic/file-actions.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { fileActionManager } from '#lib/logic/file-action-manager.js';
+    import { copied, selection } from '#lib/logic/selection.js';
+    import { userProfile } from '#lib/stores/session-store.js';
+    import { allHidden } from '#lib/logic/hidden.js';
+    import { boundsManager } from '#lib/logic/bounds.js';
     import { onMount, tick } from 'svelte';
-    import { allowedPastes } from '$lib/components/file-list/sortable-file-list';
+    import { allowedPastes } from '#lib/components/file-list/sortable-file-list.js';
     import {
         librarySelection,
         selectAllVisibleLibraryRefs,
-    } from '$lib/components/file-list/library-selection';
-    import { library, type LibraryRef, isLocationRef } from '$lib/logic/library';
+    } from '#lib/components/file-list/library-selection.js';
+    import { library, type LibraryRef, isLocationRef } from '#lib/logic/library.js';
 
     const {
         currency,

@@ -1,4 +1,4 @@
-import { map } from '$lib/components/map/map';
+import { map } from '#lib/components/map/map.js';
 import { get, writable, type Writable } from 'svelte/store';
 
 export enum MapCursorState {

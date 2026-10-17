@@ -1,15 +1,15 @@
 <script lang="ts">
-    import { ScrollArea } from '$lib/components/ui/scroll-area/index';
-    import * as ContextMenu from '$lib/components/ui/context-menu';
+    import { ScrollArea } from '#lib/components/ui/scroll-area/index.js';
+    import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
     import FileListNode from './FileListNode.svelte';
     import { onMount, setContext } from 'svelte';
     import { ListFileItem, ListLevel, ListRootItem } from './file-list';
     import { ClipboardPaste, FileStack, Plus } from '@lucide/svelte';
-    import Shortcut from '$lib/components/Shortcut.svelte';
-    import { i18n } from '$lib/i18n.svelte';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { createFile, pasteSelection } from '$lib/logic/file-actions';
-    import { selection, copied } from '$lib/logic/selection';
+    import Shortcut from '#lib/components/Shortcut.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { createFile, pasteSelection } from '#lib/logic/file-actions.js';
+    import { selection, copied } from '#lib/logic/selection.js';
     import { allowedPastes } from './sortable-file-list';
 
     let {

@@ -1,9 +1,9 @@
 <script lang="ts">
-    import * as Dialog from '$lib/components/ui/dialog';
-    import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
-    import { adminKey } from '$lib/stores/admin-key-store';
-    import { config } from '$lib/config';
+    import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { adminKey } from '#lib/stores/admin-key-store.js';
+    import { config } from '#lib/config.js';
     import {
         AlertCircle,
         Activity,
@@ -17,7 +17,7 @@
     } from '@lucide/svelte';
     import { onMount } from 'svelte';
     import { toast } from 'svelte-sonner';
-    import type { UserStravaSyncStatus } from '$lib/stores/session-store';
+    import type { UserStravaSyncStatus } from '#lib/stores/session-store.js';
 
     let showAdminKeyDialog = $state(false);
     let keyInputValue = $state('');

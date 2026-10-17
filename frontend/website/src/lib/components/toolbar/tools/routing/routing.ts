@@ -1,11 +1,11 @@
 import type { Coordinates } from 'gpx';
 import { TrackPoint, distance } from 'gpx';
-import { config } from '$lib/config';
-import { highwaysData } from '$lib/components/map/highways-overlay/highways-overlay';
-import { library, type SavedPathEntry, type SavedPathGeometry } from '$lib/logic/library';
-import { hasTruthySnowmobileTag, hasTruthySnowmobileValue } from '$lib/snowmobile';
-import { settings } from '$lib/logic/settings';
-import { getElevation } from '$lib/utils';
+import { config } from '#lib/config.js';
+import { highwaysData } from '#lib/components/map/highways-overlay/highways-overlay.js';
+import { library, type SavedPathEntry, type SavedPathGeometry } from '#lib/logic/library.js';
+import { hasTruthySnowmobileTag, hasTruthySnowmobileValue } from '#lib/snowmobile.js';
+import { settings } from '#lib/logic/settings.js';
+import { getElevation } from '#lib/utils.js';
 import { get } from 'svelte/store';
 import { routingProfiles } from './routing-profile-metadata';
 

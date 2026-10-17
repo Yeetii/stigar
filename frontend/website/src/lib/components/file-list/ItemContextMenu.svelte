@@ -1,6 +1,6 @@
 <script lang="ts">
-    import * as ContextMenu from '$lib/components/ui/context-menu';
-    import Shortcut from '$lib/components/Shortcut.svelte';
+    import * as ContextMenu from '#lib/components/ui/context-menu/index.js';
+    import Shortcut from '#lib/components/Shortcut.svelte';
     import {
         Copy,
         Info,
@@ -31,13 +31,13 @@
         type ListItem,
     } from './file-list';
     import { GPXTreeElement, type AnyGPXTreeElement, Waypoint } from 'gpx';
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
     import PropertiesDialog from './PropertiesDialog.svelte';
-    import { selection, copied } from '$lib/logic/selection';
-    import { fileActions, pasteSelection, syncFileToGarmin } from '$lib/logic/file-actions';
-    import { allHidden } from '$lib/logic/hidden';
-    import { boundsManager } from '$lib/logic/bounds';
-    import { fileStateCollection } from '$lib/logic/file-state';
+    import { selection, copied } from '#lib/logic/selection.js';
+    import { fileActions, pasteSelection, syncFileToGarmin } from '#lib/logic/file-actions.js';
+    import { allHidden } from '#lib/logic/hidden.js';
+    import { boundsManager } from '#lib/logic/bounds.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
     import { allowedPastes } from './sortable-file-list';
     import { librarySelection } from './library-selection';
     import {
@@ -46,8 +46,8 @@
         getLocationName,
         isFileRef,
         library,
-    } from '$lib/logic/library';
-    import { activeSession, userProfile } from '$lib/stores/session-store';
+    } from '#lib/logic/library.js';
+    import { activeSession, userProfile } from '#lib/stores/session-store.js';
     import type { Snippet } from 'svelte';
 
     const GARMIN_ALLOWED_USER_ID = '11908635';

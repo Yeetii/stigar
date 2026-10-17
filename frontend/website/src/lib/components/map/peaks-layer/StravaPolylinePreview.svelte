@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { decodePolyline } from '$lib/logic/strava-routes';
+    import { decodePolyline } from '#lib/logic/strava-routes.js';
 
     let {
         encoded,

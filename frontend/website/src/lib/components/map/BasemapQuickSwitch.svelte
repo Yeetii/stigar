@@ -1,8 +1,8 @@
 <script lang="ts">
     import { onDestroy, onMount } from 'svelte';
-    import { map } from '$lib/components/map/map';
-    import { basemapDebugInfo } from '$lib/components/map/style';
-    import BasemapQuickSwitchPreview from '$lib/components/map/BasemapQuickSwitchPreview.svelte';
+    import { map } from '#lib/components/map/map.js';
+    import { basemapDebugInfo } from '#lib/components/map/style.js';
+    import BasemapQuickSwitchPreview from '#lib/components/map/BasemapQuickSwitchPreview.svelte';
     import {
         QUICK_SWITCH_KEYS,
         getBoundBasemapEntries,
@@ -10,10 +10,10 @@
         resolveBasemapKeyForView,
         snapToTileCenter,
         switchToBasemap,
-    } from '$lib/components/map/basemap-quick-switch';
-    import { isAerialBasemap } from '$lib/assets/layers';
-    import { settings, type BasemapQuickSwitchKey } from '$lib/logic/settings';
-    import { isTypingTarget } from '$lib/components/map/keyboard';
+    } from '#lib/components/map/basemap-quick-switch.js';
+    import { isAerialBasemap } from '#lib/assets/layers.js';
+    import { settings, type BasemapQuickSwitchKey } from '#lib/logic/settings.js';
+    import { isTypingTarget } from '#lib/components/map/keyboard.js';
     import type maplibregl from 'maplibre-gl';
 
     const { basemapQuickSwitches } = settings;

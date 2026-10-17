@@ -1,24 +1,24 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import { Input } from '$lib/components/ui/input';
-    import { Label } from '$lib/components/ui/label/index.js';
-    import { Slider } from '$lib/components/ui/slider';
-    import * as Popover from '$lib/components/ui/popover';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Input } from '#lib/components/ui/input/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Slider } from '#lib/components/ui/slider/index.js';
+    import * as Popover from '#lib/components/ui/popover/index.js';
     import { Save } from '@lucide/svelte';
     import {
         ListFileItem,
         ListTrackItem,
         type ListItem,
-    } from '$lib/components/file-list/file-list';
-    import { editStyle } from '$lib/components/file-list/style/utils.svelte';
-    import { i18n } from '$lib/i18n.svelte';
+    } from '#lib/components/file-list/file-list.js';
+    import { editStyle } from '#lib/components/file-list/style/utils.svelte.js';
+    import { i18n } from '#lib/i18n.svelte.js';
     import type { LineStyleExtension } from 'gpx';
-    import { settings } from '$lib/logic/settings';
-    import { selection } from '$lib/logic/selection';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { gpxLayers } from '$lib/components/map/gpx-layer/gpx-layers';
+    import { settings } from '#lib/logic/settings.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { gpxLayers } from '#lib/components/map/gpx-layer/gpx-layers.js';
     import { untrack } from 'svelte';
-    import { fileActions } from '$lib/logic/file-actions';
+    import { fileActions } from '#lib/logic/file-actions.js';
 
     let {
         item,

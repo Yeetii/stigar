@@ -1,16 +1,16 @@
 <script lang="ts">
-    import { Button } from '$lib/components/ui/button';
-    import { Label } from '$lib/components/ui/label';
-    import { Checkbox } from '$lib/components/ui/checkbox';
-    import { Separator } from '$lib/components/ui/separator';
+    import { Button } from '#lib/components/ui/button/index.js';
+    import { Label } from '#lib/components/ui/label/index.js';
+    import { Checkbox } from '#lib/components/ui/checkbox/index.js';
+    import { Separator } from '#lib/components/ui/separator/index.js';
     import { Dialog } from 'bits-ui';
     import {
         exportAllFiles,
         exportSelectedFiles,
         ExportState,
         exportState,
-    } from '$lib/components/export/utils.svelte';
-    import { currentTool } from '$lib/components/toolbar/tools';
+    } from '#lib/components/export/utils.svelte.js';
+    import { currentTool } from '#lib/components/toolbar/tools.js';
     import {
         Download,
         Zap,
@@ -20,12 +20,12 @@
         Thermometer,
         SquareActivity,
     } from '@lucide/svelte';
-    import { i18n } from '$lib/i18n.svelte';
+    import { i18n } from '#lib/i18n.svelte.js';
     import { GPXGlobalStatistics } from 'gpx';
-    import { ListRootItem } from '$lib/components/file-list/file-list';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { selection } from '$lib/logic/selection';
-    import { gpxStatistics } from '$lib/logic/statistics';
+    import { ListRootItem } from '#lib/components/file-list/file-list.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { gpxStatistics } from '#lib/logic/statistics.js';
     import { get } from 'svelte/store';
 
     let open = $derived(exportState.current !== ExportState.NONE);

@@ -2,9 +2,9 @@ import * as maplibregl from 'maplibre-gl';
 import type { LayerSpecification, VectorSourceSpecification } from 'maplibre-gl';
 import { Viewer, type ViewerBearingEvent } from 'mapillary-js/dist/mapillary.module';
 import 'mapillary-js/dist/mapillary.css';
-import { mapCursor, MapCursorState } from '$lib/logic/map-cursor';
-import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
-import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
+import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import type { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
 
 const mapillarySource: VectorSourceSpecification = {
     type: 'vector',

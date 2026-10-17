@@ -1,19 +1,19 @@
 <script lang="ts">
     import { onDestroy, onMount, tick, untrack } from 'svelte';
     import { get } from 'svelte/store';
-    import { map } from '$lib/components/map/map';
-    import { settings } from '$lib/logic/settings';
-    import { isTypingTarget } from '$lib/components/map/keyboard';
-    import { getGeometryCoordinates } from '$lib/components/map/map-focus';
+    import { map } from '#lib/components/map/map.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { isTypingTarget } from '#lib/components/map/keyboard.js';
+    import { getGeometryCoordinates } from '#lib/components/map/map-focus.js';
     import * as maplibregl from 'maplibre-gl';
-    import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
+    import { protectedAreasData } from '#lib/components/map/protected-areas/protected-areas.js';
     import {
         overpassData,
         getCurrentQueries,
-    } from '$lib/components/map/layer-control/overpass-layer';
-    import { racesCache } from '$lib/components/map/races/races-store';
-    import { db } from '$lib/db';
-    import { parseCoordinates } from '$lib/coordinates';
+    } from '#lib/components/map/layer-control/overpass-layer.js';
+    import { racesCache } from '#lib/components/map/races/races-store.js';
+    import { db } from '#lib/db.js';
+    import { parseCoordinates } from '#lib/coordinates.js';
 
     type Suggestion = {
         label: string;

@@ -1,22 +1,22 @@
 <script lang="ts">
-    import ElevationProfile from '$lib/components/elevation-profile/ElevationProfile.svelte';
-    import GPXStatistics from '$lib/components/GPXStatistics.svelte';
-    import Resizer from '$lib/components/Resizer.svelte';
+    import ElevationProfile from '#lib/components/elevation-profile/ElevationProfile.svelte';
+    import GPXStatistics from '#lib/components/GPXStatistics.svelte';
+    import Resizer from '#lib/components/Resizer.svelte';
     import {
         ListFileItem,
         ListRootItem,
         ListTrackItem,
         ListTrackSegmentItem,
-    } from '$lib/components/file-list/file-list';
-    import { fileStateCollection } from '$lib/logic/file-state';
-    import { settings } from '$lib/logic/settings';
-    import { fileActions } from '$lib/logic/file-actions';
-    import { selection } from '$lib/logic/selection';
-    import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '$lib/logic/statistics';
+    } from '#lib/components/file-list/file-list.js';
+    import { fileStateCollection } from '#lib/logic/file-state.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { fileActions } from '#lib/logic/file-actions.js';
+    import { selection } from '#lib/logic/selection.js';
+    import { gpxStatistics, hoveredPoint, slicedGPXStatistics } from '#lib/logic/statistics.js';
     import {
         activeRaceProfile,
         addElevationToActiveRaceProfile,
-    } from '$lib/components/map/races/races-store';
+    } from '#lib/components/map/races/races-store.js';
     import { get } from 'svelte/store';
     import { derived } from 'svelte/store';
 

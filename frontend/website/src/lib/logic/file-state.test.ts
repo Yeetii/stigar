@@ -27,11 +27,11 @@ vi.mock('dexie', () => {
     };
 });
 
-vi.mock('$lib/components/toolbar/tools/routing/simplify', () => ({
+vi.mock('#lib/components/toolbar/tools/routing/simplify.js', () => ({
     updateAnchorPoints: vi.fn(),
 }));
 
-vi.mock('$lib/logic/settings', () => ({
+vi.mock('#lib/logic/settings.js', () => ({
     settings: {
         fileOrder: {
             set: vi.fn(),
@@ -39,14 +39,14 @@ vi.mock('$lib/logic/settings', () => ({
     },
 }));
 
-vi.mock('$lib/logic/statistics-tree', () => ({
+vi.mock('#lib/logic/statistics-tree.js', () => ({
     GPXStatisticsTree: class {
         constructor(_file: unknown) {}
     },
 }));
 
 import { GPXFile } from 'gpx';
-import { GPXFileStateCollectionObserver, fileStateCollection } from '$lib/logic/file-state';
+import { GPXFileStateCollectionObserver, fileStateCollection } from '#lib/logic/file-state.js';
 
 const fakeDb = {
     files: {
