@@ -765,8 +765,7 @@ function bustHighwaysTileCache() {
     const map = attachedMapInstance;
     if (!map) return;
     const source = map.getSource(HIGHWAYS_VECTOR_SOURCE_ID) as
-        | { setTiles: (tiles: string[]) => void }
-        | undefined;
+        { setTiles: (tiles: string[]) => void } | undefined;
     source?.setTiles([`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}?t=${Date.now()}`]);
 }
 

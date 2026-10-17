@@ -13,10 +13,7 @@ import { deleteGarminCourse } from '$lib/logic/garmin';
 
 export type SavedPathMode = 'favorite' | 'avoid';
 export type LibraryRef =
-    | `folder:${string}`
-    | `file:${string}`
-    | `path:${string}`
-    | `location:${string}`;
+    `folder:${string}` | `file:${string}` | `path:${string}` | `location:${string}`;
 
 export type SavedPathGeometry = GeoJSON.LineString | GeoJSON.MultiLineString;
 

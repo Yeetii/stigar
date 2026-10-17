@@ -307,13 +307,7 @@ type RoutingProfile =
 type TerrainSource = 'maptiler-dem' | 'mapterhorn';
 type StreetViewSource = 'mapillary' | 'google';
 type DebugOverlaySource =
-    | 'admin'
-    | 'admin-regions'
-    | 'protected'
-    | 'highways'
-    | 'peaks'
-    | 'races-vector'
-    | 'none';
+    'admin' | 'admin-regions' | 'protected' | 'highways' | 'peaks' | 'races-vector' | 'none';
 
 function normalizeDebugOverlaySource(value: unknown): DebugOverlaySource {
     if (value === 'paths') {

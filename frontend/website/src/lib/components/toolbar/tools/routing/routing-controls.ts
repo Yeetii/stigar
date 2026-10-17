@@ -339,8 +339,7 @@ export class RoutingControls {
         const insertHandlesLayerId = 'routing-controls-insert';
         try {
             const insertHandleSource = map_.getSource(insertHandlesLayerId) as
-                | GeoJSONSource
-                | undefined;
+                GeoJSONSource | undefined;
 
             if (shouldShowMobileInsertHandles()) {
                 const data = {

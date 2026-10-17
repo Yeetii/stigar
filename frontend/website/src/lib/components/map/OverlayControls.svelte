@@ -47,8 +47,7 @@
     function isTrailEnabled(id: string): boolean {
         const overlays = $currentOverlays;
         const wt = (overlays?.overlays as LayerTreeType | undefined)?.world as
-            | LayerTreeType
-            | undefined;
+            LayerTreeType | undefined;
         const trails = wt?.waymarked_trails as LayerTreeType | undefined;
         return trails?.[id] === true;
     }
@@ -57,8 +56,7 @@
         settings.currentOverlays.update((overlays) => {
             if (!overlays) return overlays;
             const world = (overlays.overlays as LayerTreeType | undefined)?.world as
-                | LayerTreeType
-                | undefined;
+                LayerTreeType | undefined;
             const wt = world?.waymarked_trails as LayerTreeType | undefined;
             if (!wt) return overlays;
             return {

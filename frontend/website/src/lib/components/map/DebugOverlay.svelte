@@ -87,13 +87,7 @@
 
     // To add a new debug source: add entry here + add reactive case in activeStoreTiles below
     type DebugSource =
-        | 'admin'
-        | 'admin-regions'
-        | 'protected'
-        | 'highways'
-        | 'peaks'
-        | 'races-vector'
-        | 'none';
+        'admin' | 'admin-regions' | 'protected' | 'highways' | 'peaks' | 'races-vector' | 'none';
 
     let visible = $state(false);
     let zoom = $state(0);
@@ -1130,8 +1124,7 @@
             const gridSource = m.getSource(DEBUG_GRID_SOURCE) as GeoJSONSource | undefined;
             const labelSource = m.getSource(DEBUG_LABEL_SOURCE) as GeoJSONSource | undefined;
             const boundarySource = m.getSource(DEBUG_BOUNDARY_FILL_SOURCE) as
-                | GeoJSONSource
-                | undefined;
+                GeoJSONSource | undefined;
             if (gridSource) gridSource.setData(emptyFc);
             if (labelSource) labelSource.setData(emptyFc);
             if (boundarySource) boundarySource.setData(emptyFc);

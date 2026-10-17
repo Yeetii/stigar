@@ -63,8 +63,7 @@
         showWorldStats
             ? 'World'
             : ((containingFeature?.properties as Record<string, unknown> | undefined)?.name as
-                  | string
-                  | undefined)
+                  string | undefined)
     );
 
     type ProtectedAreaTypeStats = { total: number; visited: number };
@@ -205,9 +204,7 @@
                         hasPeaks = true;
                     }
                     const tallestRaw = props.tallestPeakWithin as
-                        | Record<string, unknown>
-                        | null
-                        | undefined;
+                        Record<string, unknown> | null | undefined;
                     if (
                         tallestRaw &&
                         typeof tallestRaw === 'object' &&
@@ -224,9 +221,7 @@
                         };
                     }
                     const paCounts = props.protectedAreaCounts as
-                        | Record<string, number>
-                        | null
-                        | undefined;
+                        Record<string, number> | null | undefined;
                     if (paCounts && typeof paCounts === 'object') {
                         nationalParks += paCounts.nationalParks ?? 0;
                         natureReserves += paCounts.natureReserves ?? 0;
@@ -273,9 +268,7 @@
                 hasPeaks = true;
             }
             const tallestRaw = props.tallestPeakWithin as
-                | Record<string, unknown>
-                | null
-                | undefined;
+                Record<string, unknown> | null | undefined;
             if (
                 tallestRaw &&
                 typeof tallestRaw === 'object' &&

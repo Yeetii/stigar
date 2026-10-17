@@ -346,8 +346,7 @@ export class GPXLayer {
             }
 
             let waypointSource = _map.getSource(this.fileId + '-waypoints') as
-                | GeoJSONSource
-                | undefined;
+                GeoJSONSource | undefined;
             this.currentWaypointData = this.getWaypointsGeoJSON();
             if (waypointSource) {
                 waypointSource.setData(this.currentWaypointData);
@@ -848,8 +847,7 @@ export class GPXLayer {
         ).coordinates = [lng, lat];
 
         let waypointSource = get(map)?.getSource(this.fileId + '-waypoints') as
-            | GeoJSONSource
-            | undefined;
+            GeoJSONSource | undefined;
         if (waypointSource) {
             waypointSource.updateData({
                 update: [

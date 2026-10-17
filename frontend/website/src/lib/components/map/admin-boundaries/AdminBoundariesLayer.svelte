@@ -74,8 +74,7 @@
         if (!mapInstance) return;
         ensureLayers();
         const source = mapInstance.getSource(VISITED_COUNTRY_SOURCE_ID) as
-            | GeoJSONSource
-            | undefined;
+            GeoJSONSource | undefined;
         if (source) {
             source.setData(visitedCountryData);
         }
