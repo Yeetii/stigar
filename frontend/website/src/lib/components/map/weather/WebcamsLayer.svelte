@@ -1,6 +1,6 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
-    import maplibregl from 'maplibre-gl';
+    import * as maplibregl from 'maplibre-gl';
     import './webcam-markers.css';
     import { map } from '$lib/components/map/map';
     import { settings } from '$lib/logic/settings';

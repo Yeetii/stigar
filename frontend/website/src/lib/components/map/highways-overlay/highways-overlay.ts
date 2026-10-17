@@ -12,7 +12,7 @@
  *   200 OK — Mapbox vector tile payload containing highway LineStrings with OSM tags.
  */
 
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import { writable, derived, get } from 'svelte/store';
 import { config } from '$lib/config';
 import { db } from '$lib/db';

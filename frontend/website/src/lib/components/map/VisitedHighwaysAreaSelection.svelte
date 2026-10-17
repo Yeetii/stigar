@@ -1,7 +1,7 @@
 <script lang="ts">
     import { onDestroy } from 'svelte';
     import { get } from 'svelte/store';
-    import maplibregl from 'maplibre-gl';
+    import * as maplibregl from 'maplibre-gl';
     import { map } from '$lib/components/map/map';
     import { HIGHWAYS_VECTOR_LAYER_IDS } from '$lib/components/map/trails/highways-style';
     import { visitedPathIds } from '$lib/stores/visited-paths';

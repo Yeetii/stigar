@@ -1,7 +1,8 @@
 import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import maplibregl, { type VectorTileSource } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import type { VectorTileSource } from 'maplibre-gl';
 import { MapPopup, type PopupItem } from '$lib/components/map/map-popup';
 import { raceDistanceMatchesFilters, raceFilters } from './races-filters';
 import { updateVisibleMapBounds } from './visible-bounds-store';

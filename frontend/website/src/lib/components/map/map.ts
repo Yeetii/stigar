@@ -1,5 +1,6 @@
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import { Protocol } from 'pmtiles';
 import { get, writable, type Writable } from 'svelte/store';
 import { settings } from '$lib/logic/settings';
@@ -8,6 +9,10 @@ import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 
 const { distanceUnits, showExploredTrails, activeOverlayPackages } = settings;
+
+maplibregl.setWorkerUrl(workerUrl);
+
+let pmtilesProtocolRegistered = false;
 
 const VISITED_MAGMA_STOPS = [
     { t: 0, color: '#000004' },
@@ -259,11 +264,10 @@ export class MapLibreGLMap {
             !hasHashPosition;
         this._globeIntroStarted = false;
         this._styleManager = new StyleManager(this._mapStore);
-        const maplibreglAny = maplibregl as any;
-        if (!maplibreglAny.__pmtilesProtocolRegistered) {
+        if (!pmtilesProtocolRegistered) {
             const pmtilesProtocol = new Protocol();
             maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile.bind(pmtilesProtocol));
-            maplibreglAny.__pmtilesProtocolRegistered = true;
+            pmtilesProtocolRegistered = true;
         }
         const mapOptions = {
             container: 'map',

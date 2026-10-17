@@ -5,7 +5,7 @@
     import { settings } from '$lib/logic/settings';
     import { isTypingTarget } from '$lib/components/map/keyboard';
     import { getGeometryCoordinates } from '$lib/components/map/map-focus';
-    import maplibregl from 'maplibre-gl';
+    import * as maplibregl from 'maplibre-gl';
     import { protectedAreasData } from '$lib/components/map/protected-areas/protected-areas';
     import {
         overpassData,

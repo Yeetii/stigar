@@ -32,7 +32,7 @@
         HIGHWAYS_VECTOR_SOURCE_LAYER,
     } from '$lib/components/map/trails/highways-style';
     import { hasTruthySnowmobileTag } from '$lib/snowmobile';
-    import maplibregl from 'maplibre-gl';
+    import * as maplibregl from 'maplibre-gl';
     import type { GeoJSONSource } from 'maplibre-gl';
 
     type TileStatus = 'loaded' | 'pending' | 'failed' | 'canceled' | 'unknown';

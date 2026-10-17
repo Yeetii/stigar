@@ -1,4 +1,4 @@
-import maplibregl from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
 import { get } from 'svelte/store';
 import { currentTool, Tool } from '$lib/components/toolbar/tools';
 

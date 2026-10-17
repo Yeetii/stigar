@@ -1,7 +1,8 @@
 import { get } from 'svelte/store';
 import { ANCHOR_LAYER_KEY } from '$lib/components/map/style';
 import type { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
-import maplibregl, { type GeoJSONSource } from 'maplibre-gl';
+import * as maplibregl from 'maplibre-gl';
+import type { GeoJSONSource } from 'maplibre-gl';
 import peakNormalIconUrl from '$lib/assets/peak-normal.svg';
 import peakNormalSummitedIconUrl from '$lib/assets/peak-normal-summited.svg';
 import peakRegionIconUrl from '$lib/assets/peak-region.svg';
