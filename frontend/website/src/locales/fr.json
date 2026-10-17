@@ -482,18 +482,6 @@
         "community": "Rendu possible par la communauté",
         "community_description": "gpx.studio a une communauté incroyable dont les dons financent les coûts du projet depuis plusieurs années, tout en contribuant à l'améliorer à travers des suggestions de nouvelles fonctionnalités, des signalements de bugs et la traduction du site dans de nombreuses langues."
     },
-    "docs": {
-        "search": {
-            "search": "Rechercher",
-            "clear": "Effacer",
-            "cancel": "Annuler",
-            "to_select": "pour sélectionner",
-            "to_navigate": "pour naviguer",
-            "to_close": "pour fermer",
-            "no_results": "Aucun résultat pour",
-            "no_results_suggestion": "Essayez plutôt"
-        }
-    },
     "embedding": {
         "title": "Créez votre propre carte",
         "maptiler_key": "Clé MapTiler (optionnelle, uniquement nécessaire pour les cartes MapTiler)",

@@ -482,18 +482,6 @@
         "community": "Mogelijk gemaakt door de community",
         "community_description": "gpx.studio heeft een verbazingwekkende gemeenschap die zijn kosten al jaren dekt door donaties bij het vormgeven van het project door suggesties, foutrapporten en vertalingen in vele talen."
     },
-    "docs": {
-        "search": {
-            "search": "Zoeken",
-            "clear": "Wissen",
-            "cancel": "Annuleren",
-            "to_select": "om te selecteren",
-            "to_navigate": "om te navigeren",
-            "to_close": "om te sluiten",
-            "no_results": "Geen resultaten voor",
-            "no_results_suggestion": "Probeer te zoeken op"
-        }
-    },
     "embedding": {
         "title": "Maak je eigen kaart",
         "maptiler_key": "MapTiler sleutel (optioneel, alleen vereist voor MapTiler kaarten)",

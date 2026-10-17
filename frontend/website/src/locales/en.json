@@ -499,18 +499,6 @@
         "community": "Made possible by the community",
         "community_description": "stigar is built for route planning, peak discovery, and expedition prep, with the map workspace at the center of the experience."
     },
-    "docs": {
-        "search": {
-            "search": "Search",
-            "clear": "Clear",
-            "cancel": "Cancel",
-            "to_select": "to select",
-            "to_navigate": "to navigate",
-            "to_close": "to close",
-            "no_results": "No results for",
-            "no_results_suggestion": "Try searching for"
-        }
-    },
     "embedding": {
         "title": "Create your own map",
         "maptiler_key": "MapTiler key (optional, only required for MapTiler maps)",

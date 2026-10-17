@@ -34,7 +34,6 @@
         "eslint-plugin-svelte": "^3.23.1",
         "glob": "^13.0.6",
         "lucide-static": "^1.58.0",
-        "mdsvex": "^0.12.8",
         "mode-watcher": "^1.1.0",
         "paneforge": "^1.0.2",
         "postcss": "^8.5.30",
@@ -56,7 +55,6 @@
     },
     "type": "module",
     "dependencies": {
-        "@docsearch/js": "^5.1.2",
         "@internationalized/date": "^3.12.4",
         "@mapbox/sphericalmercator": "^2.0.2",
         "@mapbox/tilebelt": "^2.0.3",

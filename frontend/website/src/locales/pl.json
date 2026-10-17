@@ -485,18 +485,6 @@
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
         "support_button": "Support gpx.studio on Open Collective"
     },
-    "docs": {
-        "search": {
-            "search": "Szukaj",
-            "clear": "Wyczyść",
-            "cancel": "Anuluj",
-            "to_select": "",
-            "to_navigate": "aby nawigować",
-            "to_close": "aby zamknąć",
-            "no_results": "Brak wyników dla",
-            "no_results_suggestion": "Spróbuj wyszukać"
-        }
-    },
     "embedding": {
         "title": "Utwórz własną mapę",
         "maptiler_key": "MapTiler key (optional, only required for MapTiler maps)",
