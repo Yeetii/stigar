@@ -466,6 +466,80 @@ function canonicalKey(e: TileDataEvent): string | null {
     return c ? `${c.z},${c.x},${c.y}` : null;
 }
 
+function logHighwaysOverlayPerf(
+    label: string,
+    durationMs: number,
+    extra?: Record<string, unknown>
+) {
+    if (!import.meta.env.DEV) {
+        return;
+    }
+
+    const roundedDurationMs = Number(durationMs.toFixed(1));
+    console.debug(`[highways] ${label}: ${roundedDurationMs}ms`, extra ?? '');
+}
+
+type VisibleHighwaysViewportSignature = {
+    roundedZoom: number;
+    tileZoom: number;
+    westTile: number;
+    southTile: number;
+    eastTile: number;
+    northTile: number;
+    bearingBucket: number;
+    pitchBucket: number;
+};
+
+function getVisibleHighwaysViewportSignature(
+    mapInstance: maplibregl.Map
+): VisibleHighwaysViewportSignature {
+    const bounds = mapInstance.getBounds();
+    const zoom = mapInstance.getZoom();
+    const roundedZoom = Math.round(zoom);
+    const tileZoom = Math.max(HIGHWAYS_RENDER_MIN_ZOOM, Math.min(HIGHWAYS_TILE_ZOOM, roundedZoom));
+    const scale = 2 ** tileZoom;
+    const westTile = Math.floor(((bounds.getWest() + 180) / 360) * scale);
+    const eastTile = Math.floor(((bounds.getEast() + 180) / 360) * scale);
+
+    const clampLat = (lat: number) => Math.max(Math.min(lat, 85.05112878), -85.05112878);
+    const latToTileY = (lat: number) => {
+        const latRad = (clampLat(lat) * Math.PI) / 180;
+        return Math.floor(
+            ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * scale
+        );
+    };
+
+    const southTile = latToTileY(bounds.getSouth());
+    const northTile = latToTileY(bounds.getNorth());
+
+    return {
+        roundedZoom,
+        tileZoom,
+        westTile,
+        southTile,
+        eastTile,
+        northTile,
+        bearingBucket: Math.round(mapInstance.getBearing() / 5),
+        pitchBucket: Math.round(mapInstance.getPitch() / 5),
+    };
+}
+
+function sameVisibleHighwaysViewportSignature(
+    a: VisibleHighwaysViewportSignature | null,
+    b: VisibleHighwaysViewportSignature
+): boolean {
+    return (
+        a?.roundedZoom === b.roundedZoom &&
+        a.tileZoom === b.tileZoom &&
+        a.westTile === b.westTile &&
+        a.southTile === b.southTile &&
+        a.eastTile === b.eastTile &&
+        a.northTile === b.northTile &&
+        a.bearingBucket === b.bearingBucket &&
+        a.pitchBucket === b.pitchBucket
+    );
+}
+
 /**
  * Attach highways data tracking to a map instance.
  * Returns a cleanup function that removes the listeners.
@@ -479,6 +553,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         type: 'FeatureCollection',
         features: [],
     };
+    let lastVisibleHighwaysViewportSignature: VisibleHighwaysViewportSignature | null = null;
 
     function getQueryableHighwayLayerIds() {
         return [
@@ -494,7 +569,10 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             : [];
     }
 
-    function refreshVisitedHighwaysData() {
+    function refreshVisitedHighwaysData(
+        visibleFeatures: maplibregl.MapGeoJSONFeature[] = getVisibleHighwayFeatures()
+    ) {
+        const t0 = performance.now();
         const visitedSource = mapInstance.getSource(HIGHWAYS_VISITED_GEOJSON_SOURCE_ID);
         if (visitedSource?.type !== 'geojson') {
             return;
@@ -512,7 +590,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         }
 
         const visitedFeatures: GeoJSON.Feature[] = [];
-        for (const feature of getVisibleHighwayFeatures()) {
+        for (const feature of visibleFeatures) {
             const osmId = String(feature.properties?.osmId ?? '');
             if (!osmId) {
                 continue;
@@ -538,25 +616,54 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
             type: 'FeatureCollection',
             features: visitedFeatures,
         });
+        logHighwaysOverlayPerf('refreshVisitedHighwaysData', performance.now() - t0, {
+            visibleFeatureCount: visibleFeatures.length,
+            visitedFeatureCount: visitedFeatures.length,
+        });
     }
 
-    function refreshHighwaysData() {
+    function refreshHighwaysData(
+        visibleFeatures: maplibregl.MapGeoJSONFeature[] = getVisibleHighwayFeatures()
+    ) {
+        const t0 = performance.now();
         if (!get(settings.showHighwaysOverlay) && !get(settings.showExploredTrails)) {
             highwaysData.set(emptyFeatureCollection);
             return;
         }
 
-        const features = getVisibleHighwayFeatures();
-        highwaysData.set({ type: 'FeatureCollection', features });
+        highwaysData.set({ type: 'FeatureCollection', features: visibleFeatures });
         _currentZoom.set(Math.round(mapInstance.getZoom()));
+        logHighwaysOverlayPerf('refreshHighwaysData', performance.now() - t0, {
+            visibleFeatureCount: visibleFeatures.length,
+        });
     }
 
     function refreshHighwaysDataAfterViewportSettles() {
+        const t0 = performance.now();
         // Kick off visited tile loads only after movement settles. This keeps
         // zoom interactions responsive while preserving the existing viewport-based
         // loading behavior for explored trail counts.
         loadVisitedTilesForViewport(mapInstance);
-        refreshHighwaysData();
+        const viewportSignature = getVisibleHighwaysViewportSignature(mapInstance);
+        if (sameVisibleHighwaysViewportSignature(lastVisibleHighwaysViewportSignature, viewportSignature)) {
+            logHighwaysOverlayPerf('refreshHighwaysDataAfterViewportSettles.skip', performance.now() - t0, {
+                reason: 'viewport-signature-unchanged',
+                viewportSignature,
+            });
+            return;
+        }
+
+        const queryStart = performance.now();
+        const visibleFeatures = getVisibleHighwayFeatures();
+        lastVisibleHighwaysViewportSignature = viewportSignature;
+        logHighwaysOverlayPerf('getVisibleHighwayFeatures', performance.now() - queryStart, {
+            visibleFeatureCount: visibleFeatures.length,
+        });
+        refreshVisitedHighwaysData(visibleFeatures);
+        refreshHighwaysData(visibleFeatures);
+        logHighwaysOverlayPerf('refreshHighwaysDataAfterViewportSettles', performance.now() - t0, {
+            visibleFeatureCount: visibleFeatures.length,
+        });
     }
 
     const VISITED_REFRESH_DEBOUNCE_MS = 100;
@@ -699,12 +806,15 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     // Re-query the visited overlay whenever the visit count store changes
     // (once at startup when the API response arrives).
     const unsubVisitCounts = visitedPathVisitCounts.subscribe(() => {
+        lastVisibleHighwaysViewportSignature = null;
         scheduleRefreshVisitedHighwaysData();
     });
     const unsubShowExploredTrails = settings.showExploredTrails.subscribe(() => {
+        lastVisibleHighwaysViewportSignature = null;
         scheduleRefreshVisitedHighwaysData();
     });
     const unsubShowHighwaysOverlay = settings.showHighwaysOverlay.subscribe(() => {
+        lastVisibleHighwaysViewportSignature = null;
         scheduleRefreshVisitedHighwaysData();
         scheduleRefreshHighwaysData();
     });
@@ -765,7 +875,8 @@ function bustHighwaysTileCache() {
     const map = attachedMapInstance;
     if (!map) return;
     const source = map.getSource(HIGHWAYS_VECTOR_SOURCE_ID) as
-        { setTiles: (tiles: string[]) => void } | undefined;
+        | { setTiles: (tiles: string[]) => void }
+        | undefined;
     source?.setTiles([`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}?t=${Date.now()}`]);
 }
 
