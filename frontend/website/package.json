@@ -6,8 +6,8 @@
     "scripts": {
         "dev": "vite dev",
         "build": "vite build",
-        "prebuild": "npx tsx src/lib/scripts/pwa-manifest.ts",
-        "postbuild": "npx tsx src/lib/scripts/sitemap.ts",
+        "prebuild": "tsx src/lib/scripts/pwa-manifest.ts",
+        "postbuild": "tsx src/lib/scripts/sitemap.ts",
         "preview": "vite preview",
         "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
         "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
