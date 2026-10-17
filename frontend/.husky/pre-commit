@@ -27,6 +27,52 @@ has_staged_match() {
   printf '%s\n' "$STAGED" | grep -Eq "$1"
 }
 
+collect_website_related_tests() {
+  printf '%s\n' "$STAGED" | while IFS= read -r path; do
+    [ -n "$path" ] || continue
+
+    case "$path" in
+      website/src/*.test.ts|website/src/**/*.test.ts)
+        if [ -f "$path" ]; then
+          printf '%s\n' "${path#website/}"
+        fi
+        ;;
+      website/src/*.ts|website/src/**/*.ts)
+        case "$path" in
+          *.d.ts)
+            ;;
+          *)
+            local candidate="${path%.ts}.test.ts"
+            if [ -f "$candidate" ]; then
+              printf '%s\n' "${candidate#website/}"
+            fi
+            ;;
+        esac
+        ;;
+    esac
+  done | awk '!seen[$0]++'
+}
+
+start_website_test_check() {
+  local related_tests
+  related_tests=$(collect_website_related_tests)
+
+  if [ -n "$related_tests" ]; then
+    local test_args=""
+    while IFS= read -r test_file; do
+      [ -n "$test_file" ] || continue
+      test_args="$test_args $(printf '%q' "$test_file")"
+    done <<EOF
+$related_tests
+EOF
+
+    # shellcheck disable=SC2086
+    start_check website "Website: related tests" sh -c "pnpm --dir website exec vitest run --bail=1 --passWithNoTests $test_args"
+  else
+    start_check website "Website: full test suite" pnpm --dir website exec vitest run --bail=1
+  fi
+}
+
 fingerprint_staged_diff() {
   local scope="$1"
   shift
@@ -183,7 +229,8 @@ if prepare_suite \
   pnpm-workspace.yaml \
   .prettierrc \
   .prettierignore; then
-  start_check website "Website: lint + test" pnpm --dir website run '/lint|test/'
+  start_check website "Website: lint" pnpm --dir website lint
+  start_website_test_check
 fi
 
 if [ "$CHECK_COUNT" -gt 0 ]; then
