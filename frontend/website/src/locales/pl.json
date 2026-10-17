@@ -485,26 +485,6 @@
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
         "support_button": "Support gpx.studio on Open Collective"
     },
-    "embedding": {
-        "title": "Utwórz własną mapę",
-        "maptiler_key": "MapTiler key (optional, only required for MapTiler maps)",
-        "file_urls": "Adres URL do pliku (rozdzielonego przecinkami)",
-        "drive_ids": "ID pliku na Google Drive (rozdzielonego przecinkami)",
-        "basemap": "Mapa bazowa",
-        "height": "Wysokość",
-        "fill_by": "Wypełnij przez",
-        "none": "Brak",
-        "show_controls": "Pokazuj przyciski",
-        "manual_camera": "Ręczna kamera",
-        "manual_camera_description": "Możesz przesunąć mapę poniżej, aby dostosować pozycję kamery.",
-        "latitude": "Szerokość geograficzna",
-        "longitude": "Długość geograficzna",
-        "zoom": "Powiększenie",
-        "pitch": "Nachylenie",
-        "bearing": "Kierunek",
-        "preview": "Podgląd",
-        "code": "Kod integracyjny"
-    },
     "webgl2_required": "WebGL 2 jest wymagany do wyświetlenia mapy.",
     "enable_webgl2": "Dowiedz się, jak włączyć WebGL 2 w przeglądarce",
     "page_not_found": "nie odnaleziono strony"

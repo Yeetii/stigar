@@ -485,26 +485,6 @@
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages.",
         "support_button": "Support gpx.studio on Open Collective"
     },
-    "embedding": {
-        "title": "Create your own map",
-        "maptiler_key": "MapTiler key (optional, only required for MapTiler maps)",
-        "file_urls": "File URLs (separated by commas)",
-        "drive_ids": "Google Drive file IDs (separated by commas)",
-        "basemap": "Basemap",
-        "height": "Height",
-        "fill_by": "Fill by",
-        "none": "없음",
-        "show_controls": "Show controls",
-        "manual_camera": "Manual camera",
-        "manual_camera_description": "You can move the map below to adjust the camera position.",
-        "latitude": "위도",
-        "longitude": "경도",
-        "zoom": "확대/축소",
-        "pitch": "Pitch",
-        "bearing": "Bearing",
-        "preview": "미리 보기",
-        "code": "Integration code"
-    },
     "webgl2_required": "지도를 표시하려면 WebGL 2가 필요합니다.",
     "enable_webgl2": "브라우저에서 WebGL 2를 활성화하는 법을 확인하세요 ",
     "page_not_found": "페이지를 찾을 수 없음"

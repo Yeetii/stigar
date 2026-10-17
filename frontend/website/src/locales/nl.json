@@ -482,26 +482,6 @@
         "community": "Mogelijk gemaakt door de community",
         "community_description": "gpx.studio heeft een verbazingwekkende gemeenschap die zijn kosten al jaren dekt door donaties bij het vormgeven van het project door suggesties, foutrapporten en vertalingen in vele talen."
     },
-    "embedding": {
-        "title": "Maak je eigen kaart",
-        "maptiler_key": "MapTiler sleutel (optioneel, alleen vereist voor MapTiler kaarten)",
-        "file_urls": "Bestands URL's (komma gescheiden)",
-        "drive_ids": "Google Drive bestand ID's (gescheiden door komma's)",
-        "basemap": "Basiskaart",
-        "height": "Hoogte",
-        "fill_by": "Opvullen door",
-        "none": "Geen",
-        "show_controls": "Toon bedieningspaneel",
-        "manual_camera": "Handleiding camera",
-        "manual_camera_description": "Je kunt de kaart hieronder verplaatsen om de camerapositie aan te passen.",
-        "latitude": "Breedtegraad",
-        "longitude": "Lengtegraad",
-        "zoom": "Inzoomen",
-        "pitch": "Snelheid",
-        "bearing": "Richting",
-        "preview": "Voorbeeld",
-        "code": "Integratie code"
-    },
     "webgl2_required": "WebGL 2 is vereist om de kaart weer te geven.",
     "enable_webgl2": "Leer hoe je WebGL 2 instelt in uw browser",
     "page_not_found": "pagina niet gevonden"

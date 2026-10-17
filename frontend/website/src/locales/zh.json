@@ -482,26 +482,6 @@
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
-    "embedding": {
-        "title": "创建您自己的地图",
-        "maptiler_key": "MapTiler key (optional, only required for MapTiler maps)",
-        "file_urls": "文件链接（英文逗号分隔）",
-        "drive_ids": "谷歌云盘文件 IDs（英文逗号分隔）",
-        "basemap": "底图",
-        "height": "高度",
-        "fill_by": "填充方式",
-        "none": "无填充",
-        "show_controls": "显示控件",
-        "manual_camera": "手动调整视角",
-        "manual_camera_description": "移动下方地图以调整相机位置。",
-        "latitude": "纬度",
-        "longitude": "经度",
-        "zoom": "缩放",
-        "pitch": "倾角",
-        "bearing": "方位",
-        "preview": "预览",
-        "code": "集成代码"
-    },
     "webgl2_required": "须先启用 WebGL 2 才能正常显示地图。",
     "enable_webgl2": "学习如何在浏览器中启用 WebGL 2",
     "page_not_found": "无法找到页面"

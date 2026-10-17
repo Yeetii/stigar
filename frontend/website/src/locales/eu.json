@@ -482,26 +482,6 @@
         "community": "Made possible by the community",
         "community_description": "gpx.studio has an amazing community that has covered its costs through donations for years, while shaping the project through feature suggestions, bug reports, and translations into many languages."
     },
-    "embedding": {
-        "title": "Sortu zure mapa",
-        "maptiler_key": "MapTiler key (optional, only required for MapTiler maps)",
-        "file_urls": "Fitxategien URLak (komarekin banatuta)",
-        "drive_ids": "Google Drive fitxategien IDak (komarekin banatuta)",
-        "basemap": "Oinarrizko-mapa",
-        "height": "Altuera",
-        "fill_by": "Bete honela",
-        "none": "Bat ere ez",
-        "show_controls": "Erakutsi kontrolak",
-        "manual_camera": "Eskuko-kamara",
-        "manual_camera_description": "Mapa mugitu dezakezu kamararen posizioa zehazteko.",
-        "latitude": "Latitudea",
-        "longitude": "Longitudea",
-        "zoom": "Zooma",
-        "pitch": "Tonua",
-        "bearing": "Bearing",
-        "preview": "Aurrebista",
-        "code": "Kodea"
-    },
     "webgl2_required": "Mapa erakusteako WebGL 2 behar da.",
     "enable_webgl2": "Ikasi zure nabigatzailean WebGL 2 aktibatzen",
     "page_not_found": "orrialdea ez da aurkitu"
