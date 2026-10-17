@@ -163,8 +163,7 @@ if prepare_suite \
   pnpm-workspace.yaml \
   .prettierrc \
   .prettierignore; then
-  start_check gpx "GPX: lint" pnpm --dir gpx lint
-  start_check gpx "GPX: test" pnpm --dir gpx test
+  start_check gpx "GPX: lint + test" pnpm --dir gpx run '/lint|test/'
 fi
 
 # Website checks
@@ -184,8 +183,7 @@ if prepare_suite \
   pnpm-workspace.yaml \
   .prettierrc \
   .prettierignore; then
-  start_check website "Website: lint" pnpm --dir website lint
-  start_check website "Website: test" pnpm --dir website test
+  start_check website "Website: lint + test" pnpm --dir website run '/lint|test/'
 fi
 
 if [ "$CHECK_COUNT" -gt 0 ]; then
