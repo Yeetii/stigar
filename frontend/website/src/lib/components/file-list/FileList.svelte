@@ -24,8 +24,8 @@
         style?: string;
     } = $props();
 
-    setContext('orientation', orientation);
-    setContext('recursive', recursive);
+    setContext('orientation', () => orientation);
+    setContext('recursive', () => recursive);
 
     onMount(() => {
         if (orientation === 'horizontal') {

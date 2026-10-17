@@ -16,7 +16,7 @@
         children: Snippet;
     } = $props();
 
-    const open = new CollapsibleTreeState(defaultState);
+    const open = new CollapsibleTreeState(() => defaultState);
 
     const treeConfig = {
         get side() {

@@ -271,7 +271,7 @@
                                         </p>
                                     </div>
                                     <div class="rounded-full bg-primary/10 p-2 text-primary">
-                                        <svelte:component this={card.icon} size={18} />
+                                        <card.icon size={18} />
                                     </div>
                                 </div>
                             </div>

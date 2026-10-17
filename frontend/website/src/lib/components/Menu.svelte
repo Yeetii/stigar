@@ -563,6 +563,7 @@
                             <div
                                 bind:this={languageList}
                                 class="max-h-60 overflow-y-auto"
+                                role="presentation"
                                 onscroll={updateLanguageListFades}
                                 onmouseenter={updateLanguageListFades}
                             >

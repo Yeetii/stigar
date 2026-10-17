@@ -385,7 +385,17 @@
         <div class="w-px shrink-0 bg-border"></div>
         <div
             class="w-28 sm:w-36 shrink-0 pl-1 sm:pl-2 flex flex-col gap-2 min-h-0 text-[10px] leading-tight text-muted-foreground"
+            role="button"
+            tabindex="0"
             onclick={handleLegendContainerClick}
+            onkeydown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    if (event.currentTarget === event.target) {
+                        clearLegendHighlight();
+                    }
+                }
+            }}
         >
             <div class="flex flex-col gap-1 grow min-h-0 overflow-y-auto pr-1 pb-3">
                 {#each legendItems as item, index (item.key)}
