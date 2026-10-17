@@ -9,7 +9,6 @@
     import { currentTool, Tool } from '$lib/components/toolbar/tools';
     import { resolveWaypointSymbol, symbols } from '$lib/assets/symbols';
     import { i18n } from '$lib/i18n.svelte';
-    import sanitizeHtml from 'sanitize-html';
     import type { Waypoint } from 'gpx';
     import { ScrollArea } from '$lib/components/ui/scroll-area/index.js';
     import { fileActions } from '$lib/logic/file-actions';
@@ -52,13 +51,61 @@
         if (text === undefined) {
             return '';
         }
-        return sanitizeHtml(text, {
-            allowedTags: ['a', 'br', 'img'],
-            allowedAttributes: {
-                a: ['href', 'target'],
-                img: ['src'],
-            },
-        }).trim();
+
+        const template = document.createElement('template');
+        template.innerHTML = text;
+
+        const allowedTags = new Set(['A', 'BR', 'IMG']);
+        const nodes = Array.from(template.content.querySelectorAll('*'));
+
+        for (const node of nodes) {
+            const element = node as HTMLElement;
+
+            if (!allowedTags.has(element.tagName)) {
+                element.replaceWith(document.createTextNode(element.textContent ?? ''));
+                continue;
+            }
+
+            const attributes = Array.from(element.attributes);
+            for (const attribute of attributes) {
+                const name = attribute.name.toLowerCase();
+
+                if (element.tagName === 'A') {
+                    if (name !== 'href' && name !== 'target') {
+                        element.removeAttribute(attribute.name);
+                    }
+                } else if (element.tagName === 'IMG') {
+                    if (name !== 'src') {
+                        element.removeAttribute(attribute.name);
+                    }
+                } else {
+                    element.removeAttribute(attribute.name);
+                }
+            }
+
+            if (element.tagName === 'A') {
+                const href = element.getAttribute('href')?.trim() ?? '';
+                if (!/^https?:\/\//i.test(href)) {
+                    element.replaceWith(document.createTextNode(element.textContent ?? ''));
+                    continue;
+                }
+
+                element.setAttribute('target', '_blank');
+                element.setAttribute('rel', 'noopener noreferrer');
+            }
+
+            if (element.tagName === 'IMG') {
+                const src = element.getAttribute('src')?.trim() ?? '';
+                const isSafeSource =
+                    /^https?:\/\//i.test(src) || /^data:image\//i.test(src) || src.startsWith('/');
+
+                if (!isSafeSource) {
+                    element.remove();
+                }
+            }
+        }
+
+        return template.innerHTML.trim();
     }
 </script>
 
