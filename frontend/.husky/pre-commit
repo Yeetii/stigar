@@ -69,7 +69,7 @@ EOF
     # shellcheck disable=SC2086
     start_check website "Website: related tests" sh -c "pnpm --dir website exec vitest run --bail=1 --passWithNoTests $test_args"
   else
-    start_check website "Website: full test suite" pnpm --dir website exec vitest run --bail=1
+    start_check website "Website: full test suite" pnpm --dir website test -- --bail=1
   fi
 }
 
