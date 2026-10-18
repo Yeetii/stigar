@@ -96,9 +96,9 @@ function highwayLineColorExpression(): maplibregl.ExpressionSpecification {
         'path',
         pathColor,
         'footway',
-        pathColor,
+        trackColor,
         'pedestrian',
-        pathColor,
+        trackColor,
         'bridleway',
         pathColor,
         'cycleway',
@@ -164,6 +164,7 @@ function isSidewalkExpression(): maplibregl.ExpressionSpecification {
         'any',
         ['==', ['get', 'highway'], 'sidewalk'],
         ['all', ['==', ['get', 'highway'], 'footway'], ['==', ['get', 'footway'], 'sidewalk']],
+        ['all', ['==', ['get', 'highway'], 'footway'], ['==', ['get', 'footway'], 'crossing']],
     ] as maplibregl.ExpressionSpecification;
 }
 

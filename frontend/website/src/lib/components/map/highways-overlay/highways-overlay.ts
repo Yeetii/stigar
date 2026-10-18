@@ -83,7 +83,7 @@ export function registerHighwayTileProtocol() {
     if (protocolRegistered) return;
     protocolRegistered = true;
 
-    // Debounce the cache bust so that multiple z12 tiles loading at the same time
+    // Debounce the cache bust so that multiple highway tiles loading at the same time
     // only trigger a single setTiles call.
     let bustPending = false;
     function scheduleBust() {
@@ -380,7 +380,7 @@ export function registerHighwayTileProtocol() {
                     // Check whether any low-zoom ancestor tiles were previously marked
                     // incomplete (IDB entries with a zero-length payload used as persistent
                     // markers). If so, clear the markers and bust MapLibre's tile cache so
-                    // those ancestor tiles are re-fetched with the now-available z12 data.
+                    // those ancestor tiles are re-fetched with the now-available canonical z12 data.
                     // Run as fire-and-forget so MapLibre receives the tile data immediately.
                     (async () => {
                         const ancestorKeys: [number, number, number][] = [];
@@ -496,7 +496,7 @@ function getVisibleHighwaysViewportSignature(
     const bounds = mapInstance.getBounds();
     const zoom = mapInstance.getZoom();
     const roundedZoom = Math.round(zoom);
-    const tileZoom = Math.max(HIGHWAYS_RENDER_MIN_ZOOM, Math.min(HIGHWAYS_TILE_ZOOM, roundedZoom));
+    const tileZoom = Math.max(HIGHWAYS_RENDER_MIN_ZOOM, Math.min(HIGHWAYS_MAX_ZOOM, roundedZoom));
     const scale = 2 ** tileZoom;
     const westTile = Math.floor(((bounds.getWest() + 180) / 360) * scale);
     const eastTile = Math.floor(((bounds.getEast() + 180) / 360) * scale);
@@ -887,16 +887,12 @@ function bustHighwaysTileCache() {
  *
  * Tile storage and zoom architecture
  * ===================================
- * Highway tiles are fetched and cached only at zoom levels up to HIGHWAYS_TILE_ZOOM (12).
- * Higher zoom levels (13–14) are overzoomed by MapLibre from z12 tiles and are never
- * stored in IndexedDB.
+ * Highway tiles are fetched and cached at their requested zoom level, including z13+.
  *
- * Lower zoom tiles (z < 12) are computed by the backend by aggregating z12 shards.
- * After force-refreshing a z12 tile, the backend can serve freshly computed versions
- * of any ancestor (lower-zoom) tiles that were previously incomplete. We therefore
+ * Lower zoom tiles (z < 12) are computed by the backend by aggregating canonical z12 shards.
+ * After force-refreshing a canonical z12 tile, the backend can serve freshly computed
+ * versions of any ancestor (lower-zoom) tiles that were previously incomplete. We therefore
  * evict all ancestor tiles from IndexedDB so the protocol handler re-fetches them.
- * This only applies to tiles the backend had marked incomplete — already-complete
- * lower-zoom tiles will continue to be served from their existing server-side cache.
  */
 export async function forceRefreshHighwayTile(
     z: number,
@@ -971,17 +967,7 @@ export async function forceRefreshHighwayTile(
             ]);
         }
 
-        const descendantKeys = getDescendantHighwayTileCoordinates(
-            storedTile.z,
-            storedTile.x,
-            storedTile.y,
-            HIGHWAYS_MAX_ZOOM
-        ).map(
-            ({ z: descendantZ, x: descendantX, y: descendantY }) =>
-                [descendantZ, descendantX, descendantY] as [number, number, number]
-        );
-
-        const relatedKeys = [...ancestorKeys, ...descendantKeys];
+        const relatedKeys = [...ancestorKeys, [storedTile.z, storedTile.x, storedTile.y] as [number, number, number]];
         if (relatedKeys.length > 0) {
             await db.highwaytiles.bulkDelete(relatedKeys);
         }

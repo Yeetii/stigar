@@ -56,17 +56,12 @@ export function getStoredHighwayTileCoordinates(
     z: number,
     x: number,
     y: number,
-    maxStoredZoom: number
+    _maxStoredZoom: number
 ): HighwayProtocolTileCoordinates {
-    if (z <= maxStoredZoom) {
-        return { z, x: normalizeWrappedTileX(x, z), y };
-    }
-
-    const zoomDelta = z - maxStoredZoom;
     return {
-        z: maxStoredZoom,
-        x: normalizeWrappedTileX(x >> zoomDelta, maxStoredZoom),
-        y: y >> zoomDelta,
+        z,
+        x: normalizeWrappedTileX(x, z),
+        y,
     };
 }
 

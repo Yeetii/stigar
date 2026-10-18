@@ -56,11 +56,11 @@ describe('normalizeWrappedTileX', () => {
 });
 
 describe('getStoredHighwayTileCoordinates', () => {
-    it('maps overzoomed tiles back to the stored tile coordinates', () => {
+    it('keeps z12+ tiles at their requested coordinates', () => {
         expect(getStoredHighwayTileCoordinates(14, 8203, 5454, 12)).toEqual({
-            z: 12,
-            x: 2050,
-            y: 1363,
+            z: 14,
+            x: 8203,
+            y: 5454,
         });
     });
 

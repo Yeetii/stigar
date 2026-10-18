@@ -16,7 +16,7 @@ export const PEAKS_MIN_FETCH_ZOOM = 6.5;
 
 // Highways / trails
 export const HIGHWAYS_TILE_ZOOM = 12;
-export const HIGHWAYS_MAX_ZOOM = HIGHWAYS_TILE_ZOOM;
+export const HIGHWAYS_MAX_ZOOM = 16;
 export const HIGHWAYS_RENDER_MIN_ZOOM = 7;
 
 // Protected areas
