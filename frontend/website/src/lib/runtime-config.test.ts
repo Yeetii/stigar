@@ -111,7 +111,7 @@ describe('getApiUrl', () => {
         vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
 
         await expect(getApiUrl(true, 'http://localhost:7071/api/')).resolves.toBe(
-            'https://geo-api.erikmagnusson.com/api/'
+            'https://m920s.tail59cad8.ts.net/api/'
         );
     });
 });

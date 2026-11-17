@@ -9,7 +9,7 @@ export default defineConfig({
     server: {
         proxy: {
             '/api': {
-                target: 'https://geo-api.erikmagnusson.com',
+                target: 'https://m920s.tail59cad8.ts.net',
                 changeOrigin: true,
             },
         },

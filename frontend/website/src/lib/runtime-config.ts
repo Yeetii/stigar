@@ -15,7 +15,7 @@ export type RuntimeConfig = {
     stravaAuthUrl: string;
 };
 
-const defaultProductionApiUrl = 'https://geo-api.erikmagnusson.com/api/';
+const defaultProductionApiUrl = 'https://m920s.tail59cad8.ts.net/api/';
 const defaultProductionSiteUrl = 'https://stigar.erikmagnusson.com';
 const defaultStravaClientId = '26280';
 const localApiUrl = 'http://localhost:7071/api/';
