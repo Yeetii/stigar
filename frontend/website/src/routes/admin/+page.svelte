@@ -18,6 +18,11 @@
     import { onMount } from 'svelte';
     import { toast } from 'svelte-sonner';
     import type { UserStravaSyncStatus } from '#lib/stores/session-store.js';
+    import {
+        normalizeAdminStatus,
+        type AdminStatus,
+        type ServiceBusQueueStatus,
+    } from '#lib/logic/admin-status.js';
 
     let showAdminKeyDialog = $state(false);
     let keyInputValue = $state('');
@@ -44,29 +49,6 @@
     let manualGpxName = $state('');
     let manualGpxDistance = $state('');
     let manualGpxContent = $state('');
-
-    type ServiceBusQueueStatus = {
-        queueName: string;
-        activeMessageCount: number;
-        scheduledMessageCount: number;
-        deadLetterMessageCount: number;
-    };
-
-    type CosmosContainerStatus = {
-        containerName: string;
-        documentCount: number;
-    };
-
-    type AdminStatus = {
-        serviceBusQueues: ServiceBusQueueStatus[];
-        cosmosContainers: CosmosContainerStatus[];
-        provisionedThroughput: number | null;
-        liveRuPerSecond: number | null;
-        newActivitiesLast24Hours: number;
-        processedNewActivitiesLast24Hours: number;
-        totalRaceOrganizers: number;
-        totalRaces: number;
-    };
 
     type AdminUserStatus = {
         userId: string;
@@ -1003,7 +985,7 @@
             }
 
             adminStatus.status = 'success';
-            adminStatus.data = (await response.json()) as AdminStatus;
+            adminStatus.data = normalizeAdminStatus(await response.json());
             toast.success('Admin status retrieved');
         } catch (error) {
             adminStatus.status = 'error';
