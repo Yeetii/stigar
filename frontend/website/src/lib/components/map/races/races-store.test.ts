@@ -10,6 +10,8 @@ const {
     refinedRaceCourseGet,
     refinedRaceCoursePut,
     refinedRaceCourseDelete,
+    fetchSourceGetBytes,
+    pmTilesGetMetadata,
 } = vi.hoisted(() => ({
     applySurfaceMetadataToTrackPoints: vi.fn(),
     getElevation: vi.fn(),
@@ -18,6 +20,22 @@ const {
     refinedRaceCourseGet: vi.fn(),
     refinedRaceCoursePut: vi.fn(),
     refinedRaceCourseDelete: vi.fn(),
+    fetchSourceGetBytes: vi.fn(),
+    pmTilesGetMetadata: vi.fn(),
+}));
+
+vi.mock('pmtiles', () => ({
+    FetchSource: class {
+        getBytes(...args: unknown[]) {
+            return fetchSourceGetBytes(...args);
+        }
+    },
+    PMTiles: class {
+        constructor(public source: unknown) {}
+        getMetadata() {
+            return pmTilesGetMetadata();
+        }
+    },
 }));
 
 vi.mock('#lib/logic/file-actions.js', () => ({
@@ -49,7 +67,10 @@ import {
     addElevationToActiveRaceProfile,
     activeRaceProfile,
     buildRaceProfileFile,
+    ensureRacesMetadataLoaded,
     getRaceProfileKey,
+    getRacesPmTiles,
+    racesSourceFeatureCount,
     setActiveRaceProfileSource,
 } from './races-store';
 
@@ -81,9 +102,46 @@ afterEach(() => {
     refinedRaceCourseGet.mockReset();
     refinedRaceCoursePut.mockReset();
     refinedRaceCourseDelete.mockReset();
+    fetchSourceGetBytes.mockReset();
+    pmTilesGetMetadata.mockReset();
 });
 
 describe('races-store', () => {
+    it('shares a single PMTiles instance between the map and metadata loader', () => {
+        expect(getRacesPmTiles()).toBe(getRacesPmTiles());
+    });
+
+    it('retries a transient range request failure before giving up', async () => {
+        fetchSourceGetBytes
+            .mockRejectedValueOnce(new Error('temporary failure'))
+            .mockRejectedValueOnce(new Error('temporary failure'))
+            .mockResolvedValueOnce({ data: new ArrayBuffer(0) });
+
+        await expect(getRacesPmTiles().source.getBytes(0, 10)).resolves.toBeDefined();
+        expect(fetchSourceGetBytes).toHaveBeenCalledTimes(3);
+    });
+
+    it('reads the source feature count from PMTiles metadata', async () => {
+        pmTilesGetMetadata.mockResolvedValueOnce({
+            tilestats: { layers: [{ layer: 'trails', count: 42 }] },
+        });
+
+        await ensureRacesMetadataLoaded();
+
+        expect(get(racesSourceFeatureCount)).toBe(42);
+    });
+
+    it('reports a metadata load failure instead of swallowing it', async () => {
+        pmTilesGetMetadata.mockRejectedValueOnce(new Error('offline'));
+        const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+        await ensureRacesMetadataLoaded();
+
+        expect(get(racesSourceFeatureCount)).toBeNull();
+        expect(errorSpy).toHaveBeenCalled();
+        errorSpy.mockRestore();
+    });
+
     it('builds an in-memory GPX file from race linestring geometry', () => {
         const file = buildRaceProfileFile({
             featureId: 'race-1',

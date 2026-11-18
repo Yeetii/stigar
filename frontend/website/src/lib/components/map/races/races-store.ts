@@ -1,5 +1,5 @@
 import { get, writable } from 'svelte/store';
-import { PMTiles } from 'pmtiles';
+import { FetchSource, PMTiles, type RangeResponse } from 'pmtiles';
 import { buildGPX, GPXFile, type GPXStatisticsGroup, parseGPX } from 'gpx';
 import { RACES_PM_TILES_URL } from './races-layer';
 import { applySurfaceMetadataToTrackPoints } from '#lib/logic/file-actions.js';
@@ -414,12 +414,58 @@ function extractSourceFeatureCount(
     return null;
 }
 
+const RACES_FETCH_MAX_ATTEMPTS = 3;
+const RACES_FETCH_RETRY_DELAY_MS = 400;
+
+/**
+ * A transient failure on the first range request (cold connection, preflight hiccup)
+ * used to leave the map source permanently empty while a later request succeeded.
+ * Retry at the byte-range layer so the single shared PMTiles instance recovers on its own.
+ */
+class RetryingFetchSource extends FetchSource {
+    async getBytes(
+        offset: number,
+        length: number,
+        signal?: AbortSignal,
+        etag?: string
+    ): Promise<RangeResponse> {
+        let lastError: unknown;
+        for (let attempt = 1; attempt <= RACES_FETCH_MAX_ATTEMPTS; attempt++) {
+            try {
+                return await super.getBytes(offset, length, signal, etag);
+            } catch (error) {
+                if (signal?.aborted) throw error;
+                lastError = error;
+                if (attempt < RACES_FETCH_MAX_ATTEMPTS) {
+                    await new Promise<void>((resolve) =>
+                        setTimeout(resolve, RACES_FETCH_RETRY_DELAY_MS * attempt)
+                    );
+                }
+            }
+        }
+        throw lastError;
+    }
+}
+
+let sharedRacesPmTiles: PMTiles | null = null;
+
+/**
+ * The map source and the metadata loader must use the same instance: pmtiles caches
+ * the header and directory per instance, and two clients race on the first fetch.
+ */
+export function getRacesPmTiles(): PMTiles {
+    if (!sharedRacesPmTiles) {
+        sharedRacesPmTiles = new PMTiles(new RetryingFetchSource(RACES_PM_TILES_URL));
+    }
+    return sharedRacesPmTiles;
+}
+
 export async function ensureRacesMetadataLoaded(): Promise<void> {
     try {
-        const p = new PMTiles(RACES_PM_TILES_URL);
-        const metadata = (await p.getMetadata()) as Record<string, any> | undefined;
+        const metadata = (await getRacesPmTiles().getMetadata()) as Record<string, any> | undefined;
         racesSourceFeatureCount.set(extractSourceFeatureCount(metadata));
-    } catch {
+    } catch (error) {
+        console.error('Failed to load races PMTiles metadata:', error);
         racesSourceFeatureCount.set(null);
     }
 }

@@ -49,7 +49,7 @@ const LEGACY_RACE_LINE_LABEL_LAYER_ID = 'races-labels';
 
 const RACE_SOURCE_LAYER = 'trails';
 export const RACES_PM_TILES_URL =
-    'https://stbasemaptiles.blob.core.windows.net/race-tiles/production/trails.pmtiles';
+    'https://m920s.tail59cad8.ts.net/tiles/trails.pmtiles';
 
 // =============================================================================
 // Line & point paint constants

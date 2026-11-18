@@ -1,5 +1,6 @@
 import { version } from '$app/env';
 import { assets, immutable, prerendered } from '$app/manifest';
+import { isByteRangeRequest } from './fetch-routing';
 
 const sw = self as ServiceWorkerGlobalScope;
 
@@ -121,7 +122,9 @@ async function cacheFirst(request: Request, cacheName: string) {
     if (cached) return cached;
 
     const response = await fetch(request);
-    if (response.ok || response.type === 'opaque') {
+    // Only whole (200) or opaque responses can be stored: the Cache API
+    // rejects partial (206) responses, and `ok` alone would let them through.
+    if (response.status === 200 || response.type === 'opaque') {
         await cache.put(request, response.clone());
     }
     return response;
@@ -183,6 +186,13 @@ sw.addEventListener('fetch', (event) => {
 
     if (event.request.mode === 'navigate') {
         event.respondWith(navigationResponse(event.request));
+        return;
+    }
+
+    // Byte-range requests (e.g. PMTiles archives) must go straight to the
+    // network: the Cache API cannot serve or store them correctly.
+    if (isByteRangeRequest(event.request)) {
+        event.respondWith(fetch(event.request));
         return;
     }
 

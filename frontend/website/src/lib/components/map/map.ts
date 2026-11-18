@@ -7,6 +7,7 @@ import { settings } from '#lib/logic/settings.js';
 import { rewriteMapTilerUrl } from '#lib/maptiler.js';
 import { ANCHOR_LAYER_KEY, StyleManager } from '#lib/components/map/style.js';
 import { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
+import { getRacesPmTiles } from './races/races-store.js';
 
 const { distanceUnits, showExploredTrails, activeOverlayPackages } = settings;
 
@@ -266,6 +267,9 @@ export class MapLibreGLMap {
         this._styleManager = new StyleManager(this._mapStore);
         if (!pmtilesProtocolRegistered) {
             const pmtilesProtocol = new Protocol();
+            // Share the header/directory cache with the metadata loader so both use
+            // one warmed instance instead of racing on the first range request.
+            pmtilesProtocol.add(getRacesPmTiles());
             maplibregl.addProtocol('pmtiles', pmtilesProtocol.tile.bind(pmtilesProtocol));
             pmtilesProtocolRegistered = true;
         }
