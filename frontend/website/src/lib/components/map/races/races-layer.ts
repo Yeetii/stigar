@@ -48,8 +48,7 @@ const LAYER_IDS = {
 const LEGACY_RACE_LINE_LABEL_LAYER_ID = 'races-labels';
 
 const RACE_SOURCE_LAYER = 'trails';
-export const RACES_PM_TILES_URL =
-    'https://m920s.tail59cad8.ts.net/tiles/trails.pmtiles';
+export const RACES_PM_TILES_URL = 'https://m920s.tail59cad8.ts.net/tiles/trails.pmtiles';
 
 // =============================================================================
 // Line & point paint constants
@@ -139,6 +138,42 @@ const RACE_LABEL_TEXT_SIZE = [
     14,
 ] as unknown as NonNullable<RaceSymbolLayout['text-size']>;
 const RACE_LABEL_TEXT_MAX_WIDTH = 100 as NonNullable<RaceSymbolLayout['text-max-width']>;
+const RACE_LABEL_PADDING = 4 as NonNullable<RaceSymbolLayout['text-padding']>;
+
+/**
+ * Symbol sort key prioritizing the flagship/longest distance and highest elevation
+ * when multiple races share the same course or coordinates.
+ * Lower numbers are drawn first and win collision priority in MapLibre.
+ */
+export const RACE_LABEL_SORT_KEY = [
+    'let',
+    'distStr',
+    ['to-string', ['coalesce', ['get', 'distance'], '']],
+    [
+        'let',
+        'spaceIdx',
+        ['index-of', ' ', ['var', 'distStr']],
+        [
+            'let',
+            'parsedDist',
+            [
+                'case',
+                ['>', ['var', 'spaceIdx'], 0],
+                ['to-number', ['slice', ['var', 'distStr'], 0, ['var', 'spaceIdx']], 0],
+                ['to-number', ['var', 'distStr'], 0],
+            ],
+            [
+                '-',
+                0,
+                [
+                    '+',
+                    ['*', ['var', 'parsedDist'], 10000],
+                    ['to-number', ['coalesce', ['get', 'elevationGain'], 0], 0],
+                ],
+            ],
+        ],
+    ],
+] as unknown as NonNullable<RaceSymbolLayout['symbol-sort-key']>;
 
 const RACE_LABEL_SYMBOL_PAINT = {
     'text-color': RACE_LABEL_TEXT_COLOR,
@@ -712,6 +747,8 @@ export class RacesLayer {
                         'text-size': RACE_LABEL_TEXT_SIZE,
                         'text-max-width': RACE_LABEL_TEXT_MAX_WIDTH,
                         'text-font': [...RACE_LABEL_TEXT_FONT],
+                        'symbol-sort-key': RACE_LABEL_SORT_KEY,
+                        'text-padding': RACE_LABEL_PADDING,
                         'text-offset': [0, 1.2],
                         'text-anchor': 'top',
                         ...RACE_LABEL_VIEWPORT_TEXT_LAYOUT,
@@ -740,8 +777,10 @@ export class RacesLayer {
             'text-size': RACE_LABEL_TEXT_SIZE,
             'text-max-width': RACE_LABEL_TEXT_MAX_WIDTH,
             'text-font': [...RACE_LABEL_TEXT_FONT],
+            'symbol-sort-key': RACE_LABEL_SORT_KEY,
+            'text-padding': RACE_LABEL_PADDING,
             'text-allow-overlap': false,
-            'text-ignore-placement': true,
+            'text-ignore-placement': false,
             'text-optional': true,
             ...RACE_LABEL_VIEWPORT_TEXT_LAYOUT,
             'text-max-angle': 360,
@@ -903,6 +942,9 @@ export class RacesLayer {
                         currency,
                         itraPoints: props.itraPoints,
                         itraNationalLeague: props.itraNationalLeague,
+                        x: props.x != null ? String(props.x) : undefined,
+                        y: props.y != null ? String(props.y) : undefined,
+                        zoom: props.zoom != null ? String(props.zoom) : undefined,
                     },
                 };
             })

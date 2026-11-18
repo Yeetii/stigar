@@ -18,6 +18,7 @@
     import Tooltip from '#lib/components/Tooltip.svelte';
     import { toast } from 'svelte-sonner';
     import { parseDistanceKm } from './races-filters';
+    import { activeRaceProfile, getRaceProfileFile } from './races-store';
 
     export type RacePopupItem = {
         _type: 'race';
@@ -172,31 +173,42 @@
     }
 
     function saveLinestringToLibrary() {
-        if (!race.item.linestring || race.item.linestring.length === 0) return;
+        const effectiveProfile = $activeRaceProfile;
+        const cachedFile = effectiveProfile ? getRaceProfileFile(effectiveProfile.key) : null;
+        if (!cachedFile && (!race.item.linestring || race.item.linestring.length === 0)) return;
 
         saving = true;
         try {
             const name = race.item.name ?? DEFAULT_NAME;
-            const gpxFile = new GPXFile({
-                attributes: {},
-                metadata: { name },
-                wpt: [],
-                trk: [
-                    {
-                        name,
-                        trkseg: [
-                            {
-                                // GeoJSON coordinates are [longitude, latitude, elevation?]
-                                trkpt: race.item.linestring.map((coord) => ({
-                                    attributes: { lat: coord[1], lon: coord[0] },
-                                    ...(coord[2] != null ? { ele: coord[2] } : {}),
-                                })),
-                            },
-                        ],
-                    },
-                ],
-                rte: [],
-            });
+            let gpxFile: GPXFile;
+            if (cachedFile) {
+                gpxFile = cachedFile.clone();
+                if (!gpxFile.metadata) gpxFile.metadata = {};
+                if (!gpxFile.metadata.name || gpxFile.metadata.name.trim() === '') {
+                    gpxFile.metadata.name = name;
+                }
+            } else {
+                gpxFile = new GPXFile({
+                    attributes: {},
+                    metadata: { name },
+                    wpt: [],
+                    trk: [
+                        {
+                            name,
+                            trkseg: [
+                                {
+                                    // GeoJSON coordinates are [longitude, latitude, elevation?]
+                                    trkpt: race.item.linestring!.map((coord) => ({
+                                        attributes: { lat: coord[1], lon: coord[0] },
+                                        ...(coord[2] != null ? { ele: coord[2] } : {}),
+                                    })),
+                                },
+                            ],
+                        },
+                    ],
+                    rte: [],
+                });
+            }
             const [id] = getFileIds(1);
             gpxFile._data.id = id;
             fileActions.add(gpxFile);
@@ -515,7 +527,7 @@
                     <Navigation size="14" />
                 </Button>
             </div>
-        {:else if race.item.geometryType === 'LineString' && race.item.linestring}
+        {:else if (race.item.geometryType === 'LineString' && race.item.linestring) || $activeRaceProfile}
             <div class="flex gap-1 mt-2">
                 <Button
                     class="flex-1"

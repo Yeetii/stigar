@@ -66,6 +66,9 @@ export function buildRaceProfileSourceFromFeature(
         date: getOptionalString(props.date),
         geometryType,
         linestring,
+        x: props.x != null ? String(props.x) : undefined,
+        y: props.y != null ? String(props.y) : undefined,
+        zoom: props.zoom != null ? String(props.zoom) : undefined,
     };
 }
 

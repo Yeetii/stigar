@@ -1,5 +1,8 @@
 import { get, writable } from 'svelte/store';
 import { FetchSource, PMTiles, type RangeResponse } from 'pmtiles';
+import { VectorTile } from '@mapbox/vector-tile';
+import Pbf from 'pbf';
+import { lngLatToTileIndices } from '#lib/components/map/geo.js';
 import { buildGPX, GPXFile, type GPXStatisticsGroup, parseGPX } from 'gpx';
 import { RACES_PM_TILES_URL } from './races-layer';
 import { applySurfaceMetadataToTrackPoints } from '#lib/logic/file-actions.js';
@@ -19,6 +22,9 @@ export type RaceProfileSource = {
     gpx?: string;
     geometryType?: 'LineString' | 'Point';
     linestring?: number[][];
+    x?: string | number;
+    y?: string | number;
+    zoom?: string | number;
 };
 
 export type RaceProfile = {
@@ -44,6 +50,10 @@ const raceProfileSourceCache = new Map<string, RaceProfileSource>();
 const raceProfileElevationRequests = new Set<string>();
 let activeRaceProfileLoadToken = 0;
 let activeRaceProfileKey: string | null = null;
+
+export function getRaceProfileFile(key: string): GPXFile | undefined {
+    return raceProfileFileCache.get(key);
+}
 
 /**
  * Persistent cache of race features accumulated from loaded vector tiles.
@@ -270,6 +280,11 @@ async function requestElevationForRaceProfile(
     raceProfileElevationRequests.add(key);
     try {
         const elevations = await getElevation(points);
+        const currentFile = raceProfileFileCache.get(key);
+        if (currentFile && currentFile !== file) {
+            return;
+        }
+
         file.addElevation(elevations);
         updateCachedRaceProfile(key, file);
 
@@ -308,8 +323,10 @@ async function enrichRaceProfileWithSurface(
     key: string,
     loadToken: number
 ) {
-    const updated = await applySurfaceMetadataToTrackPoints(file.getTrackPoints(), () => {
-        const profile = buildRaceProfile(race, file);
+    const currentFile = raceProfileFileCache.get(key) ?? file;
+    const updated = await applySurfaceMetadataToTrackPoints(currentFile.getTrackPoints(), () => {
+        const effectiveFile = raceProfileFileCache.get(key) ?? currentFile;
+        const profile = buildRaceProfile(race, effectiveFile);
         raceProfileCache.set(key, profile);
         if (loadToken === activeRaceProfileLoadToken && activeRaceProfileKey === key) {
             activeRaceProfile.set(profile);
@@ -319,12 +336,141 @@ async function enrichRaceProfileWithSurface(
         return;
     }
 
-    const profile = buildRaceProfile(race, file);
+    const effectiveFile = raceProfileFileCache.get(key) ?? currentFile;
+    const profile = buildRaceProfile(race, effectiveFile);
     raceProfileCache.set(key, profile);
-    void persistRefinedRaceCourse(key, race, file);
+    void persistRefinedRaceCourse(key, race, effectiveFile);
     if (loadToken === activeRaceProfileLoadToken && activeRaceProfileKey === key) {
         activeRaceProfile.set(profile);
     }
+}
+
+const completeRaceGeometryCache = new Map<string, number[][]>();
+
+export async function fetchCompleteRaceGeometryFromPmTiles(
+    race: RaceProfileSource
+): Promise<number[][] | null> {
+    const featureId = getRaceFeatureId(race);
+    if (!featureId) return null;
+
+    const cached = completeRaceGeometryCache.get(featureId);
+    if (cached) {
+        return cached;
+    }
+
+    const z = race.zoom != null && !Number.isNaN(Number(race.zoom)) ? Number(race.zoom) : 8;
+    let x = race.x != null && !Number.isNaN(Number(race.x)) ? Number(race.x) : undefined;
+    let y = race.y != null && !Number.isNaN(Number(race.y)) ? Number(race.y) : undefined;
+
+    if (x == null || y == null) {
+        if (race.lon != null && race.lat != null) {
+            const tile = lngLatToTileIndices(race.lon, race.lat, z);
+            x = tile.x;
+            y = tile.y;
+        } else if (race.linestring && race.linestring.length > 0) {
+            const [lon, lat] = race.linestring[0];
+            const tile = lngLatToTileIndices(lon, lat, z);
+            x = tile.x;
+            y = tile.y;
+        } else {
+            return null;
+        }
+    }
+
+    try {
+        const pmtiles = getRacesPmTiles();
+        const tile = await pmtiles.getZxy(z, x, y);
+        if (!tile?.data) return null;
+
+        const tileData =
+            tile.data instanceof Uint8Array ? tile.data : new Uint8Array(tile.data as ArrayBuffer);
+        const vt = new VectorTile(new Pbf(tileData));
+        const layer = vt.layers['trails'];
+        if (!layer) return null;
+
+        for (let i = 0; i < layer.length; i++) {
+            const f = layer.feature(i);
+            const rawId = f.properties?.featureId ?? f.id;
+            const matchesId = rawId != null && String(rawId) === featureId;
+            const matchesName =
+                race.name &&
+                f.properties?.name === race.name &&
+                (!race.distance || f.properties?.distance === race.distance);
+
+            if ((matchesId || matchesName) && f.type === 2 /* LineString */) {
+                const geo = f.toGeoJSON(x, y, z);
+                let coords: number[][] | null = null;
+                if (geo.geometry.type === 'LineString') {
+                    coords = geo.geometry.coordinates as number[][];
+                } else if (geo.geometry.type === 'MultiLineString') {
+                    coords = (geo.geometry.coordinates as number[][][]).flat();
+                }
+
+                if (coords && coords.length > 0) {
+                    completeRaceGeometryCache.set(featureId, coords);
+                    return coords;
+                }
+            }
+        }
+    } catch (error) {
+        console.error(
+            'Failed to fetch complete race geometry from PMTiles:',
+            featureId,
+            race.name,
+            error
+        );
+    }
+
+    return null;
+}
+
+async function loadCompleteRaceProfile(
+    race: RaceProfileSource,
+    key: string,
+    loadToken: number
+): Promise<void> {
+    if (race.gpx) {
+        return;
+    }
+
+    const fullLinestring = await fetchCompleteRaceGeometryFromPmTiles(race);
+    if (!fullLinestring || fullLinestring.length === 0) {
+        return;
+    }
+
+    const currentFile = raceProfileFileCache.get(key);
+    if (currentFile && currentFile.getTrackPoints().length >= fullLinestring.length) {
+        return;
+    }
+
+    const fullRace: RaceProfileSource = {
+        ...race,
+        geometryType: 'LineString',
+        linestring: fullLinestring,
+    };
+
+    let newFile: GPXFile | null = null;
+    try {
+        newFile = buildRaceProfileFile(fullRace);
+    } catch (error) {
+        console.error('Failed to build full race profile GPX file:', key, race.name, error);
+        return;
+    }
+
+    if (!newFile) return;
+
+    raceProfileFileCache.set(key, newFile);
+    const updatedProfile = buildRaceProfile(fullRace, newFile);
+    raceProfileCache.set(key, updatedProfile);
+
+    if (loadToken === activeRaceProfileLoadToken && activeRaceProfileKey === key) {
+        activeRaceProfile.set(updatedProfile);
+    }
+
+    requestElevationForRaceProfileIfMissing(key);
+    enrichRaceProfileWithSurface(fullRace, newFile, key, loadToken).catch((error) => {
+        console.error('Failed to enrich race profile surface data:', key, race.name, error);
+    });
 }
 
 export function setActiveRaceProfileSource(race: RaceProfileSource | null): void {
@@ -344,6 +490,9 @@ export function setActiveRaceProfileSource(race: RaceProfileSource | null): void
     if (cachedProfile) {
         activeRaceProfile.set(cachedProfile);
         requestElevationForRaceProfileIfMissing(key);
+        if (!race.gpx) {
+            void loadCompleteRaceProfile(race, key, loadToken);
+        }
         return;
     }
 
@@ -356,31 +505,31 @@ export function setActiveRaceProfileSource(race: RaceProfileSource | null): void
         return;
     }
 
-    if (!file) {
+    if (file && file.getTrackPoints().length > 0) {
+        raceProfileFileCache.set(key, file);
+        const profile = buildRaceProfile(race, file);
+        raceProfileCache.set(key, profile);
+        activeRaceProfile.set(profile);
+    } else {
         activeRaceProfile.set(null);
-        return;
     }
 
-    const points = file.getTrackPoints();
-    if (points.length === 0) {
-        activeRaceProfile.set(null);
-        return;
-    }
-
-    raceProfileFileCache.set(key, file);
-    const profile = buildRaceProfile(race, file);
-    raceProfileCache.set(key, profile);
-    activeRaceProfile.set(profile);
     void hydrateRefinedRaceCourseFromCache(race, key).then((hydrated) => {
         const effectiveFile = raceProfileFileCache.get(key) ?? file;
-        if (!hydrated && hasEmbeddedRaceElevation(file)) {
+        if (!hydrated && effectiveFile && hasEmbeddedRaceElevation(effectiveFile)) {
             void persistRefinedRaceCourse(key, race, effectiveFile);
         }
-        requestElevationForRaceProfileIfMissing(key);
-        enrichRaceProfileWithSurface(race, effectiveFile, key, loadToken).catch((error) => {
-            console.error('Failed to enrich race profile surface data:', key, race.name, error);
-        });
+        if (effectiveFile) {
+            requestElevationForRaceProfileIfMissing(key);
+            enrichRaceProfileWithSurface(race, effectiveFile, key, loadToken).catch((error) => {
+                console.error('Failed to enrich race profile surface data:', key, race.name, error);
+            });
+        }
     });
+
+    if (!race.gpx) {
+        void loadCompleteRaceProfile(race, key, loadToken);
+    }
 }
 
 export async function addElevationToActiveRaceProfile(): Promise<void> {

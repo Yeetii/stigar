@@ -12,6 +12,8 @@ const {
     refinedRaceCourseDelete,
     fetchSourceGetBytes,
     pmTilesGetMetadata,
+    pmTilesGetZxy,
+    vectorTileConstructor,
 } = vi.hoisted(() => ({
     applySurfaceMetadataToTrackPoints: vi.fn(),
     getElevation: vi.fn(),
@@ -22,6 +24,8 @@ const {
     refinedRaceCourseDelete: vi.fn(),
     fetchSourceGetBytes: vi.fn(),
     pmTilesGetMetadata: vi.fn(),
+    pmTilesGetZxy: vi.fn(),
+    vectorTileConstructor: vi.fn(),
 }));
 
 vi.mock('pmtiles', () => ({
@@ -34,6 +38,17 @@ vi.mock('pmtiles', () => ({
         constructor(public source: unknown) {}
         getMetadata() {
             return pmTilesGetMetadata();
+        }
+        getZxy(...args: unknown[]) {
+            return pmTilesGetZxy(...args);
+        }
+    },
+}));
+
+vi.mock('@mapbox/vector-tile', () => ({
+    VectorTile: class {
+        constructor(...args: unknown[]) {
+            return vectorTileConstructor(...args);
         }
     },
 }));
@@ -91,6 +106,8 @@ async function flushRaceStoreAsyncWork() {
 beforeEach(() => {
     refinedRaceCoursePut.mockResolvedValue(undefined);
     refinedRaceCourseDelete.mockResolvedValue(undefined);
+    pmTilesGetZxy.mockResolvedValue(undefined);
+    vectorTileConstructor.mockReturnValue({ layers: {} });
 });
 
 afterEach(() => {
@@ -104,6 +121,8 @@ afterEach(() => {
     refinedRaceCourseDelete.mockReset();
     fetchSourceGetBytes.mockReset();
     pmTilesGetMetadata.mockReset();
+    pmTilesGetZxy.mockReset();
+    vectorTileConstructor.mockReset();
 });
 
 describe('races-store', () => {
@@ -393,5 +412,67 @@ describe('races-store', () => {
 
         expect(refinedRaceCourseDelete).toHaveBeenCalledWith('race-expired');
         expect(getElevation).toHaveBeenCalledTimes(1);
+    });
+
+    it('fetches complete race geometry from the PMTiles base tile when selected', async () => {
+        applySurfaceMetadataToTrackPoints.mockResolvedValue(false);
+        refinedRaceCourseGet.mockResolvedValue(undefined);
+        getElevation.mockResolvedValue([100, 150, 180, 200]);
+
+        const fullCoords = [
+            [14.0, 57.7],
+            [14.1, 57.7],
+            [14.2, 57.7],
+            [14.3, 57.7],
+        ];
+
+        pmTilesGetZxy.mockResolvedValue({
+            data: new Uint8Array([1, 2, 3]),
+        });
+
+        vectorTileConstructor.mockReturnValue({
+            layers: {
+                trails: {
+                    length: 1,
+                    feature: () => ({
+                        type: 2,
+                        properties: { featureId: 'race-complete' },
+                        toGeoJSON: () => ({
+                            type: 'Feature',
+                            geometry: {
+                                type: 'LineString',
+                                coordinates: fullCoords,
+                            },
+                        }),
+                    }),
+                },
+            },
+        });
+
+        setActiveRaceProfileSource({
+            featureId: 'race-complete',
+            name: 'Complete Test Race',
+            distance: '100 km',
+            zoom: 8,
+            x: 138,
+            y: 77,
+            geometryType: 'LineString',
+            linestring: [
+                [14.0, 57.7],
+                [14.1, 57.7],
+            ],
+        });
+
+        // Initially it has the 2-point fragment
+        expect(get(activeRaceProfile)?.statistics.global.length).toBe(2);
+
+        await flushRaceStoreAsyncWork();
+        await flushRaceStoreAsyncWork();
+        await flushRaceStoreAsyncWork();
+        await flushRaceStoreAsyncWork();
+
+        expect(pmTilesGetZxy).toHaveBeenCalled();
+        // After PMTiles base tile load, it has the complete 4-point course
+        expect(get(activeRaceProfile)?.statistics.global.length).toBe(4);
     });
 });
