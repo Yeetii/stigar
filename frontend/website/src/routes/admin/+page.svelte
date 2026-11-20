@@ -18,11 +18,19 @@
     import { onMount } from 'svelte';
     import { toast } from 'svelte-sonner';
     import type { UserStravaSyncStatus } from '#lib/stores/session-store.js';
+    import { normalizeAdminStatus, type AdminStatus } from '#lib/logic/admin-status.js';
     import {
-        normalizeAdminStatus,
-        type AdminStatus,
-        type ServiceBusQueueStatus,
-    } from '#lib/logic/admin-status.js';
+        isAdminApiPath,
+        isOpenApiDocument,
+        normalizeOpenApiPaths,
+        openApiSpecUrls,
+    } from '#lib/logic/admin-openapi.js';
+    import {
+        displayNameFor,
+        filterAndSortUsers,
+        type AdminUserListItem,
+        type AdminUserSort,
+    } from '#lib/logic/admin-users.js';
 
     let showAdminKeyDialog = $state(false);
     let keyInputValue = $state('');
@@ -49,15 +57,6 @@
     let manualGpxName = $state('');
     let manualGpxDistance = $state('');
     let manualGpxContent = $state('');
-
-    type AdminUserStatus = {
-        userId: string;
-        username: string | null;
-        firstName: string | null;
-        lastName: string | null;
-        activityCount: number;
-        lastLoggedInAtUtc: string | null;
-    };
 
     type AdminActivityProcessingSummary = {
         totalActivities: number;
@@ -243,12 +242,16 @@
     const usersStatus = $state<{
         status: 'idle' | 'loading' | 'success' | 'error';
         message?: string;
-        data?: AdminUserStatus[] | null;
+        data?: AdminUserListItem[] | null;
     }>({ status: 'idle', data: null });
 
-    const initialUsersVisibleCount = 3;
-    let showAllUsers = $state(false);
+    let userSearch = $state('');
+    let userSort = $state<AdminUserSort>('lastLogin');
     let selectedUserId = $state<string | null>(null);
+
+    const filteredUsers = $derived(
+        filterAndSortUsers(usersStatus.data ?? [], userSearch, userSort)
+    );
 
     const selectedUserStats = $state<{
         status: 'idle' | 'loading' | 'success' | 'error';
@@ -297,6 +300,16 @@
         message?: string;
         data?: AdminAssembledRaceListItem[] | null;
     }>({ status: 'idle', data: null });
+
+    const racesByOrganizer = $derived.by(() => {
+        const grouped = new Map<string, AdminAssembledRaceListItem[]>();
+        for (const race of assembledRacesState.data ?? []) {
+            const races = grouped.get(race.organizerKey) ?? [];
+            races.push(race);
+            grouped.set(race.organizerKey, races);
+        }
+        return grouped;
+    });
 
     const raceActionState = $state<{
         status: 'idle' | 'loading' | 'success' | 'error';
@@ -356,42 +369,14 @@
         }
     }
 
-    function formatUserDisplayName(user: AdminUserStatus | AdminUserStats) {
-        return (
-            user.username ??
-            ([user.firstName, user.lastName].filter(Boolean).join(' ') || user.userId)
-        );
-    }
-
     function formatSelectedUserDisplayName() {
-        return selectedUserStats.data
-            ? formatUserDisplayName(selectedUserStats.data)
-            : 'User details';
+        return selectedUserStats.data ? displayNameFor(selectedUserStats.data) : 'User details';
     }
 
-    function totalQueueMessages(queue: ServiceBusQueueStatus) {
-        return (
-            queue.activeMessageCount + queue.scheduledMessageCount + queue.deadLetterMessageCount
+    function sortedQueues() {
+        return [...(adminStatus.data?.queues ?? [])].sort(
+            (a, b) => b.enqueuedCount - a.enqueuedCount || a.queueName.localeCompare(b.queueName)
         );
-    }
-
-    function formatQueueSummary(queue: ServiceBusQueueStatus) {
-        return [
-            `${formatNumber(queue.activeMessageCount)} active`,
-            `${formatNumber(queue.scheduledMessageCount)} scheduled`,
-            `${formatNumber(queue.deadLetterMessageCount)} dead letters`,
-        ];
-    }
-
-    function sortedServiceBusQueues() {
-        return [...(adminStatus.data?.serviceBusQueues ?? [])].sort((a, b) => {
-            const byMessages = totalQueueMessages(b) - totalQueueMessages(a);
-            if (byMessages !== 0) {
-                return byMessages;
-            }
-
-            return a.queueName.localeCompare(b.queueName);
-        });
     }
 
     function formatApiMethod(method: string) {
@@ -403,17 +388,7 @@
     }
 
     function candidateOpenApiUrls() {
-        const base = config.apiUrl;
-        return [`${base}openapi/v3.json`, `${base}openapi/v2.json`, `${base}swagger.json`];
-    }
-
-    function isOpenApiDocument(value: unknown): value is OpenApiDocument {
-        if (!value || typeof value !== 'object') {
-            return false;
-        }
-
-        const maybeSpec = value as OpenApiDocument;
-        return Boolean((maybeSpec.openapi || maybeSpec.swagger) && maybeSpec.paths);
+        return openApiSpecUrls(config.apiUrl);
     }
 
     function getOpenApiOperations() {
@@ -556,6 +531,19 @@
         return Object.keys(operationItem.operation.requestBody?.content ?? {});
     }
 
+    /**
+     * The generated spec omits request bodies for most admin endpoints. Offer a
+     * JSON body anyway so those operations stay callable from the browser.
+     */
+    function requestContentTypes(operationItem: OpenApiOperationItem) {
+        const declared = getRequestContentTypes(operationItem);
+        if (declared.length > 0) {
+            return declared;
+        }
+
+        return ['post', 'put', 'patch'].includes(operationItem.method) ? ['application/json'] : [];
+    }
+
     function setParameterValue(parameter: OpenApiParameter, value: string) {
         const key = getParameterKey(parameter);
 
@@ -575,7 +563,7 @@
     }
 
     function getDefaultRequestContentType(operationItem: OpenApiOperationItem) {
-        return getRequestContentTypes(operationItem)[0] ?? 'application/json';
+        return requestContentTypes(operationItem)[0] ?? 'application/json';
     }
 
     function buildApiRequestUrl(operationItem: OpenApiOperationItem) {
@@ -640,7 +628,11 @@
             }
         }
 
-        const hasRequestBody = getRequestContentTypes(operationItem).length > 0;
+        if (isAdminApiPath(operationItem.path) && $adminKey && !headers['x-admin-key']) {
+            headers['x-admin-key'] = $adminKey;
+        }
+
+        const hasRequestBody = requestContentTypes(operationItem).length > 0;
         const requestMethod = operationItem.method.toUpperCase();
         if (
             hasRequestBody &&
@@ -684,7 +676,7 @@
             const url = buildApiRequestUrl(selectedOperation);
             const headers = buildApiRequestHeaders(selectedOperation);
             const shouldSendBody =
-                getRequestContentTypes(selectedOperation).length > 0 &&
+                requestContentTypes(selectedOperation).length > 0 &&
                 !['GET', 'HEAD'].includes(method) &&
                 apiCallBody.trim().length > 0;
 
@@ -777,7 +769,7 @@
                 }
 
                 openApiState.status = 'success';
-                openApiState.data = payload;
+                openApiState.data = normalizeOpenApiPaths(payload) as OpenApiDocument;
                 openApiState.sourceUrl = candidateUrl;
 
                 const operations = getOpenApiOperations();
@@ -794,40 +786,43 @@
         openApiState.message = `Could not fetch OpenAPI JSON from ${candidateOpenApiUrls().join(', ')}. ${lastError}`;
     }
 
-    function totalActiveQueueMessages() {
+    function totalEnqueuedJobs() {
+        return adminStatus.data?.queues.reduce((sum, queue) => sum + queue.enqueuedCount, 0) ?? 0;
+    }
+
+    function totalScheduledJobs() {
+        return adminStatus.data?.scheduledCount ?? 0;
+    }
+
+    function totalFailedJobs() {
+        return adminStatus.data?.failedCount ?? 0;
+    }
+
+    function totalPostgresRows() {
         return (
-            adminStatus.data?.serviceBusQueues.reduce(
-                (sum, queue) => sum + queue.activeMessageCount,
-                0
-            ) ?? 0
+            adminStatus.data?.postgresTables.reduce((sum, table) => sum + table.rowCount, 0) ?? 0
         );
     }
 
-    function totalScheduledQueueMessages() {
-        return (
-            adminStatus.data?.serviceBusQueues.reduce(
-                (sum, queue) => sum + queue.scheduledMessageCount,
-                0
-            ) ?? 0
-        );
+    function formatCount(value: number) {
+        // The backend uses -1 when a metric could not be read.
+        return value < 0 ? '—' : formatNumber(value);
     }
 
-    function totalDeadLetterQueueMessages() {
-        return (
-            adminStatus.data?.serviceBusQueues.reduce(
-                (sum, queue) => sum + queue.deadLetterMessageCount,
-                0
-            ) ?? 0
-        );
-    }
+    function formatBytes(value: number | null) {
+        if (value === null || value < 0) {
+            return '—';
+        }
 
-    function totalCosmosDocuments() {
-        return (
-            adminStatus.data?.cosmosContainers.reduce(
-                (sum, container) => sum + container.documentCount,
-                0
-            ) ?? 0
-        );
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        let size = value;
+        let unit = 0;
+        while (size >= 1024 && unit < units.length - 1) {
+            size /= 1024;
+            unit += 1;
+        }
+
+        return `${unit === 0 ? size : size.toFixed(1)} ${units[unit]}`;
     }
 
     async function getUsersStatus() {
@@ -851,7 +846,7 @@
             }
 
             usersStatus.status = 'success';
-            usersStatus.data = (await response.json()) as AdminUserStatus[];
+            usersStatus.data = (await response.json()) as AdminUserListItem[];
         } catch (error) {
             usersStatus.status = 'error';
             usersStatus.message = error instanceof Error ? error.message : 'Unknown error';
@@ -994,6 +989,13 @@
         }
     }
 
+    async function refreshRaceData() {
+        await Promise.all([getRaceOrganizers(), getAssembledRaces()]);
+        if (selectedRaceOrganizerKey) {
+            await getRaceOrganizerDetail(selectedRaceOrganizerKey);
+        }
+    }
+
     async function refreshAdminData() {
         refreshingStatus = true;
         try {
@@ -1087,8 +1089,6 @@
 
         try {
             const url = new URL(`${config.apiUrl}manage/races/assembled`);
-            if (selectedRaceOrganizerKey)
-                url.searchParams.set('organizerKey', selectedRaceOrganizerKey);
             if (assembledRaceSearch.trim())
                 url.searchParams.set('search', assembledRaceSearch.trim());
             if (assembledRaceTypeFilter.trim())
@@ -1287,7 +1287,7 @@
                     <div>
                         <h2 class="text-2xl font-semibold">Status</h2>
                         <p class="text-sm text-muted-foreground">
-                            Live queue and Cosmos counts from `manage/status`.
+                            Live Hangfire queue and PostgreSQL counts from `manage/status`.
                         </p>
                     </div>
                 </div>
@@ -1301,10 +1301,10 @@
                                 <div
                                     class="text-xs uppercase tracking-wide text-emerald-700 dark:text-emerald-300"
                                 >
-                                    Active messages
+                                    Enqueued jobs
                                 </div>
                                 <div class="mt-2 text-3xl font-semibold">
-                                    {formatNumber(totalActiveQueueMessages())}
+                                    {formatCount(totalEnqueuedJobs())}
                                 </div>
                                 <div
                                     class="mt-1 text-sm text-emerald-900/70 dark:text-emerald-100/70"
@@ -1321,7 +1321,7 @@
                                     Scheduled
                                 </div>
                                 <div class="mt-2 text-3xl font-semibold">
-                                    {formatNumber(totalScheduledQueueMessages())}
+                                    {formatCount(totalScheduledJobs())}
                                 </div>
                                 <div class="mt-1 text-sm text-amber-900/70 dark:text-amber-100/70">
                                     Deferred jobs
@@ -1333,10 +1333,10 @@
                                 <div
                                     class="text-xs uppercase tracking-wide text-rose-700 dark:text-rose-300"
                                 >
-                                    Dead letters
+                                    Failed jobs
                                 </div>
                                 <div class="mt-2 text-3xl font-semibold">
-                                    {formatNumber(totalDeadLetterQueueMessages())}
+                                    {formatCount(totalFailedJobs())}
                                 </div>
                                 <div class="mt-1 text-sm text-rose-900/70 dark:text-rose-100/70">
                                     Needs attention
@@ -1348,15 +1348,15 @@
                                 <div
                                     class="text-xs uppercase tracking-wide text-violet-700 dark:text-violet-300"
                                 >
-                                    Cosmos docs
+                                    Postgres rows
                                 </div>
                                 <div class="mt-2 text-3xl font-semibold">
-                                    {formatNumber(totalCosmosDocuments())}
+                                    {formatCount(totalPostgresRows())}
                                 </div>
                                 <div
                                     class="mt-1 text-sm text-violet-900/70 dark:text-violet-100/70"
                                 >
-                                    Across tracked containers
+                                    Across tracked tables
                                 </div>
                             </div>
                             <div
@@ -1365,20 +1365,16 @@
                                 <div
                                     class="text-xs uppercase tracking-wide text-sky-700 dark:text-sky-300"
                                 >
-                                    Cosmos live RU/s
+                                    Database size
                                 </div>
                                 <div class="mt-2 text-3xl font-semibold">
-                                    {adminStatus.data.liveRuPerSecond !== null
-                                        ? adminStatus.data.liveRuPerSecond.toFixed(1)
-                                        : '—'}
+                                    {formatBytes(adminStatus.data.databaseSizeBytes)}
                                 </div>
                                 <div class="mt-1 text-sm text-sky-900/70 dark:text-sky-100/70">
-                                    {#if adminStatus.data.provisionedThroughput}
-                                        / {adminStatus.data.provisionedThroughput.toLocaleString()} provisioned
-                                    {:else if adminStatus.data.liveRuPerSecond !== null}
-                                        Serverless or uncapped
+                                    {#if adminStatus.data.activeConnections !== null}
+                                        {formatCount(adminStatus.data.activeConnections)} active connections
                                     {:else}
-                                        Not configured
+                                        Connection count unavailable
                                     {/if}
                                 </div>
                             </div>
@@ -1417,10 +1413,11 @@
                         </div>
 
                         <details
+                            open
                             class="rounded-lg border bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-900"
                         >
                             <summary class="cursor-pointer select-none text-sm font-semibold">
-                                Show queue, container, and RU details
+                                Show queue, table, and database details
                             </summary>
 
                             <div class="mt-3 grid gap-3 md:grid-cols-2">
@@ -1428,10 +1425,10 @@
                                     class="rounded-lg border border-sky-200 bg-background p-3 dark:border-sky-900/60"
                                 >
                                     <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold">
-                                        <Server class="h-4 w-4" /> Service Bus queues
+                                        <Server class="h-4 w-4" /> Hangfire queues
                                     </h3>
                                     <div class="space-y-2 text-sm">
-                                        {#each sortedServiceBusQueues() as queue}
+                                        {#each sortedQueues() as queue}
                                             <div class="rounded-md border bg-background p-2.5">
                                                 <div
                                                     class="flex items-center justify-between gap-3"
@@ -1440,17 +1437,8 @@
                                                     <div
                                                         class="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
                                                     >
-                                                        {formatNumber(totalQueueMessages(queue))} total
+                                                        {formatCount(queue.enqueuedCount)} queued
                                                     </div>
-                                                </div>
-                                                <div class="mt-2 grid gap-1.5 sm:grid-cols-3">
-                                                    {#each formatQueueSummary(queue) as summary, index}
-                                                        <div
-                                                            class={`rounded-md px-2 py-1 text-xs font-medium ${index === 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200' : index === 1 ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'}`}
-                                                        >
-                                                            {summary}
-                                                        </div>
-                                                    {/each}
                                                 </div>
                                             </div>
                                         {/each}
@@ -1461,21 +1449,28 @@
                                     class="rounded-lg border border-violet-200 bg-background p-3 dark:border-violet-900/60"
                                 >
                                     <h3 class="mb-2 flex items-center gap-2 text-sm font-semibold">
-                                        <Server class="h-4 w-4" /> Cosmos containers
+                                        <Server class="h-4 w-4" /> Postgres tables
                                     </h3>
                                     <div class="space-y-2 text-sm">
-                                        {#each adminStatus.data.cosmosContainers as container}
+                                        {#each adminStatus.data.postgresTables as table}
                                             <div class="rounded-md border bg-background p-2.5">
                                                 <div
                                                     class="flex items-center justify-between gap-3"
                                                 >
                                                     <div class="font-medium">
-                                                        {container.containerName}
+                                                        {table.tableName}
                                                     </div>
-                                                    <div
-                                                        class="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-950/60 dark:text-violet-200"
-                                                    >
-                                                        {formatNumber(container.documentCount)} docs
+                                                    <div class="flex shrink-0 items-center gap-1.5">
+                                                        <div
+                                                            class="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-950/60 dark:text-violet-200"
+                                                        >
+                                                            {formatBytes(table.sizeBytes)}
+                                                        </div>
+                                                        <div
+                                                            class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                                        >
+                                                            {formatCount(table.rowCount)} rows
+                                                        </div>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1502,13 +1497,13 @@
                             Users
                         </h2>
                         <p class="text-sm text-muted-foreground">
-                            All users with activity counts and last login timestamps.
+                            Search, sort, and inspect users by activity count and last login.
                         </p>
                     </div>
                     <div
                         class="rounded-full bg-indigo-100 px-3 py-1 text-sm font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-200"
                     >
-                        {usersStatus.data ? formatNumber(usersStatus.data.length) : '0'} users
+                        {usersStatus.data ? formatNumber(filteredUsers.length) : '0'} users
                     </div>
                 </div>
 
@@ -1522,51 +1517,55 @@
                     >
                         {usersStatus.message}
                     </div>
-                {:else if usersStatus.data && usersStatus.data.length > 0}
+                {:else if usersStatus.data && filteredUsers.length > 0}
                     <div class="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
                         <div class="space-y-3">
-                            {#each showAllUsers ? usersStatus.data : usersStatus.data.slice(0, initialUsersVisibleCount) as user}
-                                <button
-                                    type="button"
-                                    class={`w-full rounded-xl border p-4 text-left transition ${selectedUserId === user.userId ? 'border-indigo-400 bg-indigo-50 shadow-sm dark:border-indigo-700 dark:bg-indigo-950/30' : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-indigo-700'}`}
-                                    onclick={() => void getUserStats(user.userId)}
+                            <div class="grid gap-2 sm:grid-cols-[1fr_auto]">
+                                <Input
+                                    placeholder="Search name or user id..."
+                                    bind:value={userSearch}
+                                />
+                                <select
+                                    class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                    bind:value={userSort}
                                 >
-                                    <div class="flex items-start justify-between gap-4">
-                                        <div>
-                                            <div class="font-medium">
-                                                {formatUserDisplayName(user)}
+                                    <option value="lastLogin">Sort: Last login</option>
+                                    <option value="activityCount">Sort: Activities</option>
+                                </select>
+                            </div>
+                            <div class="space-y-2 max-h-[34rem] overflow-y-auto pr-1">
+                                {#each filteredUsers as user}
+                                    <button
+                                        type="button"
+                                        class={`w-full rounded-xl border p-4 text-left transition ${selectedUserId === user.userId ? 'border-indigo-400 bg-indigo-50 shadow-sm dark:border-indigo-700 dark:bg-indigo-950/30' : 'border-slate-200 bg-white hover:border-indigo-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-indigo-700'}`}
+                                        onclick={() => void getUserStats(user.userId)}
+                                    >
+                                        <div class="flex items-start justify-between gap-4">
+                                            <div>
+                                                <div class="font-medium">
+                                                    {displayNameFor(user)}
+                                                </div>
+                                                <div class="mt-1 text-sm text-muted-foreground">
+                                                    {user.userId}
+                                                </div>
                                             </div>
-                                            <div class="mt-1 text-sm text-muted-foreground">
-                                                {user.userId}
+                                            <div class="flex flex-col items-end gap-1 text-sm">
+                                                <div
+                                                    class="rounded-full bg-emerald-100 px-2.5 py-1 font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
+                                                >
+                                                    {formatNumber(user.activityCount)} activities
+                                                </div>
+                                                <div
+                                                    class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+                                                >
+                                                    <Clock3 class="h-3.5 w-3.5" />
+                                                    {formatDateTime(user.lastLoggedInAtUtc)}
+                                                </div>
                                             </div>
                                         </div>
-                                        <div class="flex flex-col items-end gap-1 text-sm">
-                                            <div
-                                                class="rounded-full bg-emerald-100 px-2.5 py-1 font-medium text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
-                                            >
-                                                {formatNumber(user.activityCount)} activities
-                                            </div>
-                                            <div
-                                                class="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-                                            >
-                                                <Clock3 class="h-3.5 w-3.5" />
-                                                {formatDateTime(user.lastLoggedInAtUtc)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                </button>
-                            {/each}
-
-                            {#if usersStatus.data.length > initialUsersVisibleCount}
-                                <Button
-                                    variant="outline"
-                                    onclick={() => {
-                                        showAllUsers = !showAllUsers;
-                                    }}
-                                >
-                                    {showAllUsers ? 'Show less' : 'Show more'}
-                                </Button>
-                            {/if}
+                                    </button>
+                                {/each}
+                            </div>
                         </div>
 
                         <div
@@ -1928,7 +1927,7 @@
                     </div>
                 {:else}
                     <div class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-                        No users found.
+                        {userSearch.trim() ? 'No users match your search.' : 'No users found.'}
                     </div>
                 {/if}
             </div>
@@ -1955,22 +1954,294 @@
                         >
                             {adminStatus.data ? formatNumber(adminStatus.data.totalRaces) : '0'} races
                         </div>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onclick={() => void getRaceOrganizers()}
-                        >
+                        <Button variant="outline" size="sm" onclick={() => void refreshRaceData()}>
                             <RefreshCw class="w-4 h-4 mr-2" />
-                            Organizers
+                            Refresh
                         </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onclick={() => void getAssembledRaces()}
-                        >
-                            <RefreshCw class="w-4 h-4 mr-2" />
-                            Assembled
-                        </Button>
+                    </div>
+                </div>
+
+                <div class="grid gap-4 xl:grid-cols-[1.1fr_0.9fr]">
+                    <div
+                        class="min-w-0 rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
+                    >
+                        <div class="flex items-center justify-between gap-3">
+                            <h3 class="font-semibold">Race Organizers</h3>
+                            <div class="text-xs text-muted-foreground">
+                                {raceOrganizersState.data
+                                    ? `${raceOrganizersState.data.length} loaded`
+                                    : '—'}
+                            </div>
+                        </div>
+                        <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+                            <Input
+                                placeholder="Search organizer/url/source"
+                                bind:value={raceOrganizerSearch}
+                            />
+                            <Input
+                                placeholder="Source filter"
+                                bind:value={raceOrganizerSourceFilter}
+                            />
+                            <select
+                                class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                bind:value={raceOrganizerHasDiscovery}
+                            >
+                                <option value="all">Any discovery</option>
+                                <option value="yes">Has discovery</option>
+                                <option value="no">No discovery</option>
+                            </select>
+                            <select
+                                class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                                bind:value={raceOrganizerHasScraper}
+                            >
+                                <option value="all">Any scraper</option>
+                                <option value="yes">Has scraper</option>
+                                <option value="no">No scraper</option>
+                            </select>
+                            <Input
+                                placeholder="Search assembled race name"
+                                bind:value={assembledRaceSearch}
+                            />
+                            <Input
+                                placeholder="Race type filter"
+                                bind:value={assembledRaceTypeFilter}
+                            />
+                        </div>
+                        <div class="flex gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onclick={() => void refreshRaceData()}>Apply Filters</Button
+                            >
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                onclick={() => {
+                                    raceOrganizerSearch = '';
+                                    raceOrganizerSourceFilter = '';
+                                    raceOrganizerHasDiscovery = 'all';
+                                    raceOrganizerHasScraper = 'all';
+                                    assembledRaceSearch = '';
+                                    assembledRaceTypeFilter = '';
+                                    void refreshRaceData();
+                                }}>Reset</Button
+                            >
+                        </div>
+
+                        {#if raceOrganizersState.status === 'loading' || assembledRacesState.status === 'loading'}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                Loading races…
+                            </div>
+                        {:else if raceOrganizersState.status === 'error' || assembledRacesState.status === 'error'}
+                            <div
+                                class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
+                            >
+                                {raceOrganizersState.message ?? assembledRacesState.message}
+                            </div>
+                        {:else if raceOrganizersState.data && raceOrganizersState.data.length > 0}
+                            <div class="space-y-2 max-h-[34rem] overflow-y-auto pr-1">
+                                {#each raceOrganizersState.data as organizer}
+                                    {@const races =
+                                        racesByOrganizer.get(organizer.organizerKey) ?? []}
+                                    <div
+                                        class={`min-w-0 rounded-lg border transition ${selectedRaceOrganizerKey === organizer.organizerKey ? 'border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/30' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700'}`}
+                                    >
+                                        <button
+                                            type="button"
+                                            class="w-full min-w-0 p-3 text-left"
+                                            onclick={() =>
+                                                void getRaceOrganizerDetail(organizer.organizerKey)}
+                                        >
+                                            <div
+                                                class="flex min-w-0 items-start justify-between gap-3"
+                                            >
+                                                <div class="min-w-0">
+                                                    <div class="font-medium break-all">
+                                                        {organizer.organizerKey}
+                                                    </div>
+                                                    <div
+                                                        class="mt-1 text-xs text-muted-foreground break-all"
+                                                    >
+                                                        {organizer.url}
+                                                    </div>
+                                                    <div class="mt-2 flex flex-wrap gap-1">
+                                                        {#each organizer.discoverySources as source}
+                                                            <span
+                                                                class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
+                                                                >{source}</span
+                                                            >
+                                                        {/each}
+                                                        {#each organizer.scraperSources as source}
+                                                            <span
+                                                                class="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
+                                                                >{source}</span
+                                                            >
+                                                        {/each}
+                                                    </div>
+                                                </div>
+                                                <div
+                                                    class="shrink-0 text-right text-xs text-muted-foreground"
+                                                >
+                                                    <div>
+                                                        {organizer.discoveryEntryCount} discoveries
+                                                    </div>
+                                                    <div>{organizer.scraperRouteCount} routes</div>
+                                                    <div>{races.length} races</div>
+                                                </div>
+                                            </div>
+                                        </button>
+                                        {#if races.length > 0}
+                                            <div class="space-y-1.5 border-t px-3 py-2">
+                                                {#each races as race}
+                                                    <div
+                                                        class="min-w-0 rounded-md border bg-muted/30 p-2 text-xs"
+                                                    >
+                                                        <div class="font-medium break-words">
+                                                            {race.name ?? race.featureId}
+                                                        </div>
+                                                        <div class="text-muted-foreground">
+                                                            {race.date ?? '—'} · {race.distance ??
+                                                                '—'} · {race.raceType ?? '—'}
+                                                        </div>
+                                                        <div
+                                                            class="break-all text-muted-foreground"
+                                                        >
+                                                            {race.website ?? '—'}
+                                                        </div>
+                                                        <div class="text-muted-foreground">
+                                                            {race.startFee ?? '—'}
+                                                            {race.currency ?? ''} · {race.sources
+                                                                .length} sources
+                                                        </div>
+                                                    </div>
+                                                {/each}
+                                            </div>
+                                        {/if}
+                                    </div>
+                                {/each}
+                            </div>
+                        {:else}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                No race organizers found.
+                            </div>
+                        {/if}
+                    </div>
+
+                    <div
+                        class="min-w-0 rounded-xl border border-sky-200 bg-gradient-to-br from-sky-50 to-white p-4 self-start xl:sticky xl:top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto dark:border-sky-900/60 dark:from-sky-950/30 dark:to-slate-900"
+                    >
+                        <div class="mb-4 flex items-start justify-between gap-4">
+                            <div class="min-w-0">
+                                <h3 class="text-lg font-semibold">Organizer Detail</h3>
+                                <p class="text-sm text-muted-foreground break-all">
+                                    {#if selectedRaceOrganizerState.data}
+                                        {selectedRaceOrganizerState.data.organizerKey}
+                                    {:else}
+                                        Select an organizer to inspect discovery and scraper state.
+                                    {/if}
+                                </p>
+                            </div>
+                        </div>
+                        {#if selectedRaceOrganizerState.status === 'loading'}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                Loading organizer detail…
+                            </div>
+                        {:else if selectedRaceOrganizerState.status === 'error'}
+                            <div
+                                class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
+                            >
+                                {selectedRaceOrganizerState.message}
+                            </div>
+                        {:else if selectedRaceOrganizerState.data}
+                            <div class="min-w-0 space-y-3 text-sm">
+                                <div class="min-w-0">
+                                    <div class="font-medium break-all">
+                                        {selectedRaceOrganizerState.data.organizerKey}
+                                    </div>
+                                    <div class="text-muted-foreground break-all">
+                                        {selectedRaceOrganizerState.data.url}
+                                    </div>
+                                </div>
+                                <div class="grid gap-2 sm:grid-cols-2 text-xs">
+                                    <div class="min-w-0 rounded-md bg-muted/70 p-3 break-words">
+                                        Last scraped: {formatDateTime(
+                                            selectedRaceOrganizerState.data.lastScrapedUtc
+                                        )}
+                                    </div>
+                                    <div class="min-w-0 rounded-md bg-muted/70 p-3 break-words">
+                                        Last assembled: {formatDateTime(
+                                            selectedRaceOrganizerState.data.lastAssembledUtc
+                                        )}
+                                    </div>
+                                </div>
+                                <details class="rounded-lg border bg-background p-3">
+                                    <summary class="cursor-pointer select-none font-medium"
+                                        >Discovery</summary
+                                    >
+                                    <div class="mt-3 space-y-3">
+                                        {#each Object.entries(selectedRaceOrganizerState.data.discovery) as [source, entries]}
+                                            <div class="min-w-0 rounded-md border p-3">
+                                                <div class="font-medium mb-2">{source}</div>
+                                                <div class="space-y-2">
+                                                    {#each entries as entry}
+                                                        <div
+                                                            class="min-w-0 rounded-md bg-muted/60 p-2 text-xs"
+                                                        >
+                                                            <div class="font-medium break-words">
+                                                                {entry.name ?? 'Unnamed'}
+                                                            </div>
+                                                            <div>
+                                                                {entry.date ?? '—'} · {entry.distance ??
+                                                                    '—'} · {entry.raceType ?? '—'}
+                                                            </div>
+                                                            <div class="break-all">
+                                                                Website: {entry.websiteUrl ?? '—'}
+                                                            </div>
+                                                            <div>
+                                                                Price: {entry.startFee ?? '—'}
+                                                                {entry.currency ?? ''}
+                                                            </div>
+                                                        </div>
+                                                    {/each}
+                                                </div>
+                                            </div>
+                                        {/each}
+                                    </div>
+                                </details>
+                                <details class="rounded-lg border bg-background p-3">
+                                    <summary class="cursor-pointer select-none font-medium"
+                                        >Scrapers</summary
+                                    >
+                                    <div class="mt-3 space-y-2 text-xs">
+                                        {#each Object.values(selectedRaceOrganizerState.data.scrapers) as scraper}
+                                            <div class="min-w-0 rounded-md bg-muted/60 p-2">
+                                                <div class="font-medium">{scraper.scraper}</div>
+                                                <div>Routes: {scraper.routeCount}</div>
+                                                <div class="break-all">
+                                                    Website: {scraper.websiteUrl ?? '—'}
+                                                </div>
+                                                <div>
+                                                    Price: {scraper.startFee ?? '—'}
+                                                    {scraper.currency ?? ''}
+                                                </div>
+                                            </div>
+                                        {/each}
+                                    </div>
+                                </details>
+                            </div>
+                        {:else}
+                            <div
+                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
+                            >
+                                Select an organizer to inspect discovery and scraper state.
+                            </div>
+                        {/if}
                     </div>
                 </div>
 
@@ -2073,303 +2344,6 @@
                             </div>
                         {/if}
                     </div>
-                </div>
-
-                <div class="grid gap-4 xl:grid-cols-[1.1fr_0.9fr] mb-6">
-                    <div
-                        class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
-                    >
-                        <div class="flex items-center justify-between gap-3">
-                            <h3 class="font-semibold">Race Organizers</h3>
-                            <div class="text-xs text-muted-foreground">
-                                {raceOrganizersState.data
-                                    ? `${raceOrganizersState.data.length} loaded`
-                                    : '—'}
-                            </div>
-                        </div>
-                        <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-4">
-                            <Input
-                                placeholder="Search organizer/url/source"
-                                bind:value={raceOrganizerSearch}
-                            />
-                            <Input
-                                placeholder="Source filter"
-                                bind:value={raceOrganizerSourceFilter}
-                            />
-                            <select
-                                class="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                                bind:value={raceOrganizerHasDiscovery}
-                            >
-                                <option value="all">Any discovery</option>
-                                <option value="yes">Has discovery</option>
-                                <option value="no">No discovery</option>
-                            </select>
-                            <select
-                                class="h-10 rounded-md border border-input bg-background px-3 text-sm"
-                                bind:value={raceOrganizerHasScraper}
-                            >
-                                <option value="all">Any scraper</option>
-                                <option value="yes">Has scraper</option>
-                                <option value="no">No scraper</option>
-                            </select>
-                        </div>
-                        <div class="flex gap-2">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onclick={() => void getRaceOrganizers()}>Apply Filters</Button
-                            >
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onclick={() => {
-                                    raceOrganizerSearch = '';
-                                    raceOrganizerSourceFilter = '';
-                                    raceOrganizerHasDiscovery = 'all';
-                                    raceOrganizerHasScraper = 'all';
-                                    void getRaceOrganizers();
-                                }}>Reset</Button
-                            >
-                        </div>
-
-                        {#if raceOrganizersState.status === 'loading'}
-                            <div
-                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
-                            >
-                                Loading race organizers…
-                            </div>
-                        {:else if raceOrganizersState.status === 'error'}
-                            <div
-                                class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
-                            >
-                                {raceOrganizersState.message}
-                            </div>
-                        {:else if raceOrganizersState.data && raceOrganizersState.data.length > 0}
-                            <div class="space-y-2 max-h-[34rem] overflow-y-auto pr-1">
-                                {#each raceOrganizersState.data as organizer}
-                                    <button
-                                        type="button"
-                                        class={`w-full rounded-lg border p-3 text-left transition ${selectedRaceOrganizerKey === organizer.organizerKey ? 'border-sky-400 bg-sky-50 dark:border-sky-700 dark:bg-sky-950/30' : 'border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-950/40 dark:hover:border-slate-700'}`}
-                                        onclick={() =>
-                                            void getRaceOrganizerDetail(organizer.organizerKey)}
-                                    >
-                                        <div class="flex items-start justify-between gap-3">
-                                            <div>
-                                                <div class="font-medium">
-                                                    {organizer.organizerKey}
-                                                </div>
-                                                <div
-                                                    class="mt-1 text-xs text-muted-foreground break-all"
-                                                >
-                                                    {organizer.url}
-                                                </div>
-                                                <div class="mt-2 flex flex-wrap gap-1">
-                                                    {#each organizer.discoverySources as source}
-                                                        <span
-                                                            class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200"
-                                                            >{source}</span
-                                                        >
-                                                    {/each}
-                                                    {#each organizer.scraperSources as source}
-                                                        <span
-                                                            class="rounded-full bg-sky-100 px-2 py-0.5 text-[11px] text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
-                                                            >{source}</span
-                                                        >
-                                                    {/each}
-                                                </div>
-                                            </div>
-                                            <div class="text-right text-xs text-muted-foreground">
-                                                <div>
-                                                    {organizer.discoveryEntryCount} discoveries
-                                                </div>
-                                                <div>{organizer.scraperRouteCount} routes</div>
-                                            </div>
-                                        </div>
-                                    </button>
-                                {/each}
-                            </div>
-                        {:else}
-                            <div
-                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
-                            >
-                                No race organizers found.
-                            </div>
-                        {/if}
-                    </div>
-
-                    <div
-                        class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
-                    >
-                        <h3 class="font-semibold">Organizer Detail</h3>
-                        {#if selectedRaceOrganizerState.status === 'loading'}
-                            <div
-                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
-                            >
-                                Loading organizer detail…
-                            </div>
-                        {:else if selectedRaceOrganizerState.status === 'error'}
-                            <div
-                                class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
-                            >
-                                {selectedRaceOrganizerState.message}
-                            </div>
-                        {:else if selectedRaceOrganizerState.data}
-                            <div class="space-y-3 text-sm">
-                                <div>
-                                    <div class="font-medium">
-                                        {selectedRaceOrganizerState.data.organizerKey}
-                                    </div>
-                                    <div class="text-muted-foreground break-all">
-                                        {selectedRaceOrganizerState.data.url}
-                                    </div>
-                                </div>
-                                <div class="grid gap-2 sm:grid-cols-2 text-xs">
-                                    <div class="rounded-md bg-muted/70 p-3">
-                                        Last scraped: {formatDateTime(
-                                            selectedRaceOrganizerState.data.lastScrapedUtc
-                                        )}
-                                    </div>
-                                    <div class="rounded-md bg-muted/70 p-3">
-                                        Last assembled: {formatDateTime(
-                                            selectedRaceOrganizerState.data.lastAssembledUtc
-                                        )}
-                                    </div>
-                                </div>
-                                <details class="rounded-lg border bg-background p-3">
-                                    <summary class="cursor-pointer select-none font-medium"
-                                        >Discovery</summary
-                                    >
-                                    <div class="mt-3 space-y-3">
-                                        {#each Object.entries(selectedRaceOrganizerState.data.discovery) as [source, entries]}
-                                            <div class="rounded-md border p-3">
-                                                <div class="font-medium mb-2">{source}</div>
-                                                <div class="space-y-2">
-                                                    {#each entries as entry}
-                                                        <div
-                                                            class="rounded-md bg-muted/60 p-2 text-xs"
-                                                        >
-                                                            <div class="font-medium">
-                                                                {entry.name ?? 'Unnamed'}
-                                                            </div>
-                                                            <div>
-                                                                {entry.date ?? '—'} · {entry.distance ??
-                                                                    '—'} · {entry.raceType ?? '—'}
-                                                            </div>
-                                                            <div>
-                                                                Website: {entry.websiteUrl ?? '—'}
-                                                            </div>
-                                                            <div>
-                                                                Price: {entry.startFee ?? '—'}
-                                                                {entry.currency ?? ''}
-                                                            </div>
-                                                        </div>
-                                                    {/each}
-                                                </div>
-                                            </div>
-                                        {/each}
-                                    </div>
-                                </details>
-                                <details class="rounded-lg border bg-background p-3">
-                                    <summary class="cursor-pointer select-none font-medium"
-                                        >Scrapers</summary
-                                    >
-                                    <div class="mt-3 space-y-2 text-xs">
-                                        {#each Object.values(selectedRaceOrganizerState.data.scrapers) as scraper}
-                                            <div class="rounded-md bg-muted/60 p-2">
-                                                <div class="font-medium">{scraper.scraper}</div>
-                                                <div>Routes: {scraper.routeCount}</div>
-                                                <div>Website: {scraper.websiteUrl ?? '—'}</div>
-                                                <div>
-                                                    Price: {scraper.startFee ?? '—'}
-                                                    {scraper.currency ?? ''}
-                                                </div>
-                                            </div>
-                                        {/each}
-                                    </div>
-                                </details>
-                            </div>
-                        {:else}
-                            <div
-                                class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
-                            >
-                                Select an organizer to inspect discovery and scraper state.
-                            </div>
-                        {/if}
-                    </div>
-                </div>
-
-                <div
-                    class="rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
-                >
-                    <div class="flex items-center justify-between gap-3">
-                        <h3 class="font-semibold">Assembled Races</h3>
-                        <div class="text-xs text-muted-foreground">
-                            {assembledRacesState.data
-                                ? `${assembledRacesState.data.length} loaded`
-                                : '—'}
-                        </div>
-                    </div>
-                    <div class="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
-                        <Input
-                            placeholder="Search assembled race name"
-                            bind:value={assembledRaceSearch}
-                        />
-                        <Input
-                            placeholder="Race type filter"
-                            bind:value={assembledRaceTypeFilter}
-                        />
-                        <Button variant="outline" onclick={() => void getAssembledRaces()}
-                            >Refresh Assembled Races</Button
-                        >
-                    </div>
-
-                    {#if assembledRacesState.status === 'loading'}
-                        <div
-                            class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
-                        >
-                            Loading assembled races…
-                        </div>
-                    {:else if assembledRacesState.status === 'error'}
-                        <div
-                            class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
-                        >
-                            {assembledRacesState.message}
-                        </div>
-                    {:else if assembledRacesState.data && assembledRacesState.data.length > 0}
-                        <div class="space-y-2 max-h-[30rem] overflow-y-auto pr-1">
-                            {#each assembledRacesState.data as race}
-                                <div class="rounded-lg border p-3 text-sm">
-                                    <div class="flex items-start justify-between gap-3">
-                                        <div>
-                                            <div class="font-medium">
-                                                {race.name ?? race.featureId}
-                                            </div>
-                                            <div class="mt-1 text-xs text-muted-foreground">
-                                                {race.organizerKey} · {race.featureId}
-                                            </div>
-                                            <div class="mt-2 text-xs text-muted-foreground">
-                                                {race.date ?? '—'} · {race.distance ?? '—'} · {race.raceType ??
-                                                    '—'}
-                                            </div>
-                                            <div class="mt-1 text-xs break-all">
-                                                {race.website ?? '—'}
-                                            </div>
-                                        </div>
-                                        <div class="text-right text-xs text-muted-foreground">
-                                            <div>{race.startFee ?? '—'} {race.currency ?? ''}</div>
-                                            <div>{race.sources.length} source urls</div>
-                                        </div>
-                                    </div>
-                                </div>
-                            {/each}
-                        </div>
-                    {:else}
-                        <div
-                            class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground"
-                        >
-                            No assembled races found.
-                        </div>
-                    {/if}
                 </div>
             </div>
 
@@ -2633,17 +2607,17 @@
                                                 </div>
                                             {/if}
 
-                                            {#if getRequestContentTypes(selectedOperation).length > 0 && !['get', 'head'].includes(selectedOperation.method)}
+                                            {#if requestContentTypes(selectedOperation).length > 0 && !['get', 'head'].includes(selectedOperation.method)}
                                                 <div class="space-y-2">
                                                     <div class="text-xs font-medium">
                                                         Request body
                                                     </div>
-                                                    {#if getRequestContentTypes(selectedOperation).length > 1}
+                                                    {#if requestContentTypes(selectedOperation).length > 1}
                                                         <select
                                                             class="h-10 rounded-md border border-input bg-background px-3 text-sm"
                                                             bind:value={selectedRequestContentType}
                                                         >
-                                                            {#each getRequestContentTypes(selectedOperation) as contentType}
+                                                            {#each requestContentTypes(selectedOperation) as contentType}
                                                                 <option value={contentType}>
                                                                     {contentType}
                                                                 </option>

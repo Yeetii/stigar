@@ -1,20 +1,21 @@
-export type ServiceBusQueueStatus = {
+export type AdminQueueStatus = {
     queueName: string;
-    activeMessageCount: number;
-    scheduledMessageCount: number;
-    deadLetterMessageCount: number;
+    enqueuedCount: number;
 };
 
-export type CosmosContainerStatus = {
-    containerName: string;
-    documentCount: number;
+export type AdminTableStatus = {
+    tableName: string;
+    rowCount: number;
+    sizeBytes: number;
 };
 
 export type AdminStatus = {
-    serviceBusQueues: ServiceBusQueueStatus[];
-    cosmosContainers: CosmosContainerStatus[];
-    provisionedThroughput: number | null;
-    liveRuPerSecond: number | null;
+    queues: AdminQueueStatus[];
+    scheduledCount: number;
+    failedCount: number;
+    postgresTables: AdminTableStatus[];
+    databaseSizeBytes: number | null;
+    activeConnections: number | null;
     newActivitiesLast24Hours: number;
     processedNewActivitiesLast24Hours: number;
     totalRaceOrganizers: number;
@@ -35,7 +36,23 @@ function stringOrEmpty(value: unknown): string {
     return typeof value === 'string' ? value : '';
 }
 
-function normalizeQueues(value: unknown): ServiceBusQueueStatus[] {
+function legacyQueues(value: unknown): Record<string, unknown>[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+
+    return value.flatMap((entry) => {
+        const queue = asRecord(entry);
+        return queue ? [queue] : [];
+    });
+}
+
+function sumLegacyQueueField(queues: Record<string, unknown>[], field: string): number {
+    return queues.reduce((sum, queue) => sum + finiteNumberOr(queue[field], 0), 0);
+}
+
+/** Each Hangfire queue is reported as its own row with its enqueued job count. */
+function normalizeQueues(value: unknown): AdminQueueStatus[] {
     if (!Array.isArray(value)) {
         return [];
     }
@@ -49,47 +66,60 @@ function normalizeQueues(value: unknown): ServiceBusQueueStatus[] {
         return [
             {
                 queueName: stringOrEmpty(queue.queueName),
-                activeMessageCount: finiteNumberOr(queue.activeMessageCount, 0),
-                scheduledMessageCount: finiteNumberOr(queue.scheduledMessageCount, 0),
-                deadLetterMessageCount: finiteNumberOr(queue.deadLetterMessageCount, 0),
+                enqueuedCount: finiteNumberOr(
+                    queue.enqueuedCount,
+                    finiteNumberOr(queue.activeMessageCount, 0)
+                ),
             },
         ];
     });
 }
 
-function normalizeContainers(value: unknown): CosmosContainerStatus[] {
+/** The Cosmos container count became a PostgreSQL table row count after the migration. */
+function normalizeTables(value: unknown): AdminTableStatus[] {
     if (!Array.isArray(value)) {
         return [];
     }
 
     return value.flatMap((entry) => {
-        const container = asRecord(entry);
-        if (!container) {
+        const table = asRecord(entry);
+        if (!table) {
             return [];
         }
 
         return [
             {
-                containerName: stringOrEmpty(container.containerName),
-                documentCount: finiteNumberOr(container.documentCount, 0),
+                tableName: stringOrEmpty(table.tableName ?? table.containerName),
+                rowCount: finiteNumberOr(table.rowCount, finiteNumberOr(table.documentCount, 0)),
+                // -1 is the backend's "size unavailable" sentinel.
+                sizeBytes: finiteNumberOr(table.sizeBytes, -1),
             },
         ];
     });
 }
 
 /**
- * The manage/status endpoint can return a different shape when the backend changes.
- * Normalizing at the fetch boundary keeps the admin page from crashing on missing
- * or malformed fields instead of relying on a blind `as AdminStatus` cast.
+ * The manage/status endpoint changed shape when the backend moved off Azure.
+ * Normalizing at the fetch boundary keeps the admin page from crashing or
+ * silently showing empty Azure-only panels.
  */
 export function normalizeAdminStatus(raw: unknown): AdminStatus {
     const source = asRecord(raw) ?? {};
+    const oldQueues = legacyQueues(source.serviceBusQueues);
 
     return {
-        serviceBusQueues: normalizeQueues(source.serviceBusQueues),
-        cosmosContainers: normalizeContainers(source.cosmosContainers),
-        provisionedThroughput: finiteNumberOr(source.provisionedThroughput, null),
-        liveRuPerSecond: finiteNumberOr(source.liveRuPerSecond, null),
+        queues: normalizeQueues(source.queues ?? source.serviceBusQueues),
+        scheduledCount: finiteNumberOr(
+            source.scheduledCount,
+            sumLegacyQueueField(oldQueues, 'scheduledMessageCount')
+        ),
+        failedCount: finiteNumberOr(
+            source.failedCount,
+            sumLegacyQueueField(oldQueues, 'deadLetterMessageCount')
+        ),
+        postgresTables: normalizeTables(source.postgresTables ?? source.cosmosContainers),
+        databaseSizeBytes: finiteNumberOr(source.databaseSizeBytes, null),
+        activeConnections: finiteNumberOr(source.activeConnections, null),
         newActivitiesLast24Hours: finiteNumberOr(source.newActivitiesLast24Hours, 0),
         processedNewActivitiesLast24Hours: finiteNumberOr(
             source.processedNewActivitiesLast24Hours,
