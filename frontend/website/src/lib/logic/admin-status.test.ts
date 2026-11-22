@@ -17,6 +17,7 @@ describe('normalizeAdminStatus', () => {
             processedNewActivitiesLast24Hours: 80,
             totalRaceOrganizers: 7,
             totalRaces: 21,
+            history: [],
         };
 
         expect(normalizeAdminStatus(payload)).toEqual(payload);
@@ -66,6 +67,7 @@ describe('normalizeAdminStatus', () => {
             processedNewActivitiesLast24Hours: 0,
             totalRaceOrganizers: 0,
             totalRaces: 0,
+            history: [],
         });
     });
 

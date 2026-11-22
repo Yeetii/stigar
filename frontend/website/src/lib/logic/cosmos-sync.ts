@@ -6,12 +6,18 @@ import { liveQuery } from 'dexie';
 import type { GPXFile } from 'gpx';
 import { get } from 'svelte/store';
 import {
+    CLOUD_SYNC_ENABLED_KEY,
     getFileSyncKey,
     getSyncMetadata,
     isUserSyncSettingKey,
+    normalizeCloudSyncEnabled,
     SYNC_METADATA_KEY,
     withSyncMetadataSuppressed,
 } from '#lib/logic/sync-metadata.js';
+
+export function canRunCloudSync(hasSession: boolean, enabled: boolean): boolean {
+    return hasSession && enabled;
+}
 
 type SyncEntry = {
     key: string;
@@ -40,6 +46,8 @@ class CosmosSyncManager {
     private _db: Database | null = null;
     private _metadataSubscription: { unsubscribe: () => void } | null = null;
     private _sessionUnsubscribe: (() => void) | null = null;
+    private _cloudSyncSubscription: { unsubscribe: () => void } | null = null;
+    private _cloudSyncEnabled = true;
     private _debounceHandle: number | null = null;
     private _pollHandle: number | null = null;
     private _syncInFlight = false;
@@ -56,7 +64,7 @@ class CosmosSyncManager {
         this._db = db;
         this._metadataSubscription = liveQuery(() => db.settings.get(SYNC_METADATA_KEY)).subscribe(
             () => {
-                if (get(activeSession)) {
+                if (canRunCloudSync(get(activeSession), this._cloudSyncEnabled)) {
                     this.scheduleSync();
                 }
             }
@@ -71,14 +79,34 @@ class CosmosSyncManager {
                 return;
             }
 
+            if (!this._cloudSyncEnabled) {
+                return;
+            }
+
             this.scheduleSync(true);
             this.startPolling();
         });
 
-        if (get(activeSession)) {
-            this.scheduleSync(true);
-            this.startPolling();
-        }
+        // Read the preference straight from IndexedDB. settings.connectToDatabase()
+        // is only called on /app, so relying on that store here would start sync
+        // with the default value on every other route.
+        this._cloudSyncSubscription = liveQuery(() =>
+            db.settings.get(CLOUD_SYNC_ENABLED_KEY)
+        ).subscribe((value) => {
+            const enabled = normalizeCloudSyncEnabled(value);
+            this._cloudSyncEnabled = enabled;
+
+            if (!enabled) {
+                this.clearScheduledSync();
+                this.stopPolling();
+                return;
+            }
+
+            if (get(activeSession)) {
+                this.scheduleSync(true);
+                this.startPolling();
+            }
+        });
     }
 
     stop() {
@@ -88,6 +116,9 @@ class CosmosSyncManager {
         this._metadataSubscription = null;
         this._sessionUnsubscribe?.();
         this._sessionUnsubscribe = null;
+        this._cloudSyncSubscription?.unsubscribe();
+        this._cloudSyncSubscription = null;
+        this._cloudSyncEnabled = true;
         this._db = null;
         this._syncInFlight = false;
         this._pendingSync = false;
@@ -106,7 +137,7 @@ class CosmosSyncManager {
     private startPolling() {
         this.stopPolling();
         this._pollHandle = window.setInterval(() => {
-            if (get(activeSession)) {
+            if (canRunCloudSync(get(activeSession), this._cloudSyncEnabled)) {
                 this.scheduleSync(true);
             }
         }, CosmosSyncManager.PollIntervalMs);
@@ -120,6 +151,10 @@ class CosmosSyncManager {
     }
 
     private scheduleSync(forceInitialPull = false, delayMs?: number) {
+        if (!this._cloudSyncEnabled) {
+            return;
+        }
+
         if (forceInitialPull) {
             this._needsInitialPull = true;
         }
@@ -141,7 +176,7 @@ class CosmosSyncManager {
     }
 
     private async runSync() {
-        if (!this._db || !get(activeSession)) {
+        if (!this._db || !canRunCloudSync(get(activeSession), this._cloudSyncEnabled)) {
             return;
         }
 

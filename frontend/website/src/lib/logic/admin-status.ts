@@ -9,6 +9,13 @@ export type AdminTableStatus = {
     sizeBytes: number;
 };
 
+export type AdminHistoryPoint = {
+    recordedAtUtc: string;
+    metricType: string;
+    metricName: string;
+    value: number;
+};
+
 export type AdminStatus = {
     queues: AdminQueueStatus[];
     scheduledCount: number;
@@ -20,6 +27,7 @@ export type AdminStatus = {
     processedNewActivitiesLast24Hours: number;
     totalRaceOrganizers: number;
     totalRaces: number;
+    history: AdminHistoryPoint[];
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -98,6 +106,28 @@ function normalizeTables(value: unknown): AdminTableStatus[] {
     });
 }
 
+function normalizeHistory(value: unknown): AdminHistoryPoint[] {
+    if (!Array.isArray(value)) {
+        return [];
+    }
+
+    return value.flatMap((entry) => {
+        const point = asRecord(entry);
+        if (!point) {
+            return [];
+        }
+
+        return [
+            {
+                recordedAtUtc: stringOrEmpty(point.recordedAtUtc),
+                metricType: stringOrEmpty(point.metricType),
+                metricName: stringOrEmpty(point.metricName),
+                value: finiteNumberOr(point.value, 0),
+            },
+        ];
+    });
+}
+
 /**
  * The manage/status endpoint changed shape when the backend moved off Azure.
  * Normalizing at the fetch boundary keeps the admin page from crashing or
@@ -127,5 +157,6 @@ export function normalizeAdminStatus(raw: unknown): AdminStatus {
         ),
         totalRaceOrganizers: finiteNumberOr(source.totalRaceOrganizers, 0),
         totalRaces: finiteNumberOr(source.totalRaces, 0),
+        history: normalizeHistory(source.history),
     };
 }

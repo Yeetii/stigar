@@ -2,7 +2,8 @@ import { browser, dev } from '$app/environment';
 import { env } from '$env/dynamic/public';
 import { resolveRuntimeConfig, getApiUrl } from './runtime-config';
 
-const { PUBLIC_API_URL, PUBLIC_SITE_URL, PUBLIC_STRAVA_CLIENT_ID } = env;
+const { PUBLIC_API_URL, PUBLIC_SITE_URL, PUBLIC_STRAVA_CLIENT_ID, PUBLIC_GARMIN_ALLOWED_USER_IDS } =
+    env;
 
 let initialConfig = resolveRuntimeConfig({
     browser,
@@ -11,6 +12,7 @@ let initialConfig = resolveRuntimeConfig({
     publicApiUrl: PUBLIC_API_URL,
     publicSiteUrl: PUBLIC_SITE_URL,
     publicStravaClientId: PUBLIC_STRAVA_CLIENT_ID,
+    publicGarminAllowedUserIds: PUBLIC_GARMIN_ALLOWED_USER_IDS,
 });
 
 export let config = initialConfig;

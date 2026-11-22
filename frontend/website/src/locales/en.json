@@ -1,11 +1,11 @@
 {
     "metadata": {
-        "home_title": "plan routes, hunt peaks, and edit GPX files",
+        "home_title": "plan routes, explore trails, and discover your peaks",
         "app_title": "map workspace",
         "embed_title": "maps for routes, peaks, and GPX files",
         "help_title": "help",
         "404_title": "page not found",
-        "description": "stigar combines route planning, peak discovery, and powerful GPX editing in a single browser-based map workspace."
+        "description": "stigar combines GPX editing, route planning, a route library, 30,000+ trail races and geo activity metrics in one browser-based map workspace."
     },
     "menu": {
         "new": "New",
@@ -483,6 +483,19 @@
         "home": "Home",
         "app": "App",
         "features": "Features",
+        "gpx_editing": "Advanced GPX editing & route planning",
+        "gpx_editing_description": "A full GPX editor built on gpx.studio. Draw and refine routes, split and merge tracks, and plan itineraries on OpenStreetMap data.",
+        "route_library": "Route library",
+        "route_library_description": "Organize every route in folders, hide or show what you need, and view multiple routes on the map at once.",
+        "geo_metrics": "Geo activity metrics",
+        "geo_metrics_description": "Turn recorded activities into insight: the peaks you have summited, the natural parks you have visited, and the paths you have explored.",
+        "metric_peaks": "Peaks summited",
+        "metric_parks": "Natural parks visited",
+        "metric_paths": "Paths explored",
+        "race_library": "Trail race library",
+        "race_library_description": "Explore a worldwide calendar of over 30,000 trail races, filter them on the map, and get GPX routes for many of them.",
+        "trail_overlay": "Trail overlay",
+        "trail_overlay_description": "A map layer designed for trail running and gravel cycling, highlighting the paths and terrain that matter.",
         "route_planning": "Route planning",
         "route_planning_description": "An intuitive interface to create itineraries tailored to each sport, based on OpenStreetMap data.",
         "file_processing": "Advanced file processing",

@@ -201,13 +201,22 @@ export async function logout(): Promise<void> {
     await clearSyncedLocalData();
 }
 
-export async function deleteAccount(): Promise<void> {
+export async function deleteAccount(): Promise<{ success: boolean }> {
+    let success = false;
     try {
-        await fetch(`${config.apiUrl}account`, { method: 'DELETE', credentials: 'include' });
+        const response = await fetch(`${config.apiUrl}account`, {
+            method: 'DELETE',
+            credentials: 'include',
+        });
+        success = response.ok;
     } catch {
-        // best-effort
+        success = false;
     }
-    activeSession.set(false);
-    userProfile.set(null);
-    await clearSyncedLocalData();
+
+    if (success) {
+        activeSession.set(false);
+        userProfile.set(null);
+        await clearSyncedLocalData();
+    }
+    return { success };
 }

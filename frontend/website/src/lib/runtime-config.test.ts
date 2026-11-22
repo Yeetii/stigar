@@ -35,6 +35,22 @@ describe('resolveSiteUrl', () => {
 });
 
 describe('resolveRuntimeConfig', () => {
+    it('uses the default Garmin allowlist when none is configured', () => {
+        expect(resolveRuntimeConfig({ browser: false, dev: false }).garminAllowedUserIds).toEqual([
+            '11908635',
+        ]);
+    });
+
+    it('parses a configured Garmin allowlist and trims whitespace', () => {
+        expect(
+            resolveRuntimeConfig({
+                browser: false,
+                dev: false,
+                publicGarminAllowedUserIds: '111, 222 , ,333',
+            }).garminAllowedUserIds
+        ).toEqual(['111', '222', '333']);
+    });
+
     it('keeps preview callbacks aligned with the active origin', () => {
         expect(
             resolveRuntimeConfig({
@@ -51,6 +67,7 @@ describe('resolveRuntimeConfig', () => {
             stravaAuthUrl:
                 'https://www.strava.com/oauth/authorize?client_id=99999&response_type=code&redirect_uri=https%3A%2F%2Fgentle-hill-42.azurestaticapps.net%2Fauthenticate&scope=read%2Cread_all%2Cactivity%3Aread%2Cactivity%3Aread_all%2Cactivity%3Awrite',
             stravaClientId: '99999',
+            garminAllowedUserIds: ['11908635'],
         });
     });
 

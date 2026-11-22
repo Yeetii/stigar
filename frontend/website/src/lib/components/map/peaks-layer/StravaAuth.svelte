@@ -31,9 +31,17 @@
     let routesModalOpen = $state(false);
     let statusModalOpen = $state(false);
     let deleteDialogOpen = $state(false);
+    let deleteState = $state<'confirm' | 'deleting' | 'success' | 'failed'>('confirm');
+
+    function openDeleteDialog() {
+        deleteState = 'confirm';
+        deleteDialogOpen = true;
+    }
 
     async function handleDeleteAccount() {
-        await deleteAccount();
+        deleteState = 'deleting';
+        const result = await deleteAccount();
+        deleteState = result.success ? 'success' : 'failed';
     }
 
     onMount(() => {
@@ -46,27 +54,71 @@
     <StravaStatusModal bind:open={statusModalOpen} />
     <Dialog.Root bind:open={deleteDialogOpen}>
         <Dialog.Content class="sm:max-w-md" showCloseButton={false}>
-            <Dialog.Header>
-                <Dialog.Title>Delete account?</Dialog.Title>
-                <Dialog.Description>
-                    This permanently deletes your account and clears all synced data. This action
-                    cannot be undone.
-                </Dialog.Description>
-            </Dialog.Header>
-            <Dialog.Footer>
-                <Dialog.Close
-                    class="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
-                >
-                    Cancel
-                </Dialog.Close>
-                <button
-                    type="button"
-                    class="inline-flex items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground shadow-xs transition-colors hover:bg-destructive/90"
-                    onclick={handleDeleteAccount}
-                >
-                    Delete account
-                </button>
-            </Dialog.Footer>
+            {#if deleteState === 'deleting'}
+                <Dialog.Header>
+                    <Dialog.Title>Deleting account…</Dialog.Title>
+                    <Dialog.Description>Please wait while we remove your data.</Dialog.Description>
+                </Dialog.Header>
+            {:else if deleteState === 'success'}
+                <Dialog.Header>
+                    <Dialog.Title>Account deletion started</Dialog.Title>
+                    <Dialog.Description>
+                        Your Strava access has been revoked and your account and synced data are
+                        being permanently deleted. This normally completes within a few minutes.
+                    </Dialog.Description>
+                </Dialog.Header>
+                <Dialog.Footer>
+                    <Dialog.Close
+                        class="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-xs transition-colors hover:bg-primary/90"
+                    >
+                        Done
+                    </Dialog.Close>
+                </Dialog.Footer>
+            {:else if deleteState === 'failed'}
+                <Dialog.Header>
+                    <Dialog.Title>Could not delete account</Dialog.Title>
+                    <Dialog.Description>
+                        The request failed. Nothing was changed. Please try again or contact
+                        support.
+                    </Dialog.Description>
+                </Dialog.Header>
+                <Dialog.Footer>
+                    <Dialog.Close
+                        class="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+                    >
+                        Close
+                    </Dialog.Close>
+                    <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground shadow-xs transition-colors hover:bg-destructive/90"
+                        onclick={handleDeleteAccount}
+                    >
+                        Retry
+                    </button>
+                </Dialog.Footer>
+            {:else}
+                <Dialog.Header>
+                    <Dialog.Title>Delete account?</Dialog.Title>
+                    <Dialog.Description>
+                        This permanently deletes your account and clears all synced data. This
+                        action cannot be undone. Your Strava access is revoked as part of this.
+                    </Dialog.Description>
+                </Dialog.Header>
+                <Dialog.Footer>
+                    <Dialog.Close
+                        class="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium shadow-xs transition-colors hover:bg-accent hover:text-accent-foreground"
+                    >
+                        Cancel
+                    </Dialog.Close>
+                    <button
+                        type="button"
+                        class="inline-flex items-center justify-center rounded-md bg-destructive px-4 py-2 text-sm font-medium text-destructive-foreground shadow-xs transition-colors hover:bg-destructive/90"
+                        onclick={handleDeleteAccount}
+                    >
+                        Delete account
+                    </button>
+                </Dialog.Footer>
+            {/if}
         </Dialog.Content>
     </Dialog.Root>
     <CustomControl class="order-2 w-[29px] h-[29px] shrink-0">
@@ -137,7 +189,7 @@
                     class="gap-2 cursor-pointer"
                     onclick={() => {
                         menuOpen = false;
-                        deleteDialogOpen = true;
+                        openDeleteDialog();
                     }}
                 >
                     <Trash2 size={14} />

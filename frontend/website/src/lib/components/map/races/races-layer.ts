@@ -65,10 +65,6 @@ const RACE_LINE_HIT_EXTRA_AT_MAX_ZOOM = 10;
 const RACE_LINE_OUTLINE_COLOR = '#000000';
 const RACE_LINE_OPACITY = 0.7;
 
-const HIGHLIGHT_LINE_COLOR = '#f43f5e';
-const HIGHLIGHT_LINE_WIDTH = 6;
-const HIGHLIGHT_LINE_OPACITY = 1;
-
 const RACE_LINE_LAYOUT = {
     'line-cap': 'round' as const,
     'line-join': 'round' as const,
@@ -88,6 +84,15 @@ const RACE_GEOMETRY_ZOOM_LO = 4;
 const RACE_GEOMETRY_ZOOM_HI = 12;
 /** Thinner at low zoom, thicker at high zoom — same relative range as race points. */
 const RACE_LINE_WIDTH_MIN_SCALE = POINT_CIRCLE_MIN_RADIUS / POINT_CIRCLE_MAX_RADIUS;
+
+/** Hover and the selected race share one visual language: category color, wider line. */
+export function activeRaceLinePaint(): maplibregl.LineLayerSpecification['paint'] {
+    return {
+        'line-color': raceRouteFillColorExpression(),
+        'line-width': raceLineWidthByZoom(RACE_LINE_WIDTH + RACE_LINE_HOVER_WIDTH_EXTRA),
+        'line-opacity': RACE_LINE_OPACITY,
+    };
+}
 
 function raceLineWidthByZoom(maxWidth: number): maplibregl.ExpressionSpecification {
     const minWidth = maxWidth * RACE_LINE_WIDTH_MIN_SCALE;
@@ -232,6 +237,42 @@ function getRaceProfileSourceFromPopupItem(popupItem: PopupItem | null): RacePro
         getRaceItemsFromPopupItem(popupItem),
         get(racesCache).values()
     );
+}
+
+/**
+ * The name currently marked on the map: the hovered race, or — when a popup is
+ * pinned — the race in the popup. Keeping one source of truth means hovering a
+ * race and selecting it look identical, and the selection survives mouseleave.
+ */
+export function resolveMarkedRaceName(
+    popupItem: PopupItem | null,
+    popupPinned: boolean,
+    hoveredName: string
+): string {
+    const pinnedName = getRaceHighlightName(popupItem);
+    if (popupPinned && pinnedName.length > 0) {
+        return pinnedName;
+    }
+    return hoveredName;
+}
+
+/**
+ * A 'close' event can fire while a popup is being re-added (MapLibre removes
+ * the old popup first). Only clear the mark for a genuine close — never while
+ * the popup is still pinned/open, or the selection visibly blinks off and on.
+ */
+export function shouldClearMarkOnClose(popupPinned: boolean): boolean {
+    return !popupPinned;
+}
+
+export function getRaceHighlightName(popupItem: PopupItem | null): string {
+    const activeItem = getActivePopupItem(popupItem)?.item;
+    if (!activeItem || activeItem._type !== 'race') {
+        return '';
+    }
+
+    const name = (activeItem as { name?: unknown }).name;
+    return typeof name === 'string' ? name : '';
 }
 
 // =============================================================================
@@ -448,6 +489,11 @@ export class RacesLayer {
             maxWidth: 'none',
             offset: 10,
             hideOnMouseMove: false,
+            // Every close path (map click, item=null, remove) goes through
+            // MapPopup.hide(), so this is the reliable place to clear the mark.
+            // The raw 'close' event is unreliable: MapLibre can fire it during a
+            // re-add while the popup is still logically open.
+            onHide: () => this.clearRaceMark(),
         });
     }
 
@@ -464,6 +510,12 @@ export class RacesLayer {
         this.unsubscribes.push(
             this.popup.item.subscribe((popupItem) => {
                 setActiveRaceProfileSource(this.getActiveRaceProfileSource(popupItem));
+                // Only mark while the popup is pinned/open. A closed popup keeps
+                // its item in the store, so without the pinned check the mark
+                // would come back — and could never clear on close.
+                const name = resolveMarkedRaceName(popupItem, this.popup.pinned, '');
+                this.setHighlight(name);
+                this.setHover(name);
             })
         );
 
@@ -580,22 +632,14 @@ export class RacesLayer {
             id: LAYER_IDS.hover,
             beforeId: LAYER_IDS.lines,
             filter: emptyNameLineSeedFilter(),
-            paint: {
-                'line-color': raceRouteFillColorExpression(),
-                'line-width': raceLineWidthByZoom(RACE_LINE_WIDTH + RACE_LINE_HOVER_WIDTH_EXTRA),
-                'line-opacity': RACE_LINE_OPACITY,
-            },
+            paint: activeRaceLinePaint(),
         });
 
         addRaceLineLayerIfMissing(this.map, {
             id: LAYER_IDS.highlight,
-            beforeId: ANCHOR_LAYER_KEY.overpass,
+            beforeId: LAYER_IDS.lines,
             filter: emptyNameLineSeedFilter(),
-            paint: {
-                'line-color': HIGHLIGHT_LINE_COLOR,
-                'line-width': raceLineWidthByZoom(HIGHLIGHT_LINE_WIDTH),
-                'line-opacity': HIGHLIGHT_LINE_OPACITY,
-            },
+            paint: activeRaceLinePaint(),
         });
 
         // Wider than `lines` but fully transparent — MapLayerEventManager queries this layer for hits.
@@ -655,6 +699,9 @@ export class RacesLayer {
         }
         if (this.map.getLayer(LAYER_IDS.hover)) {
             this.map.setPaintProperty(LAYER_IDS.hover, 'line-color', color);
+        }
+        if (this.map.getLayer(LAYER_IDS.highlight)) {
+            this.map.setPaintProperty(LAYER_IDS.highlight, 'line-color', color);
         }
         if (this.map.getLayer(LAYER_IDS.linesHit)) {
             this.map.setPaintProperty(LAYER_IDS.linesHit, 'line-color', color);
@@ -847,7 +894,8 @@ export class RacesLayer {
         }) as maplibregl.FilterSpecification;
         const lineFilter = filteredLineStringWithDataFilter(baseFilter);
         const pointFilter = filteredPointFilter(baseFilter);
-        const hiddenInteraction = filteredLineStringFilter(baseFilter, '');
+        const highlightName = resolveMarkedRaceName(get(this.popup.item), this.popup.pinned, '');
+        const highlightFilter = filteredLineStringFilter(baseFilter, highlightName);
 
         setLayerFilterIfPresent(this.map, LAYER_IDS.linesOutline, lineFilter);
         setLayerFilterIfPresent(this.map, LAYER_IDS.lines, lineFilter);
@@ -856,8 +904,8 @@ export class RacesLayer {
         setLayerFilterIfPresent(this.map, LAYER_IDS.points, pointFilter);
         setLayerFilterIfPresent(this.map, LAYER_IDS.pointsHit, pointFilter);
         setLayerFilterIfPresent(this.map, LAYER_IDS.pointLabels, pointFilter);
-        setLayerFilterIfPresent(this.map, LAYER_IDS.hover, hiddenInteraction);
-        setLayerFilterIfPresent(this.map, LAYER_IDS.highlight, hiddenInteraction);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.hover, highlightFilter);
+        setLayerFilterIfPresent(this.map, LAYER_IDS.highlight, highlightFilter);
 
         this._lastAppliedDistanceFilterKey =
             filters.distanceMin != null || filters.distanceMax != null
@@ -976,14 +1024,18 @@ export class RacesLayer {
                 { pinned: true }
             );
         }
-        this.popup.popup.setLngLat(e.lngLat).addTo(this.map);
+        // setItem() schedules show(), which positions the popup from the item's
+        // coordinates. Calling addTo() here as well would remove/re-add the popup
+        // and fire a spurious 'close' that briefly clears the mark (a "blink").
         (e.originalEvent as any).__mapLayerHandled = true;
     }
 
     handleMouseEnter(e: maplibregl.MapLayerMouseEvent) {
         this.map.getCanvas().style.cursor = 'pointer';
         const name = e.features?.[0]?.properties?.name;
-        if (name) this.setHover(name);
+        if (typeof name === 'string' && name.length > 0) {
+            this.setHover(name);
+        }
     }
 
     handleMouseMove(e: maplibregl.MapLayerMouseEvent) {
@@ -1004,11 +1056,28 @@ export class RacesLayer {
 
     handleMouseLeave() {
         this.map.getCanvas().style.cursor = '';
-        this.clearHover();
+        // A pinned popup owns the mark while it is open: keep the exact same
+        // hover styling on that race instead of clearing it on mouseleave.
+        const pinnedName = resolveMarkedRaceName(get(this.popup.item), this.popup.pinned, '');
+        if (pinnedName) {
+            this.setHover(pinnedName);
+        } else {
+            this.clearHover();
+        }
         hoveredPoint.set(null);
     }
 
     handlePopupClose() {
+        // MapLibre also fires 'close' when re-adding a popup. Only a genuine
+        // close (MapPopup.hide(), which sets pinned=false) clears the mark;
+        // otherwise clicking a race blinks. onHide() is the primary clear path.
+        if (!shouldClearMarkOnClose(this.popup.pinned)) return;
+        this.clearRaceMark();
+    }
+
+    private clearRaceMark() {
+        // The mark lives in both layers, so clear both.
+        this.clearHover();
         this.clearHighlight();
         setActiveRaceProfileSource(null);
         hoveredPoint.set(null);

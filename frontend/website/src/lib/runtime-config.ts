@@ -5,6 +5,7 @@ export type RuntimeConfigInput = {
     publicApiUrl?: string;
     publicSiteUrl?: string;
     publicStravaClientId?: string;
+    publicGarminAllowedUserIds?: string;
 };
 
 export type RuntimeConfig = {
@@ -13,11 +14,13 @@ export type RuntimeConfig = {
     callBackUriAuth: string;
     stravaClientId: string;
     stravaAuthUrl: string;
+    garminAllowedUserIds: string[];
 };
 
 const defaultProductionApiUrl = 'https://m920s.tail59cad8.ts.net/api/';
 const defaultProductionSiteUrl = 'https://stigar.erikmagnusson.com';
 const defaultStravaClientId = '26280';
+const defaultGarminAllowedUserIds = ['11908635'];
 const localApiUrl = 'http://localhost:7071/api/';
 const localProxyApiUrl = '/api/';
 const localApiProbePath = 'peaksGroups';
@@ -67,6 +70,12 @@ export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
     const apiUrl = input.dev ? localApiUrl : configuredApiUrl || defaultProductionApiUrl;
     const callBackUriAuth = `${siteUrl}/authenticate`;
     const stravaClientId = input.publicStravaClientId || defaultStravaClientId;
+    const garminAllowedUserIds = input.publicGarminAllowedUserIds
+        ? input.publicGarminAllowedUserIds
+              .split(',')
+              .map((id) => id.trim())
+              .filter((id) => id.length > 0)
+        : defaultGarminAllowedUserIds;
 
     return {
         apiUrl,
@@ -74,6 +83,7 @@ export function resolveRuntimeConfig(input: RuntimeConfigInput): RuntimeConfig {
         callBackUriAuth,
         stravaClientId,
         stravaAuthUrl: `https://www.strava.com/oauth/authorize?client_id=${stravaClientId}&response_type=code&redirect_uri=${encodeURIComponent(callBackUriAuth)}&scope=${encodeURIComponent(stravaOAuthScopes)}`,
+        garminAllowedUserIds,
     };
 }
 

@@ -3,6 +3,14 @@ import type { GPXFile } from 'gpx';
 
 export const SYNC_METADATA_KEY = '__cosmosSyncMetadata';
 
+// Local-only user preference. It must not be part of the cloud payload: turning
+// sync off has to mean that the preference itself is never pushed or pulled.
+export const CLOUD_SYNC_ENABLED_KEY = 'cloudSyncEnabled';
+
+export function normalizeCloudSyncEnabled(value: unknown): boolean {
+    return value !== false;
+}
+
 export type SyncMetadataEntry = {
     updatedAt: number;
     deleted: boolean;
@@ -14,7 +22,7 @@ export type SyncMetadata = {
     files: Record<string, SyncMetadataEntry>;
 };
 
-const localOnlySettingKeys = new Set([SYNC_METADATA_KEY, 'patchIndex']);
+const localOnlySettingKeys = new Set([SYNC_METADATA_KEY, 'patchIndex', CLOUD_SYNC_ENABLED_KEY]);
 
 let suppressedWrites = 0;
 

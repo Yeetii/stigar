@@ -1,6 +1,6 @@
 <script lang="ts">
     import { mode } from 'mode-watcher';
-    import { resolve } from '$app/paths';
+    import { asset } from '$app/paths';
 
     let {
         iconOnly = false,
@@ -124,7 +124,7 @@
     {/if}
 {:else if company === 'maptiler'}
     <img
-        src="{resolve('')}/maptiler-logo{mode.current === 'dark' ? '-dark' : ''}.svg"
+        src={asset(`maptiler-logo${mode.current === 'dark' ? '-dark' : ''}.svg`)}
         alt="Logo of Maptiler."
         class={className}
         {...others}

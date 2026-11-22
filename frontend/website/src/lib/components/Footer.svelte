@@ -3,10 +3,12 @@
     import LanguageSelect from '#lib/components/LanguageSelect.svelte';
     import ModeSwitch from '#lib/components/ModeSwitch.svelte';
     import Logo from '#lib/components/Logo.svelte';
-    import { House, Map } from '@lucide/svelte';
+    import { FileText, House, Map, ShieldCheck } from '@lucide/svelte';
     import { i18n } from '#lib/i18n.svelte.js';
     import { getURLForLanguage } from '#lib/utils.js';
-    import { resolve } from '$app/paths';
+    import { asset } from '$app/paths';
+    import { mode } from 'mode-watcher';
+    import { PRIVACY_PATH, TERMS_PATH } from '#lib/legal.js';
 </script>
 
 <footer class="w-full px-12 py-10 border-t flex flex-col items-center">
@@ -39,21 +41,59 @@
                     <Map size="16" />
                     {i18n._('homepage.app')}
                 </Button>
+                <Button
+                    variant="link"
+                    class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
+                    href={getURLForLanguage(i18n.lang, PRIVACY_PATH)}
+                >
+                    <ShieldCheck size="16" />
+                    Privacy
+                </Button>
+                <Button
+                    variant="link"
+                    class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
+                    href={getURLForLanguage(i18n.lang, TERMS_PATH)}
+                >
+                    <FileText size="16" />
+                    Terms
+                </Button>
             </div>
-            <div class="max-w-md text-sm text-muted-foreground">
-                stigar brings peak discovery, route planning, and GPX editing into a single map
-                workspace. Based on <a
+            <div class="flex flex-col items-start gap-1">
+                <span class="font-semibold">Source</span>
+                <Button
+                    variant="link"
+                    class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
+                    href="https://github.com/Yeetii/stigar-frontend"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <Logo company="github" class="h-4 w-4 fill-muted-foreground" />
+                    Frontend
+                </Button>
+                <Button
+                    variant="link"
+                    class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
+                    href="https://github.com/Yeetii/stigar-backend"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                >
+                    <Logo company="github" class="h-4 w-4 fill-muted-foreground" />
+                    Backend
+                </Button>
+                <Button
+                    variant="link"
+                    class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
                     href="https://gpx.studio"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="underline underline-offset-2 hover:text-foreground"
                 >
                     <img
-                        src="{resolve('')}/gpx-studio-logo.svg"
+                        src={asset(`gpx-studio-logo${mode.current === 'dark' ? '-dark' : ''}.svg`)}
                         alt="gpx.studio logo"
-                        class="inline-block h-4 w-auto align-middle mr-0.5"
-                    /></a
-                > (MIT).
+                        class="h-4 w-auto"
+                    />
+                    (MIT)
+                </Button>
             </div>
         </div>
     </div>

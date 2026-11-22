@@ -1,5 +1,6 @@
 <script lang="ts">
     import * as Dialog from '#lib/components/ui/dialog/index.js';
+    import MetricHistoryChart from '#lib/components/admin/MetricHistoryChart.svelte';
     import { Button } from '#lib/components/ui/button/index.js';
     import { Input } from '#lib/components/ui/input/index.js';
     import { adminKey } from '#lib/stores/admin-key-store.js';
@@ -13,6 +14,7 @@
         LogOut,
         RefreshCw,
         Server,
+        Trash2,
         UsersRound,
     } from '@lucide/svelte';
     import { onMount } from 'svelte';
@@ -31,8 +33,16 @@
         type AdminUserListItem,
         type AdminUserSort,
     } from '#lib/logic/admin-users.js';
+    import { buildHistorySeries } from '#lib/logic/admin-history.js';
 
     let showAdminKeyDialog = $state(false);
+    let showWipeQueueDialog = $state(false);
+    let queueToWipe = $state<string | null>(null);
+    let wipingQueue = $state(false);
+    const queueToWipeCount = $derived(
+        adminStatus.data?.queues.find((queue) => queue.queueName === queueToWipe)?.enqueuedCount ??
+            0
+    );
     let keyInputValue = $state('');
     let showKeyPassword = $state(false);
     let refreshingStatus = $state(false);
@@ -253,6 +263,9 @@
         filterAndSortUsers(usersStatus.data ?? [], userSearch, userSort)
     );
 
+    const tableHistory = $derived(buildHistorySeries(adminStatus.data?.history ?? [], 'table'));
+    const queueHistory = $derived(buildHistorySeries(adminStatus.data?.history ?? [], 'queue'));
+
     const selectedUserStats = $state<{
         status: 'idle' | 'loading' | 'success' | 'error';
         message?: string;
@@ -315,6 +328,99 @@
         status: 'idle' | 'loading' | 'success' | 'error';
         message?: string;
     }>({ status: 'idle' });
+
+    const jobEpochsState = $state<{
+        status: 'idle' | 'loading' | 'success' | 'error';
+        message?: string;
+        data?: Array<{ jobType: string; epoch: number; pending: number }>;
+    }>({ status: 'idle', data: [] });
+    let bumpingEpoch = $state<string | null>(null);
+
+    const jobEpochLabels: Record<string, string> = {
+        'activity.summits': 'Peak summits',
+        'activity.visitedPaths': 'Visited paths',
+        'activity.visitedAreas': 'Visited areas',
+        'adminBoundary.metrics': 'Admin boundary metrics',
+    };
+
+    type AdminJobAction = {
+        label: string;
+        description: string;
+        method: 'GET' | 'POST' | 'DELETE';
+        path: string;
+        confirm?: string;
+    };
+
+    const adminJobActions: AdminJobAction[] = [
+        {
+            label: 'Fetch countries',
+            description: 'Refresh the country list from upstream.',
+            method: 'POST',
+            path: 'manage/countries/fetch',
+        },
+        {
+            label: 'Organizer stats',
+            description: 'Inspect organizer statistics.',
+            method: 'GET',
+            path: 'manage/organizers/stats',
+        },
+        {
+            label: 'Redirect candidates',
+            description: 'Inspect organizer redirect candidates.',
+            method: 'GET',
+            path: 'manage/organizers/redirect-candidates',
+        },
+        {
+            label: 'Corrupted boundaries',
+            description: 'List admin boundaries with invalid geometry.',
+            method: 'GET',
+            path: 'manage/adminBoundaries/corrupted',
+        },
+        {
+            label: 'Re-enrich boundaries',
+            description: 'Queue metric enrichment for stale admin boundaries.',
+            method: 'POST',
+            path: 'manage/adminBoundaries/reEnrich',
+        },
+        {
+            label: 'Wipe empty markers',
+            description: 'Delete admin boundary markers with no geometry.',
+            method: 'DELETE',
+            path: 'manage/adminBoundaries/emptyMarkers',
+            confirm: 'This deletes empty admin boundary markers. Continue?',
+        },
+        {
+            label: 'Queue all scrapes',
+            description: 'Enqueue an urgent scrape for every race organizer.',
+            method: 'POST',
+            path: 'manage/queue-all-scrape-jobs',
+            confirm: 'This queues an urgent scrape for every race organizer. Continue?',
+        },
+        {
+            label: 'Clean up excluded types',
+            description: 'Remove links for activities excluded from processing.',
+            method: 'POST',
+            path: 'manage/cleanup-excluded-activity-types',
+            confirm: 'This removes activity links for excluded sport types. Continue?',
+        },
+        {
+            label: 'Backfill OSM highway ids',
+            description: 'Queue backfill for all visited paths missing highway ids.',
+            method: 'POST',
+            path: 'manage/visited-paths/backfill-osm-highway-ids/all',
+            confirm: 'This queues backfill for every activity with missing highway ids. Continue?',
+        },
+    ];
+
+    let runningJobAction = $state<string | null>(null);
+    let jobActionResult = $state<{ label: string; body: string } | null>(null);
+    let pendingConfirm = $state<{
+        title: string;
+        message: string;
+        kind: 'job' | 'epoch';
+        value: string;
+    } | null>(null);
+    let showConfirmDialog = $state(false);
 
     onMount(() => {
         // Show dialog if no admin key is set
@@ -989,10 +1095,159 @@
         }
     }
 
+    function openWipeQueueDialog(queueName: string) {
+        queueToWipe = queueName;
+        showWipeQueueDialog = true;
+    }
+
+    function closeWipeQueueDialog() {
+        showWipeQueueDialog = false;
+        queueToWipe = null;
+    }
+
+    async function confirmWipeQueue() {
+        if (!queueToWipe || !$adminKey) {
+            return;
+        }
+
+        const queueName = queueToWipe;
+        wipingQueue = true;
+
+        try {
+            const response = await fetch(
+                `${config.apiUrl}manage/queues/${encodeURIComponent(queueName)}`,
+                { method: 'DELETE', headers: adminHeaders() }
+            );
+            if (!response.ok) {
+                throw new Error((await response.text()) || `HTTP ${response.status}`);
+            }
+
+            toast.success(`${queueName} emptied; cleanup is running in the background`);
+            closeWipeQueueDialog();
+            await getAdminStatus();
+        } catch (error) {
+            toast.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        } finally {
+            wipingQueue = false;
+        }
+    }
+
     async function refreshRaceData() {
         await Promise.all([getRaceOrganizers(), getAssembledRaces()]);
         if (selectedRaceOrganizerKey) {
             await getRaceOrganizerDetail(selectedRaceOrganizerKey);
+        }
+    }
+
+    async function loadJobEpochs() {
+        if (!$adminKey) {
+            return;
+        }
+
+        jobEpochsState.status = 'loading';
+        jobEpochsState.message = undefined;
+        try {
+            const response = await fetch(`${config.apiUrl}manage/jobs/epochs`, {
+                method: 'GET',
+                headers: adminHeaders(),
+            });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            jobEpochsState.data = (await response.json()) as Array<{
+                jobType: string;
+                epoch: number;
+                pending: number;
+            }>;
+            jobEpochsState.status = 'success';
+        } catch (error) {
+            jobEpochsState.status = 'error';
+            jobEpochsState.message = error instanceof Error ? error.message : 'Unknown error';
+        }
+    }
+
+    async function bumpJobEpoch(jobType: string) {
+        if (!$adminKey) {
+            toast.error('Admin key not set');
+            return;
+        }
+
+        bumpingEpoch = jobType;
+        try {
+            const response = await fetch(
+                `${config.apiUrl}manage/jobs/${encodeURIComponent(jobType)}/rediscover`,
+                { method: 'POST', headers: adminHeaders() }
+            );
+            if (!response.ok) {
+                throw new Error((await response.text()) || `HTTP ${response.status}`);
+            }
+
+            const result = (await response.json()) as { epoch: number };
+            toast.success(
+                `${jobEpochLabels[jobType] ?? jobType} marked for recalculation (epoch ${result.epoch})`
+            );
+            await loadJobEpochs();
+        } catch (error) {
+            toast.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        } finally {
+            bumpingEpoch = null;
+        }
+    }
+
+    function openConfirm(title: string, message: string, kind: 'job' | 'epoch', value: string) {
+        pendingConfirm = { title, message, kind, value };
+        showConfirmDialog = true;
+    }
+
+    async function confirmPendingAction() {
+        const request = pendingConfirm;
+        if (!request) {
+            return;
+        }
+
+        showConfirmDialog = false;
+        pendingConfirm = null;
+        if (request.kind === 'epoch') {
+            await bumpJobEpoch(request.value);
+        } else {
+            const action = adminJobActions.find((item) => item.label === request.value);
+            if (action) {
+                await runAdminJob(action);
+            }
+        }
+    }
+
+    async function runAdminJob(action: AdminJobAction) {
+        if (!$adminKey) {
+            toast.error('Admin key not set');
+            return;
+        }
+
+        runningJobAction = action.label;
+        try {
+            const response = await fetch(`${config.apiUrl}${action.path}`, {
+                method: action.method,
+                headers: adminHeaders(),
+            });
+            const text = await response.text();
+            if (!response.ok) {
+                throw new Error(text || `HTTP ${response.status}: ${response.statusText}`);
+            }
+
+            let body = text;
+            try {
+                body = JSON.stringify(JSON.parse(text), null, 2);
+            } catch {
+                // Keep plain-text responses as-is.
+            }
+            jobActionResult = { label: action.label, body: body.slice(0, 4000) };
+            toast.success(`${action.label} completed`);
+            await refreshAdminData();
+        } catch (error) {
+            toast.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        } finally {
+            runningJobAction = null;
         }
     }
 
@@ -1004,6 +1259,7 @@
                 getUsersStatus(),
                 getRaceOrganizers(),
                 getAssembledRaces(),
+                loadJobEpochs(),
             ]);
             if (selectedUserId) {
                 await getUserStats(selectedUserId);
@@ -1434,10 +1690,25 @@
                                                     class="flex items-center justify-between gap-3"
                                                 >
                                                     <div class="font-medium">{queue.queueName}</div>
-                                                    <div
-                                                        class="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
-                                                    >
-                                                        {formatCount(queue.enqueuedCount)} queued
+                                                    <div class="flex shrink-0 items-center gap-1.5">
+                                                        <div
+                                                            class="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-medium text-sky-700 dark:bg-sky-950/60 dark:text-sky-200"
+                                                        >
+                                                            {formatCount(queue.enqueuedCount)} queued
+                                                        </div>
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
+                                                            class="h-7 px-2 text-xs"
+                                                            aria-label={`Wipe queue ${queue.queueName}`}
+                                                            onclick={() =>
+                                                                openWipeQueueDialog(
+                                                                    queue.queueName
+                                                                )}
+                                                        >
+                                                            <Trash2 class="h-3.5 w-3.5" />
+                                                            Wipe
+                                                        </Button>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1489,6 +1760,158 @@
                 {/if}
             </div>
 
+            <div class="border rounded-lg p-6">
+                <div class="flex items-start justify-between gap-4 mb-4">
+                    <div>
+                        <h2 class="text-2xl font-semibold">Trends</h2>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Table row and queue depth snapshots from the last 30 days, recorded
+                            hourly by a background job.
+                        </p>
+                    </div>
+                </div>
+
+                {#if tableHistory.series.length === 0 && queueHistory.series.length === 0}
+                    <div class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+                        No snapshots recorded yet. Refresh this page again in a few minutes.
+                    </div>
+                {:else}
+                    <div class="grid gap-6 xl:grid-cols-2">
+                        <div class="min-w-0 rounded-lg border p-4">
+                            <h3 class="mb-3 text-sm font-semibold">Table rows</h3>
+                            <MetricHistoryChart
+                                labels={tableHistory.labels}
+                                series={tableHistory.series}
+                            />
+                        </div>
+                        <div class="min-w-0 rounded-lg border p-4">
+                            <h3 class="mb-3 text-sm font-semibold">Queued jobs</h3>
+                            <MetricHistoryChart
+                                labels={queueHistory.labels}
+                                series={queueHistory.series}
+                            />
+                        </div>
+                    </div>
+                {/if}
+            </div>
+            <div class="border rounded-lg p-6">
+                <div class="flex items-start justify-between gap-4 mb-4">
+                    <div>
+                        <h2 class="text-2xl font-semibold flex items-center gap-2">
+                            <Activity class="h-5 w-5 text-amber-600 dark:text-amber-300" />
+                            Backend Jobs
+                        </h2>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Run maintenance jobs and bump epochs to mark every activity for
+                            recalculation. The polling job picks them up on its next five-minute
+                            run.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="mb-6 space-y-3">
+                    <h3 class="text-sm font-semibold">Maintenance</h3>
+                    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                        {#each adminJobActions as action}
+                            <div
+                                class="min-w-0 rounded-lg border bg-white p-3 dark:border-slate-800 dark:bg-slate-950/50 space-y-2"
+                            >
+                                <div class="text-sm font-medium">{action.label}</div>
+                                <div class="text-xs text-muted-foreground">
+                                    {action.description}
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={runningJobAction === action.label}
+                                    onclick={() =>
+                                        action.confirm
+                                            ? openConfirm(
+                                                  action.label,
+                                                  action.confirm,
+                                                  'job',
+                                                  action.label
+                                              )
+                                            : void runAdminJob(action)}
+                                >
+                                    {runningJobAction === action.label
+                                        ? 'Running…'
+                                        : `Run ${action.method}`}
+                                </Button>
+                            </div>
+                        {/each}
+                    </div>
+                    {#if jobActionResult}
+                        <details class="rounded-lg border bg-background p-3">
+                            <summary class="cursor-pointer select-none text-sm font-medium">
+                                Last result: {jobActionResult.label}
+                            </summary>
+                            <pre
+                                class="mt-2 max-h-64 overflow-auto text-xs">{jobActionResult.body}</pre>
+                        </details>
+                    {/if}
+                </div>
+
+                <h3 class="mb-3 text-sm font-semibold">Job epochs</h3>
+                {#if jobEpochsState.status === 'loading'}
+                    <div class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+                        Loading job epochs…
+                    </div>
+                {:else if jobEpochsState.status === 'error'}
+                    <div
+                        class="rounded p-4 text-sm text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30"
+                    >
+                        {jobEpochsState.message}
+                    </div>
+                {:else if jobEpochsState.data && jobEpochsState.data.length > 0}
+                    <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                        {#each jobEpochsState.data as epoch}
+                            <div
+                                class="min-w-0 rounded-lg border bg-white p-4 dark:border-slate-800 dark:bg-slate-950/50 space-y-3"
+                            >
+                                <div class="flex items-center justify-between gap-3">
+                                    <div class="font-medium">
+                                        {jobEpochLabels[epoch.jobType] ?? epoch.jobType}
+                                    </div>
+                                    <div
+                                        class="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-sm font-medium text-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+                                    >
+                                        epoch {epoch.epoch}
+                                    </div>
+                                </div>
+                                <div class="text-xs text-muted-foreground break-all">
+                                    {epoch.jobType}
+                                </div>
+                                <div class="text-sm">
+                                    <span class="font-medium">{formatNumber(epoch.pending)}</span>
+                                    <span class="text-muted-foreground"> rows pending</span>
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={bumpingEpoch === epoch.jobType}
+                                    onclick={() =>
+                                        openConfirm(
+                                            'Recalculate all',
+                                            `This marks every ${jobEpochLabels[epoch.jobType] ?? epoch.jobType} row for recalculation. The polling job will queue them over the next several hours. Continue?`,
+                                            'epoch',
+                                            epoch.jobType
+                                        )}
+                                >
+                                    <RefreshCw class="h-4 w-4 mr-2" />
+                                    {bumpingEpoch === epoch.jobType
+                                        ? 'Bumping…'
+                                        : 'Recalculate all'}
+                                </Button>
+                            </div>
+                        {/each}
+                    </div>
+                {:else}
+                    <div class="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+                        No job epochs found.
+                    </div>
+                {/if}
+            </div>
             <div class="border rounded-lg p-6">
                 <div class="flex items-center justify-between gap-4 mb-4">
                     <div>
@@ -2839,6 +3262,60 @@
         <Dialog.Footer>
             <Button onclick={handleSetAdminKey} disabled={!keyInputValue.trim()}>
                 Set Admin Key
+            </Button>
+        </Dialog.Footer>
+    </Dialog.Content>
+</Dialog.Root>
+
+<!-- Wipe Queue Dialog -->
+<Dialog.Root bind:open={showWipeQueueDialog}>
+    <Dialog.Content class="sm:max-w-md">
+        <Dialog.Header>
+            <Dialog.Title>Wipe Hangfire queue</Dialog.Title>
+            <Dialog.Description>
+                This deletes all queued jobs in <span class="font-medium">{queueToWipe}</span>.
+                Scheduled and failed jobs are not affected. This cannot be undone.
+            </Dialog.Description>
+        </Dialog.Header>
+
+        <div class="py-4 text-sm text-muted-foreground">
+            {formatCount(queueToWipeCount)} job(s) currently queued.
+        </div>
+
+        <Dialog.Footer>
+            <Button variant="outline" onclick={closeWipeQueueDialog} disabled={wipingQueue}>
+                Cancel
+            </Button>
+            <Button
+                variant="destructive"
+                onclick={() => void confirmWipeQueue()}
+                disabled={wipingQueue}
+            >
+                {wipingQueue ? 'Emptying…' : 'Wipe queue'}
+            </Button>
+        </Dialog.Footer>
+    </Dialog.Content>
+</Dialog.Root>
+
+<!-- Generic confirmation for maintenance jobs and epoch bumps -->
+<Dialog.Root bind:open={showConfirmDialog}>
+    <Dialog.Content class="sm:max-w-md">
+        <Dialog.Header>
+            <Dialog.Title>{pendingConfirm?.title ?? 'Confirm action'}</Dialog.Title>
+            <Dialog.Description>{pendingConfirm?.message ?? ''}</Dialog.Description>
+        </Dialog.Header>
+        <Dialog.Footer>
+            <Button
+                variant="outline"
+                onclick={() => {
+                    showConfirmDialog = false;
+                    pendingConfirm = null;
+                }}
+            >
+                Cancel
+            </Button>
+            <Button variant="destructive" onclick={() => void confirmPendingAction()}>
+                Confirm
             </Button>
         </Dialog.Footer>
     </Dialog.Content>

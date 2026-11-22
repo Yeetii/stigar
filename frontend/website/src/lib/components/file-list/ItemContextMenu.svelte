@@ -48,9 +48,8 @@
         library,
     } from '#lib/logic/library.js';
     import { activeSession, userProfile } from '#lib/stores/session-store.js';
+    import { isGarminAllowedUser } from '#lib/logic/garmin.js';
     import type { Snippet } from 'svelte';
-
-    const GARMIN_ALLOWED_USER_ID = '11908635';
 
     let {
         item,
@@ -374,7 +373,7 @@
                 Extract to library
             </ContextMenu.Item>
         {/if}
-        {#if item instanceof ListFileItem && $activeSession && $userProfile?.userId === GARMIN_ALLOWED_USER_ID}
+        {#if item instanceof ListFileItem && $activeSession && isGarminAllowedUser($userProfile?.userId)}
             <ContextMenu.Item onclick={() => void syncToGarmin()}>
                 <Upload size="16" />
                 Sync to Garmin

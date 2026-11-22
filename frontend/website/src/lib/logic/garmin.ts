@@ -1,8 +1,11 @@
 import { buildGPX, type GPXFile } from 'gpx';
 import { config } from '#lib/config.js';
 
-export const GARMIN_ALLOWED_USER_ID = '11908635';
 const GARMIN_DEVICE_ID = 3616062752;
+
+export function isGarminAllowedUser(userId: string | null | undefined): boolean {
+    return !!userId && config.garminAllowedUserIds.includes(userId);
+}
 
 type GarminCourseId = number | string;
 

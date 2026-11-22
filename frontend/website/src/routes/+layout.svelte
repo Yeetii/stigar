@@ -63,10 +63,21 @@
         }
     });
 
+    const staticRouteTitles: Record<string, string> = {
+        privacy: 'privacy policy',
+        terms: 'terms of service',
+        admin: 'admin',
+        404: 'page not found',
+    };
+
     $effect(() => {
         if (i18n.isLoading) return;
-        let title = `stigar — ${i18n._(`metadata.${page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home'}_title`)}`;
-        document.title = title;
+        const segment = page.route.id?.replace('/[[language]]', '').split('/')[1] ?? 'home';
+        const translated = i18n._(`metadata.${segment}_title`);
+        const label = translated.startsWith('metadata.')
+            ? (staticRouteTitles[segment] ?? 'stigar')
+            : translated;
+        document.title = `stigar — ${label}`;
     });
 
     let showNavAndFooter = $derived(page.route.id === null || !appRoutes.includes(page.route.id));

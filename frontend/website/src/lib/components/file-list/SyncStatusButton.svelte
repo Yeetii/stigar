@@ -7,9 +7,13 @@
     import { fileStateCollection } from '#lib/logic/file-state.js';
     import { library } from '#lib/logic/library.js';
     import { getSyncOverview } from '#lib/logic/sync-status.js';
+    import { settings } from '#lib/logic/settings.js';
+    import * as Switch from '#lib/components/ui/switch/index.js';
     import { syncClientState } from '#lib/stores/sync-client-state-store.js';
     import { activeSession } from '#lib/stores/session-store.js';
     import { syncMetadata } from '#lib/stores/sync-metadata-store.js';
+
+    const cloudSyncEnabled = settings.cloudSyncEnabled;
 
     let files = $state<GPXFile[]>([]);
 
@@ -45,7 +49,12 @@
 
     let poiCount = $derived(Object.keys($library.locations).length);
     let overview = $derived(getSyncOverview(files, poiCount, $syncMetadata, $activeSession));
+    let displayState = $derived($cloudSyncEnabled ? overview.state : 'offline');
     let buttonLabel = $derived.by(() => {
+        if (!$cloudSyncEnabled) {
+            return 'Sync is paused';
+        }
+
         if (overview.state === 'offline') {
             return 'Sync unavailable';
         }
@@ -87,21 +96,26 @@
         aria-label="Sync status"
         title="Sync status"
     >
-        <SyncStateIcon state={overview.state} label={buttonLabel} side="bottom" size={16} />
+        <SyncStateIcon state={displayState} label={buttonLabel} side="bottom" size={16} />
     </Popover.Trigger>
     <Popover.Content side="bottom" align="end" class="w-64 p-3">
-        <div class="flex items-start gap-3">
+        <div class="flex items-center gap-3">
             <SyncStateIcon
-                state={overview.state}
+                state={displayState}
                 label={buttonLabel}
                 side="bottom"
                 size={16}
                 showTooltip={false}
             />
             <div class="min-w-0 flex-1">
-                <p class="text-sm font-medium">Sync status</p>
+                <p class="text-sm font-medium">Cloud sync</p>
                 <p class="text-xs text-muted-foreground">{buttonLabel}</p>
             </div>
+            <Switch.Root
+                bind:checked={$cloudSyncEnabled}
+                aria-label="Cloud sync"
+                title={$cloudSyncEnabled ? 'Turn cloud sync off' : 'Turn cloud sync on'}
+            />
         </div>
         <div class="mt-3 space-y-2 text-sm">
             <div class="flex items-center justify-between gap-4">

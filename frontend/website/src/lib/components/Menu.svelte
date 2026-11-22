@@ -59,6 +59,7 @@
     import { getURLForLanguage } from '#lib/utils.js';
     import { settings } from '#lib/logic/settings.js';
     import { supportedCurrencies } from '#lib/logic/currency.js';
+    import { isGarminAllowedUser } from '#lib/logic/garmin.js';
     import {
         createFile,
         openPOITool,
@@ -793,8 +794,7 @@
             $routing = !$routing;
             e.preventDefault();
         } else if (e.key === 'g' && (e.metaKey || e.ctrlKey)) {
-            const GARMIN_ALLOWED_USER_ID = '11908635';
-            if ($userProfile?.userId === GARMIN_ALLOWED_USER_ID && $selection.size === 1) {
+            if (isGarminAllowedUser($userProfile?.userId) && $selection.size === 1) {
                 const selected = $selection.getSelected();
                 const fileItem = selected.find((i) => i instanceof ListFileItem);
                 if (fileItem instanceof ListFileItem) {

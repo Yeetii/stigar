@@ -18,9 +18,11 @@ import {
 import { browser } from '$app/environment';
 import { get, writable, type Writable } from 'svelte/store';
 import {
+    CLOUD_SYNC_ENABLED_KEY,
     isSyncMetadataSuppressed,
     isUserSyncSettingKey,
     markSettingsUpdated,
+    normalizeCloudSyncEnabled,
 } from '#lib/logic/sync-metadata.js';
 import { getDefaultCurrency, supportedCurrencies } from '#lib/logic/currency.js';
 import type { CurrencyCode } from '#lib/logic/currency.js';
@@ -382,6 +384,7 @@ function defaultRaceFilters(): RaceFilters {
 }
 
 export const settings = {
+    cloudSyncEnabled: new Setting<boolean>(CLOUD_SYNC_ENABLED_KEY, true, normalizeCloudSyncEnabled),
     currency: new Setting<CurrencyCode>(
         'currency',
         getDefaultCurrency(),

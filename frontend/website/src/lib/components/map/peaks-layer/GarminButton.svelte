@@ -1,13 +1,13 @@
 <script lang="ts">
     import CustomControl from '#lib/components/map/custom-control/CustomControl.svelte';
     import ButtonWithTooltip from '#lib/components/ButtonWithTooltip.svelte';
-    import { GARMIN_ALLOWED_USER_ID } from '#lib/logic/garmin.js';
+    import { isGarminAllowedUser } from '#lib/logic/garmin.js';
     import { userProfile } from '#lib/stores/session-store.js';
     import GarminCoursesModal from '#lib/components/map/peaks-layer/GarminCoursesModal.svelte';
 
     let modalOpen = $state(false);
 
-    let isAllowedUser = $derived($userProfile?.userId === GARMIN_ALLOWED_USER_ID);
+    let isAllowedUser = $derived(isGarminAllowedUser($userProfile?.userId));
 </script>
 
 {#if isAllowedUser}

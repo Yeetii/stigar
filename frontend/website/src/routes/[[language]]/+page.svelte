@@ -1,44 +1,20 @@
 <script lang="ts">
-    import ElevationProfile from '#lib/components/elevation-profile/ElevationProfile.svelte';
-    import GPXStatistics from '#lib/components/GPXStatistics.svelte';
-    import Routing from '#lib/components/toolbar/tools/routing/Routing.svelte';
     import {
-        HeartHandshake,
-        ChartArea,
+        Bike,
+        FolderTree,
+        HatGlasses,
         Map,
-        PencilRuler,
+        MountainSnow,
         Route,
         Scale,
-        HatGlasses,
+        Trees,
+        Trophy,
+        Waypoints,
     } from '@lucide/svelte';
     import { i18n } from '#lib/i18n.svelte.js';
     import { getURLForLanguage } from '#lib/utils.js';
-    import { exampleGPXFile } from '#lib/assets/example.js';
-    import { writable } from 'svelte/store';
-    import Scissors from '#lib/components/toolbar/tools/scissors/Scissors.svelte';
-    import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
-    import { onDestroy, onMount } from 'svelte';
     import { Button } from '#lib/components/ui/button/index.js';
-
-    let gpxStatistics = writable(exampleGPXFile.getStatistics());
-    let slicedGPXStatistics = writable(undefined);
-    let hoveredPoint = writable(null);
-    let additionalDatasets = writable(['speed', 'atemp']);
-    let elevationFill = writable(undefined);
-
-    onMount(() => {
-        $currentTool = Tool.SCISSORS;
-    });
-
-    $effect(() => {
-        if ($currentTool !== Tool.SCISSORS) {
-            $currentTool = Tool.SCISSORS;
-        }
-    });
-
-    onDestroy(() => {
-        $currentTool = null;
-    });
+    import { PRIVACY_PATH } from '#lib/legal.js';
 </script>
 
 <div class="w-full px-12 flex flex-col items-center">
@@ -74,100 +50,99 @@
                 /></a
             >
         </div>
+
         <h2>
             {i18n._('homepage.features')}
         </h2>
-        <div class="grid md:grid-cols-2 gap-12 border-t pt-6">
-            <div class="grid md:grid-rows-subgrid md:row-start-1 md:row-end-3 gap-4">
-                <div>
-                    <h3>
-                        <Route size="20" class="inline-block align-baseline" />
-                        {i18n._('homepage.route_planning')}
-                    </h3>
-                    <p>
-                        {i18n._('homepage.route_planning_description')}
-                    </p>
-                </div>
-                <div class="relative">
-                    <div
-                        class="p-3 border rounded-xl shadow-xl origin-top-left scale-45 xs:scale-75 md:scale-45 lg:scale-70 absolute top-1.5 left-1.5 bg-background"
-                    >
-                        <Routing minimizable={false} />
+        <div class="grid w-full gap-6 md:grid-cols-2">
+            <div class="md:col-span-2 flex flex-col gap-6 rounded-xl border p-6">
+                <div class="flex items-start gap-4">
+                    <Route size={24} class="mt-1 shrink-0 text-primary" />
+                    <div>
+                        <h3>{i18n._('homepage.gpx_editing')}</h3>
+                        <p>{i18n._('homepage.gpx_editing_description')}</p>
                     </div>
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
                     <enhanced:img
                         src="/src/lib/assets/img/docs/tools/routing.png"
-                        alt="Route planning illustration."
-                        class="h-full object-cover rounded-xl shadow-lg"
+                        alt="Route planning interface."
+                        class="h-48 w-full rounded-lg border object-cover object-top shadow-md"
                     />
-                </div>
-            </div>
-            <div class="grid md:grid-rows-subgrid md:row-start-1 md:row-end-3 gap-4">
-                <div>
-                    <h3>
-                        <Map size="20" class="inline-block align-baseline" />
-                        {i18n._('homepage.maps')}
-                    </h3>
-                    <p>{i18n._('homepage.maps_description')}</p>
-                </div>
-                <enhanced:img
-                    src="/src/lib/assets/img/home/map-overlay.png"
-                    alt="3D map with multiple layers and points of interest."
-                    class="h-full object-cover rounded-xl shadow-lg"
-                />
-            </div>
-            <div class="grid md:grid-rows-subgrid md:row-start-3 md:row-end-5 gap-4">
-                <div>
-                    <h3>
-                        <ChartArea size="20" class="inline-block align-baseline" />
-                        {i18n._('homepage.data_visualization')}
-                    </h3>
-                    <p>
-                        {i18n._('homepage.data_visualization_description')}
-                    </p>
-                </div>
-                <div
-                    class="w-full aspect-3/2 overflow-hidden flex flex-col gap-2 rounded-xl pt-6 pb-4 px-6 bg-secondary/50 border shadow-lg"
-                >
-                    <div class="grow">
-                        <ElevationProfile
-                            {gpxStatistics}
-                            {slicedGPXStatistics}
-                            {hoveredPoint}
-                            {additionalDatasets}
-                            {elevationFill}
-                        />
-                    </div>
-                    <GPXStatistics
-                        {gpxStatistics}
-                        {slicedGPXStatistics}
-                        orientation={'horizontal'}
-                    />
-                </div>
-            </div>
-            <div class="grid md:grid-rows-subgrid md:row-start-3 md:row-end-5 gap-4">
-                <div>
-                    <h3>
-                        <PencilRuler size="20" class="inline-block align-baseline" />
-                        {i18n._('homepage.file_processing')}
-                    </h3>
-                    <p>
-                        {i18n._('homepage.file_processing_description')}
-                    </p>
-                </div>
-                <div class="relative">
-                    <div
-                        class="p-3 border rounded-xl shadow-xl origin-top-right scale-45 xs:scale-75 md:scale-45 lg:scale-70 absolute top-1.5 right-1.5 bg-background"
-                    >
-                        <Scissors />
-                    </div>
                     <enhanced:img
                         src="/src/lib/assets/img/docs/tools/split.png"
-                        alt="Splitting illustration."
-                        class="h-full object-cover rounded-xl shadow-lg"
+                        alt="Splitting a GPX track."
+                        class="h-48 w-full rounded-lg border object-cover object-top shadow-md"
                     />
                 </div>
             </div>
+
+            <div class="flex flex-col gap-4 rounded-xl border p-6">
+                <div class="flex items-start gap-4">
+                    <FolderTree size={24} class="mt-1 shrink-0 text-primary" />
+                    <div>
+                        <h3>{i18n._('homepage.route_library')}</h3>
+                        <p>{i18n._('homepage.route_library_description')}</p>
+                    </div>
+                </div>
+                <enhanced:img
+                    src="/src/lib/assets/img/docs/getting-started/interface.webp"
+                    alt="Route library with folders and multiple routes on the map."
+                    class="mt-auto h-48 w-full rounded-lg border object-cover object-top shadow-md"
+                />
+            </div>
+
+            <div class="flex flex-col gap-4 rounded-xl border p-6">
+                <div class="flex items-start gap-4">
+                    <MountainSnow size={24} class="mt-1 shrink-0 text-primary" />
+                    <div>
+                        <h3>{i18n._('homepage.geo_metrics')}</h3>
+                        <p>{i18n._('homepage.geo_metrics_description')}</p>
+                    </div>
+                </div>
+                <div class="mt-auto flex flex-wrap gap-2 text-xs text-muted-foreground">
+                    <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1">
+                        <MountainSnow size={14} />
+                        {i18n._('homepage.metric_peaks')}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1">
+                        <Trees size={14} />
+                        {i18n._('homepage.metric_parks')}
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1">
+                        <Waypoints size={14} />
+                        {i18n._('homepage.metric_paths')}
+                    </span>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-4 rounded-xl border p-6">
+                <div class="flex items-start gap-4">
+                    <Trophy size={24} class="mt-1 shrink-0 text-primary" />
+                    <div>
+                        <h3>{i18n._('homepage.race_library')}</h3>
+                        <p>{i18n._('homepage.race_library_description')}</p>
+                    </div>
+                </div>
+                <p class="mt-auto text-4xl font-black tracking-tight">30,000+</p>
+            </div>
+
+            <div class="flex flex-col gap-4 rounded-xl border p-6">
+                <div class="flex items-start gap-4">
+                    <Bike size={24} class="mt-1 shrink-0 text-primary" />
+                    <div>
+                        <h3>{i18n._('homepage.trail_overlay')}</h3>
+                        <p>{i18n._('homepage.trail_overlay_description')}</p>
+                    </div>
+                </div>
+                <enhanced:img
+                    src="/src/lib/assets/img/home/waymarked.png"
+                    alt="Trail overlay highlighting paths for running and gravel cycling."
+                    class="mt-auto h-48 w-full rounded-lg border object-cover shadow-md"
+                />
+            </div>
         </div>
+
         <h2>
             {i18n._('homepage.philosophy')}
         </h2>
@@ -186,17 +161,20 @@
                     <HatGlasses size="20" class="inline-block align-baseline" />
                     {i18n._('homepage.privacy')}
                 </h3>
-                <p>{i18n._('homepage.privacy_description')}</p>
+                <p>
+                    Your GPX files are stored in your browser. If you sign in, your routes and
+                    settings are also synced to our servers so they are available on other devices,
+                    and Strava activities are read to show the peaks, paths, and areas you have
+                    visited. See the
+                    <a
+                        href={getURLForLanguage(i18n.lang, PRIVACY_PATH)}
+                        class="underline underline-offset-2 hover:text-foreground"
+                    >
+                        privacy policy
+                    </a>
+                    for details.
+                </p>
             </div>
-        </div>
-        <div
-            class="md:text-center flex flex-col md:items-center mt-12 mb-24 p-6 border bg-secondary/50 rounded-xl"
-        >
-            <h3>
-                {i18n._('homepage.community')}
-            </h3>
-            <p class="md:max-w-3/4">{i18n._('homepage.community_description')}</p>
-            <HeartHandshake size="80" class="mt-6 self-center" />
         </div>
     </div>
 </div>
