@@ -277,8 +277,10 @@ export function registerHighwayTileProtocol() {
             }
 
             // Stale-while-revalidate: incomplete but fresh — serve cached payload
-            // and re-fetch in the background. If the API returns updated or
-            // now-complete data, update IDB and bust MapLibre's tile cache.
+            // and re-fetch in the background. Always write a usable fresh response
+            // to IDB so the next map load picks it up, but never bust MapLibre here:
+            // a bust re-requests every tile, which would start another round of
+            // revalidation and loop indefinitely while the tile stays incomplete.
             const stalePayload = cached.payload;
             const revalKey = `${z},${x},${y}`;
             if (!revalidatingTiles.has(revalKey)) {
@@ -288,36 +290,26 @@ export function registerHighwayTileProtocol() {
                         const freshResponse = await fetch(
                             buildHighwayTileUrl(config.apiUrl, z, x, y)
                         );
-                        if (!freshResponse.ok) return;
+                        if (!freshResponse.ok || freshResponse.status === 204) return;
                         const freshPayload = await freshResponse.arrayBuffer();
+                        // A cancelled or empty response must not wipe a usable cached tile.
+                        if (freshPayload.byteLength === 0) return;
                         const freshIsComplete = !isHighwayTileResponseIncomplete(
                             freshResponse.headers
                         );
-                        if (
-                            freshIsComplete ||
-                            freshPayload.byteLength !== stalePayload.byteLength
-                        ) {
-                            db.highwaytiles
-                                .put({
-                                    z,
-                                    x,
-                                    y,
-                                    time: Date.now(),
-                                    payload: freshPayload,
-                                    isComplete: freshIsComplete,
-                                    sourceWrittenAt: getHighwayTileSourceWrittenAt(
-                                        freshResponse.headers
-                                    ),
-                                })
-                                .catch(() => {});
-                            // Only bust MapLibre's tile cache when the tile transitions to
-                            // complete. Busting for still-incomplete updates would cause
-                            // MapLibre to re-request all tiles, triggering another round of
-                            // stale-while-revalidate fetches and an infinite loop.
-                            if (freshIsComplete) {
-                                scheduleBust();
-                            }
-                        }
+                        db.highwaytiles
+                            .put({
+                                z,
+                                x,
+                                y,
+                                time: Date.now(),
+                                payload: freshPayload,
+                                isComplete: freshIsComplete,
+                                sourceWrittenAt: getHighwayTileSourceWrittenAt(
+                                    freshResponse.headers
+                                ),
+                            })
+                            .catch(() => {});
                     } catch {
                         // Ignore background revalidation errors.
                     } finally {
