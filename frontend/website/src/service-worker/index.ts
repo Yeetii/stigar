@@ -1,6 +1,13 @@
 import { version } from '$app/env';
 import { assets, immutable, prerendered } from '$app/manifest';
 import { isByteRangeRequest } from './fetch-routing';
+import {
+    addScopeToPath,
+    languageFromRoutePath,
+    removeScopeFromPath,
+    selectPrecachePaths,
+    unique,
+} from './precache';
 
 const sw = self as ServiceWorkerGlobalScope;
 
@@ -8,36 +15,20 @@ const APP_CACHE = `stigar-app-${version}`;
 const DEFAULT_BASEMAP_CACHE = 'stigar-basemaps-v1';
 const scopePath = new URL(sw.registration.scope).pathname;
 const normalizedScopePath = scopePath.endsWith('/') ? scopePath.slice(0, -1) : scopePath;
-const APP_SHELL_ROUTES = unique([
-    ...['/', '/index.html', '/app', '/app/', '/app.html'].map(addScopeToPath),
-    ...prerendered.flatMap((entry) => htmlRouteCandidates(entry.path)),
-]);
+const scope = (path: string) => addScopeToPath(path, normalizedScopePath);
+const unscope = (path: string) => removeScopeFromPath(path, normalizedScopePath);
+
+const APP_SHELL_ROUTES = unique(['/', '/index.html', '/app', '/app/', '/app.html'].map(scope));
+// Everything stays eligible for cache-first routing so a locale or page that
+// was not part of the install precache is cached the first time it is used.
 const APP_ASSETS = unique([
-    ...immutable.map((entry) => entry.path),
-    ...assets.map((entry) => addScopeToPath(`/${entry.path}`)),
-    ...prerendered.map((entry) => entry.path),
+    ...immutable.map((entry) => scope(`/${entry.path}`)),
+    ...assets.map((entry) => scope(`/${entry.path}`)),
+    ...prerendered.map((entry) => scope(`/${entry.path}`)),
     ...APP_SHELL_ROUTES,
 ]);
 const DOWNLOAD_CONCURRENCY = 4;
-
-function unique<T>(values: T[]) {
-    return [...new Set(values)];
-}
-
-function addScopeToPath(path: string) {
-    if (normalizedScopePath === '') return path;
-    if (path === '/') return `${normalizedScopePath}/`;
-    return `${normalizedScopePath}${path}`;
-}
-
-function removeScopeFromPath(path: string) {
-    if (normalizedScopePath === '') return path;
-    if (path === normalizedScopePath) return '/';
-    if (path.startsWith(`${normalizedScopePath}/`)) {
-        return path.slice(normalizedScopePath.length) || '/';
-    }
-    return path;
-}
+const INSTALL_CONCURRENCY = 6;
 
 function isAppRoute(path: string) {
     return /^\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?app\/?$/.test(path);
@@ -46,7 +37,7 @@ function isAppRoute(path: string) {
 function navigationCandidates(pathname: string) {
     const trimmed = pathname.replace(/\/$/, '');
     if (trimmed === '') {
-        return [pathname, addScopeToPath('/'), addScopeToPath('/index.html')];
+        return [pathname, scope('/'), scope('/index.html')];
     }
 
     return unique([
@@ -55,12 +46,6 @@ function navigationCandidates(pathname: string) {
         `${trimmed}.html`,
         `${pathname}/index.html`,
     ]);
-}
-
-function htmlRouteCandidates(pathname: string) {
-    const trimmed = pathname.replace(/\/$/, '');
-    if (trimmed === '') return [addScopeToPath('/'), addScopeToPath('/index.html')];
-    return unique([pathname, `${trimmed}.html`, `${trimmed}/index.html`]);
 }
 
 function shouldCacheBasemapRequest(url: URL) {
@@ -130,20 +115,54 @@ async function cacheFirst(request: Request, cacheName: string) {
     return response;
 }
 
-async function cacheAppAssets() {
-    const cache = await caches.open(APP_CACHE);
+async function activeLanguage(): Promise<string | null> {
+    const clients = await sw.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of clients) {
+        const path = unscope(new URL(client.url).pathname);
+        const language = languageFromRoutePath(path);
+        if (language) return language;
+    }
+    return null;
+}
+
+async function withConcurrency<T>(
+    items: T[],
+    limit: number,
+    task: (item: T) => Promise<void>
+): Promise<void> {
+    let next = 0;
     await Promise.all(
-        APP_ASSETS.map(async (asset) => {
-            try {
-                const response = await fetch(asset, { cache: 'reload' });
-                if (response.ok) {
-                    await cache.put(asset, response.clone());
-                }
-            } catch {
-                // One optional prerendered route should not prevent service worker install.
+        Array.from({ length: Math.min(limit, items.length) }, async () => {
+            while (true) {
+                const index = next++;
+                if (index >= items.length) return;
+                await task(items[index]);
             }
         })
     );
+}
+
+async function cacheAppAssets() {
+    const cache = await caches.open(APP_CACHE);
+    const paths = selectPrecachePaths({
+        immutable: immutable.map((entry) => entry.path),
+        assets: assets.map((entry) => entry.path),
+        prerendered: prerendered.map((entry) => entry.path),
+        activeLanguage: await activeLanguage(),
+        scope: normalizedScopePath,
+        shellRoutes: APP_SHELL_ROUTES,
+    });
+
+    await withConcurrency(paths, INSTALL_CONCURRENCY, async (path) => {
+        try {
+            const response = await fetch(path, { cache: 'reload' });
+            if (response.ok) {
+                await cache.put(path, response.clone());
+            }
+        } catch {
+            // One optional asset must not prevent service worker install.
+        }
+    });
 }
 
 async function cachedBasemapResponse(request: Request) {
@@ -162,7 +181,7 @@ async function navigationResponse(request: Request) {
         return response;
     } catch {
         const url = new URL(request.url);
-        const scopedPath = removeScopeFromPath(url.pathname);
+        const scopedPath = unscope(url.pathname);
         const candidates = [
             ...navigationCandidates(url.pathname),
             ...(isAppRoute(scopedPath) ? APP_SHELL_ROUTES : []),
