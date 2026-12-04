@@ -15,8 +15,8 @@
         import.meta.env.PUBLIC_WEATHER_API_URL ?? 'https://func-weather-prod.azurewebsites.net/api';
     const TILE_ZOOM = 8;
 
-    const MIN_WEBCAM_ZOOM = 5;
-    const MIN_FETCH_ZOOM = 5;
+    const MIN_WEBCAM_ZOOM = 8;
+    const MIN_FETCH_ZOOM = 8;
 
     type WebcamProps = { name?: string; imageUrl?: string; fetchedAt?: string };
     type MarkerEntry = { marker: maplibregl.Marker; inner: HTMLElement; timestamp: HTMLElement };

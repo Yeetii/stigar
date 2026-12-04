@@ -8,6 +8,21 @@ function okResponse(): Response {
     });
 }
 
+// Mimics a fetch that stays pending until its signal is aborted, like the real
+// fetch does for an in-flight request.
+function pendingFetch(signals: AbortSignal[]) {
+    return vi.fn((_url: string, init?: RequestInit) => {
+        if (init?.signal) signals.push(init.signal);
+        return new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener(
+                'abort',
+                () => reject(new DOMException('Aborted', 'AbortError')),
+                { once: true }
+            );
+        });
+    });
+}
+
 describe('createTileFetcher', () => {
     beforeEach(() => {
         vi.unstubAllGlobals();
@@ -137,5 +152,106 @@ describe('createTileFetcher', () => {
 
         await fetcher.fetchTile(1, 2, 'viewport');
         expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('cancels in-flight viewport tiles that fall outside the new bounding box', async () => {
+        const signals: AbortSignal[] = [];
+        vi.stubGlobal('fetch', pendingFetch(signals));
+
+        const fetcher = createTileFetcher({
+            tileZoom: 2,
+            getApiUrl: (x, y) => `https://example.com/${x}/${y}`,
+        });
+
+        const first = fetcher.ensureTilesForBoundingBox({
+            west: -180,
+            east: -2,
+            north: 45,
+            south: -45,
+        });
+        expect(signals).toHaveLength(4);
+
+        void fetcher.ensureTilesForBoundingBox({
+            west: 2,
+            east: 179,
+            north: 45,
+            south: -45,
+        });
+        expect(signals).toHaveLength(8);
+
+        expect(signals.slice(0, 4).every((signal) => signal.aborted)).toBe(true);
+        expect(signals.slice(4).every((signal) => !signal.aborted)).toBe(true);
+
+        await first; // aborted requests resolve cleanly
+    });
+
+    it('keeps in-flight viewport tiles that remain inside the new bounding box', async () => {
+        const signals: AbortSignal[] = [];
+        vi.stubGlobal('fetch', pendingFetch(signals));
+
+        const fetcher = createTileFetcher({
+            tileZoom: 2,
+            getApiUrl: (x, y) => `https://example.com/${x}/${y}`,
+        });
+
+        const bounds = { west: -180, east: -2, north: 45, south: -45 };
+        void fetcher.ensureTilesForBoundingBox(bounds);
+        expect(signals).toHaveLength(4);
+
+        void fetcher.ensureTilesForBoundingBox(bounds);
+        expect(signals).toHaveLength(4); // deduped, no new fetches
+        expect(signals.every((signal) => !signal.aborted)).toBe(true);
+    });
+
+    it('keeps the destination tiles but cancels far-off tiles when zooming in', async () => {
+        const signals: AbortSignal[] = [];
+        vi.stubGlobal('fetch', pendingFetch(signals));
+
+        const fetcher = createTileFetcher({
+            tileZoom: 2,
+            getApiUrl: (x, y) => `https://example.com/${x}/${y}`,
+        });
+
+        // Tiles x=0..3, y=1..2 are in flight.
+        void fetcher.ensureTilesForBoundingBox({
+            west: -180,
+            east: 179,
+            north: 60,
+            south: -60,
+        });
+        expect(signals).toHaveLength(8);
+
+        // Zoom into x=2..3. Its tiles and the surrounding ring stay in flight;
+        // the x=0 tiles, which are well outside the destination, are cancelled.
+        void fetcher.ensureTilesForBoundingBox({
+            west: 2,
+            east: 179,
+            north: 45,
+            south: -45,
+        });
+        expect(signals).toHaveLength(8); // deduped, no new fetches
+        expect(signals[0].aborted).toBe(true);
+        expect(signals[1].aborted).toBe(true);
+        expect(signals.slice(2).every((signal) => !signal.aborted)).toBe(true);
+    });
+
+    it('re-fetches a viewport tile after it was cancelled and comes back into view', async () => {
+        const fetchMock = pendingFetch([]);
+        vi.stubGlobal('fetch', fetchMock);
+
+        const fetcher = createTileFetcher({
+            tileZoom: 2,
+            getApiUrl: (x, y) => `https://example.com/${x}/${y}`,
+        });
+
+        const left = { west: -180, east: -2, north: 45, south: -45 };
+        const right = { west: 2, east: 179, north: 45, south: -45 };
+
+        const first = fetcher.ensureTilesForBoundingBox(left);
+        void fetcher.ensureTilesForBoundingBox(right);
+        await first; // cancelled requests have settled
+
+        void fetcher.ensureTilesForBoundingBox(left);
+        expect(fetchMock).toHaveBeenCalledTimes(12);
     });
 });

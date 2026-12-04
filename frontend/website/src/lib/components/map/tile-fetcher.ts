@@ -38,6 +38,7 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
     >();
     const features: GeoJSON.Feature[] = [];
     const featureIdSet = new Set<string>();
+    let lastVisibleTileKeys: Set<string> | null = null;
 
     // Per-fetcher concurrency semaphore (only active when maxConcurrency is set).
     let activeCount = 0;
@@ -169,6 +170,24 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
         return request;
     }
 
+    function getTilesForBounds(bounds: {
+        west: number;
+        south: number;
+        east: number;
+        north: number;
+    }): Array<{ x: number; y: number }> {
+        const { x: x0, y: y0 } = lngLatToTileIndices(bounds.west, bounds.north, config.tileZoom);
+        const { x: x1, y: y1 } = lngLatToTileIndices(bounds.east, bounds.south, config.tileZoom);
+
+        const tiles: Array<{ x: number; y: number }> = [];
+        for (let x = x0; x <= x1; x++) {
+            for (let y = y0; y <= y1; y++) {
+                tiles.push({ x, y });
+            }
+        }
+        return tiles;
+    }
+
     // Public API
     return {
         async fetchTile(
@@ -213,23 +232,37 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
             bounds: { west: number; south: number; east: number; north: number },
             signal?: AbortSignal
         ) {
-            const { x: x0, y: y0 } = lngLatToTileIndices(
-                bounds.west,
-                bounds.north,
-                config.tileZoom
-            );
-            const { x: x1, y: y1 } = lngLatToTileIndices(
-                bounds.east,
-                bounds.south,
-                config.tileZoom
-            );
+            const tiles = getTilesForBounds(bounds);
+            const visibleKeys = new Set(tiles.map(({ x, y }) => `${x},${y}`));
 
-            const promises: Promise<void>[] = [];
-            for (let x = x0; x <= x1; x++) {
-                for (let y = y0; y <= y1; y++) {
-                    promises.push(fetchTileInternal(x, y, 'viewport', signal));
+            // Zooming in shrinks the viewport. Keep a one-tile ring around the
+            // destination so a tile whose index shifts by one as the camera
+            // settles is never cancelled — that would drop the square being
+            // zoomed into. Tiles further out are still cancelled.
+            const zoomedIn =
+                lastVisibleTileKeys !== null &&
+                [...visibleKeys].every((key) => lastVisibleTileKeys!.has(key));
+            const protectedKeys = new Set(visibleKeys);
+            if (zoomedIn) {
+                for (const { x, y } of tiles) {
+                    for (let dx = -1; dx <= 1; dx++) {
+                        for (let dy = -1; dy <= 1; dy++) {
+                            protectedKeys.add(`${x + dx},${y + dy}`);
+                        }
+                    }
                 }
             }
+            lastVisibleTileKeys = visibleKeys;
+
+            // Aborted tiles are removed from queriedTiles, so panning or zooming
+            // back re-fetches them instead of leaving a gap in the data.
+            for (const [key, request] of activeTileRequests) {
+                if (request.mode === 'viewport' && !protectedKeys.has(key)) {
+                    request.controller?.abort();
+                }
+            }
+
+            const promises = tiles.map(({ x, y }) => fetchTileInternal(x, y, 'viewport', signal));
             await Promise.all(promises);
         },
 
@@ -243,6 +276,7 @@ export function createTileFetcher(config: TileFetcherConfig): TileFetcher {
             }
             queriedTiles.clear();
             activeTileRequests.clear();
+            lastVisibleTileKeys = null;
             waitingQueue.length = 0;
             activeCount = 0;
             features.length = 0;

@@ -11,7 +11,7 @@
     const WEATHER_API_BASE =
         import.meta.env.PUBLIC_WEATHER_API_URL ?? 'https://func-weather-prod.azurewebsites.net/api';
     const TILE_ZOOM = 8;
-    const MIN_FETCH_ZOOM = 5;
+    const MIN_FETCH_ZOOM = 6;
 
     const SOURCE_ID = 'weather-stations';
     const LAYER_IDS = {
@@ -91,7 +91,7 @@
                     id: LAYER_IDS.temperature,
                     type: 'symbol',
                     source: SOURCE_ID,
-                    minzoom: 5,
+                    minzoom: 6,
                     filter: ['has', 'temperature_c'],
                     layout: {
                         'text-field': [
