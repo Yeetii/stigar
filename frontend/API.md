@@ -109,6 +109,48 @@ Each Feature:
 
 ---
 
+### `GET /activityStatuses`
+
+🔒 Authenticated
+
+Recent activities for the current user, newest first, with processing status, metrics, and per-activity new discoveries.
+
+**Query params**
+| Param | Type | Description |
+|---|---|---|
+| `limit` | int | Number of activities to return (1–100, default 10) |
+
+**Response** `200 OK` `application/json` — array of activity statuses:
+
+```ts
+{
+  activityId: string
+  activityName: string | null
+  startDateLocal: string             // ISO 8601
+  summaryPolyline: string | null
+  processingStatus: {
+    summitedPeaksDoneAtUtc: string | null   // ISO 8601
+    visitedPathsDoneAtUtc: string | null
+    visitedAreasDoneAtUtc: string | null
+    lastUpdatedAtUtc: string | null
+    lastProcessingError: string | null
+  } | null
+  sportType: string | null           // e.g. "Run", "TrailRun", "BackcountrySki"
+  distance: number | null            // metres
+  movingTime: number | null          // seconds
+  totalElevationGain: number | null  // metres
+  newDiscoveries: {
+    peaks: { name: string | null; elevation: number | null }[]
+    paths: { name: string | null }[]
+    areas: { name: string | null; areaType: "country" | "region" | "protected_area" }[]
+  }
+}
+```
+
+A discovery (peak, path, or area) is attributed to the activity with the earliest `startDateLocal` among the user's activities linked to that entity; ties are broken by the lower activity id.
+
+---
+
 ## Paths
 
 ### `GET /paths/{x}/{y}`

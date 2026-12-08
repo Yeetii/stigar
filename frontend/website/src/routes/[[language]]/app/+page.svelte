@@ -28,6 +28,7 @@
     import StatsPanel from '#lib/components/map/StatsPanel.svelte';
     import StravaAttribution from '#lib/components/map/StravaAttribution.svelte';
     import StravaAuth from '#lib/components/map/peaks-layer/StravaAuth.svelte';
+    import RecentActivitiesButton from '#lib/components/map/peaks-layer/RecentActivitiesButton.svelte';
     import GarminButton from '#lib/components/map/peaks-layer/GarminButton.svelte';
     import PeaksPanel from '#lib/components/map/peaks-layer/PeaksPanel.svelte';
     import FeatureSearch from '#lib/components/map/FeatureSearch.svelte';
@@ -374,6 +375,7 @@
             <AdminBoundariesLayer />
             <CurrentAreaStats />
             <StravaAuth />
+            <RecentActivitiesButton />
             <GarminButton />
             <StatsPanel />
             <StravaAttribution />

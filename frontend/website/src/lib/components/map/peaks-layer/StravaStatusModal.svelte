@@ -3,39 +3,20 @@
     import { Activity, Mountain, Route, Map, RefreshCw } from '@lucide/svelte';
     import * as Dialog from '#lib/components/ui/dialog/index.js';
     import { Button } from '#lib/components/ui/button/index.js';
-    import { config } from '#lib/config.js';
     import {
         refreshUserProfile,
         userProfile,
         type UserFoundTotals,
         type UserStravaSyncStatus,
     } from '#lib/stores/session-store.js';
-    import StravaPolylinePreview from './StravaPolylinePreview.svelte';
 
     let { open = $bindable(false) }: { open?: boolean } = $props();
-
-    type ActivityProcessingStatus = {
-        summitedPeaksDoneAtUtc?: string | null;
-        visitedPathsDoneAtUtc?: string | null;
-        visitedAreasDoneAtUtc?: string | null;
-        lastUpdatedAtUtc?: string | null;
-        lastProcessingError?: string | null;
-    };
-
-    type ActivityStatus = {
-        activityId: string;
-        activityName: string | null;
-        startDateLocal: string | null;
-        summaryPolyline?: string | null;
-        processingStatus?: ActivityProcessingStatus | null;
-    };
 
     const POLL_INTERVAL_MS = 10_000;
 
     let loading = $state(false);
     let refreshing = $state(false);
     let error = $state<string | null>(null);
-    let activityStatuses = $state<ActivityStatus[]>([]);
 
     const syncStatus = $derived(($userProfile?.syncStatus ?? null) as UserStravaSyncStatus | null);
     const foundTotals = $derived(($userProfile?.foundTotals ?? null) as UserFoundTotals | null);
@@ -45,7 +26,6 @@
             untrack(() => void loadStatus(true));
         } else {
             error = null;
-            activityStatuses = [];
         }
     });
 
@@ -110,14 +90,10 @@
         error = null;
 
         try {
-            const [profile, statuses] = await Promise.all([
-                refreshUserProfile(),
-                fetchActivityStatuses(),
-            ]);
+            const profile = await refreshUserProfile();
             if (!profile) {
                 throw new Error('Failed to load Strava sync status.');
             }
-            activityStatuses = statuses;
         } catch (cause) {
             error = cause instanceof Error ? cause.message : 'Failed to load Strava sync status.';
         } finally {
@@ -127,22 +103,6 @@
                 refreshing = false;
             }
         }
-    }
-
-    async function fetchActivityStatuses(): Promise<ActivityStatus[]> {
-        const response = await fetch(`${config.apiUrl}activityStatuses?limit=10`, {
-            credentials: 'include',
-        });
-
-        if (response.status === 401) {
-            return [];
-        }
-
-        if (!response.ok) {
-            throw new Error(`Failed to load activity statuses: ${response.status}`);
-        }
-
-        return (await response.json()) as ActivityStatus[];
     }
 
     function formatNumber(value: number | null | undefined): string {
@@ -158,30 +118,6 @@
         } catch {
             return value;
         }
-    }
-
-    function formatActivityName(activity: ActivityStatus): string {
-        if (activity.activityName && activity.activityName.trim().length > 0) {
-            return activity.activityName;
-        }
-
-        return 'Unnamed activity';
-    }
-
-    function formatActivityDate(value: string | null | undefined): string {
-        if (!value) {
-            return 'Date unavailable';
-        }
-
-        try {
-            return new Date(value).toLocaleString();
-        } catch {
-            return value;
-        }
-    }
-
-    function isStageDone(value: string | null | undefined): boolean {
-        return typeof value === 'string' && value.length > 0;
     }
 
     const cards = $derived([
@@ -288,95 +224,6 @@
                             If the Strava total is still catching up, background sync is still
                             paging through your account.
                         </p>
-                    </div>
-
-                    <div class="rounded-lg border px-4 py-3">
-                        <p class="text-sm font-medium">Recent activity processing</p>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            Latest Strava activities and processing stages.
-                        </p>
-                        {#if activityStatuses.length === 0}
-                            <p class="mt-3 text-xs text-muted-foreground">
-                                No recent activity status updates yet.
-                            </p>
-                        {:else}
-                            <div class="mt-3 space-y-3">
-                                {#each activityStatuses as activity (activity.activityId)}
-                                    <div class="rounded-md border p-3">
-                                        <div class="flex items-start gap-3">
-                                            {#if activity.summaryPolyline}
-                                                <StravaPolylinePreview
-                                                    encoded={activity.summaryPolyline}
-                                                />
-                                            {/if}
-                                            <div class="min-w-0 flex-1">
-                                                <a
-                                                    href="https://www.strava.com/activities/{activity.activityId}"
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    class="block truncate text-sm font-medium hover:underline"
-                                                >
-                                                    {formatActivityName(activity)}
-                                                </a>
-                                                <p class="mt-0.5 text-xs text-muted-foreground">
-                                                    {formatActivityDate(activity.startDateLocal)}
-                                                </p>
-                                                <div
-                                                    class="mt-2 flex flex-wrap gap-1.5 text-[11px]"
-                                                >
-                                                    <span
-                                                        class={`rounded border px-2 py-0.5 ${isStageDone(activity.processingStatus?.summitedPeaksDoneAtUtc) ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'border-muted bg-muted/40 text-muted-foreground'}`}
-                                                    >
-                                                        Peaks {isStageDone(
-                                                            activity.processingStatus
-                                                                ?.summitedPeaksDoneAtUtc
-                                                        )
-                                                            ? 'done'
-                                                            : 'pending'}
-                                                    </span>
-                                                    <span
-                                                        class={`rounded border px-2 py-0.5 ${isStageDone(activity.processingStatus?.visitedPathsDoneAtUtc) ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'border-muted bg-muted/40 text-muted-foreground'}`}
-                                                    >
-                                                        Paths {isStageDone(
-                                                            activity.processingStatus
-                                                                ?.visitedPathsDoneAtUtc
-                                                        )
-                                                            ? 'done'
-                                                            : 'pending'}
-                                                    </span>
-                                                    <span
-                                                        class={`rounded border px-2 py-0.5 ${isStageDone(activity.processingStatus?.visitedAreasDoneAtUtc) ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'border-muted bg-muted/40 text-muted-foreground'}`}
-                                                    >
-                                                        Areas {isStageDone(
-                                                            activity.processingStatus
-                                                                ?.visitedAreasDoneAtUtc
-                                                        )
-                                                            ? 'done'
-                                                            : 'pending'}
-                                                    </span>
-                                                </div>
-                                                {#if activity.processingStatus?.lastUpdatedAtUtc}
-                                                    <p
-                                                        class="mt-2 text-[11px] text-muted-foreground"
-                                                    >
-                                                        Updated: {formatUpdatedAt(
-                                                            activity.processingStatus
-                                                                .lastUpdatedAtUtc
-                                                        )}
-                                                    </p>
-                                                {/if}
-                                                {#if activity.processingStatus?.lastProcessingError}
-                                                    <p class="mt-1 text-[11px] text-destructive">
-                                                        {activity.processingStatus
-                                                            .lastProcessingError}
-                                                    </p>
-                                                {/if}
-                                            </div>
-                                        </div>
-                                    </div>
-                                {/each}
-                            </div>
-                        {/if}
                     </div>
                 </div>
             {/if}
