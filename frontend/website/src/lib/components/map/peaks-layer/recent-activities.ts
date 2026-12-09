@@ -1,4 +1,5 @@
 import { config } from '#lib/config.js';
+import { decodePolyline } from '#lib/logic/strava-routes.js';
 
 /**
  * Defensive mirror of the backend `ActivityProcessingStatus` (Stigar.Core). Only the
@@ -24,6 +25,9 @@ export type DiscoveryPeak = {
 
 export type DiscoveryPath = {
     name: string | null;
+    /** Encoded Google polyline of the discovered highway's geometry; null when the
+     * backend could not resolve it (or an old backend without the field). */
+    polyline: string | null;
 };
 
 export type DiscoveryArea = {
@@ -125,6 +129,7 @@ function normalizeDiscoveryPath(raw: unknown): DiscoveryPath {
     const record = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
     return {
         name: asString(record.name),
+        polyline: asString(record.polyline),
     };
 }
 
@@ -252,9 +257,11 @@ export function discoveryChips(discoveries: NewDiscoveries | null | undefined): 
     }
 
     if (discoveries.paths.length > 0) {
+        // Paths carry no names: the discovered highways are drawn on the row's
+        // route render instead (RecentActivityPreview).
         chips.push({
             label: `+${discoveries.paths.length} ${pluralize('path', discoveries.paths.length)}`,
-            names: discoveries.paths.map((path) => discoveryName(path.name, 'Unnamed path')),
+            names: [],
         });
     }
 
@@ -298,4 +305,130 @@ export async function fetchRecentActivities(limit = 20): Promise<RecentActivity[
     return data
         .map(normalizeRecentActivity)
         .filter((activity): activity is RecentActivity => activity !== null);
+}
+
+/** Bounding box shared by every geometry drawn in an activity preview. */
+export type SharedBounds = {
+    minLat: number;
+    maxLat: number;
+    minLng: number;
+    maxLng: number;
+};
+
+/**
+ * Computes one bounding box over all given coordinate sets (route + discovered
+ * highway geometries) so a shared viewBox clips nothing. Returns null when no
+ * set has any coordinate.
+ */
+export function computeSharedBounds(sets: [number, number][][]): SharedBounds | null {
+    let minLat = Number.POSITIVE_INFINITY;
+    let maxLat = Number.NEGATIVE_INFINITY;
+    let minLng = Number.POSITIVE_INFINITY;
+    let maxLng = Number.NEGATIVE_INFINITY;
+
+    for (const coordinates of sets) {
+        for (const [lat, lng] of coordinates) {
+            minLat = Math.min(minLat, lat);
+            maxLat = Math.max(maxLat, lat);
+            minLng = Math.min(minLng, lng);
+            maxLng = Math.max(maxLng, lng);
+        }
+    }
+
+    if (
+        !Number.isFinite(minLat) ||
+        !Number.isFinite(maxLat) ||
+        !Number.isFinite(minLng) ||
+        !Number.isFinite(maxLng)
+    ) {
+        return null;
+    }
+
+    return { minLat, maxLat, minLng, maxLng };
+}
+
+/**
+ * Projects decoded [lat, lng] coordinates into an SVG `points` string that fits
+ * the given bounds inside a width × height viewBox with the given padding, using
+ * the same normalization as the row thumbnails (y grows downwards).
+ */
+export function projectGeometryToSvgPoints(
+    coordinates: [number, number][],
+    bounds: SharedBounds,
+    width: number,
+    height: number,
+    padding: number
+): string {
+    if (coordinates.length === 0) {
+        return '';
+    }
+
+    const rangeLng = bounds.maxLng - bounds.minLng || 1e-9;
+    const rangeLat = bounds.maxLat - bounds.minLat || 1e-9;
+    const usableW = width - 2 * padding;
+    const usableH = height - 2 * padding;
+    const scale = Math.min(usableW / rangeLng, usableH / rangeLat);
+    const offsetX = padding + (usableW - rangeLng * scale) / 2;
+    const offsetY = padding + (usableH - rangeLat * scale) / 2;
+
+    return coordinates
+        .map(([lat, lng]) => {
+            const x = offsetX + (lng - bounds.minLng) * scale;
+            const y = height - offsetY - (lat - bounds.minLat) * scale;
+            return `${x.toFixed(1)},${y.toFixed(1)}`;
+        })
+        .join(' ');
+}
+
+/**
+ * Decodes the polylines of the activity's discovered paths (skipping nulls), as
+ * [lat, lng] coordinate pairs. Old backends without the field yield an empty
+ * list, which renders a route-only preview.
+ */
+export function decodeDiscoveryPaths(activity: RecentActivity): [number, number][][] {
+    return activity.newDiscoveries.paths
+        .map((path) => (path.polyline !== null ? decodePolyline(path.polyline) : []))
+        .filter((coordinates) => coordinates.length > 0);
+}
+
+/**
+ * Fetches one activity's full-detail geometry as [lon, lat] pairs via
+ * `GET /activities/{id}`. 404 (missing/foreign activity), 401, 5xx, and
+ * malformed responses throw an Error carrying the status (or cause).
+ */
+export async function fetchActivityGeometry(activityId: string): Promise<[number, number][]> {
+    const response = await fetch(`${config.apiUrl}activities/${encodeURIComponent(activityId)}`, {
+        credentials: 'include',
+    });
+
+    if (!response.ok) {
+        throw new Error(`Failed to load activity: ${response.status}`);
+    }
+
+    let data: unknown;
+    try {
+        data = await response.json();
+    } catch (cause) {
+        throw new Error('Failed to load activity: malformed response', { cause });
+    }
+
+    const geometry =
+        typeof data === 'object' && data !== null
+            ? (data as { geometry?: unknown }).geometry
+            : null;
+    const typedGeometry =
+        typeof geometry === 'object' && geometry !== null
+            ? (geometry as { type?: unknown; coordinates?: unknown })
+            : null;
+
+    if (
+        typedGeometry === null ||
+        typedGeometry.type !== 'LineString' ||
+        !Array.isArray(typedGeometry.coordinates) ||
+        typedGeometry.coordinates.length === 0
+    ) {
+        throw new Error('Failed to load activity: malformed response');
+    }
+
+    return typedGeometry.coordinates as [number, number][];
 }

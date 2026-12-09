@@ -16,6 +16,7 @@
     import MapItemContextMenu from '#lib/components/file-list/MapItemContextMenu.svelte';
     import MapLocationContextMenu from '#lib/components/map/library-locations/MapLocationContextMenu.svelte';
     import SavedPathsLayer from '#lib/components/map/saved-paths/SavedPathsLayer.svelte';
+    import SelectedActivityLayer from '#lib/components/map/peaks-layer/SelectedActivityLayer.svelte';
     import LibraryLocationsLayer from '#lib/components/map/library-locations/LibraryLocationsLayer.svelte';
     import StatsHuntersLayer from '#lib/components/map/statshunters/StatsHuntersLayer.svelte';
     import TrailsLayer from '#lib/components/map/trails/TrailsLayer.svelte';
@@ -371,6 +372,7 @@
                 <VisitedHighwaysAreaSelection />
             {/if}
             <SavedPathsLayer />
+            <SelectedActivityLayer />
             <LibraryLocationsLayer />
             <AdminBoundariesLayer />
             <CurrentAreaStats />

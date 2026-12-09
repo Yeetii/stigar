@@ -7,7 +7,9 @@ vi.mock('#lib/config.js', () => ({
 }));
 
 import {
+    decodeDiscoveryPaths,
     discoveryChips,
+    fetchActivityGeometry,
     fetchRecentActivities,
     formatDistance,
     formatElevation,
@@ -63,7 +65,7 @@ describe('recent-activities', () => {
             totalElevationGain: 850.0,
             newDiscoveries: {
                 peaks: [{ name: 'Galdhøpiggen', elevation: 2469 }],
-                paths: [{ name: null }],
+                paths: [{ name: null }, { name: 'Kungsleden', polyline: '_p~iF~ps|U' }],
                 areas: [{ name: 'Sarek', areaType: 'protected_area' }],
             },
         });
@@ -73,7 +75,10 @@ describe('recent-activities', () => {
         expect(normalized?.movingTime).toBe(5400);
         expect(normalized?.totalElevationGain).toBe(850);
         expect(normalized?.newDiscoveries.areas[0]?.areaType).toBe('protected_area');
-        expect(normalized?.newDiscoveries.paths).toEqual([{ name: null }]);
+        expect(normalized?.newDiscoveries.paths).toEqual([
+            { name: null, polyline: null },
+            { name: 'Kungsleden', polyline: '_p~iF~ps|U' },
+        ]);
     });
 
     it('never crashes on malformed payloads', () => {
@@ -185,12 +190,25 @@ describe('recent-activities', () => {
                 label: '+2 peaks',
                 names: ['Galdhøpiggen (2469 m)', 'Unnamed peak'],
             },
-            { label: '+1 path', names: ['Kungsleden'] },
+            { label: '+1 path', names: [] },
             {
                 label: '+3 areas',
                 names: ['Sarek', 'Sweden', 'Norrbotten'],
             },
         ]);
+    });
+
+    it('never includes names on the path chip — only the count', () => {
+        const discoveries: NewDiscoveries = {
+            peaks: [],
+            paths: [
+                { name: 'Kungsleden', polyline: null },
+                { name: null, polyline: null },
+            ],
+            areas: [],
+        };
+
+        expect(discoveryChips(discoveries)).toEqual([{ label: '+2 paths', names: [] }]);
     });
 
     it('returns no discovery chips when everything is empty', () => {
@@ -246,5 +264,112 @@ describe('recent-activities', () => {
         );
 
         await expect(fetchRecentActivities()).rejects.toThrow('500');
+    });
+
+    it('normalizes malformed path polylines to null without crashing', () => {
+        const normalized = normalizeRecentActivity({
+            activityId: '1',
+            newDiscoveries: {
+                peaks: [],
+                paths: [
+                    { name: 'Kungsleden', polyline: 42 },
+                    { name: null, polyline: ['nope'] },
+                    { name: 'Old backend, no polyline field' },
+                ],
+                areas: [],
+            },
+        });
+
+        expect(normalized?.newDiscoveries.paths).toEqual([
+            { name: 'Kungsleden', polyline: null },
+            { name: null, polyline: null },
+            { name: 'Old backend, no polyline field', polyline: null },
+        ]);
+    });
+
+    it('decodes the polylines of discovered paths, skipping nulls', () => {
+        const activity = normalizeRecentActivity({
+            activityId: '1',
+            summaryPolyline: null,
+            newDiscoveries: {
+                peaks: [],
+                paths: [
+                    { name: 'Kungsleden', polyline: '_p~iF~ps|U_ulLnnqC' },
+                    { name: 'Unnamed', polyline: null },
+                ],
+                areas: [],
+            },
+        });
+
+        const decoded = decodeDiscoveryPaths(activity ?? fail('activity is null'));
+        expect(decoded).toHaveLength(1);
+        expect(decoded[0]).toHaveLength(2);
+        expect(decoded[0]?.[0]).toEqual([38.5, -120.2]);
+    });
+});
+
+describe('fetchActivityGeometry', () => {
+    const featureResponse = () =>
+        new Response(
+            JSON.stringify({
+                type: 'Feature',
+                geometry: {
+                    type: 'LineString',
+                    coordinates: [
+                        [10.0, 60.0],
+                        [10.1, 60.1],
+                    ],
+                },
+            }),
+            { status: 200 }
+        );
+
+    it('fetches a single activity LineString geometry as [lon, lat] pairs', async () => {
+        const fetchMock = vi.fn(async () => featureResponse());
+        vi.stubGlobal('fetch', fetchMock);
+
+        const coordinates = await fetchActivityGeometry('123');
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            'http://localhost:7071/api/activities/123',
+            expect.objectContaining({ credentials: expect.any(String) })
+        );
+        expect(coordinates).toEqual([
+            [10.0, 60.0],
+            [10.1, 60.1],
+        ]);
+    });
+
+    it('throws with the status on 404, 401, and 5xx responses', async () => {
+        for (const status of [401, 404, 500]) {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(async () => new Response(null, { status }))
+            );
+            await expect(fetchActivityGeometry('123')).rejects.toThrow(`${status}`);
+        }
+    });
+
+    it('throws on malformed bodies: missing geometry, wrong geometry type, empty coordinates', async () => {
+        const bodies = [
+            JSON.stringify({ type: 'Feature', properties: {} }),
+            JSON.stringify({
+                type: 'Feature',
+                geometry: { type: 'Point', coordinates: [10.0, 60.0] },
+            }),
+            JSON.stringify({
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates: [] },
+            }),
+            'not json at all',
+        ];
+
+        for (const body of bodies) {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(async () => new Response(body, { status: 200 }))
+            );
+            await expect(fetchActivityGeometry('123')).rejects.toThrow();
+        }
     });
 });

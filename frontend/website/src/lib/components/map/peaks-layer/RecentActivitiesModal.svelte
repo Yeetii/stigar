@@ -1,11 +1,12 @@
 <script lang="ts">
     import { untrack } from 'svelte';
+    import { toast } from 'svelte-sonner';
+    import { Map as MapIcon, Loader2 } from '@lucide/svelte';
     import * as Dialog from '#lib/components/ui/dialog/index.js';
     import { Button } from '#lib/components/ui/button/index.js';
-    import StravaPolylinePreview from './StravaPolylinePreview.svelte';
+    import RecentActivityPreview from './RecentActivityPreview.svelte';
     import {
         discoveryChips,
-        fetchRecentActivities,
         formatDistance,
         formatElevation,
         formatMovingTime,
@@ -15,6 +16,14 @@
         type RecentActivity,
         type StageState,
     } from './recent-activities';
+    import {
+        loadActivityOnMap,
+        markActivitiesViewed,
+        recentActivities,
+        recentActivitiesError,
+        recentActivitiesLoading,
+        refreshRecentActivities,
+    } from './recent-activities-store';
 
     let { open = $bindable(false) }: { open?: boolean } = $props();
 
@@ -26,17 +35,21 @@
         { stage: 'areas', label: 'Areas' },
     ];
 
-    let activities = $state<RecentActivity[]>([]);
-    let loading = $state(false);
-    let refreshing = $state(false);
-    let error = $state<string | null>(null);
+    let loadingActivityId = $state<string | null>(null);
 
+    // Open renders the cached list instantly; a background refresh keeps it current.
     $effect(() => {
         if (open) {
-            untrack(() => void loadActivities(true));
-        } else {
-            activities = [];
-            error = null;
+            untrack(() => void refreshRecentActivities());
+        }
+    });
+
+    // iMessage-style: opening the modal with data loaded marks the listed
+    // activities as viewed, clearing the badge while the modal stays open.
+    $effect(() => {
+        const activities = $recentActivities;
+        if (open && activities.length > 0 && !$recentActivitiesLoading) {
+            untrack(() => markActivitiesViewed(activities));
         }
     });
 
@@ -49,7 +62,7 @@
 
         const poll = () => {
             if (document.visibilityState === 'visible') {
-                untrack(() => void loadActivities(false));
+                untrack(() => void refreshRecentActivities());
             }
         };
 
@@ -69,7 +82,7 @@
 
         const onVisibilityChange = () => {
             if (document.visibilityState === 'visible') {
-                untrack(() => void loadActivities(false));
+                untrack(() => void refreshRecentActivities());
                 startPolling();
                 return;
             }
@@ -88,28 +101,19 @@
         };
     });
 
-    async function loadActivities(showSpinner: boolean) {
-        if (loading || refreshing) {
+    async function handleLoadOnMap(activity: RecentActivity) {
+        if (loadingActivityId !== null) {
             return;
         }
 
-        if (showSpinner) {
-            loading = true;
-        } else {
-            refreshing = true;
-        }
-        error = null;
-
+        loadingActivityId = activity.activityId;
         try {
-            activities = await fetchRecentActivities();
-        } catch (cause) {
-            error = cause instanceof Error ? cause.message : 'Failed to load recent activities.';
+            await loadActivityOnMap(activity);
+            open = false;
+        } catch {
+            toast.error(`Could not load "${formatActivityName(activity)}" onto the map`);
         } finally {
-            if (showSpinner) {
-                loading = false;
-            } else {
-                refreshing = false;
-            }
+            loadingActivityId = null;
         }
     }
 
@@ -138,6 +142,13 @@
             ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
             : 'border-muted bg-muted/40 text-muted-foreground';
     }
+
+    function hasPreview(activity: RecentActivity): boolean {
+        return (
+            activity.summaryPolyline !== null ||
+            activity.newDiscoveries.paths.some((path) => path.polyline !== null)
+        );
+    }
 </script>
 
 <Dialog.Root bind:open>
@@ -158,28 +169,42 @@
         </Dialog.Header>
 
         <div class="min-h-0 flex-1 overflow-y-auto">
-            {#if loading}
+            {#if $recentActivitiesLoading && $recentActivities.length === 0}
                 <div class="flex items-center justify-center py-12 text-muted-foreground">
                     Loading recent activities…
                 </div>
-            {:else if error}
+            {:else if $recentActivitiesError && $recentActivities.length === 0}
                 <div class="flex flex-col items-center gap-3 py-12 text-destructive">
-                    <p>{error}</p>
+                    <p>{$recentActivitiesError}</p>
                     <Button
                         variant="outline"
-                        onclick={() => untrack(() => void loadActivities(true))}>Retry</Button
+                        onclick={() => untrack(() => void refreshRecentActivities())}
                     >
+                        Retry
+                    </Button>
                 </div>
-            {:else if activities.length === 0}
+            {:else if $recentActivities.length === 0}
                 <div class="flex items-center justify-center py-12 text-muted-foreground">
                     No recent activities found on your Strava account.
                 </div>
             {:else}
                 <div class="divide-y">
-                    {#each activities as activity (activity.activityId)}
-                        <div class="flex items-start gap-3 px-1 py-3">
-                            {#if activity.summaryPolyline}
-                                <StravaPolylinePreview encoded={activity.summaryPolyline} />
+                    {#each $recentActivities as activity (activity.activityId)}
+                        <div
+                            role="button"
+                            tabindex="0"
+                            class="flex cursor-pointer items-start gap-3 rounded-md px-1 py-3 transition-colors hover:bg-accent/50"
+                            aria-label="Load {formatActivityName(activity)} onto the map"
+                            onclick={() => untrack(() => void handleLoadOnMap(activity))}
+                            onkeydown={(event) => {
+                                if (event.key === 'Enter' || event.key === ' ') {
+                                    event.preventDefault();
+                                    untrack(() => void handleLoadOnMap(activity));
+                                }
+                            }}
+                        >
+                            {#if hasPreview(activity)}
+                                <RecentActivityPreview {activity} />
                             {/if}
                             <div class="min-w-0 flex-1">
                                 <a
@@ -187,6 +212,7 @@
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     class="block truncate text-sm font-medium hover:underline"
+                                    onclick={(event) => event.stopPropagation()}
                                 >
                                     {formatActivityName(activity)}
                                 </a>
@@ -244,6 +270,21 @@
                                     </p>
                                 {/if}
                             </div>
+                            <button
+                                type="button"
+                                class="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                                aria-label="Load {formatActivityName(activity)} onto the map"
+                                onclick={(event) => {
+                                    event.stopPropagation();
+                                    untrack(() => void handleLoadOnMap(activity));
+                                }}
+                            >
+                                {#if loadingActivityId === activity.activityId}
+                                    <Loader2 size={14} class="animate-spin" />
+                                {:else}
+                                    <MapIcon size={14} />
+                                {/if}
+                            </button>
                         </div>
                     {/each}
                 </div>

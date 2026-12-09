@@ -141,13 +141,49 @@ Recent activities for the current user, newest first, with processing status, me
   totalElevationGain: number | null  // metres
   newDiscoveries: {
     peaks: { name: string | null; elevation: number | null }[]
-    paths: { name: string | null }[]
+    paths: { name: string | null; polyline: string | null }[]
     areas: { name: string | null; areaType: "country" | "region" | "protected_area" }[]
   }
 }
 ```
 
+Each `paths[].polyline` is a Google-encoded polyline of the discovered highway's geometry (same encoding as `summaryPolyline`); `null` when the geometry cannot be resolved.
+
 A discovery (peak, path, or area) is attributed to the activity with the earliest `startDateLocal` among the user's activities linked to that entity; ties are broken by the lower activity id.
+
+---
+
+### `GET /activities/{id}`
+
+🔒 Authenticated
+
+One activity for the current user, as a GeoJSON Feature with the same shape as the features in `GET /activities` (full-detail geometry from the persisted polyline).
+
+**Path params**
+| Param | Type | Description |
+|---|---|---|
+| `id` | string | Activity ID |
+
+**Response** `200 OK` `application/json` — GeoJSON `Feature`
+
+```ts
+{
+  type: "Feature"
+  id: string
+  geometry: {
+    type: "LineString"
+    coordinates: [number, number][]   // [lon, lat]
+  }
+  properties: {
+    // same properties as GET /activities features
+  }
+}
+```
+
+**Errors**
+
+- `401` — not authenticated
+- `404` — the activity does not exist or belongs to another user
 
 ---
 
