@@ -38,6 +38,30 @@ export default defineConfig({
         },
     },
     ssr: { noExternal: ['gpx'] },
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    // Isolate the largest vendor (MapLibre) in a stable chunk so
+                    // app changes do not invalidate it for returning visitors.
+                    // Only one group is safe here: adding a second vendor group
+                    // under Rolldown duplicated ~1 MB of shared modules across
+                    // chunks. Automatic splitting handles everything else,
+                    // including the on-demand `chartjs-plugin-zoom` import.
+                    groups: [
+                        {
+                            name: (moduleId: string) =>
+                                moduleId.includes('node_modules') &&
+                                (moduleId.includes('/maplibre-gl/') ||
+                                    moduleId.includes('/@maplibre/'))
+                                    ? 'maplibre'
+                                    : null,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     plugins: [
         localeChunkDirectory,
         enhancedImages(),

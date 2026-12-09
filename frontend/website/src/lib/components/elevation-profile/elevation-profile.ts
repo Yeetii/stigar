@@ -15,11 +15,12 @@ import {
     getTemperatureWithUnits,
     getVelocityWithUnits,
 } from '#lib/units.js';
-import Chart, {
-    type ChartEvent,
-    type ChartOptions,
-    type ScriptableLineSegmentContext,
-    type TooltipItem,
+import type Chart from 'chart.js/auto';
+import type {
+    ChartEvent,
+    ChartOptions,
+    ScriptableLineSegmentContext,
+    TooltipItem,
 } from 'chart.js/auto';
 import { get, type Readable, type Writable } from 'svelte/store';
 import type { Coordinates, GPXGlobalStatistics, GPXStatisticsGroup } from 'gpx';
@@ -32,8 +33,18 @@ import { findClosestHoveredElevationPoint } from '#lib/components/elevation-prof
 
 const { distanceUnits, velocityUnits, temperatureUnits } = settings;
 
-Chart.defaults.font.family =
+const CHART_FONT_FAMILY =
     'ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"'; // Tailwind CSS font
+
+/** Chart.js is only needed once an elevation profile is actually constructed. */
+function loadChartDependencies() {
+    return Promise.all([import('chart.js/auto'), import('chartjs-plugin-zoom')]).then(
+        ([chartModule, zoomModule]) => {
+            chartModule.default.defaults.font.family = CHART_FONT_FAMILY;
+            return { ChartClass: chartModule.default, zoomPlugin: zoomModule.default };
+        }
+    );
+}
 
 interface ElevationProfilePoint {
     x: number;
@@ -80,6 +91,7 @@ function applyHighwayPropertiesToPoint(
 }
 
 export class ElevationProfile {
+    private _chartClass: (typeof import('chart.js/auto'))['default'] | null = null;
     private _chart: Chart | null = null;
     private _canvas: HTMLCanvasElement;
     private _overlay: HTMLCanvasElement;
@@ -113,8 +125,9 @@ export class ElevationProfile {
         this._canvas = canvas;
         this._overlay = overlay;
 
-        import('chartjs-plugin-zoom').then((module) => {
-            Chart.register(module.default);
+        loadChartDependencies().then(({ ChartClass, zoomPlugin }) => {
+            ChartClass.register(zoomPlugin);
+            this._chartClass = ChartClass;
             this.initialize();
 
             this._gpxStatistics.subscribe(() => {
@@ -373,7 +386,7 @@ export class ElevationProfile {
             };
         });
 
-        this._chart = new Chart(this._canvas, {
+        this._chart = new this._chartClass!(this._canvas, {
             type: 'line',
             data: {
                 datasets: [],

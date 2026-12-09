@@ -1,7 +1,8 @@
 import * as maplibregl from 'maplibre-gl';
 import type { LayerSpecification, VectorSourceSpecification } from 'maplibre-gl';
-import { Viewer, type ViewerBearingEvent } from 'mapillary-js/dist/mapillary.module';
-import 'mapillary-js/dist/mapillary.css';
+import type { Viewer, ViewerBearingEvent } from 'mapillary-js/dist/mapillary.module';
+
+const MAPILLARY_ACCESS_TOKEN = 'MLY|4381405525255083|3204871ec181638c3c31320490f03011';
 import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
 import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
 import type { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
@@ -47,7 +48,10 @@ export class MapillaryLayer {
     map: maplibregl.Map;
     layerEventManager: MapLayerEventManager;
     marker: maplibregl.Marker;
-    viewer: Viewer;
+    viewer: Viewer | null = null;
+
+    private _container: HTMLElement;
+    private _viewerPromise: Promise<void> | null = null;
 
     active = false;
     popupOpen: { value: boolean };
@@ -64,11 +68,7 @@ export class MapillaryLayer {
     ) {
         this.map = map;
         this.layerEventManager = layerEventManager;
-
-        this.viewer = new Viewer({
-            accessToken: 'MLY|4381405525255083|3204871ec181638c3c31320490f03011',
-            container,
-        });
+        this._container = container;
 
         const element = document.createElement('div');
         element.className = 'maplibregl-user-location maplibregl-user-location-show-heading';
@@ -81,24 +81,45 @@ export class MapillaryLayer {
             element,
         });
 
-        this.viewer.on('position', async () => {
-            if (this.active) {
-                popupOpen.value = true;
-                let latLng = await this.viewer.getPosition();
-                this.marker.setLngLat(latLng).addTo(this.map);
-                if (!this.map.getBounds()?.contains(latLng)) {
-                    this.map.panTo(latLng);
-                }
-            }
-        });
-
-        this.viewer.on('bearing', (e: ViewerBearingEvent) => {
-            if (this.active) {
-                this.marker.setRotation(e.bearing);
-            }
-        });
-
         this.popupOpen = popupOpen;
+    }
+
+    /** The viewer (and its CSS) is only fetched when street view is activated. */
+    private ensureViewer(): Promise<void> {
+        if (this.viewer) return Promise.resolve();
+        if (!this._viewerPromise) {
+            this._viewerPromise = Promise.all([
+                import('mapillary-js/dist/mapillary.module'),
+                import('mapillary-js/dist/mapillary.css'),
+            ])
+                .then(([module]) => {
+                    const viewer = new module.Viewer({
+                        accessToken: MAPILLARY_ACCESS_TOKEN,
+                        container: this._container,
+                    });
+                    viewer.on('position', async () => {
+                        if (this.active) {
+                            this.popupOpen.value = true;
+                            const latLng = await viewer.getPosition();
+                            this.marker.setLngLat(latLng).addTo(this.map);
+                            if (!this.map.getBounds()?.contains(latLng)) {
+                                this.map.panTo(latLng);
+                            }
+                        }
+                    });
+                    viewer.on('bearing', (e: ViewerBearingEvent) => {
+                        if (this.active) {
+                            this.marker.setRotation(e.bearing);
+                        }
+                    });
+                    this.viewer = viewer;
+                })
+                .catch((error: unknown) => {
+                    this._viewerPromise = null;
+                    throw error;
+                });
+        }
+        return this._viewerPromise;
     }
 
     add() {
@@ -114,6 +135,10 @@ export class MapillaryLayer {
         this.map.on('style.load', this.addBinded);
         this.layerEventManager.on('mouseenter', 'mapillary-image', this.onMouseEnterBinded);
         this.layerEventManager.on('mouseleave', 'mapillary-image', this.onMouseLeaveBinded);
+
+        this.ensureViewer().catch((error: unknown) => {
+            console.error('Failed to load Mapillary viewer', error);
+        });
     }
 
     remove() {
@@ -150,6 +175,7 @@ export class MapillaryLayer {
         ) {
             this.active = true;
 
+            if (!this.viewer) return;
             this.viewer.resize();
             this.viewer.moveTo(e.features[0].properties.id);
 

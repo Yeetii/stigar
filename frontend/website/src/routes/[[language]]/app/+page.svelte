@@ -11,33 +11,22 @@
     import Toolbar from '#lib/components/toolbar/Toolbar.svelte';
     import { ChevronLeft, ChevronRight } from '@lucide/svelte';
     import StreetViewControl from '#lib/components/map/street-view-control/StreetViewControl.svelte';
-    import OverpassLayerInit from '#lib/components/map/layer-control/OverpassLayerInit.svelte';
     import CoordinatesPopup from '#lib/components/map/CoordinatesPopup.svelte';
     import MapItemContextMenu from '#lib/components/file-list/MapItemContextMenu.svelte';
     import MapLocationContextMenu from '#lib/components/map/library-locations/MapLocationContextMenu.svelte';
     import SavedPathsLayer from '#lib/components/map/saved-paths/SavedPathsLayer.svelte';
     import SelectedActivityLayer from '#lib/components/map/peaks-layer/SelectedActivityLayer.svelte';
     import LibraryLocationsLayer from '#lib/components/map/library-locations/LibraryLocationsLayer.svelte';
-    import StatsHuntersLayer from '#lib/components/map/statshunters/StatsHuntersLayer.svelte';
-    import TrailsLayer from '#lib/components/map/trails/TrailsLayer.svelte';
-    import PeaksLayer from '#lib/components/map/peaks-layer/PeaksLayer.svelte';
-    import RacesLayer from '#lib/components/map/races/RacesLayer.svelte';
-    import ProtectedAreasLayer from '#lib/components/map/protected-areas/ProtectedAreasLayer.svelte';
     import AdminBoundariesLayer from '#lib/components/map/admin-boundaries/AdminBoundariesLayer.svelte';
-    import VisitedCountryRegionFillsLayer from '#lib/components/map/admin-boundaries/VisitedCountryRegionFillsLayer.svelte';
     import CurrentAreaStats from '#lib/components/map/admin-boundaries/CurrentAreaStats.svelte';
     import StatsPanel from '#lib/components/map/StatsPanel.svelte';
     import StravaAttribution from '#lib/components/map/StravaAttribution.svelte';
     import StravaAuth from '#lib/components/map/peaks-layer/StravaAuth.svelte';
     import RecentActivitiesButton from '#lib/components/map/peaks-layer/RecentActivitiesButton.svelte';
     import GarminButton from '#lib/components/map/peaks-layer/GarminButton.svelte';
-    import PeaksPanel from '#lib/components/map/peaks-layer/PeaksPanel.svelte';
     import FeatureSearch from '#lib/components/map/FeatureSearch.svelte';
-    import WeatherStationsLayer from '#lib/components/map/weather/WeatherStationsLayer.svelte';
-    import WebcamsLayer from '#lib/components/map/weather/WebcamsLayer.svelte';
-    import WeatherRadarLayer from '#lib/components/map/weather/WeatherRadarLayer.svelte';
-    import MeshcoreCoverageLayer from '#lib/components/map/meshcore/MeshcoreCoverageLayer.svelte';
     import OfflineBasemapTileSelection from '#lib/components/map/offline-basemaps/OfflineBasemapTileSelection.svelte';
+    import { overlayLoader } from '#lib/components/map/lazy-overlays.js';
     import { Toaster } from '#lib/components/ui/sonner/index.js';
     import { i18n } from '#lib/i18n.svelte.js';
     import { settings } from '#lib/logic/settings.js';
@@ -382,32 +371,48 @@
             <StatsPanel />
             <StravaAttribution />
             {#if $activeOverlayPackages?.includes('statshunters')}
-                <StatsHuntersLayer />
+                {#await overlayLoader.load('statshunters') then { StatsHuntersLayer }}
+                    <StatsHuntersLayer />
+                {/await}
             {/if}
             {#if $activeOverlayPackages?.includes('trails')}
-                <TrailsLayer />
+                {#await overlayLoader.load('trails') then { TrailsLayer }}
+                    <TrailsLayer />
+                {/await}
             {/if}
             {#if $activeOverlayPackages?.includes('poi')}
-                <OverpassLayerInit />
+                {#await overlayLoader.load('poi') then { OverpassLayerInit }}
+                    <OverpassLayerInit />
+                {/await}
             {/if}
             {#if $activeOverlayPackages?.includes('visited')}
-                <VisitedCountryRegionFillsLayer />
+                {#await overlayLoader.load('visited') then { VisitedCountryRegionFillsLayer }}
+                    <VisitedCountryRegionFillsLayer />
+                {/await}
             {/if}
             {#if $activeOverlayPackages?.includes('peaks-parks')}
-                <PeaksLayer />
-                <ProtectedAreasLayer />
-                <PeaksPanel />
+                {#await overlayLoader.load('peaks-parks') then { PeaksLayer, ProtectedAreasLayer, PeaksPanel }}
+                    <PeaksLayer />
+                    <ProtectedAreasLayer />
+                    <PeaksPanel />
+                {/await}
             {/if}
             {#if $activeOverlayPackages?.includes('races')}
-                <RacesLayer />
+                {#await overlayLoader.load('races') then { RacesLayer }}
+                    <RacesLayer />
+                {/await}
             {/if}
             {#if $activeOverlayPackages?.includes('weather')}
-                <WeatherStationsLayer />
-                <WebcamsLayer />
-                <WeatherRadarLayer />
+                {#await overlayLoader.load('weather') then { WeatherStationsLayer, WebcamsLayer, WeatherRadarLayer }}
+                    <WeatherStationsLayer />
+                    <WebcamsLayer />
+                    <WeatherRadarLayer />
+                {/await}
             {/if}
             {#if $adminKey && $activeOverlayPackages?.includes('meshcore')}
-                <MeshcoreCoverageLayer />
+                {#await overlayLoader.load('meshcore') then { MeshcoreCoverageLayer }}
+                    <MeshcoreCoverageLayer />
+                {/await}
             {/if}
             <CoordinatesPopup />
             <OfflineBasemapTileSelection />
