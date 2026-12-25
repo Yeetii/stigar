@@ -9,6 +9,7 @@
         loadAdminBoundariesForBounds,
         resetAdminBoundaries,
     } from './admin-boundaries';
+    import { getCountryCodeFromProperties } from './country-code';
     import {
         visitedRegions,
         visitedCountries,
@@ -65,9 +66,8 @@
         );
         const matched = countries.filter((f) => {
             const props = f.properties as Record<string, unknown> | null;
-            const alpha2 =
-                props?.countryCode ?? props?.['isO3166-1:alpha2'] ?? props?.['ISO3166-1'];
-            return typeof alpha2 === 'string' && visitedAlpha2Codes.has(alpha2);
+            const alpha2 = getCountryCodeFromProperties(props);
+            return alpha2 != null && visitedAlpha2Codes.has(alpha2);
         });
         visitedCountryData = { type: 'FeatureCollection', features: matched };
         const mapInstance = get(map);

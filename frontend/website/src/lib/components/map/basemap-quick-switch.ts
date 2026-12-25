@@ -6,6 +6,7 @@ import {
     type BasemapId,
 } from '#lib/assets/layers.js';
 import { countryBoundariesData } from '#lib/components/map/admin-boundaries/admin-boundaries.js';
+import { getCountryCodeFromProperties } from '#lib/components/map/admin-boundaries/country-code.js';
 import { findContainingFeature } from '#lib/components/map/geo.js';
 import { isSelected, toggle } from '#lib/components/map/layer-control/utils.js';
 import {
@@ -47,8 +48,7 @@ function getBasemapInfo(basemapKey: string) {
 export function getCountryCodeAtLocation(lng: number, lat: number) {
     const feature = findContainingFeature(get(countryBoundariesData), lng, lat);
     const properties = feature?.properties as Record<string, unknown> | undefined;
-    const alpha2 = properties?.['isO3166-1:alpha2'];
-    return typeof alpha2 === 'string' && alpha2.length > 0 ? alpha2 : null;
+    return getCountryCodeFromProperties(properties);
 }
 
 export function resolveBasemapKeyForView(
