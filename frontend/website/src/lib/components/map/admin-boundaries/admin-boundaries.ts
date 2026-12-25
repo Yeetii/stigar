@@ -2,6 +2,10 @@ import { config } from '#lib/config.js';
 import { db } from '#lib/db.js';
 import { get, writable } from 'svelte/store';
 import {
+    ADMIN_BOUNDARIES_CACHE_VERSION,
+    isAdminBoundariesCacheStale,
+} from '#lib/components/map/admin-boundaries/admin-boundaries-cache.js';
+import {
     pointInFeature,
     findContainingFeature,
     lngLatToTileIndices,
@@ -23,19 +27,6 @@ export type AdminLevel = 2 | 4;
 
 const MAX_CONCURRENT_TILE_REQUESTS = 3;
 const ADMIN_BOUNDARIES_TILE_TTL = 30 * 24 * 60 * 60 * 1000;
-
-/** Must match the current API adminBoundaryMetricsVersion. Bump when the API does. */
-const EXPECTED_METRICS_VERSION = 0;
-
-function isCacheStale(fc: GeoJSON.FeatureCollection): boolean {
-    // Check the first non-pointer feature for the metrics version stamp
-    for (const f of fc.features) {
-        const props = f.properties as Record<string, unknown> | null;
-        if (props?.isPointer) continue;
-        return props?.adminBoundaryMetricsVersion !== EXPECTED_METRICS_VERSION;
-    }
-    return false; // tile has only pointers — not stale
-}
 
 type LevelState = {
     loadedTiles: Set<string>;
@@ -300,7 +291,7 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         if (
             cachedTile &&
             now - cachedTile.time < ADMIN_BOUNDARIES_TILE_TTL &&
-            !isCacheStale(cachedTile.data)
+            !isAdminBoundariesCacheStale(cachedTile)
         ) {
             if (!isValidFeatureCollection(cachedTile.data)) {
                 void db.adminboundariestiles.delete([level, x, y]).catch(() => {});
@@ -339,7 +330,7 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
         refreshDebugTiles(level);
 
         void db.adminboundariestiles
-            .put({ level, x, y, time: now, data: payload })
+            .put({ level, x, y, time: now, cacheVersion: ADMIN_BOUNDARIES_CACHE_VERSION, data: payload })
             .catch((error) =>
                 console.error('Failed to cache admin boundaries tile', level, x, y, error)
             );
@@ -488,7 +479,7 @@ export async function forceRefreshTile(
         refreshDebugTiles(level);
 
         void db.adminboundariestiles
-            .put({ level, x, y, time: Date.now(), data: payload })
+            .put({ level, x, y, time: Date.now(), cacheVersion: ADMIN_BOUNDARIES_CACHE_VERSION, data: payload })
             .catch((error) =>
                 console.error('Failed to cache force-refreshed tile', level, x, y, error)
             );

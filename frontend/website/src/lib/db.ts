@@ -20,7 +20,14 @@ export class Database extends Dexie {
     peakstiles!: Dexie.Table<{ x: number; y: number; time: number }, [number, number]>;
     peaksdata!: Dexie.Table<{ id: string; x: number; y: number; feature: GeoJSON.Feature }, string>;
     adminboundariestiles!: Dexie.Table<
-        { level: number; x: number; y: number; time: number; data: GeoJSON.FeatureCollection },
+        {
+            level: number;
+            x: number;
+            y: number;
+            time: number;
+            cacheVersion?: number;
+            data: GeoJSON.FeatureCollection;
+        },
         [number, number, number]
     >;
     highwaytiles!: Dexie.Table<
