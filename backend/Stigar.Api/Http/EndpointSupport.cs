@@ -21,8 +21,20 @@ public static class EndpointSupport
                && provided.FirstOrDefault() == adminKey;
     }
 
-    public static string? SessionId(this HttpContext context) =>
-        context.Request.Cookies["session"];
+    public static string? SessionId(this HttpContext context)
+    {
+        const string bearerPrefix = "Bearer ";
+
+        var authorization = context.Request.Headers.Authorization.ToString();
+        if (authorization.StartsWith(bearerPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            var token = authorization[bearerPrefix.Length..].Trim();
+            if (token.Length > 0)
+                return token;
+        }
+
+        return context.Request.Cookies["session"];
+    }
 
     public static bool IsOptionsRequest(this HttpContext context) =>
         HttpMethods.IsOptions(context.Request.Method);

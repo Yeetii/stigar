@@ -92,6 +92,7 @@ public class PostLogin(
             FirstName = tokenResponse.Athlete.Firstname,
             LastName = tokenResponse.Athlete.Lastname,
             SyncStatus = syncStatus,
+            SessionToken = sessionId.ToString(),
         });
     }
 
@@ -120,5 +121,8 @@ public class PostLogin(
 
         [JsonPropertyName("syncStatus")]
         public required StravaSyncStatus SyncStatus { get; set; }
+
+        [JsonPropertyName("sessionToken")]
+        public required string SessionToken { get; set; }
     }
 }

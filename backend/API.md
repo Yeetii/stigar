@@ -18,7 +18,8 @@ API endpoint exposing the canonical source file:
 
 ## Authentication
 
-Authenticated endpoints require a `session` cookie obtained from `POST /{authCode}/login`.
+Authenticated endpoints require a session credential obtained from `POST /{authCode}/login`:
+either the `session` cookie or `Authorization: Bearer <sessionToken>`.
 Requests without a valid session return `401 Unauthorized`.
 
 ---
@@ -34,8 +35,29 @@ Exchange a Strava OAuth authorization code for a session.
 |---|---|---|
 | `authCode` | string | OAuth code from Strava callback |
 
-**Response** `200 OK`
-Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days). No response body.
+**Response** `200 OK` `application/json`
+Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days) and returns the
+session token for clients that store it and send `Authorization: Bearer <sessionToken>`.
+
+```ts
+{
+  userId: string;
+  username: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  syncStatus: {
+    totalActivitiesOnStrava: number | null;
+    syncedActivities: number;
+    processedActivities: {
+      summitedPeaks: number;
+      visitedPaths: number;
+      visitedAreas: number;
+    };
+    updatedAtUtc: string | null;
+  };
+  sessionToken: string;
+}
+```
 
 **Errors**
 - `400` — token exchange failed
@@ -453,7 +475,7 @@ Self-hosted per-user Explorer / Squadrats overlay grid. The read path only serve
 
 ### `GET /explore/tiles/{userId}`
 
-🔒 Authenticated (session cookie)
+🔒 Authenticated (session cookie or Bearer token)
 
 Returns the cached overlay payload for the authenticated user. The `userId` path value must match the session user. This route is registered at the root, outside the `/api` base path.
 
@@ -597,7 +619,7 @@ Queue a manual scrape job using the Mistral Studio Agent API. The worker writes 
 
 ### `GET /strava/routes`
 
-🔒 Authenticated (session cookie)
+🔒 Authenticated (session cookie or Bearer token)
 
 List the authenticated user's Strava routes.
 
@@ -626,7 +648,7 @@ Array<{
 
 ### `POST /strava/routes`
 
-🔒 Authenticated (session cookie)
+🔒 Authenticated (session cookie or Bearer token)
 
 Create a Strava route by uploading a GPX file.
 
@@ -651,7 +673,7 @@ Create a Strava route by uploading a GPX file.
 
 ### `GET /strava/routes/{routeId}/gpx`
 
-🔒 Authenticated (session cookie)
+🔒 Authenticated (session cookie or Bearer token)
 
 Export a Strava route as a GPX file.
 
@@ -670,7 +692,7 @@ Export a Strava route as a GPX file.
 
 ### `DELETE /strava/routes/{routeId}`
 
-🔒 Authenticated (session cookie)
+🔒 Authenticated (session cookie or Bearer token)
 
 Delete a Strava route by ID.
 

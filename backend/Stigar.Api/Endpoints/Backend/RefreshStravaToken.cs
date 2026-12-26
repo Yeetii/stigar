@@ -44,6 +44,7 @@ namespace Stigar.Api.Endpoints.Backend
                 throw;
             }
 
+            user.RefreshToken = tokenResponse.RefreshToken;
             user.AccessToken = tokenResponse.AccessToken;
             user.TokenExpiresAt = tokenResponse.ExpiresAt;
             user.StravaScope = tokenResponse.Scope ?? user.StravaScope;
