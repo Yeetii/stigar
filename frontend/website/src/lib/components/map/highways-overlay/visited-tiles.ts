@@ -15,6 +15,7 @@ import { browser } from '$app/environment';
 import { get } from 'svelte/store';
 import { config } from '#lib/config.js';
 import { db } from '#lib/db.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 import { activeSession } from '#lib/stores/session-store.js';
 
 export const VISITED_TILES_Z = 12;
@@ -96,9 +97,7 @@ export async function loadVisitedTile(x: number, y: number): Promise<void> {
         if (cached && Date.now() - cached.time < VISITED_TILE_TTL) {
             items = cached.data;
         } else {
-            const res = await fetch(`${config.apiUrl}visitedPaths/${VISITED_TILES_Z}/${x}/${y}`, {
-                credentials: 'include',
-            });
+            const res = await apiFetch(`${config.apiUrl}visitedPaths/${VISITED_TILES_Z}/${x}/${y}`);
             if (res.status === 401) return;
             if (!res.ok) return;
             items = (await res.json()) as VisitedPathDto[];

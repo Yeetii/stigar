@@ -1,5 +1,6 @@
 import { buildGPX, type GPXFile } from 'gpx';
 import { config } from '#lib/config.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 
 const GARMIN_DEVICE_ID = 3616062752;
 
@@ -10,9 +11,8 @@ export function isGarminAllowedUser(userId: string | null | undefined): boolean 
 type GarminCourseId = number | string;
 
 export function deleteGarminCourse(courseId: string) {
-    fetch(`${config.apiUrl}garmin/courses/${courseId}`, {
+    apiFetch(`${config.apiUrl}garmin/courses/${courseId}`, {
         method: 'DELETE',
-        credentials: 'include',
     }).catch(() => {});
 }
 
@@ -25,9 +25,8 @@ export async function syncGarminCourse(file: GPXFile, exportFile: GPXFile) {
         : new URL(`${config.apiUrl}garmin/courses`);
     url.searchParams.set('filename', `${safeName}.gpx`);
 
-    const response = await fetch(url.toString(), {
+    const response = await apiFetch(url.toString(), {
         method: existingCourseId ? 'PUT' : 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/gpx+xml' },
         body: buildGPX(exportFile, []),
     });
@@ -46,9 +45,8 @@ export async function syncGarminCourse(file: GPXFile, exportFile: GPXFile) {
 
 export async function sendGarminDeviceMessage(courseId: GarminCourseId, courseName: string) {
     const numericCourseId = Number(courseId);
-    const response = await fetch(`${config.apiUrl}garmin/device-messages`, {
+    const response = await apiFetch(`${config.apiUrl}garmin/device-messages`, {
         method: 'POST',
-        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify([
             {

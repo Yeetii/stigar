@@ -929,7 +929,11 @@ describe('library store – deleteRefs', () => {
 
         expect(fetchSpy).toHaveBeenCalledWith(
             'https://api.example.com/garmin/courses/42',
-            expect.objectContaining({ method: 'DELETE', credentials: 'include' })
+            expect.objectContaining({
+                method: 'DELETE',
+                credentials: 'include',
+                headers: expect.any(Headers),
+            })
         );
         fetchSpy.mockRestore();
     });

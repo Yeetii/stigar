@@ -1,4 +1,5 @@
 import { config } from '#lib/config.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 import { activeSession } from '#lib/stores/session-store.js';
 import { get, writable } from 'svelte/store';
 import { normalizePeakFeature } from './peak-poi-details';
@@ -131,7 +132,7 @@ export async function loadSummitedPeaks() {
     }
 
     try {
-        const response = await fetch(`${config.apiUrl}summitedPeaks`, { credentials: 'include' });
+        const response = await apiFetch(`${config.apiUrl}summitedPeaks`);
         if (response.status === 401) {
             activeSession.set(false);
             summitedPeaksData.set(emptyFeatureCollection());
@@ -183,7 +184,7 @@ export async function loadSummitStats() {
 
     summitStatsLoading.set(true);
     try {
-        const response = await fetch(`${config.apiUrl}summitsStats`, { credentials: 'include' });
+        const response = await apiFetch(`${config.apiUrl}summitsStats`);
         if (response.status === 401) {
             activeSession.set(false);
             summitStats.set(null);

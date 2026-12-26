@@ -1,4 +1,5 @@
 import { config } from '#lib/config.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 import { activeSession } from '#lib/stores/session-store.js';
 import { get, writable } from 'svelte/store';
 
@@ -61,11 +62,8 @@ export async function loadVisitedProtectedAreas(force = false) {
 
     visitedProtectedAreasLoading.set(true);
     try {
-        const response = await fetch(
-            `${config.apiUrl}visitedAreas?areaType=national_park,nature_reserve,protected_area`,
-            {
-                credentials: 'include',
-            }
+        const response = await apiFetch(
+            `${config.apiUrl}visitedAreas?areaType=national_park,nature_reserve,protected_area`
         );
 
         if (response.status === 401) {
@@ -99,9 +97,7 @@ export async function loadVisitedRegions(force = false) {
 
     visitedRegionsLoading.set(true);
     try {
-        const response = await fetch(`${config.apiUrl}visitedAreas?areaType=region`, {
-            credentials: 'include',
-        });
+        const response = await apiFetch(`${config.apiUrl}visitedAreas?areaType=region`);
 
         if (response.status === 401) {
             activeSession.set(false);
@@ -134,9 +130,7 @@ export async function loadVisitedCountries(force = false) {
 
     visitedCountriesLoading.set(true);
     try {
-        const response = await fetch(`${config.apiUrl}visitedAreas?areaType=country`, {
-            credentials: 'include',
-        });
+        const response = await apiFetch(`${config.apiUrl}visitedAreas?areaType=country`);
 
         if (response.status === 401) {
             activeSession.set(false);

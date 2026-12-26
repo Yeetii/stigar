@@ -1,4 +1,5 @@
 import { config } from '#lib/config.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 import { decodePolyline } from '#lib/logic/strava-routes.js';
 
 /**
@@ -285,9 +286,7 @@ function pluralize(word: string, count: number): string {
  * status. The response is normalized so an old backend renders with "—" metrics.
  */
 export async function fetchRecentActivities(limit = 20): Promise<RecentActivity[]> {
-    const response = await fetch(`${config.apiUrl}activityStatuses?limit=${limit}`, {
-        credentials: 'include',
-    });
+    const response = await apiFetch(`${config.apiUrl}activityStatuses?limit=${limit}`);
 
     if (response.status === 401) {
         return [];
@@ -397,9 +396,7 @@ export function decodeDiscoveryPaths(activity: RecentActivity): [number, number]
  * malformed responses throw an Error carrying the status (or cause).
  */
 export async function fetchActivityGeometry(activityId: string): Promise<[number, number][]> {
-    const response = await fetch(`${config.apiUrl}activities/${encodeURIComponent(activityId)}`, {
-        credentials: 'include',
-    });
+    const response = await apiFetch(`${config.apiUrl}activities/${encodeURIComponent(activityId)}`);
 
     if (!response.ok) {
         throw new Error(`Failed to load activity: ${response.status}`);

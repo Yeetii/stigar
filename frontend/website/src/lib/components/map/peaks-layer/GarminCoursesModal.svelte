@@ -4,6 +4,7 @@
     import { Button } from '#lib/components/ui/button/index.js';
     import { config } from '#lib/config.js';
     import { fileActions } from '#lib/logic/file-actions.js';
+    import { apiFetch } from '#lib/logic/session-auth.js';
     import { fileStateCollection } from '#lib/logic/file-state.js';
     import { parseGPX } from 'gpx';
     import { toast } from 'svelte-sonner';
@@ -74,9 +75,7 @@
         loading = true;
         error = null;
         try {
-            const response = await fetch(`${config.apiUrl}garmin/courses`, {
-                credentials: 'include',
-            });
+            const response = await apiFetch(`${config.apiUrl}garmin/courses`);
             if (!response.ok) {
                 throw new Error(`Failed to fetch courses: ${response.status}`);
             }
@@ -108,9 +107,9 @@
     async function downloadCourse(course: GarminCourseSummary) {
         downloading = new Set([...downloading, course.courseId]);
         try {
-            const response = await fetch(`${config.apiUrl}garmin/courses/${course.courseId}/gpx`, {
-                credentials: 'include',
-            });
+            const response = await apiFetch(
+                `${config.apiUrl}garmin/courses/${course.courseId}/gpx`
+            );
             if (!response.ok) {
                 throw new Error(`Failed to download course: ${response.status}`);
             }
@@ -153,9 +152,8 @@
         const savedScroll = scrollContainer?.scrollTop ?? 0;
         deleting = new Set([...deleting, course.courseId]);
         try {
-            const response = await fetch(`${config.apiUrl}garmin/courses/${course.courseId}`, {
+            const response = await apiFetch(`${config.apiUrl}garmin/courses/${course.courseId}`, {
                 method: 'DELETE',
-                credentials: 'include',
             });
             if (!response.ok) {
                 throw new Error(`Failed to delete course: ${response.status}`);

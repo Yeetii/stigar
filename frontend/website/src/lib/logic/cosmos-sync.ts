@@ -1,6 +1,7 @@
 import { config } from '#lib/config.js';
 import type { Database } from '#lib/db.js';
 import { createSyncClientState, SYNC_CLIENT_STATE_KEY } from '#lib/logic/sync-client-state.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 import { activeSession } from '#lib/stores/session-store.js';
 import { liveQuery } from 'dexie';
 import type { GPXFile } from 'gpx';
@@ -230,9 +231,8 @@ class CosmosSyncManager {
     }
 
     private async fetchSnapshot(): Promise<SyncPayload | null> {
-        const response = await fetch(`${config.apiUrl}userSync`, {
+        const response = await apiFetch(`${config.apiUrl}userSync`, {
             method: 'GET',
-            credentials: 'include',
         });
 
         if (response.status === 401) {
@@ -248,9 +248,8 @@ class CosmosSyncManager {
     }
 
     private async pushSnapshot(payload: SyncPayload): Promise<SyncPayload | null> {
-        const response = await fetch(`${config.apiUrl}userSync`, {
+        const response = await apiFetch(`${config.apiUrl}userSync`, {
             method: 'POST',
-            credentials: 'include',
             body: JSON.stringify(payload),
         });
 

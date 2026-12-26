@@ -2,6 +2,7 @@ import { browser } from '$app/environment';
 import { writable } from 'svelte/store';
 import { config } from '#lib/config.js';
 import { db } from '#lib/db.js';
+import { apiFetch, getStoredSessionToken, setStoredSessionToken } from '#lib/logic/session-auth.js';
 import { isUserSyncSettingKey, SYNC_METADATA_KEY } from '#lib/logic/sync-metadata.js';
 
 export type UserStravaSyncStatus = {
@@ -43,11 +44,14 @@ function hasSessionCookie() {
     return document.cookie.split('; ').some((row) => row.startsWith('session='));
 }
 
+function hasStoredSession() {
+    return hasSessionCookie() || getStoredSessionToken() !== null;
+}
+
 async function hasBackendSession(): Promise<boolean> {
     try {
-        const response = await fetch(`${config.apiUrl}summitedPeaks`, {
+        const response = await apiFetch(`${config.apiUrl}summitedPeaks`, {
             method: 'GET',
-            credentials: 'include',
         });
 
         return response.ok;
@@ -57,7 +61,7 @@ async function hasBackendSession(): Promise<boolean> {
 }
 
 function createSessionStore() {
-    const { subscribe, set } = writable<boolean>(browser ? hasSessionCookie() : false);
+    const { subscribe, set } = writable<boolean>(browser ? hasStoredSession() : false);
 
     return {
         subscribe,
@@ -67,12 +71,13 @@ function createSessionStore() {
                 return;
             }
 
-            if (hasSessionCookie()) {
+            if (hasStoredSession()) {
                 set(true);
                 return;
             }
 
-            set(await hasBackendSession());
+            const hasSession = await hasBackendSession();
+            set(hasSession || hasStoredSession());
         },
     };
 }
@@ -151,9 +156,8 @@ export async function refreshUserProfile(): Promise<UserProfile | null> {
     }
 
     try {
-        const response = await fetch(`${config.apiUrl}user`, {
+        const response = await apiFetch(`${config.apiUrl}user`, {
             method: 'GET',
-            credentials: 'include',
         });
 
         if (response.status === 401) {
@@ -192,10 +196,11 @@ async function clearSyncedLocalData(): Promise<void> {
 
 export async function logout(): Promise<void> {
     try {
-        await fetch(`${config.apiUrl}logout`, { method: 'POST', credentials: 'include' });
+        await apiFetch(`${config.apiUrl}logout`, { method: 'POST' });
     } catch {
         // best-effort
     }
+    setStoredSessionToken(null);
     activeSession.set(false);
     userProfile.set(null);
     await clearSyncedLocalData();
@@ -204,9 +209,8 @@ export async function logout(): Promise<void> {
 export async function deleteAccount(): Promise<{ success: boolean }> {
     let success = false;
     try {
-        const response = await fetch(`${config.apiUrl}account`, {
+        const response = await apiFetch(`${config.apiUrl}account`, {
             method: 'DELETE',
-            credentials: 'include',
         });
         success = response.ok;
     } catch {
@@ -214,6 +218,7 @@ export async function deleteAccount(): Promise<{ success: boolean }> {
     }
 
     if (success) {
+        setStoredSessionToken(null);
         activeSession.set(false);
         userProfile.set(null);
         await clearSyncedLocalData();

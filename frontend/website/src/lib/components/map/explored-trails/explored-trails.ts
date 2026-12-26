@@ -33,6 +33,7 @@
  */
 
 import { config } from '#lib/config.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 import { activeSession } from '#lib/stores/session-store.js';
 import { get, writable } from 'svelte/store';
 
@@ -104,9 +105,7 @@ export async function loadExploredTrails() {
     exploredTrailsError.set(null);
 
     try {
-        const response = await fetch(`${config.apiUrl}visitedPaths`, {
-            credentials: 'include',
-        });
+        const response = await apiFetch(`${config.apiUrl}visitedPaths`);
 
         if (response.status === 401) {
             activeSession.set(false);

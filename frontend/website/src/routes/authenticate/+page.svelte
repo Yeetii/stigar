@@ -4,7 +4,18 @@
     import { onMount } from 'svelte';
     import { Button } from '#lib/components/ui/button/index.js';
     import { config } from '#lib/config.js';
-    import { activeSession, userProfile } from '#lib/stores/session-store.js';
+    import { setStoredSessionToken } from '#lib/logic/session-auth.js';
+    import { activeSession, userProfile, type UserProfile } from '#lib/stores/session-store.js';
+
+    type LoginResponse = {
+        userId?: string | null;
+        username?: string | null;
+        firstName?: string | null;
+        lastName?: string | null;
+        syncStatus?: UserProfile['syncStatus'] | null;
+        foundTotals?: UserProfile['foundTotals'] | null;
+        sessionToken?: string | null;
+    };
 
     let working = $state(true);
     let error = $state('');
@@ -29,7 +40,10 @@
             }
 
             try {
-                const data = await response.json();
+                const data = (await response.json()) as LoginResponse;
+                if (typeof data.sessionToken === 'string' && data.sessionToken.length > 0) {
+                    setStoredSessionToken(data.sessionToken);
+                }
                 userProfile.set({
                     userId: data.userId ?? null,
                     username: data.username ?? null,

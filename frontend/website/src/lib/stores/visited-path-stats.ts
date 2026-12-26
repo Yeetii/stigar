@@ -1,4 +1,5 @@
 import { config } from '#lib/config.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
 import { activeSession } from '#lib/stores/session-store.js';
 import { get, writable } from 'svelte/store';
 
@@ -77,9 +78,7 @@ export async function loadVisitedPaths(force = false) {
 
     visitedPathsLoading.set(true);
     try {
-        const response = await fetch(`${config.apiUrl}visitedPaths`, {
-            credentials: 'include',
-        });
+        const response = await apiFetch(`${config.apiUrl}visitedPaths`);
 
         if (response.status === 401) {
             activeSession.set(false);

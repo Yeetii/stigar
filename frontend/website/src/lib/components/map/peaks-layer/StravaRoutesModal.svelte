@@ -4,6 +4,7 @@
     import { Button } from '#lib/components/ui/button/index.js';
     import { config } from '#lib/config.js';
     import { loadFiles } from '#lib/logic/file-actions.js';
+    import { apiFetch } from '#lib/logic/session-auth.js';
     import { type StravaRoute } from '#lib/logic/strava-routes.js';
     import { toast } from 'svelte-sonner';
     import StravaPolylinePreview from './StravaPolylinePreview.svelte';
@@ -28,9 +29,7 @@
         loading = true;
         error = null;
         try {
-            const response = await fetch(`${config.apiUrl}strava/routes`, {
-                credentials: 'include',
-            });
+            const response = await apiFetch(`${config.apiUrl}strava/routes`);
             if (!response.ok) {
                 throw new Error(`Failed to fetch routes: ${response.status}`);
             }
@@ -45,9 +44,7 @@
     async function downloadRoute(route: StravaRoute) {
         downloading = new Set([...downloading, route.id]);
         try {
-            const response = await fetch(`${config.apiUrl}strava/routes/${route.idStr}/gpx`, {
-                credentials: 'include',
-            });
+            const response = await apiFetch(`${config.apiUrl}strava/routes/${route.idStr}/gpx`);
             if (!response.ok) {
                 throw new Error(`Failed to download route: ${response.status}`);
             }

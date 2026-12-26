@@ -28,7 +28,7 @@
         "@types/sortablejs": "^1.15.9",
         "@typescript-eslint/eslint-plugin": "^8.71.2",
         "@typescript-eslint/parser": "^8.71.2",
-        "bits-ui": "^2.19.5",
+        "bits-ui": "^2.24.3",
         "eslint": "^9.39.4",
         "eslint-config-prettier": "^10.1.8",
         "eslint-plugin-svelte": "^3.23.1",

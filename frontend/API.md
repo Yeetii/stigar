@@ -4,8 +4,9 @@ Base URL: `https://peakshunters.erikmagnusson.com/api`
 
 ## Authentication
 
-Authenticated endpoints require a `session` cookie obtained from `POST /{authCode}/login`.
-Requests without a valid session return `401 Unauthorized`.
+Authenticated endpoints require the session credential obtained from `POST /{authCode}/login`.
+Send the returned `sessionToken` as `Authorization: Bearer <token>`, or rely on the `session`
+cookie (the server accepts either). Requests without a valid session return `401 Unauthorized`.
 
 ---
 
@@ -22,13 +23,18 @@ Exchange a Strava OAuth authorization code for a session.
 
 **Response** `200 OK` `application/json`
 
-Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days).
+Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days) and returns the same
+session token in the response body. Clients on browsers that block third-party cookies store
+`sessionToken` and send it as `Authorization: Bearer <token>`.
 
 ```ts
 {
+    userId: string;
     username: string | null;
     firstName: string | null;
     lastName: string | null;
+    syncStatus: object;
+    sessionToken: string;
 }
 ```
 
@@ -42,7 +48,7 @@ Sets a `session` cookie (HttpOnly, SameSite=None, Secure, MaxAge=30 days).
 
 🔒 Authenticated
 
-Invalidates the current session cookie server-side.
+Invalidates the current session server-side (accepts `Authorization: Bearer <token>` or the cookie).
 
 **Response** `200 OK` — no body. The `session` cookie is cleared.
 
