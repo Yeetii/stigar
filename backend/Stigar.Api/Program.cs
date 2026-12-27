@@ -35,6 +35,15 @@ var builder = WebApplication.CreateBuilder(args);
 // coordinates are omitted, so a Configure<JsonSerializerOptions> call is not enough.
 builder.Services.ConfigureHttpJsonOptions(options => GeoJsonJsonOptions.Configure(options.SerializerOptions));
 
+// Boundary/protected-area tiles are large JSON documents (~1 MB uncompressed
+// at zoom 6). Compression cuts transfer size by ~60-70%, which matters on mobile.
+// Keep the default MIME list (JSON/text): binary endpoints like the PMTiles file
+// (application/octet-stream) must not be compressed or lose Content-Length.
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+});
+
 var configuration = builder.Configuration;
 
 // Shared DI graph: Postgres/repositories, shard services, HTTP clients,
@@ -130,6 +139,7 @@ builder.Services.AddApiEndpoints();
 
 var app = builder.Build();
 
+app.UseResponseCompression();
 
 app.Use((context, next) =>
 {
