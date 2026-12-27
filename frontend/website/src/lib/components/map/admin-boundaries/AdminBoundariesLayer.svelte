@@ -22,8 +22,6 @@
         REGION_MIN_FETCH_ZOOM,
     } from '#lib/components/map/zoom-constants.js';
 
-    const COUNTRY_SOURCE_ID = 'admin-boundaries-countries';
-    const REGION_SOURCE_ID = 'admin-boundaries-regions';
     const VISITED_COUNTRY_SOURCE_ID = 'admin-boundaries-visited-countries';
     const VISITED_REGION_SOURCE_ID = 'admin-boundaries-visited-regions';
 
@@ -35,7 +33,6 @@
     };
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
     let regionDebounceTimer: ReturnType<typeof setTimeout> | undefined;
-    let sourceUpdateTimer: ReturnType<typeof setTimeout> | undefined;
 
     // --- Visited-region data (API-driven, matched by ID against region boundaries) ---
 
@@ -90,38 +87,13 @@
         regionDebounceTimer = setTimeout(flushVisitedRegions, 300);
     }
 
-    function scheduleSourceUpdate() {
-        if (sourceUpdateTimer != null) clearTimeout(sourceUpdateTimer);
-        sourceUpdateTimer = setTimeout(flushSourceData, 200);
-    }
-
-    function flushSourceData() {
-        const mapInstance = get(map);
-        if (!mapInstance) return;
-        const countrySource = mapInstance.getSource(COUNTRY_SOURCE_ID) as GeoJSONSource | undefined;
-        if (countrySource) countrySource.setData(get(countryBoundariesData));
-        const regionSource = mapInstance.getSource(REGION_SOURCE_ID) as GeoJSONSource | undefined;
-        if (regionSource) regionSource.setData(get(regionBoundariesData));
-    }
-
     function ensureLayers() {
         const mapInstance = $map;
         if (!mapInstance || !mapInstance.getSource('empty-source')) return;
 
-        if (!mapInstance.getSource(COUNTRY_SOURCE_ID)) {
-            mapInstance.addSource(COUNTRY_SOURCE_ID, {
-                type: 'geojson',
-                data: $countryBoundariesData,
-            });
-        }
-
-        if (!mapInstance.getSource(REGION_SOURCE_ID)) {
-            mapInstance.addSource(REGION_SOURCE_ID, {
-                type: 'geojson',
-                data: $regionBoundariesData,
-            });
-        }
-
+        // Boundary data stays in the Svelte stores; only the visited-fill
+        // sources are rendered by MapLibre, so no full-boundary GeoJSON source
+        // is added to the style (that would only duplicate worker parsing).
         if (!mapInstance.getSource(VISITED_COUNTRY_SOURCE_ID)) {
             mapInstance.addSource(VISITED_COUNTRY_SOURCE_ID, {
                 type: 'geojson',
@@ -171,13 +143,6 @@
 
     $effect(() => {
         $countryBoundariesData;
-        $regionBoundariesData;
-        ensureLayers();
-        scheduleSourceUpdate();
-    });
-
-    $effect(() => {
-        $countryBoundariesData;
         $visitedCountries;
         scheduleVisitedCountryUpdate();
     });
@@ -191,17 +156,11 @@
     onDestroy(() => {
         if (debounceTimer != null) clearTimeout(debounceTimer);
         if (regionDebounceTimer != null) clearTimeout(regionDebounceTimer);
-        if (sourceUpdateTimer != null) clearTimeout(sourceUpdateTimer);
         const mapInstance = $map;
         if (mapInstance) {
             mapInstance.off('style.load', ensureLayers);
             mapInstance.off('moveend', loadForCurrentViewport);
-            [
-                COUNTRY_SOURCE_ID,
-                REGION_SOURCE_ID,
-                VISITED_COUNTRY_SOURCE_ID,
-                VISITED_REGION_SOURCE_ID,
-            ].forEach((id) => {
+            [VISITED_COUNTRY_SOURCE_ID, VISITED_REGION_SOURCE_ID].forEach((id) => {
                 if (mapInstance.getSource(id)) mapInstance.removeSource(id);
             });
         }

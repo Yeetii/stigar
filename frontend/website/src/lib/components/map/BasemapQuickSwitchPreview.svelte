@@ -110,6 +110,10 @@
             scrollZoom: false,
             touchPitch: false,
             touchZoomRotate: false,
+            // Previews are 40px thumbnails: 1x avoids 9x pixel work at DPR 3.
+            pixelRatio: 1,
+            fadeDuration: 0,
+            maxTileCacheSize: 8,
             transformRequest: (url: string) => ({
                 url: rewriteMapTilerUrl(url),
             }),

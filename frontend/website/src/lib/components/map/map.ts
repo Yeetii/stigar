@@ -7,6 +7,14 @@ import { settings } from '#lib/logic/settings.js';
 import { rewriteMapTilerUrl } from '#lib/maptiler.js';
 import { ANCHOR_LAYER_KEY, StyleManager } from '#lib/components/map/style.js';
 import { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
+import {
+    getCappedPixelRatio,
+    isCoarsePointerDevice,
+    isLowPowerDevice,
+    isPhoneSizedDevice,
+    prefersReducedMotion,
+    watchCappedPixelRatio,
+} from '#lib/components/map/device.js';
 import { getRacesPmTiles } from './races/races-store.js';
 
 const { distanceUnits, showExploredTrails, activeOverlayPackages } = settings;
@@ -189,6 +197,7 @@ export class MapLibreGLMap {
     private _onLoadCallbacks: ((map: maplibregl.Map) => void)[] = [];
     private _unsubscribes: (() => void)[] = [];
     private _resizeFrame: number | null = null;
+    private _unwatchPixelRatio: (() => void) | null = null;
     private _containerResizeObserver: ResizeObserver | null = null;
     private callOnLoadBinded: () => void = this.callOnLoad.bind(this);
     public layerEventManager: MapLayerEventManager | null = null;
@@ -219,21 +228,14 @@ export class MapLibreGLMap {
         geolocate: boolean,
         globeIntro = true
     ) {
-        const deviceMemory =
-            'deviceMemory' in navigator
-                ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory
-                : undefined;
-        // Touch devices with a coarse pointer are mobile phones/tablets. Even
-        // high-end phones throttle under sustained 3D/globe rendering and run
-        // noticeably hot, so we treat them as low-power and use flat Mercator.
-        const isMobileDevice =
-            window.matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
-        const isLowPowerDevice =
-            isMobileDevice ||
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-            (deviceMemory !== undefined && deviceMemory <= 2) ||
-            (navigator.hardwareConcurrency !== undefined && navigator.hardwareConcurrency <= 2);
-        const projectionType: 'globe' | 'mercator' = isLowPowerDevice ? 'mercator' : 'globe';
+        const isMobileDevice = isCoarsePointerDevice();
+        const lowPowerDevice = isLowPowerDevice();
+        const projectionType: 'globe' | 'mercator' = lowPowerDevice ? 'mercator' : 'globe';
+        // Phones get a lower canvas resolution cap than desktop: 1.5x still looks
+        // sharp on a small screen while rendering ~4x fewer pixels than a 3x DPR.
+        const maxPixelRatio = isMobileDevice ? 1.5 : 2;
+        const pixelRatio = getCappedPixelRatio(window.devicePixelRatio, maxPixelRatio);
+        const isPhoneDevice = isPhoneSizedDevice(Math.min(window.innerWidth, window.innerHeight));
 
         // In dev, restore position from sessionStorage so globe intro doesn't re-fire on every HMR cycle.
         let hmrPos: {
@@ -259,9 +261,9 @@ export class MapLibreGLMap {
         this._globeIntroEnabled =
             !hmrPos &&
             !persistedPos &&
-            !isLowPowerDevice &&
+            !lowPowerDevice &&
             globeIntro &&
-            !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+            !prefersReducedMotion() &&
             !hasHashPosition;
         this._globeIntroStarted = false;
         this._styleManager = new StyleManager(this._mapStore);
@@ -297,12 +299,21 @@ export class MapLibreGLMap {
             renderWorldCopies: false,
             trackResize: false,
             antialias: false,
+            pixelRatio,
+            // Tile/symbol fade animations keep rendering for hundreds of ms after
+            // every pan or zoom; low-power devices trade the fade for a static frame.
+            fadeDuration: lowPowerDevice ? 0 : 300,
+            // Two-finger pitch on a phone easily drops into 3D (heavy rendering and
+            // terrain DEM fetches). Tablets keep the gesture and the 3D button
+            // works everywhere.
+            touchPitch: !isPhoneDevice,
             transformRequest: (url: string) => ({
                 url: rewriteMapTilerUrl(url),
             }),
         } as maplibregl.MapOptions & { antialias?: boolean };
         const map = new maplibregl.Map(mapOptions);
         (window as Window & { _map?: maplibregl.Map })._map = map;
+        this._unwatchPixelRatio = watchCappedPixelRatio(map, maxPixelRatio);
         this.layerEventManager = new MapLayerEventManager(map);
         map.addControl(
             new maplibregl.NavigationControl({
@@ -392,6 +403,8 @@ export class MapLibreGLMap {
     destroy() {
         this.persistMapView();
         this.stopOpeningGlobeSpin();
+        this._unwatchPixelRatio?.();
+        this._unwatchPixelRatio = null;
         this._globeIntroEnabled = false;
 
         this._map?.off('moveend', this._persistMapViewBinded);

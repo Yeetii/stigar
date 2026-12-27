@@ -387,6 +387,12 @@
         color: rgb(248, 250, 252);
     }
 
+    @media (pointer: coarse) {
+        div :global(.maplibregl-popup-content) {
+            backdrop-filter: none;
+        }
+    }
+
     div :global(.maplibregl-popup-close-button) {
         color: rgba(248, 250, 252, 0.92);
         font-size: 1.1rem;

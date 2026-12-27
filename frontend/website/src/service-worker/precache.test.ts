@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languageFromRoutePath, selectPrecachePaths } from './precache';
+import { languageFromRoutePath, precacheFetchCacheMode, selectPrecachePaths } from './precache';
 
 describe('languageFromRoutePath', () => {
     it('recognizes language prefixes on prerendered route paths', () => {
@@ -15,12 +15,22 @@ describe('languageFromRoutePath', () => {
     });
 });
 
+describe('precacheFetchCacheMode', () => {
+    it('reuses the HTTP cache for hashed immutable files only', () => {
+        expect(precacheFetchCacheMode('/_app/immutable/chunks/main.ABC.js')).toBe('default');
+        expect(precacheFetchCacheMode('/app.html')).toBe('reload');
+        expect(precacheFetchCacheMode('/index.html')).toBe('reload');
+    });
+});
+
 describe('selectPrecachePaths', () => {
     const base = {
         immutable: [
             '_app/immutable/chunks/main.ABC.js',
             '_app/immutable/locales/es.ES123.js',
             '_app/immutable/locales/de.DE456.js',
+            '_app/immutable/assets/interface.ABC.png',
+            '_app/immutable/assets/interface.DEF.webp',
         ],
         assets: ['icon.svg', 'en.manifest.webmanifest'],
         prerendered: [
@@ -51,6 +61,15 @@ describe('selectPrecachePaths', () => {
         expect(paths).not.toContain('/de.html');
         expect(paths).not.toContain('/de/app.html');
         expect(paths).not.toContain('/de/privacy.html');
+    });
+
+    it('keeps large image assets out of the install precache', () => {
+        const paths = selectPrecachePaths({ ...base, activeLanguage: 'es', scope: '' });
+
+        expect(paths).toContain('/_app/immutable/chunks/main.ABC.js');
+        expect(paths).not.toContain('/_app/immutable/assets/interface.ABC.png');
+        expect(paths).not.toContain('/_app/immutable/assets/interface.DEF.webp');
+        expect(paths).toContain('/icon.svg');
     });
 
     it('drops every localized page and dictionary when no language is active', () => {

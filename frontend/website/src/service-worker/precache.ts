@@ -3,6 +3,21 @@ import { languages } from '#lib/languages.js';
 /** Locale dictionaries are emitted here by the custom Vite chunkFileNames rule. */
 export const LOCALE_CHUNK_PREFIX = '_app/immutable/locales/';
 
+/** Large docs screenshots under `_app/immutable/assets/` stay out of install precache. */
+const IMAGE_ASSET_PATTERN = /\.(?:png|jpe?g|webp|avif|gif)$/i;
+
+export function isImageAssetPath(path: string): boolean {
+    return IMAGE_ASSET_PATTERN.test(path);
+}
+
+/**
+ * Hashed immutable build files never change under the same URL, so the HTTP
+ * cache can be reused during install precache; shell HTML stays revalidated.
+ */
+export function precacheFetchCacheMode(path: string): 'default' | 'reload' {
+    return path.includes('/immutable/') ? 'default' : 'reload';
+}
+
 export function unique<T>(values: T[]): T[] {
     return [...new Set(values)];
 }
@@ -41,9 +56,10 @@ export interface PrecacheSelection {
 }
 
 /**
- * Install-time precache is limited to the app shell and the active language.
- * Other locales and localized pages stay in APP_ASSETS so the runtime cache-first
- * handler stores them the first time they are requested.
+ * Install-time precache is limited to the app shell, the active language and
+ * the JS/CSS/assets needed to boot the app. Other locales, images (docs
+ * screenshots are multi-megabyte) and localized pages stay in APP_ASSETS so the
+ * runtime cache-first handler stores them the first time they are requested.
  */
 export function selectPrecachePaths({
     immutable,
@@ -60,7 +76,10 @@ export function selectPrecachePaths({
 
     return unique([
         ...immutable
-            .filter((path) => !isLocaleChunk(path) || isActiveLocaleChunk(path))
+            .filter(
+                (path) =>
+                    !isImageAssetPath(path) && (!isLocaleChunk(path) || isActiveLocaleChunk(path))
+            )
             .map((path) => scoped(`/${path}`)),
         ...assets.map((path) => scoped(`/${path}`)),
         ...prerendered

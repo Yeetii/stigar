@@ -4,6 +4,7 @@ import { isByteRangeRequest } from './fetch-routing';
 import {
     addScopeToPath,
     languageFromRoutePath,
+    precacheFetchCacheMode,
     removeScopeFromPath,
     selectPrecachePaths,
     unique,
@@ -155,7 +156,7 @@ async function cacheAppAssets() {
 
     await withConcurrency(paths, INSTALL_CONCURRENCY, async (path) => {
         try {
-            const response = await fetch(path, { cache: 'reload' });
+            const response = await fetch(path, { cache: precacheFetchCacheMode(path) });
             if (response.ok) {
                 await cache.put(path, response.clone());
             }

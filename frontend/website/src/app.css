@@ -125,6 +125,22 @@
     }
 }
 
+/*
+ * Backdrop blur over the WebGL map forces a full-canvas compositor readback
+ * every frame, which is expensive on mobile GPUs. Controls already use an
+ * almost-opaque background, so drop the blur on touch devices.
+ */
+@media (pointer: coarse) {
+    .backdrop-blur,
+    .backdrop-blur-sm,
+    .backdrop-blur-md,
+    .backdrop-blur-lg,
+    .backdrop-blur-xl {
+        -webkit-backdrop-filter: none !important;
+        backdrop-filter: none !important;
+    }
+}
+
 .strava-api-attribution-link {
     @apply inline-flex items-center align-middle;
 }

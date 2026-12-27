@@ -23,6 +23,7 @@ import {
     resolveBasemapKeyForView,
 } from '#lib/components/map/basemap-quick-switch.js';
 import { isRasterOverlayEnabledOnMap } from '#lib/components/map/overlay-controller.js';
+import { isTerrainActive, terrainStyleKey } from '#lib/components/map/terrain-style.js';
 
 const {
     currentBasemap,
@@ -236,13 +237,16 @@ export class StyleManager {
         const basemapStyle = await this.get(resolvedStyleInfo);
 
         const terrain = this.getCurrentTerrain();
-        const styleKey = `${resolvedBasemapKey}|terrain:${terrain?.source ?? 'none'},${terrain?.exaggeration ?? 0}`;
+        // Only add the DEM source when terrain is actually active (pitched). At
+        // pitch 0 the source is unused, yet MapLibre still fetches its tiles.json
+        // at startup and keeps it in the style.
+        const styleKey = `${resolvedBasemapKey}|${terrainStyleKey(terrain)}`;
 
         this.merge(style, basemapStyle);
 
-        if (terrain) {
+        if (isTerrainActive(terrain)) {
             style.sources[terrain.source] = terrainSources[terrain.source];
-            style.terrain = terrain.exaggeration > 0 ? terrain : undefined;
+            style.terrain = terrain;
         }
 
         await this.mergeEnabledOverlaysIntoStyle(style, custom);
