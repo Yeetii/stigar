@@ -1,0 +1,13 @@
+packages:
+  - gpx
+  - website
+
+allowBuilds:
+  esbuild: true
+  gpx: set this to true or false
+  sharp: true
+
+onlyBuiltDependencies:
+  - esbuild
+  - gpx
+  - sharp

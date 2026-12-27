@@ -1,0 +1,189 @@
+import * as maplibregl from 'maplibre-gl';
+import type { LayerSpecification, VectorSourceSpecification } from 'maplibre-gl';
+import type { Viewer, ViewerBearingEvent } from 'mapillary-js/dist/mapillary.module';
+
+const MAPILLARY_ACCESS_TOKEN = 'MLY|4381405525255083|3204871ec181638c3c31320490f03011';
+import { mapCursor, MapCursorState } from '#lib/logic/map-cursor.js';
+import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
+import type { MapLayerEventManager } from '#lib/components/map/map-layer-event-manager.js';
+
+const mapillarySource: VectorSourceSpecification = {
+    type: 'vector',
+    tiles: [
+        'https://tiles.mapillary.com/maps/vtp/mly1_computed_public/2/{z}/{x}/{y}?access_token=MLY|4381405525255083|3204871ec181638c3c31320490f03011',
+    ],
+    minzoom: 6,
+    maxzoom: 14,
+};
+
+const mapillarySequenceLayer: LayerSpecification = {
+    id: 'mapillary-sequence',
+    type: 'line',
+    source: 'mapillary',
+    'source-layer': 'sequence',
+    paint: {
+        'line-color': 'rgb(0, 150, 70)',
+        'line-opacity': 0.7,
+        'line-width': 5,
+    },
+    layout: {
+        'line-cap': 'round',
+        'line-join': 'round',
+    },
+};
+
+const mapillaryImageLayer: LayerSpecification = {
+    id: 'mapillary-image',
+    type: 'circle',
+    source: 'mapillary',
+    'source-layer': 'image',
+    paint: {
+        'circle-color': 'rgb(0, 150, 70)',
+        'circle-radius': 5,
+        'circle-opacity': 0.7,
+    },
+};
+
+export class MapillaryLayer {
+    map: maplibregl.Map;
+    layerEventManager: MapLayerEventManager;
+    marker: maplibregl.Marker;
+    viewer: Viewer | null = null;
+
+    private _container: HTMLElement;
+    private _viewerPromise: Promise<void> | null = null;
+
+    active = false;
+    popupOpen: { value: boolean };
+
+    addBinded = this.add.bind(this);
+    onMouseEnterBinded = this.onMouseEnter.bind(this);
+    onMouseLeaveBinded = this.onMouseLeave.bind(this);
+
+    constructor(
+        map: maplibregl.Map,
+        layerEventManager: MapLayerEventManager,
+        container: HTMLElement,
+        popupOpen: { value: boolean }
+    ) {
+        this.map = map;
+        this.layerEventManager = layerEventManager;
+        this._container = container;
+
+        const element = document.createElement('div');
+        element.className = 'maplibregl-user-location maplibregl-user-location-show-heading';
+        const dot = document.createElement('div');
+        dot.className = 'maplibregl-user-location-dot';
+        element.appendChild(dot);
+
+        this.marker = new maplibregl.Marker({
+            rotationAlignment: 'map',
+            element,
+        });
+
+        this.popupOpen = popupOpen;
+    }
+
+    /** The viewer (and its CSS) is only fetched when street view is activated. */
+    private ensureViewer(): Promise<void> {
+        if (this.viewer) return Promise.resolve();
+        if (!this._viewerPromise) {
+            this._viewerPromise = Promise.all([
+                import('mapillary-js/dist/mapillary.module'),
+                import('mapillary-js/dist/mapillary.css'),
+            ])
+                .then(([module]) => {
+                    const viewer = new module.Viewer({
+                        accessToken: MAPILLARY_ACCESS_TOKEN,
+                        container: this._container,
+                    });
+                    viewer.on('position', async () => {
+                        if (this.active) {
+                            this.popupOpen.value = true;
+                            const latLng = await viewer.getPosition();
+                            this.marker.setLngLat(latLng).addTo(this.map);
+                            if (!this.map.getBounds()?.contains(latLng)) {
+                                this.map.panTo(latLng);
+                            }
+                        }
+                    });
+                    viewer.on('bearing', (e: ViewerBearingEvent) => {
+                        if (this.active) {
+                            this.marker.setRotation(e.bearing);
+                        }
+                    });
+                    this.viewer = viewer;
+                })
+                .catch((error: unknown) => {
+                    this._viewerPromise = null;
+                    throw error;
+                });
+        }
+        return this._viewerPromise;
+    }
+
+    add() {
+        if (!this.map.getSource('mapillary')) {
+            this.map.addSource('mapillary', mapillarySource);
+        }
+        if (!this.map.getLayer('mapillary-sequence')) {
+            this.map.addLayer(mapillarySequenceLayer, ANCHOR_LAYER_KEY.mapillary);
+        }
+        if (!this.map.getLayer('mapillary-image')) {
+            this.map.addLayer(mapillaryImageLayer, ANCHOR_LAYER_KEY.mapillary);
+        }
+        this.map.on('style.load', this.addBinded);
+        this.layerEventManager.on('mouseenter', 'mapillary-image', this.onMouseEnterBinded);
+        this.layerEventManager.on('mouseleave', 'mapillary-image', this.onMouseLeaveBinded);
+
+        this.ensureViewer().catch((error: unknown) => {
+            console.error('Failed to load Mapillary viewer', error);
+        });
+    }
+
+    remove() {
+        this.map.off('style.load', this.addBinded);
+        this.layerEventManager.off('mouseenter', 'mapillary-image', this.onMouseEnterBinded);
+        this.layerEventManager.off('mouseleave', 'mapillary-image', this.onMouseLeaveBinded);
+
+        if (this.map.getLayer('mapillary-image')) {
+            this.map.removeLayer('mapillary-image');
+        }
+        if (this.map.getLayer('mapillary-sequence')) {
+            this.map.removeLayer('mapillary-sequence');
+        }
+        if (this.map.getSource('mapillary')) {
+            this.map.removeSource('mapillary');
+        }
+
+        this.marker.remove();
+        this.popupOpen.value = false;
+    }
+
+    closePopup() {
+        this.active = false;
+        this.marker.remove();
+        this.popupOpen.value = false;
+    }
+
+    onMouseEnter(e: maplibregl.MapLayerMouseEvent) {
+        if (
+            e.features &&
+            e.features.length > 0 &&
+            e.features[0].properties &&
+            e.features[0].properties.id
+        ) {
+            this.active = true;
+
+            if (!this.viewer) return;
+            this.viewer.resize();
+            this.viewer.moveTo(e.features[0].properties.id);
+
+            mapCursor.notify(MapCursorState.MAPILLARY_HOVER, true);
+        }
+    }
+
+    onMouseLeave() {
+        mapCursor.notify(MapCursorState.MAPILLARY_HOVER, false);
+    }
+}

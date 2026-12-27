@@ -1,0 +1,153 @@
+import { config } from '#lib/config.js';
+import { apiFetch } from '#lib/logic/session-auth.js';
+import { activeSession } from '#lib/stores/session-store.js';
+import { get, writable } from 'svelte/store';
+
+export type VisitedProtectedArea = {
+    areaId: string;
+    name: string;
+    areaType: string;
+    timesVisited: number;
+    activityIds: string[];
+    dates: string[];
+    wikidata?: string | null;
+    wikimediaCommons?: string | null;
+};
+
+export type VisitedRegion = {
+    areaId: string;
+    name: string;
+    areaType: 'region';
+    timesVisited: number;
+    activityIds: string[];
+    dates: string[];
+    'isO3166-1'?: boolean;
+    countryId?: string;
+};
+
+export type VisitedCountry = {
+    areaId: string;
+    name: string;
+    areaType: 'country';
+    timesVisited: number;
+    activityIds: string[];
+    dates: string[];
+};
+
+export const visitedProtectedAreas = writable<VisitedProtectedArea[]>([]);
+export const visitedProtectedAreasLoading = writable(false);
+export const visitedRegions = writable<VisitedRegion[]>([]);
+export const visitedRegionsLoading = writable(false);
+export const visitedCountries = writable<VisitedCountry[]>([]);
+export const visitedCountriesLoading = writable(false);
+
+activeSession.subscribe((active) => {
+    if (active) {
+        return;
+    }
+
+    visitedProtectedAreas.set([]);
+    visitedRegions.set([]);
+    visitedCountries.set([]);
+});
+
+export async function loadVisitedProtectedAreas(force = false) {
+    if (!get(activeSession) || (get(visitedProtectedAreasLoading) && !force)) {
+        return;
+    }
+
+    if (!force && get(visitedProtectedAreas).length > 0) {
+        return;
+    }
+
+    visitedProtectedAreasLoading.set(true);
+    try {
+        const response = await apiFetch(
+            `${config.apiUrl}visitedAreas?areaType=national_park,nature_reserve,protected_area`
+        );
+
+        if (response.status === 401) {
+            activeSession.set(false);
+            visitedProtectedAreas.set([]);
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch visited protected areas');
+        }
+
+        const areas = ((await response.json()) as VisitedProtectedArea[]).sort(
+            (left, right) =>
+                right.timesVisited - left.timesVisited || left.name.localeCompare(right.name)
+        );
+        visitedProtectedAreas.set(areas);
+    } finally {
+        visitedProtectedAreasLoading.set(false);
+    }
+}
+
+export async function loadVisitedRegions(force = false) {
+    if (!get(activeSession) || (get(visitedRegionsLoading) && !force)) {
+        return;
+    }
+
+    if (!force && get(visitedRegions).length > 0) {
+        return;
+    }
+
+    visitedRegionsLoading.set(true);
+    try {
+        const response = await apiFetch(`${config.apiUrl}visitedAreas?areaType=region`);
+
+        if (response.status === 401) {
+            activeSession.set(false);
+            visitedRegions.set([]);
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch visited regions');
+        }
+
+        const regions = ((await response.json()) as VisitedRegion[]).sort(
+            (left, right) =>
+                right.timesVisited - left.timesVisited || left.name.localeCompare(right.name)
+        );
+        visitedRegions.set(regions);
+    } finally {
+        visitedRegionsLoading.set(false);
+    }
+}
+
+export async function loadVisitedCountries(force = false) {
+    if (!get(activeSession) || (get(visitedCountriesLoading) && !force)) {
+        return;
+    }
+
+    if (!force && get(visitedCountries).length > 0) {
+        return;
+    }
+
+    visitedCountriesLoading.set(true);
+    try {
+        const response = await apiFetch(`${config.apiUrl}visitedAreas?areaType=country`);
+
+        if (response.status === 401) {
+            activeSession.set(false);
+            visitedCountries.set([]);
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error('Failed to fetch visited countries');
+        }
+
+        const countries = ((await response.json()) as VisitedCountry[]).sort(
+            (left, right) =>
+                right.timesVisited - left.timesVisited || left.name.localeCompare(right.name)
+        );
+        visitedCountries.set(countries);
+    } finally {
+        visitedCountriesLoading.set(false);
+    }
+}

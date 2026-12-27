@@ -1,0 +1,8 @@
+<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="stigar logo.">
+  <title>stigar</title>
+  <circle cx="24" cy="24" r="22" fill="#0f172a"/>
+  <circle cx="24" cy="24" r="16" fill="none" stroke="#34d399" stroke-width="1.6" opacity="0.95"/>
+  <path d="M14 29c3.4-5.4 6.8-8.1 10-8.1 2.9 0 5.6 1.9 8.2 5.7" fill="none" stroke="white" stroke-linecap="round" stroke-width="2.7"/>
+  <path d="M18 32.5l5.8-4.8 6.5 3.8 5.8-8.4" fill="none" stroke="#6ee7b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"/>
+  <circle cx="30.5" cy="16.5" r="2.4" fill="#fcd34d"/>
+</svg>

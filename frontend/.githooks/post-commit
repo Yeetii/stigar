@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Post-commit hook: push current lines-of-code count to the life dashboard API.
+# Requires LIFEDASH_API_KEY to be set in the environment (or in ~/.config/lifedash/env)
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+
+# Load env file if present (so the key doesn't have to be in shell profile)
+ENV_FILE="$HOME/.config/lifedash/env"
+if [[ -f "$ENV_FILE" ]]; then
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+fi
+
+API_KEY="${LIFEDASH_API_KEY:-}"
+API_URL="${LIFEDASH_API_URL:-https://func-lifedashboard.azurewebsites.net}"
+
+if [[ -z "$API_KEY" ]]; then
+  # Silently skip — key not configured
+  exit 0
+fi
+
+# Count lines of code per extension, excluding generated/data/doc files.
+# Do the aggregation in a single awk pass to avoid shelling out once per file.
+EXT_JSON_AND_LOC=$(git -C "$REPO_ROOT" ls-files \
+  | awk '
+    /^(node_modules|\.git|dist|build|__pycache__|\.venv)\// { next }
+    /\.(md|json|csv|lock|lockb|svg|png|jpg|jpeg|gif|ico|pdf|txt|toml|yaml|yml|env|example|sample|webmanifest|woff|woff2|ttf|eot|map)$/ { next }
+    {
+      file = $0
+      ext = file
+      sub(/^.*\./, "", ext)
+      if (ext == file) {
+        ext = "other"
+      } else {
+        ext = tolower(ext)
+      }
+
+      lines = 0
+      while ((getline < file) > 0) {
+        lines++
+      }
+      close(file)
+
+      total += lines
+      counts[ext] += lines
+    }
+    END {
+      sep = ""
+      printf "{"
+      for (ext in counts) {
+        printf "%s\"%s\":%d", sep, ext, counts[ext]
+        sep = ","
+      }
+      printf "}\n%d\n", total
+    }
+  ')
+
+EXT_JSON=$(printf '%s\n' "$EXT_JSON_AND_LOC" | awk 'NR==1 { print }')
+LOC=$(printf '%s\n' "$EXT_JSON_AND_LOC" | awk 'NR==2 { print }')
+
+if [[ -z "$LOC" || "$LOC" == "0" ]]; then
+  exit 0
+fi
+
+TODAY="$(date -u +%Y-%m-%d)"
+
+curl -s -o /dev/null -X POST \
+  "${API_URL}/api/metrics/manual?code=${API_KEY}" \
+  -H "Content-Type: application/json" \
+  -d "{\"metrics\":{\"trailscope_lines_of_code\":${LOC}},\"metadata\":{\"trailscope_lines_of_code\":${EXT_JSON}},\"date\":\"${TODAY}\"}"
+
+exit 0

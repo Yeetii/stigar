@@ -1,0 +1,33 @@
+{
+    "name": "gpx",
+    "version": "1.0.0",
+    "type": "module",
+    "packageManager": "pnpm@10.33.0",
+    "exports": "./dist/index.js",
+    "types": "dist/index.d.ts",
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/gpxstudio/gpx.studio.git",
+        "directory": "gpx"
+    },
+    "private": true,
+    "dependencies": {
+        "fast-xml-parser": "^5.12.1",
+        "immer": "^11.1.21"
+    },
+    "devDependencies": {
+        "@types/geojson": "^7946.0.16",
+        "@types/node": "^20.16.10",
+        "@typescript-eslint/parser": "^8.71.2",
+        "prettier": "^3.9.10",
+        "tsx": "^4.23.15",
+        "typescript": "^5.9.3"
+    },
+    "scripts": {
+        "build": "tsc",
+        "postinstall": "pnpm run build",
+        "lint": "prettier --check . --config ../.prettierrc || true && tsc --noEmit",
+        "format": "prettier --write . --config ../.prettierrc",
+        "test": "tsx --test test/**/*.test.ts"
+    }
+}
