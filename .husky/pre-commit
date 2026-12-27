@@ -68,9 +68,9 @@ $related_tests
 EOF
 
     # shellcheck disable=SC2086
-    start_check website "Website: related tests" sh -c "pnpm --dir website exec vitest run --bail=1 --passWithNoTests $test_args"
+    start_check website "Website: related tests" sh -c "pnpm --dir frontend/website exec vitest run --bail=1 --passWithNoTests $test_args"
   else
-    start_check website "Website: full test suite" pnpm --dir website test -- --bail=1
+    start_check website "Website: full test suite" pnpm --dir frontend/website test -- --bail=1
   fi
 }
 
@@ -201,16 +201,16 @@ if prepare_suite \
   gpx \
   "GPX" \
   "$GPX_CHANGE_PATTERN" \
-  gpx/src \
-  gpx/test \
-  gpx/package.json \
-  gpx/tsconfig.json \
-  package.json \
-  pnpm-lock.yaml \
-  pnpm-workspace.yaml \
-  .prettierrc \
-  .prettierignore; then
-  start_check gpx "GPX: lint + test" pnpm --dir gpx run '/lint|test/'
+  frontend/gpx/src \
+  frontend/gpx/test \
+  frontend/gpx/package.json \
+  frontend/gpx/tsconfig.json \
+  frontend/package.json \
+  frontend/pnpm-lock.yaml \
+  frontend/pnpm-workspace.yaml \
+  frontend/.prettierrc \
+  frontend/.prettierignore; then
+  start_check gpx "GPX: lint + test" pnpm --dir frontend/gpx run '/lint|test/'
 fi
 
 # Website checks
@@ -218,19 +218,19 @@ if prepare_suite \
   website \
   "Website" \
   "$WEBSITE_CHANGE_PATTERN" \
-  website/src \
-  website/package.json \
-  website/tsconfig.json \
-  website/vite.config.ts \
-  website/svelte.config.js \
-  website/eslint.config.js \
-  website/tailwind.config.js \
-  package.json \
-  pnpm-lock.yaml \
-  pnpm-workspace.yaml \
-  .prettierrc \
-  .prettierignore; then
-  start_check website "Website: lint" pnpm --dir website lint
+  frontend/website/src \
+  frontend/website/package.json \
+  frontend/website/tsconfig.json \
+  frontend/website/vite.config.ts \
+  frontend/website/svelte.config.js \
+  frontend/website/eslint.config.js \
+  frontend/website/tailwind.config.js \
+  frontend/package.json \
+  frontend/pnpm-lock.yaml \
+  frontend/pnpm-workspace.yaml \
+  frontend/.prettierrc \
+  frontend/.prettierignore; then
+  start_check website "Website: lint" pnpm --dir frontend/website lint
   start_website_test_check
 fi
 
