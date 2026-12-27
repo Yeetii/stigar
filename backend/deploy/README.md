@@ -225,7 +225,7 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml \
 
 ## GitHub Actions automatic deploy
 
-`../.github/workflows/backend-deploy.yml` (repo-root workflow) runs `verify-role-coverage.sh`, then
+The repo-root workflow `.github/workflows/backend-deploy.yml` runs `verify-role-coverage.sh`, then
 builds and pushes **only the images whose source changed**: `api` for
 `Stigar.Api/**`, `workers` for `Stigar.Workers/**`, `pmtiles` for
 `Stigar.Workers.Pmtiles/**`. Changes to `Stigar.Core/**`,

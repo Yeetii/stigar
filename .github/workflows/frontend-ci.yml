@@ -18,7 +18,7 @@ on:
       - '.github/workflows/frontend-ci.yml'
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
