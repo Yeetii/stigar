@@ -6,6 +6,7 @@
     import { map } from '#lib/components/map/map.js';
     import { ANCHOR_LAYER_KEY } from '#lib/components/map/style.js';
     import { settings } from '#lib/logic/settings.js';
+    import { COUNTRY_MIN_FETCH_ZOOM } from '#lib/components/map/zoom-constants.js';
     import { countryBoundariesData, regionBoundariesData } from './admin-boundaries';
 
     const { showVisitedCountryRegionFills } = settings;
@@ -50,6 +51,9 @@
                     id: VISITED_COUNTRY_FILL_LAYER_ID,
                     type: 'fill',
                     source: VISITED_COUNTRY_SOURCE_ID,
+                    // Country boundaries are only fetched from COUNTRY_MIN_FETCH_ZOOM
+                    // up; below it the source is empty, so do not render the fill.
+                    minzoom: COUNTRY_MIN_FETCH_ZOOM,
                     paint: {
                         'fill-color': '#22c55e',
                         'fill-opacity': visitedFillOpacityExpression,

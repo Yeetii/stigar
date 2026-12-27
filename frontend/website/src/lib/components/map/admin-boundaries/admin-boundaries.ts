@@ -11,6 +11,7 @@ import {
     lngLatToTileIndices,
 } from '#lib/components/map/geo.js';
 import { ADMIN_BOUNDARIES_TILE_ZOOM } from '#lib/components/map/zoom-constants.js';
+import { selectAdminBoundaryTiles } from './admin-boundary-tiles.js';
 
 export { pointInFeature, findContainingFeature };
 
@@ -110,6 +111,30 @@ function refreshDebugTiles(level?: AdminLevel) {
     }
 }
 
+// Coalesces debug-store refreshes: scheduleTile() is called in a tight loop for
+// every viewport tile and rebuilding the full tile list per call is O(n²).
+const pendingDebugRefreshLevels = new Set<AdminLevel>();
+let debugRefreshScheduled = false;
+
+function scheduleDebugRefresh(level?: AdminLevel) {
+    if (level) {
+        pendingDebugRefreshLevels.add(level);
+    } else {
+        pendingDebugRefreshLevels.add(2);
+        pendingDebugRefreshLevels.add(4);
+    }
+    if (debugRefreshScheduled) return;
+    debugRefreshScheduled = true;
+    queueMicrotask(() => {
+        debugRefreshScheduled = false;
+        const levels = [...pendingDebugRefreshLevels];
+        pendingDebugRefreshLevels.clear();
+        for (const pendingLevel of levels) {
+            refreshDebugTiles(pendingLevel);
+        }
+    });
+}
+
 const tileFeatureInfo = new Map<string, DebugFeatureInfo[]>();
 
 function recordTileNames(level: AdminLevel, key: string, fc: GeoJSON.FeatureCollection) {
@@ -149,30 +174,10 @@ export function loadAdminBoundariesForBounds(
     bounds: [[number, number], [number, number]]
 ) {
     const s = states[level];
-    const [[west, south], [east, north]] = bounds;
-    const minimum = lngLatToTileIndices(west, south, ADMIN_BOUNDARIES_TILE_ZOOM);
-    const maximum = lngLatToTileIndices(east, north, ADMIN_BOUNDARIES_TILE_ZOOM);
 
     s.desiredTiles.clear();
 
-    const xMin = Math.min(minimum.x, maximum.x);
-    const xMax = Math.max(minimum.x, maximum.x);
-    const yMin = Math.min(minimum.y, maximum.y);
-    const yMax = Math.max(minimum.y, maximum.y);
-    const centerX = (xMin + xMax) / 2;
-    const centerY = (yMin + yMax) / 2;
-    const tiles: Array<{ x: number; y: number }> = [];
-    for (let x = xMin; x <= xMax; x++) {
-        for (let y = yMin; y <= yMax; y++) {
-            tiles.push({ x, y });
-        }
-    }
-    tiles.sort(
-        (a, b) =>
-            (a.x - centerX) ** 2 +
-            (a.y - centerY) ** 2 -
-            ((b.x - centerX) ** 2 + (b.y - centerY) ** 2)
-    );
+    const tiles = selectAdminBoundaryTiles(bounds, ADMIN_BOUNDARIES_TILE_ZOOM);
     for (const { x, y } of tiles) {
         s.desiredTiles.add(`${x},${y}`);
         scheduleTile(level, x, y);
@@ -267,7 +272,7 @@ function scheduleTile(level: AdminLevel, x: number, y: number) {
     if (s.loadedTiles.has(key) || s.scheduledTiles.has(key)) return;
 
     s.scheduledTiles.add(key);
-    refreshDebugTiles(level);
+    scheduleDebugRefresh(level);
 
     if (s.activeRequestCount < MAX_CONCURRENT_TILE_REQUESTS) {
         void startTileFetch(level, x, y);
@@ -302,7 +307,7 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
                     recordTileNames(level, key, cachedTile.data);
                     scheduleMerge(level, cachedTile.data);
                 }
-                refreshDebugTiles(level);
+                scheduleDebugRefresh(level);
                 return;
             }
         }
@@ -327,10 +332,17 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
             recordTileNames(level, key, payload);
             scheduleMerge(level, payload);
         }
-        refreshDebugTiles(level);
+        scheduleDebugRefresh(level);
 
         void db.adminboundariestiles
-            .put({ level, x, y, time: now, cacheVersion: ADMIN_BOUNDARIES_CACHE_VERSION, data: payload })
+            .put({
+                level,
+                x,
+                y,
+                time: now,
+                cacheVersion: ADMIN_BOUNDARIES_CACHE_VERSION,
+                data: payload,
+            })
             .catch((error) =>
                 console.error('Failed to cache admin boundaries tile', level, x, y, error)
             );
@@ -345,7 +357,7 @@ async function startTileFetch(level: AdminLevel, x: number, y: number) {
             s.activeRequestCount--;
             drainPending(level);
         }
-        refreshDebugTiles(level);
+        scheduleDebugRefresh(level);
     }
 }
 
@@ -476,10 +488,17 @@ export async function forceRefreshTile(
         followPointers(level, payload);
         recordTileNames(level, key, payload);
         scheduleMerge(level, payload);
-        refreshDebugTiles(level);
+        scheduleDebugRefresh(level);
 
         void db.adminboundariestiles
-            .put({ level, x, y, time: Date.now(), cacheVersion: ADMIN_BOUNDARIES_CACHE_VERSION, data: payload })
+            .put({
+                level,
+                x,
+                y,
+                time: Date.now(),
+                cacheVersion: ADMIN_BOUNDARIES_CACHE_VERSION,
+                data: payload,
+            })
             .catch((error) =>
                 console.error('Failed to cache force-refreshed tile', level, x, y, error)
             );
@@ -487,7 +506,7 @@ export async function forceRefreshTile(
         return payload;
     } catch (error) {
         s.failedTiles.add(key);
-        refreshDebugTiles(level);
+        scheduleDebugRefresh(level);
         throw error;
     }
 }

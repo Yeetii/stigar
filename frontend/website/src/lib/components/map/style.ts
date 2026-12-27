@@ -502,6 +502,12 @@ export class StyleManager {
         const basemapInfo = this.getCurrentBasemapInfo();
         if (!isCompositeBasemapDefinition(basemapInfo)) return;
 
+        // Below the composite switch zoom the country code is not consulted
+        // (resolveBasemapKeyForView returns the default basemap), so skip the
+        // boundary fetch entirely instead of loading tiles that cannot affect
+        // the basemap.
+        if (map_.getZoom() < COMPOSITE_BASEMAP_MIN_ZOOM) return;
+
         const bounds = map_.getBounds().toArray();
         const center = map_.getCenter();
         loadAdminBoundariesForPoint(2, center.lng, center.lat);

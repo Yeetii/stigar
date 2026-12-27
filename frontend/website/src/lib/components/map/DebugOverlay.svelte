@@ -564,20 +564,30 @@
         rafId = requestAnimationFrame(tickFps);
     }
 
+    function startFpsLoop() {
+        stopFpsLoop();
+        frameCount = 0;
+        lastFpsTick = performance.now();
+        rafId = requestAnimationFrame(tickFps);
+    }
+
+    function stopFpsLoop() {
+        if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = 0;
+        }
+        fps = 0;
+    }
+
     function onKeyDown(e: KeyboardEvent) {
         if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
             e.preventDefault();
             visible = !visible;
-            if (visible) updateFromMap();
         }
     }
 
     function onStyleLoad() {
         refreshDebugOverlay();
-        if (mapInstance) {
-            detachHighwayDebugListeners(mapInstance);
-            attachHighwayDebugListeners(mapInstance);
-        }
     }
 
     function onDebugTileClick(e: maplibregl.MapMouseEvent) {
@@ -766,49 +776,76 @@
         clearHighwayDebugCursor();
     }
 
+    function attachMapListeners(m: maplibregl.Map) {
+        m.on('render', updateFromMap);
+        m.on('idle', updateRenderedFeatureCount);
+        m.on('mousemove', onMouseMove);
+        m.on('mouseout', onMouseOut);
+        m.on('style.load', onStyleLoad);
+        m.on('click', onDebugTileClick);
+        attachHighwayDebugListeners(m);
+    }
+
+    function detachMapListeners(m: maplibregl.Map) {
+        m.off('render', updateFromMap);
+        m.off('idle', updateRenderedFeatureCount);
+        m.off('mousemove', onMouseMove);
+        m.off('mouseout', onMouseOut);
+        m.off('style.load', onStyleLoad);
+        m.off('click', onDebugTileClick);
+        detachHighwayDebugListeners(m);
+        if (racesVectorListenersAttached) {
+            m.off('sourcedataloading', handleSourceDataLoading);
+            m.off('sourcedata', handleSourceData);
+            racesVectorListenersAttached = false;
+            racesVectorTileState.clear();
+            syncRacesVectorTilesStore();
+        }
+        if (highwayVectorListenersAttached) {
+            m.off('sourcedataloading', handleHighwaySourceDataLoading);
+            m.off('sourcedata', handleHighwaySourceData);
+            m.off('error', handleHighwaySourceError);
+            highwayVectorListenersAttached = false;
+            highwayVectorTileState.clear();
+            syncHighwayVectorTilesStore();
+        }
+    }
+
     const unsubscribe = map.subscribe((m) => {
         if (mapInstance && mapInstance !== m) {
-            mapInstance.off('render', updateFromMap);
-            mapInstance.off('idle', updateRenderedFeatureCount);
-            mapInstance.off('mousemove', onMouseMove);
-            mapInstance.off('mouseout', onMouseOut);
-            mapInstance.off('style.load', onStyleLoad);
-            mapInstance.off('click', onDebugTileClick);
-            detachHighwayDebugListeners(mapInstance);
-            if (racesVectorListenersAttached) {
-                mapInstance.off('sourcedataloading', handleSourceDataLoading);
-                mapInstance.off('sourcedata', handleSourceData);
-                racesVectorListenersAttached = false;
-            }
-            if (highwayVectorListenersAttached) {
-                mapInstance.off('sourcedataloading', handleHighwaySourceDataLoading);
-                mapInstance.off('sourcedata', handleHighwaySourceData);
-                mapInstance.off('error', handleHighwaySourceError);
-                highwayVectorListenersAttached = false;
-            }
+            detachMapListeners(mapInstance);
         }
         mapInstance = m;
-        if (m) {
-            m.on('render', updateFromMap);
-            m.on('idle', updateRenderedFeatureCount);
-            m.on('mousemove', onMouseMove);
-            m.on('mouseout', onMouseOut);
-            m.on('style.load', onStyleLoad);
-            m.on('click', onDebugTileClick);
-            attachHighwayDebugListeners(m);
-            updateFromMap();
-            updateRenderedFeatureCount();
-        }
+    });
+
+    // Debug listeners and the FPS loop only run while the overlay is open, so
+    // an always-mounted hidden overlay (DEV or admin key) costs nothing.
+    $effect(() => {
+        const m = mapInstance;
+        if (!m || !visible) return;
+
+        attachMapListeners(m);
+        startFpsLoop();
+        updateFromMap();
+        updateRenderedFeatureCount();
+
+        return () => {
+            stopFpsLoop();
+            if (featureCountIdleCallback !== undefined) {
+                cancelIdleCallback(featureCountIdleCallback);
+                featureCountIdleCallback = undefined;
+            }
+            detachMapListeners(m);
+        };
     });
 
     onMount(() => {
         window.addEventListener('keydown', onKeyDown);
-        rafId = requestAnimationFrame(tickFps);
     });
 
     onDestroy(() => {
         window.removeEventListener('keydown', onKeyDown);
-        cancelAnimationFrame(rafId);
+        stopFpsLoop();
         if (featureCountIdleCallback !== undefined) cancelIdleCallback(featureCountIdleCallback);
         for (const timeoutId of refreshResultTimeouts.values()) {
             window.clearTimeout(timeoutId);
@@ -816,24 +853,6 @@
         refreshResultTimeouts.clear();
         unsubscribe();
         if (mapInstance) {
-            mapInstance.off('render', updateFromMap);
-            mapInstance.off('idle', updateRenderedFeatureCount);
-            mapInstance.off('mousemove', onMouseMove);
-            mapInstance.off('mouseout', onMouseOut);
-            mapInstance.off('style.load', onStyleLoad);
-            mapInstance.off('click', onDebugTileClick);
-            detachHighwayDebugListeners(mapInstance);
-            if (racesVectorListenersAttached) {
-                mapInstance.off('sourcedataloading', handleSourceDataLoading);
-                mapInstance.off('sourcedata', handleSourceData);
-                racesVectorListenersAttached = false;
-            }
-            if (highwayVectorListenersAttached) {
-                mapInstance.off('sourcedataloading', handleHighwaySourceDataLoading);
-                mapInstance.off('sourcedata', handleHighwaySourceData);
-                mapInstance.off('error', handleHighwaySourceError);
-                highwayVectorListenersAttached = false;
-            }
             removeDebugLayers(mapInstance);
         }
         highwayInfoPopup?.remove();
