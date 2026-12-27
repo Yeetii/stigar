@@ -7,7 +7,7 @@
  * re-fetched and re-cached with the current version, so genuinely empty tiles
  * (e.g. open ocean) stay cached afterwards.
  */
-export const ADMIN_BOUNDARIES_CACHE_VERSION = 2;
+export const ADMIN_BOUNDARIES_CACHE_VERSION = 3;
 
 /** Must match the current API adminBoundaryMetricsVersion. Bump when the API does. */
 export const EXPECTED_ADMIN_BOUNDARY_METRICS_VERSION = 0;

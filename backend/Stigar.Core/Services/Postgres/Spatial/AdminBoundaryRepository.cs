@@ -12,13 +12,24 @@ namespace Stigar.Core.Services.Postgres.Spatial;
 /// Reads and writes the <c>admin_boundaries</c> table. <c>geom_simplified</c> is a nullable geometry
 /// and <c>properties</c> is JSONB. There are no tile columns, so tile lookups use a WGS84 envelope
 /// derived from <see cref="SlippyTileCalculator.TileIndexToWGS84"/> and the geometry GIST index.
+/// Tile reads serve <c>geom_simplified</c> when present; every other read returns the full geometry.
 /// </summary>
 public sealed class AdminBoundaryRepository(NpgsqlDataSource dataSource) : IAdminBoundaryRepository
 {
+    // Projection shared by full-geometry reads (Map reads geometry at ordinal 9).
     private const string SelectSql = """
         SELECT id, osm_id, osm_type, admin_level, name, wikidata,
                geom_simplified IS NOT NULL AS has_simplified, properties, metrics_version,
                ST_AsGeoJSON(geom) AS geom_json
+        FROM admin_boundaries
+        """;
+
+    // Map-tile reads use the simplified geometry when available to shrink response payloads.
+    // The ST_Intersects filter still runs on the full geometry so tile coverage is unchanged.
+    private const string SelectByTileSql = """
+        SELECT id, osm_id, osm_type, admin_level, name, wikidata,
+               geom_simplified IS NOT NULL AS has_simplified, properties, metrics_version,
+               ST_AsGeoJSON(COALESCE(geom_simplified, geom)) AS geom_json
         FROM admin_boundaries
         """;
 
@@ -117,7 +128,7 @@ public sealed class AdminBoundaryRepository(NpgsqlDataSource dataSource) : IAdmi
     {
         var (southWest, northEast) = SlippyTileCalculator.TileIndexToWGS84(x, y, zoom);
 
-        await using var command = dataSource.CreateCommand(SelectSql + """
+        await using var command = dataSource.CreateCommand(SelectByTileSql + """
              WHERE admin_level = @admin_level
                AND ST_Intersects(geom, ST_MakeEnvelope(@min_lng, @min_lat, @max_lng, @max_lat, 4326))
             ORDER BY id
@@ -177,7 +188,6 @@ public sealed class AdminBoundaryRepository(NpgsqlDataSource dataSource) : IAdmi
         ArgumentNullException.ThrowIfNull(boundary);
         await using var command = dataSource.CreateCommand(UpsertSql);
         AddParameters(command.Parameters, boundary);
-        SpatialRowMapping.AddNullableGeometry(command.Parameters, "geom_simplified", null);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -193,7 +203,6 @@ public sealed class AdminBoundaryRepository(NpgsqlDataSource dataSource) : IAdmi
             ArgumentNullException.ThrowIfNull(boundary);
             var command = new NpgsqlBatchCommand(UpsertSql);
             AddParameters(command.Parameters, boundary);
-            SpatialRowMapping.AddNullableGeometry(command.Parameters, "geom_simplified", null);
             batch.BatchCommands.Add(command);
         }
         await batch.ExecuteNonQueryAsync(cancellationToken);
@@ -249,16 +258,21 @@ public sealed class AdminBoundaryRepository(NpgsqlDataSource dataSource) : IAdmi
     {
         var properties = boundary.Properties;
         var (osmId, osmType) = GetOsmIdentity(boundary);
+        var adminLevel = SpatialRowMapping.GetInt(properties, "adminLevel") ?? 0;
 
         parameters.AddValue("id", boundary.Id);
         parameters.AddValue("osm_id", osmId);
         parameters.AddValue("osm_type", osmType);
-        parameters.AddValue("admin_level", SpatialRowMapping.GetInt(properties, "adminLevel") ?? 0);
+        parameters.AddValue("admin_level", adminLevel);
         parameters.AddValue("name", SpatialRowMapping.GetText(properties, "name") ?? string.Empty);
         parameters.AddValue("wikidata", SpatialRowMapping.GetText(properties, "wikidata"));
         parameters.AddJsonb("properties", SpatialRowMapping.PropertiesToJson(properties));
         parameters.AddValue("metrics_version", SpatialRowMapping.GetInt(properties, "adminBoundaryMetricsVersion") ?? 0);
         SpatialRowMapping.AddGeometry(parameters, "geom", boundary.Geometry);
+        SpatialRowMapping.AddNullableGeometry(
+            parameters,
+            "geom_simplified",
+            AdminBoundaryGeometrySimplifier.Simplify(boundary.Geometry, adminLevel));
     }
 
     private static (long osmId, string osmType) GetOsmIdentity(StoredFeature boundary)

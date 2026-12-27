@@ -176,6 +176,51 @@ public sealed class AdminBoundaryRepositoryTests(PostgisFixture fixture)
         Assert.Equal("12345", stored!.Properties["population"]!.ToString());
     }
 
+    [SkippableFact]
+    public async Task BulkUpsert_StoresSimplifiedGeometryAndTileReadUsesIt()
+    {
+        await fixture.ResetAsync();
+        // Bottom edge has collinear vertices that RDP drops, so the simplified
+        // geometry has fewer points than the original.
+        const string polygonWithCollinearVertices =
+            """{"type":"Polygon","coordinates":[[[7.9,46.8],[7.95,46.8],[8.0,46.8],[8.1,46.8],[8.1,47.0],[7.9,47.0],[7.9,46.8]]]}""";
+        var boundary = new StoredFeature
+        {
+            Id = "admin:simplified",
+            FeatureId = "simplified",
+            Kind = FeatureKinds.AdminBoundary,
+            X = 33,
+            Y = 22,
+            Zoom = 6,
+            Geometry = Geometry.FromJson(polygonWithCollinearVertices),
+            Properties = new Dictionary<string, dynamic>
+            {
+                ["adminLevel"] = "4",
+                ["name"] = "Simplified",
+            }
+        };
+
+        var repository = new AdminBoundaryRepository(fixture.DataSource);
+        await repository.BulkUpsert([boundary]);
+
+        await using (var command = fixture.DataSource.CreateCommand(
+            "SELECT ST_NPoints(geom), ST_NPoints(geom_simplified) FROM admin_boundaries WHERE id = 'admin:simplified'"))
+        await using (var reader = await command.ExecuteReaderAsync())
+        {
+            Assert.True(await reader.ReadAsync());
+            Assert.Equal(7, reader.GetInt32(0));
+            Assert.Equal(5, reader.GetInt32(1));
+        }
+
+        // Full reads keep the full geometry; tile reads return the simplified geometry.
+        var full = await repository.GetById("admin:simplified");
+        Assert.NotNull(full);
+        Assert.Equal(7, Assert.IsType<Polygon>(full!.Geometry).Coordinates.Single().Coordinates.Count());
+
+        var tile = Assert.Single(await repository.GetByTile(33, 22, 4, 6));
+        Assert.Equal(5, Assert.IsType<Polygon>(tile.Geometry).Coordinates.Single().Coordinates.Count());
+    }
+
     private Task InsertBoundaryAsync(
         string id,
         long osmId,
