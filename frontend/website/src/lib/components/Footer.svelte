@@ -63,7 +63,7 @@
                 <Button
                     variant="link"
                     class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
-                    href="https://github.com/Yeetii/stigar-frontend"
+                    href="https://github.com/Yeetii/stigar/tree/main/frontend"
                     target="_blank"
                     rel="noopener noreferrer"
                 >
@@ -73,7 +73,7 @@
                 <Button
                     variant="link"
                     class="h-6 px-0 has-[>svg]:px-0 text-muted-foreground"
-                    href="https://github.com/Yeetii/stigar-backend"
+                    href="https://github.com/Yeetii/stigar/tree/main/backend"
                     target="_blank"
                     rel="noopener noreferrer"
                 >

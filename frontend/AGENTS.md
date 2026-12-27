@@ -40,7 +40,7 @@ For small, localized edits, read only the scoped doc that matches the touched ar
 - Do not add `svelte-check` to automated flows unless explicitly asked. The repo has known baseline failures outside normal task scope.
 - Treat translation content as Crowdin-managed unless the task is explicitly about localization.
 - Validate Bicep changes with `az bicep build --file infra/main.bicep --stdout > /dev/null`.
-- Respect the current CI design: one workflow in `.github/workflows/ci.yml` builds the website once, uploads the artifact, and deploys from that artifact.
+- Respect the current CI design: one workflow, `.github/workflows/frontend-ci.yml` at the monorepo root, builds the website once, uploads the artifact, and deploys from that artifact.
 - If a command fails, report the exact command and the relevant failure. Do not substitute npm, Jest, Mocha, ts-node, or SSR assumptions to work around repo-specific tooling.
 
 ## How To Navigate

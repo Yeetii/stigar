@@ -64,7 +64,7 @@ for f in $(grep -rl ': IRecurringJob\b' "${WORKERS_DIR}" --include='*.cs'); do
 done
 
 # 5. Every stigar-* image referenced by compose must be built by the workflow.
-WORKFLOW_FILE="${ROOT_DIR}/.github/workflows/selfhosted-deploy.yml"
+WORKFLOW_FILE="${ROOT_DIR}/../.github/workflows/backend-deploy.yml"
 for image in $(grep -oE 'stigar-[a-z]+' "${COMPOSE_FILE}" | sort -u); do
     name="${image#stigar-}"
     grep -qE "name: ${name}$" "${WORKFLOW_FILE}" \

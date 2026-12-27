@@ -32,7 +32,7 @@ Completed: compute runs on fixed-size plain .NET 10 containers, queues/timers ru
 | Data | PostgreSQL + PostGIS for structured data; race/organizer/shard/tile data on local bind mounts. |
 | Redis | Durable Hangfire storage: `--appendonly yes`, `--maxmemory-policy noeviction`, plus the shared geocoding cache. |
 | Public access | Tailscale Funnel → `https://<machine>.<tailnet>.ts.net`; API publishes `127.0.0.1:8080:80`. |
-| CI / deploy | `.github/workflows/selfhosted-deploy.yml`: builds `api`/`backend`/`pmtiles` → GHCR (SHA + `latest`), joins tailnet as `tag:ci`, rsyncs `deploy/`, runs `deploy.sh` (health-check + auto-rollback). The two Azure Function App deploy workflows are removed. |
+| CI / deploy | `.github/workflows/backend-deploy.yml` at the repo root: builds `api`/`workers`/`pmtiles` → GHCR (SHA + `latest`), joins tailnet as `tag:ci`, rsyncs `deploy/`, runs `deploy.sh` (health-check + auto-rollback). The two Azure Function App deploy workflows are removed. |
 | Guardrail | `deploy/scripts/verify-role-coverage.sh`: 11 queues / 0 feeds / 12 crons each map to one role; legacy function-list env vars rejected. |
 | Monitoring / backups | Beszel. **No automated host backup job in the repo** (`backups/` is gitignored). Back up `/opt/data/strava` (Redis AOF + PostgreSQL data) before storage changes. |
 

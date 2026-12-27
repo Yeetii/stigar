@@ -203,9 +203,11 @@ and cached in this directory; zoom indexes are built from those shards.
 
 ## Normal deploys (after first-time setup)
 
-Pushing to `main` triggers the `Deploy self-hosted backend` workflow
-automatically whenever `API/`, `Backend/`, `PmtilesJob/`, `Shared/`, `deploy/`,
-or `Directory.Build.props` change. The workflow:
+Pushing to `main` triggers the `Backend Deploy` workflow
+(`.github/workflows/backend-deploy.yml` at the repo root) automatically whenever
+`backend/Stigar.Api/`, `backend/Stigar.Workers/`, `backend/Stigar.Workers.Pmtiles/`,
+`backend/Stigar.Core/`, `backend/deploy/`, or `backend/Directory.Build.props`
+change. The workflow:
 
 1. Verifies every Backend function is assigned to a container
 2. Builds and pushes the `stigar-api`, `stigar-workers` and

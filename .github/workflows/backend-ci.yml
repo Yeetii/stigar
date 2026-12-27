@@ -1,13 +1,20 @@
-name: CI
+name: Backend CI
 
 on:
   # PRs are gated here. Pushes to main are already built and tested by the
   # deploy workflow's verify job, so keeping push here duplicates every merge.
   pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: backend
 
 jobs:
   build-and-test:

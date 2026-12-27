@@ -5,7 +5,7 @@
 - Root workspace: `pnpm-workspace.yaml`
 - Packages: `gpx/`, `website/`
 - Infrastructure: `infra/`
-- Automation: `.github/workflows/ci.yml`
+- Automation: `.github/workflows/frontend-ci.yml` at the monorepo root
 
 ## Project Origin
 
@@ -75,4 +75,4 @@ Prefer the narrowest command set that proves the change. Escalate to broader che
 - `website/src/lib/logic/` for application behavior and state changes.
 - `website/src/lib/components/` for UI edits.
 - `website/src/routes/` for route-level behavior.
-- `.github/workflows/ci.yml` for CI, artifacts, and deploy behavior.
+- `.github/workflows/frontend-ci.yml` at the monorepo root for CI, artifacts, and deploy behavior.

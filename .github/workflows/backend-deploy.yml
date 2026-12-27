@@ -1,17 +1,17 @@
-name: Deploy self-hosted Stigar
+name: Backend Deploy
 
 on:
   push:
     branches:
       - main
     paths:
-      - 'Stigar.Api/**'
-      - 'Stigar.Workers/**'
-      - 'Stigar.Workers.Pmtiles/**'
-      - 'Stigar.Core/**'
-      - 'Directory.Build.props'
-      - 'deploy/**'
-      - '.github/workflows/selfhosted-deploy.yml'
+      - 'backend/Stigar.Api/**'
+      - 'backend/Stigar.Workers/**'
+      - 'backend/Stigar.Workers.Pmtiles/**'
+      - 'backend/Stigar.Core/**'
+      - 'backend/Directory.Build.props'
+      - 'backend/deploy/**'
+      - '.github/workflows/backend-deploy.yml'
   workflow_dispatch:
     inputs:
       image_tag:
@@ -25,6 +25,10 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
+
+defaults:
+  run:
+    working-directory: backend
 
 jobs:
   # Only the images whose source changed are published and built. Every image
@@ -51,23 +55,23 @@ jobs:
         with:
           filters: |
             api:
-              - 'Stigar.Api/**'
-              - 'Stigar.Core/**'
-              - 'Directory.Build.props'
-              - 'deploy/**'
-              - '.github/workflows/selfhosted-deploy.yml'
+              - 'backend/Stigar.Api/**'
+              - 'backend/Stigar.Core/**'
+              - 'backend/Directory.Build.props'
+              - 'backend/deploy/**'
+              - '.github/workflows/backend-deploy.yml'
             workers:
-              - 'Stigar.Workers/**'
-              - 'Stigar.Core/**'
-              - 'Directory.Build.props'
-              - 'deploy/**'
-              - '.github/workflows/selfhosted-deploy.yml'
+              - 'backend/Stigar.Workers/**'
+              - 'backend/Stigar.Core/**'
+              - 'backend/Directory.Build.props'
+              - 'backend/deploy/**'
+              - '.github/workflows/backend-deploy.yml'
             pmtiles:
-              - 'Stigar.Workers.Pmtiles/**'
-              - 'Stigar.Core/**'
-              - 'Directory.Build.props'
-              - 'deploy/**'
-              - '.github/workflows/selfhosted-deploy.yml'
+              - 'backend/Stigar.Workers.Pmtiles/**'
+              - 'backend/Stigar.Core/**'
+              - 'backend/Directory.Build.props'
+              - 'backend/deploy/**'
+              - '.github/workflows/backend-deploy.yml'
 
       - name: Resolve images to build
         id: select
@@ -145,10 +149,13 @@ jobs:
 
       # The Docker images consume this single publish output instead of each
       # recompiling the same projects in their own SDK build stage. Only the
-      # projects behind changed images are published.
+      # projects behind changed images are published. Runs from the repo root so
+      # the output lands in the workspace-relative image-context/ path the upload
+      # and build steps consume.
       - name: Publish image inputs
         if: ${{ needs.changes.outputs.any == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.image_tag != '') }}
-        run: ./deploy/scripts/publish-images.sh image-context ${{ needs.changes.outputs.images }}
+        working-directory: .
+        run: ./backend/deploy/scripts/publish-images.sh image-context ${{ needs.changes.outputs.images }}
 
       - name: Upload prebuilt image inputs
         if: ${{ needs.changes.outputs.any == 'true' && !(github.event_name == 'workflow_dispatch' && inputs.image_tag != '') }}
@@ -174,13 +181,13 @@ jobs:
         include:
           - name: api
             app_dll: Stigar.Api.dll
-            dockerfile: deploy/docker/plain-host.Dockerfile
+            dockerfile: backend/deploy/docker/plain-host.Dockerfile
           - name: workers
             app_dll: Stigar.Workers.dll
-            dockerfile: deploy/docker/plain-host.Dockerfile
+            dockerfile: backend/deploy/docker/plain-host.Dockerfile
           - name: pmtiles
             app_dll: Stigar.Workers.Pmtiles.dll
-            dockerfile: Stigar.Workers.Pmtiles/Dockerfile
+            dockerfile: backend/Stigar.Workers.Pmtiles/Dockerfile
 
     steps:
       - uses: actions/checkout@v4

@@ -1,9 +1,9 @@
 set -eu
 
 STAGED=$(git diff --cached --name-only)
-SHARED_CHANGE_PATTERN='^(\.prettierrc|\.prettierignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$'
-GPX_CHANGE_PATTERN="^gpx/(src/|test/|package\.json$|tsconfig(\..*)?\.json$)|$SHARED_CHANGE_PATTERN"
-WEBSITE_CHANGE_PATTERN="^website/(src/.*\.(js|ts|svelte)$|package\.json$|tsconfig(\..*)?\.json$|vite\.config\.[^.]+$|vitest\.config\.[^.]+$|svelte\.config\.[^.]+$|eslint\.config\.[^.]+$|tailwind\.config\.[^.]+$)|$SHARED_CHANGE_PATTERN"
+SHARED_CHANGE_PATTERN='^frontend/(\.prettierrc|\.prettierignore|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$'
+GPX_CHANGE_PATTERN="^frontend/gpx/(src/|test/|package\.json$|tsconfig(\..*)?\.json$)|$SHARED_CHANGE_PATTERN"
+WEBSITE_CHANGE_PATTERN="^frontend/website/(src/.*\.(js|ts|svelte)$|package\.json$|tsconfig(\..*)?\.json$|vite\.config\.[^.]+$|vitest\.config\.[^.]+$|svelte\.config\.[^.]+$|eslint\.config\.[^.]+$|tailwind\.config\.[^.]+$)|$SHARED_CHANGE_PATTERN"
 
 CACHE_VERSION=2
 ERRORS=0
@@ -32,19 +32,20 @@ collect_website_related_tests() {
     [ -n "$path" ] || continue
 
     case "$path" in
-      website/src/*.test.ts|website/src/**/*.test.ts)
+      frontend/website/src/*.test.ts|frontend/website/src/**/*.test.ts)
         if [ -f "$path" ]; then
-          printf '%s\n' "${path#website/}"
+          printf '%s\n' "${path#frontend/website/}"
         fi
         ;;
-      website/src/*.ts|website/src/**/*.ts)
+      frontend/website/src/*.ts|frontend/website/src/**/*.ts)
         case "$path" in
           *.d.ts)
             ;;
           *)
-            local candidate="${path%.ts}.test.ts"
-            if [ -f "$candidate" ]; then
-              printf '%s\n' "${candidate#website/}"
+            local candidate="${path#frontend/website/}"
+            candidate="${candidate%.ts}.test.ts"
+            if [ -f "frontend/website/${candidate}" ]; then
+              printf '%s\n' "${candidate}"
             fi
             ;;
         esac

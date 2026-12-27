@@ -8,7 +8,7 @@ Infrastructure is defined with Bicep and deployed to Azure Static Web Apps. GitH
 
 - `infra/main.bicep`
 - `infra/main.bicepparam`
-- `.github/workflows/ci.yml`
+- `.github/workflows/frontend-ci.yml` at the monorepo root
 - `website/src/lib/runtime-config.ts`: runtime URL behavior used by deployed and preview environments
 - `website/staticwebapp.config.json`: Static Web Apps routing and headers when present
 

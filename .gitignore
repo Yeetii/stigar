@@ -1,0 +1,12 @@
+# Repository .gitignore
+
+# OS / editor noise
+.DS_Store
+
+# Local agent tooling state
+.atl/
+.openchamber/
+
+# Local environment files
+.env
+.env.local

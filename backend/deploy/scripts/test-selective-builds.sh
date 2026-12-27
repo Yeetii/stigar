@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 PUBLISH="${ROOT_DIR}/deploy/scripts/publish-images.sh"
-WORKFLOW="${ROOT_DIR}/.github/workflows/selfhosted-deploy.yml"
+WORKFLOW="${ROOT_DIR}/../.github/workflows/backend-deploy.yml"
 WORK="$(mktemp -d)"; trap 'rm -rf "${WORK}"' EXIT
 status=0; fail(){ echo "FAIL: $*" >&2; status=1; }
 
@@ -56,13 +56,13 @@ selects(){
   printf '%s' "${out# }"
 }
 check(){ local p="$1" e="$2" a; a="$(selects "${p}")"; [[ "${a}" == "${e}" ]] || fail "${p}: expected '${e}', got '${a}'"; }
-check 'Stigar.Api/Foo.cs' 'api'
-check 'Stigar.Workers/Foo.cs' 'workers'
-check 'Stigar.Workers.Pmtiles/Foo.cs' 'pmtiles'
-check 'Stigar.Core/Foo.cs' 'api workers pmtiles'
-check 'Directory.Build.props' 'api workers pmtiles'
-check 'deploy/scripts/deploy.sh' 'api workers pmtiles'
-check '.github/workflows/selfhosted-deploy.yml' 'api workers pmtiles'
+check 'backend/Stigar.Api/Foo.cs' 'api'
+check 'backend/Stigar.Workers/Foo.cs' 'workers'
+check 'backend/Stigar.Workers.Pmtiles/Foo.cs' 'pmtiles'
+check 'backend/Stigar.Core/Foo.cs' 'api workers pmtiles'
+check 'backend/Directory.Build.props' 'api workers pmtiles'
+check 'backend/deploy/scripts/deploy.sh' 'api workers pmtiles'
+check '.github/workflows/backend-deploy.yml' 'api workers pmtiles'
 
 [[ "${status}" -eq 0 ]] && echo "Selective builds OK: per-project publish/path selection, unknown-image rejection, shared-input fan-out."
 exit "${status}"

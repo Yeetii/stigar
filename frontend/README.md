@@ -49,10 +49,9 @@ For Azure Static Web Apps preview environments, the frontend automatically uses 
 
 ## Deployment
 
-The repository includes Azure Static Web Apps infrastructure in `infra/main.bicep` and two GitHub Actions workflows:
+The frontend includes Azure Static Web Apps infrastructure in `infra/main.bicep` and one GitHub Actions workflow at the monorepo root:
 
-- `.github/workflows/ci.yml` runs build, lint, tests, and Bicep validation.
-- `.github/workflows/deploy.yml` deploys the Azure Static Web App on `main` and creates pull request preview environments for same-repository PRs.
+- `.github/workflows/frontend-ci.yml` runs build, lint, tests, and Bicep validation, then deploys the Azure Static Web App on `main` from the uploaded artifact.
 
 Keep these GitHub secrets configured for the workflow:
 

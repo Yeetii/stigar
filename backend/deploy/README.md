@@ -2,7 +2,7 @@
 
 This directory contains the self-hosted deployment. The canonical strategy is the
 OpenChamber plan `1794838390741-self-hosted-migration-plan.md`; the in-repo summary
-is [`Shared/MIGRATION_PLAN_SELF_HOSTED.md`](../Shared/MIGRATION_PLAN_SELF_HOSTED.md).
+is [`Stigar.Core/MIGRATION_PLAN_SELF_HOSTED.md`](../Stigar.Core/MIGRATION_PLAN_SELF_HOSTED.md).
 The Functions/Service Bus exit is specified in detail in
 [`specs/functions-runtime-exit.md`](../specs/functions-runtime-exit.md).
 Step-by-step operator instructions are in [DEPLOY.md](DEPLOY.md).
@@ -225,7 +225,7 @@ docker compose -f docker-compose.yml -f docker-compose.local.yml \
 
 ## GitHub Actions automatic deploy
 
-`.github/workflows/selfhosted-deploy.yml` runs `verify-role-coverage.sh`, then
+`../.github/workflows/backend-deploy.yml` (repo-root workflow) runs `verify-role-coverage.sh`, then
 builds and pushes **only the images whose source changed**: `api` for
 `Stigar.Api/**`, `workers` for `Stigar.Workers/**`, `pmtiles` for
 `Stigar.Workers.Pmtiles/**`. Changes to `Stigar.Core/**`,
