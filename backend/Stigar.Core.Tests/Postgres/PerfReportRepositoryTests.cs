@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Stigar.Core.Services.Postgres.Admin;
 using Xunit;
 
@@ -30,7 +31,11 @@ public sealed class PerfReportRepositoryTests(PostgisFixture fixture)
         Assert.Equal("1.2.3", report.AppVersion);
         Assert.Equal(startedAt, report.StartedAtUtc);
         Assert.Equal(endedAt, report.EndedAtUtc);
-        Assert.Contains("\"mapRenders\":10", report.PayloadJson);
+        using var payload = JsonDocument.Parse(report.PayloadJson);
+        Assert.Equal("session-1", payload.RootElement.GetProperty("sessionId").GetString());
+        Assert.Equal(
+            10,
+            payload.RootElement.GetProperty("buckets")[0].GetProperty("mapRenders").GetInt32());
 
         var deleted = await repository.DeleteAllAsync();
         Assert.Equal(1, deleted);
