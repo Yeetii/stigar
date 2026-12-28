@@ -18,7 +18,8 @@
     "devDependencies": {
         "@types/geojson": "^7946.0.16",
         "@types/node": "^20.16.10",
-        "@typescript-eslint/parser": "^8.71.2",
+        "@typescript-eslint/parser": "^8.77.0",
+        "eslint": "^9.39.5",
         "prettier": "^3.9.10",
         "tsx": "^4.23.15",
         "typescript": "^5.9.3"
