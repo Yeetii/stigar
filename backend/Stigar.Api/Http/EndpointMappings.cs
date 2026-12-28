@@ -97,6 +97,7 @@ public static class EndpointMappings
         Stigar.Api.Endpoints.StravaRoutes.GetStravaRouteGpx.Map(app);
         Stigar.Api.Endpoints.StravaRoutes.GetStravaRoutes.Map(app);
         Stigar.Api.Endpoints.Tiles.GetHighwayTilePbf.Map(app);
+        Stigar.Api.Endpoints.Tiles.RefreshHighwayTiles.Map(app);
         Stigar.Api.Endpoints.User.DeleteAccount.Map(app);
         Stigar.Api.Endpoints.User.GetActivities.Map(app);
         Stigar.Api.Endpoints.User.GetActivitiesByGrid.Map(app);

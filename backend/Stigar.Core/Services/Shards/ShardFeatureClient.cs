@@ -237,11 +237,80 @@ public class ShardFeatureClient(IShardRepository shardRepository, ILogger<ShardF
         return features;
     }
 
-    public virtual async Task RefreshShards(IEnumerable<(int x, int y)> shardKeys, CancellationToken cancellationToken = default)
+    public virtual async Task<ShardRefreshResult> RefreshShards(IEnumerable<(int x, int y)> shardKeys, CancellationToken cancellationToken = default)
     {
         var keys = shardKeys.Distinct().ToList();
-        var rebuildTasks = keys.Select(key => RebuildShardWithContext(key, cancellationToken)).ToList();
-        await Task.WhenAll(rebuildTasks);
+        var succeeded = new ConcurrentBag<(int x, int y)>();
+        var failed = new ConcurrentBag<(int x, int y)>();
+
+        await Parallel.ForEachAsync(
+            keys,
+            new ParallelOptions
+            {
+                MaxDegreeOfParallelism = MaxConcurrentShardLoads,
+                CancellationToken = cancellationToken,
+            },
+            async (key, ct) =>
+            {
+                try
+                {
+                    await RebuildShardWithContext(key, ct);
+                    succeeded.Add(key);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Failed to rebuild highway shard z{Zoom}/{X}/{Y}; other shards in the batch still refresh.",
+                        _canonicalZoom,
+                        key.x,
+                        key.y);
+                    failed.Add(key);
+                }
+            });
+
+        if (failed.Count > 0)
+        {
+            _logger.LogWarning(
+                "Highway shard refresh finished with partial failures (succeeded={SucceededCount}, failed={FailedCount}).",
+                succeeded.Count,
+                failed.Count);
+        }
+
+        return new ShardRefreshResult([.. succeeded], [.. failed]);
+    }
+
+    public virtual async Task<IReadOnlyList<ShardFeature>> GetOwnedFeaturesAsync(
+        (int x, int y) shardKey,
+        int zoom,
+        CancellationToken cancellationToken = default)
+    {
+        if (zoom != _canonicalZoom)
+            return [];
+
+        try
+        {
+            var shard = await GetShardWithContext(shardKey, cancellationToken);
+            return shard.Owned;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(
+                ex,
+                "Failed to read shard z{Zoom}/{X}/{Y} while resolving edge neighbors.",
+                zoom,
+                shardKey.x,
+                shardKey.y);
+            return [];
+        }
     }
 
     public virtual Task<DateTimeOffset?> GetShardLastModifiedAsync(
@@ -443,3 +512,7 @@ public class ShardFeatureClient(IShardRepository shardRepository, ILogger<ShardF
             .Distinct(StringComparer.Ordinal)
             .ToDictionary(ShardEncodingIds.TagIdFromString, value => value);
 }
+
+public sealed record ShardRefreshResult(
+    IReadOnlyList<(int x, int y)> Succeeded,
+    IReadOnlyList<(int x, int y)> Failed);

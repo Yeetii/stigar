@@ -104,19 +104,27 @@ public class BlobTileService(
 
     public async Task<HighwayTileBuildResult> RefreshTileAsync(int z, int x, int y, CancellationToken cancellationToken = default)
     {
+        var stopwatch = Stopwatch.StartNew();
         var selection = await _zoomIndexService.GetShardKeysAsync(z, x, y, cancellationToken);
         var shardKeys = selection.Shards;
-        var stopwatch = Stopwatch.StartNew();
+
+        // Every zoom level refreshes the canonical shards that serve the tile:
+        // z >= canonical maps to a single (parent) shard; z < canonical maps to the
+        // intersecting shards. Previously only the index JSON was rebuilt below the
+        // canonical zoom, so refreshing a low-zoom tile could not pick up OSM changes.
+        var shardsToRefresh = z <= _shardZoom
+            ? GetIntersectingShardKeys(z, x, y, _shardZoom)
+            : shardKeys;
+
         try
         {
+            if (shardsToRefresh.Count > 0)
+            {
+                await RefreshShardsWithSeamsAsync(shardsToRefresh, z, x, y, cancellationToken);
+            }
+
             if (z < _shardZoom)
-            {
                 await _zoomIndexService.RebuildIndexAsync(z, x, y, cancellationToken);
-            }
-            else
-            {
-                await _featureClient.RefreshShards(shardKeys, cancellationToken);
-            }
 
             var built = await BuildTileAsync(z, x, y, cancellationToken);
             var sourceWrittenAt = await GetTileSourceWrittenAtAsync(z, x, y, shardKeys, cancellationToken);
@@ -150,6 +158,158 @@ public class BlobTileService(
                 stopwatch.ElapsedMilliseconds);
             throw;
         }
+    }
+
+    private async Task<ShardRefreshResult> RefreshShardsWithSeamsAsync(
+        IReadOnlyList<(int x, int y)> shardsToRefresh,
+        int z,
+        int x,
+        int y,
+        CancellationToken cancellationToken)
+    {
+        var refreshResult = await _featureClient.RefreshShards(shardsToRefresh, cancellationToken);
+        LogPartialRefresh(z, x, y, "requested", refreshResult);
+
+        // A way crossing a z12 tile edge is clipped into both shards. Rebuild
+        // directly-adjacent shards whose features touch the shared edge so the
+        // neighboring tile does not keep stale geometry after this refresh.
+        var seamNeighbors = await FindSeamNeighborShardKeysAsync(
+            shardsToRefresh,
+            cancellationToken);
+        if (seamNeighbors.Count == 0)
+            return refreshResult;
+
+        var seamResult = await _featureClient.RefreshShards(seamNeighbors, cancellationToken);
+        LogPartialRefresh(z, x, y, "seam", seamResult);
+        return new ShardRefreshResult(
+            [.. refreshResult.Succeeded, .. seamResult.Succeeded],
+            [.. refreshResult.Failed, .. seamResult.Failed]);
+    }
+
+    public async Task<HighwayBatchRefreshResult> RefreshTilesAsync(
+        IReadOnlyList<(int z, int x, int y)> tiles,
+        CancellationToken cancellationToken = default)
+    {
+        // Map each requested tile to the canonical z12 shards that serve it, then refresh
+        // those shards once (a low-zoom tile can cover many canonical shards, and adjacent
+        // requested tiles can share one).
+        var canonicalKeys = new HashSet<(int x, int y)>();
+        var lowZoomTiles = new HashSet<(int z, int x, int y)>();
+        foreach (var (z, x, y) in tiles.Distinct())
+        {
+            if (z == _shardZoom)
+            {
+                var key = GetIntersectingShardKeys(z, x, y, _shardZoom)[0];
+                canonicalKeys.Add(key);
+                continue;
+            }
+
+            if (z < _shardZoom)
+            {
+                lowZoomTiles.Add((z, x, y));
+                foreach (var key in GetIntersectingShardKeys(z, x, y, _shardZoom))
+                    canonicalKeys.Add(key);
+                continue;
+            }
+
+            // z > canonical: the tile is served by its parent z12 shard.
+            canonicalKeys.Add(GetIntersectingShardKeys(z, x, y, _shardZoom)[0]);
+        }
+
+        var refreshResult = await RefreshShardsWithSeamsAsync(
+            [.. canonicalKeys],
+            tiles.Count > 0 ? tiles[0].z : _shardZoom,
+            tiles.Count > 0 ? tiles[0].x : 0,
+            tiles.Count > 0 ? tiles[0].y : 0,
+            cancellationToken);
+
+        foreach (var (z, x, y) in lowZoomTiles)
+        {
+            await _zoomIndexService.RebuildIndexAsync(z, x, y, cancellationToken);
+        }
+
+        var failed = refreshResult.Failed.ToHashSet();
+        var shardResults = canonicalKeys
+            .OrderBy(key => key.x)
+            .ThenBy(key => key.y)
+            .Select(key => new HighwayShardRefresh(key.x, key.y, !failed.Contains(key)))
+            .ToList();
+
+        return new HighwayBatchRefreshResult(shardResults);
+    }
+
+    private async Task<IReadOnlyList<(int x, int y)>> FindSeamNeighborShardKeysAsync(
+        IReadOnlyList<(int x, int y)> refreshedShards,
+        CancellationToken cancellationToken)
+    {
+        var neighbors = new HashSet<(int x, int y)>();
+        var refreshed = refreshedShards.ToHashSet();
+
+        foreach (var shardKey in refreshed)
+        {
+            var owned = await _featureClient.GetOwnedFeaturesAsync(shardKey, _shardZoom, cancellationToken);
+            if (owned.Count == 0)
+                continue;
+
+            var (southWest, northEast) = SlippyTileCalculator.TileIndexToWGS84(shardKey.x, shardKey.y, _shardZoom);
+            foreach (var feature in owned)
+            {
+                if (feature.Type != ShardFeatureType.LineString)
+                    continue;
+
+                var geometry = PackedGeometryCodec.Decode(feature.Type, feature.Geometry);
+                if (geometry is not LineString line)
+                    continue;
+
+                const double edgeTolerance = 1e-6;
+                foreach (var position in line.Coordinates)
+                {
+                    if (Math.Abs(position.Longitude - northEast.Lng) <= edgeTolerance)
+                        TryAddNeighbor(shardKey.x + 1, shardKey.y);
+                    if (Math.Abs(position.Longitude - southWest.Lng) <= edgeTolerance)
+                        TryAddNeighbor(shardKey.x - 1, shardKey.y);
+                    if (Math.Abs(position.Latitude - northEast.Lat) <= edgeTolerance)
+                        TryAddNeighbor(shardKey.x, shardKey.y - 1);
+                    if (Math.Abs(position.Latitude - southWest.Lat) <= edgeTolerance)
+                        TryAddNeighbor(shardKey.x, shardKey.y + 1);
+                }
+            }
+        }
+
+        // Also consider a feature whose segment crosses the shared edge without a vertex on it.
+        // Owned features are clipped to the tile bounds by ShardBuilder, so a crossing segment
+        // ends exactly on the edge and is covered by the vertex check above.
+
+        return [.. neighbors];
+
+        void TryAddNeighbor(int neighborX, int neighborY)
+        {
+            var max = (1 << _shardZoom) - 1;
+            if (neighborX < 0 || neighborX > max || neighborY < 0 || neighborY > max)
+                return;
+
+            var neighbor = (neighborX, neighborY);
+            if (refreshed.Contains(neighbor))
+                return;
+
+            neighbors.Add(neighbor);
+        }
+    }
+
+    private void LogPartialRefresh(int z, int x, int y, string batch, ShardRefreshResult result)
+    {
+        if (result.Failed.Count == 0)
+            return;
+
+        _logger.LogWarning(
+            "Highway tile refresh z{Z}/{X}/{Y} completed {Batch} shards with partial failures (succeeded={SucceededCount}, failed={FailedCount}, failedSample={FailedSample}).",
+            z,
+            x,
+            y,
+            batch,
+            result.Succeeded.Count,
+            result.Failed.Count,
+            string.Join(",", result.Failed.Take(10).Select(k => $"{k.x}/{k.y}")));
     }
 
     private static string FormatShardSample(IReadOnlyList<(int x, int y)> shardKeys)
@@ -458,3 +618,5 @@ public class BlobTileService(
 }
 
 public sealed record HighwayTileBuildResult(byte[] Payload, bool IsComplete, DateTimeOffset? SourceWrittenAt);
+public sealed record HighwayShardRefresh(int X, int Y, bool Succeeded);
+public sealed record HighwayBatchRefreshResult(IReadOnlyList<HighwayShardRefresh> Shards);

@@ -51,6 +51,7 @@ var configuration = builder.Configuration;
 builder.Services.AddStigarSharedServices(configuration);
 
 // API-host-only registrations.
+builder.Services.AddSingleton<HighwayRefreshRateLimiter>();
 builder.Services.AddSingleton(serviceProvider =>
 {
     var featureClient = serviceProvider.GetRequiredService<ShardFeatureClient>();
