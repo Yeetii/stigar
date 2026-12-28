@@ -17,6 +17,7 @@ import { writable, derived, get } from 'svelte/store';
 import { config } from '#lib/config.js';
 import { db } from '#lib/db.js';
 import { settings } from '#lib/logic/settings.js';
+import { recordPerfOperation } from '#lib/perf/perf-sink.js';
 import {
     buildHighwayTileUrl,
     getDescendantHighwayTileCoordinates,
@@ -252,7 +253,10 @@ export function registerHighwayTileProtocol() {
         activeNetworkFetches--;
     }
 
-    maplibregl.addProtocol(HIGHWAY_TILE_PROTOCOL, async (params, abortController) => {
+    async function handleHighwayTileRequest(
+        params: { url: string },
+        abortController: AbortController
+    ): Promise<{ data: ArrayBuffer }> {
         const { z, x, y } = parseHighwayProtocolTileUrl(params.url);
         const now = Date.now();
         const requestPriority = getTileRequestPriority(z, x, y);
@@ -411,6 +415,20 @@ export function registerHighwayTileProtocol() {
             if (fetchSlotAcquired) {
                 releaseFetchSlot();
             }
+        }
+    }
+
+    maplibregl.addProtocol(HIGHWAY_TILE_PROTOCOL, async (params, abortController) => {
+        const startedAt = performance.now();
+        let outcome = 'ok';
+        try {
+            return await handleHighwayTileRequest(params, abortController);
+        } catch (error) {
+            outcome =
+                error instanceof DOMException && error.name === 'AbortError' ? 'aborted' : 'error';
+            throw error;
+        } finally {
+            recordPerfOperation(`highways.tile.${outcome}`, performance.now() - startedAt);
         }
     });
 }

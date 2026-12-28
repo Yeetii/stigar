@@ -23,6 +23,7 @@ public sealed class AdminStatusRepository(NpgsqlDataSource dataSource) : IAdminS
         "activity_summits",
         "activity_visited_tiles",
         "activity_visited_areas",
+        "perf_reports",
     ];
 
     public async Task<(long RowCount, long SizeBytes)> GetTableStatsAsync(

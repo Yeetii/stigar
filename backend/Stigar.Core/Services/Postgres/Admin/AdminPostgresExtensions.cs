@@ -14,6 +14,7 @@ public static class AdminPostgresServiceCollectionExtensions
 
         services.AddSingleton<IAdminStatusRepository, AdminStatusRepository>();
         services.AddSingleton<IAdminStatusHistoryRepository, AdminStatusHistoryRepository>();
+        services.AddSingleton<IPerfReportRepository, PerfReportRepository>();
         services.AddSingleton<IOsmFeatureAdminQueries, OsmFeatureAdminQueries>();
         return services;
     }

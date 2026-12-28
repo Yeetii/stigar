@@ -20,9 +20,12 @@ public sealed class PostgisFixture : IAsyncLifetime
         var initScript = Path.Combine(AppContext.BaseDirectory, "Postgres", "01-init.sql");
         var indexScript = Path.Combine(
             AppContext.BaseDirectory, "Postgres", "06-add-activity-processing-indexes.sql");
+        var perfScript = Path.Combine(
+            AppContext.BaseDirectory, "Postgres", "10-add-perf-reports.sql");
         _container = new PostgreSqlBuilder("postgis/postgis:16-3.4")
             .WithResourceMapping(FilePath.Of(initScript), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
             .WithResourceMapping(FilePath.Of(indexScript), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
+            .WithResourceMapping(FilePath.Of(perfScript), DirectoryPath.Of("/docker-entrypoint-initdb.d/"))
             .Build();
     }
 
@@ -69,7 +72,8 @@ public sealed class PostgisFixture : IAsyncLifetime
             TRUNCATE TABLE
                 activity_summits, activity_visited_tiles, activity_visited_areas,
                 sessions, user_sync_items, activities, users,
-                peaks, protected_areas, admin_boundaries, peaks_groups, osm_tile_queries, job_epochs
+                peaks, protected_areas, admin_boundaries, peaks_groups, osm_tile_queries, job_epochs,
+                perf_reports
             RESTART IDENTITY CASCADE
             """);
         await ExecuteAsync("""

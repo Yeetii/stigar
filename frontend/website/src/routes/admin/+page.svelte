@@ -1,6 +1,7 @@
 <script lang="ts">
     import * as Dialog from '#lib/components/ui/dialog/index.js';
     import MetricHistoryChart from '#lib/components/admin/MetricHistoryChart.svelte';
+    import PerfMetricsPanel from '#lib/components/admin/PerfMetricsPanel.svelte';
     import { Button } from '#lib/components/ui/button/index.js';
     import { Input } from '#lib/components/ui/input/index.js';
     import { adminKey } from '#lib/stores/admin-key-store.js';
@@ -35,6 +36,7 @@
     } from '#lib/logic/admin-users.js';
     import { buildHistorySeries } from '#lib/logic/admin-history.js';
 
+    let activeTab = $state<'overview' | 'perf'>('overview');
     let showAdminKeyDialog = $state(false);
     let showWipeQueueDialog = $state(false);
     let queueToWipe = $state<string | null>(null);
@@ -1537,7 +1539,32 @@
             </div>
         </div>
     {:else}
-        <div class="grid gap-8">
+        <div class="mb-6 flex gap-1 border-b" role="tablist" aria-label="Admin sections">
+            <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'overview'}
+                class={activeTab === 'overview'
+                    ? 'border-b-2 border-primary px-4 py-2 text-sm font-medium text-foreground'
+                    : 'border-b-2 border-transparent px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground'}
+                onclick={() => (activeTab = 'overview')}
+            >
+                Backend
+            </button>
+            <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === 'perf'}
+                class={activeTab === 'perf'
+                    ? 'border-b-2 border-primary px-4 py-2 text-sm font-medium text-foreground'
+                    : 'border-b-2 border-transparent px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground'}
+                onclick={() => (activeTab = 'perf')}
+            >
+                Performance
+            </button>
+        </div>
+
+        <div class="grid gap-8" class:hidden={activeTab !== 'overview'}>
             <div class="border rounded-lg p-6">
                 <div class="flex items-center justify-between gap-4 mb-4">
                     <div>
@@ -3219,6 +3246,9 @@
                 {/if}
             </div>
         </div>
+        {#if activeTab === 'perf'}
+            <PerfMetricsPanel />
+        {/if}
     {/if}
 </div>
 

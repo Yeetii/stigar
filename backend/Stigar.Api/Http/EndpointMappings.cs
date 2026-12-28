@@ -88,6 +88,9 @@ public static class EndpointMappings
         Stigar.Api.Endpoints.GarminCourses.PutGarminCourse.Map(app);
         Stigar.Api.Endpoints.Mcp.PostMcp.Map(app);
         Stigar.Api.Endpoints.OpenApi.GetSourceOpenApiDocument.Map(app);
+        Stigar.Api.Endpoints.Perf.GetPerfReports.Map(app);
+        Stigar.Api.Endpoints.Perf.DeletePerfReports.Map(app);
+        Stigar.Api.Endpoints.Perf.PostPerfReport.Map(app);
         Stigar.Api.Endpoints.Paths.GetVisitedPaths.Map(app);
         Stigar.Api.Endpoints.Peaks.GetGridIndices.Map(app);
         Stigar.Api.Endpoints.Peaks.GetPeaksByGrid.Map(app);

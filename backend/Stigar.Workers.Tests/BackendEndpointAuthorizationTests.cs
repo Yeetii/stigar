@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Stigar.Api.Endpoints.Backend;
+using Stigar.Api.Endpoints.Perf;
 using Stigar.Api.Http;
 using Stigar.Core.Services;
 
@@ -142,6 +143,8 @@ public class BackendEndpointAuthorizationTests : IAsyncLifetime
         yield return Endpoint("BackfillAdminBoundaryMetrics", ctx => new BackfillAdminBoundaryMetrics(null!, null!, null!, null!, null!, config).Handle(ctx, default));
         yield return Endpoint("CleanupExcludedActivityTypes", ctx => new CleanupExcludedActivityTypes(null!, null!, config).Handle(ctx, default));
         yield return Endpoint("StoreCuratedPeaksGroups", ctx => new StoreCuratedPeaksGroups(null!, null!, config).Handle(ctx));
+        yield return Endpoint("GetPerfReports", ctx => new GetPerfReports(null!, config).Handle(ctx));
+        yield return Endpoint("DeletePerfReports", ctx => new DeletePerfReports(null!, config).Handle(ctx));
     }
 
     private static object[] Endpoint(string name, Func<HttpContext, Task<IResult>> handle) => [name, handle];
