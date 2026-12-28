@@ -34,12 +34,18 @@ public class GetHighwayTilePbf(
 
         try
         {
-            if (!TryParseTileCoordinates(context, out z, out x, out y))
+            if (!TryParseTileCoordinates(context, out z, out x, out y) ||
+                !HighwayRefreshPolicy.IsWithinTileBounds(z, x, y))
                 return TypedResults.BadRequest();
 
             forceRefresh = string.Equals(context.Request.Query["forceRefresh"], "true", StringComparison.OrdinalIgnoreCase);
             if (forceRefresh)
             {
+                // Public force refresh is limited to zooms 14+ so a single tile maps to
+                // one canonical z12 parent shard instead of fanning out across thousands.
+                if (!HighwayRefreshPolicy.IsAllowedRefreshTile(z, x, y))
+                    return TypedResults.BadRequest();
+
                 // Refresh is a regular-user action now, but still requires a signed-in user
                 // and is heavily rate limited per user and per client IP.
                 var user = await userAuthService.GetUserFromSessionId(context.SessionId());

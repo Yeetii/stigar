@@ -121,7 +121,7 @@ builder.Services.AddCors(options =>
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()
-            .WithExposedHeaders("Content-Range", "Content-Length", "ETag", "Accept-Ranges");
+            .WithExposedHeaders("Content-Range", "Content-Length", "ETag", "Accept-Ranges", "X-Tile-Incomplete", "X-Tile-Source-Written-At", "Retry-After");
     });
 
     options.AddPolicy(Stigar.Api.Endpoints.Tiles.GetTrailsPmtiles.CorsPolicy, policy =>

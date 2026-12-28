@@ -134,13 +134,15 @@ public static class HighwayRefreshClientIp
 
     /// <summary>
     /// Resolves the end-user IP for rate limiting. Tailscale Funnel injects the visitor IP in
-    /// <c>X-Forwarded-For</c> and strips spoofed copies; the proxy connects from loopback.
-    /// A header from any other peer is ignored so a direct client cannot rotate its key.
+    /// <c>X-Forwarded-For</c> and strips spoofed copies. The proxy reaches the API from
+    /// loopback, or from the Docker bridge gateway when the API is port-published on the
+    /// host loopback interface, so loopback and private-network peers are trusted. A header
+    /// from any other peer is ignored so a direct client cannot rotate its key.
     /// </summary>
     public static string? Resolve(HttpContext context)
     {
         var remote = context.Connection.RemoteIpAddress;
-        var trustedProxy = remote is null || System.Net.IPAddress.IsLoopback(remote);
+        var trustedProxy = IsTrustedProxy(remote);
         var forwarded = context.Request.Headers[ForwardedForHeader].ToString();
 
         if (trustedProxy && !string.IsNullOrWhiteSpace(forwarded))
@@ -151,5 +153,32 @@ public static class HighwayRefreshClientIp
         }
 
         return remote?.ToString();
+    }
+
+    private static bool IsTrustedProxy(System.Net.IPAddress? remote)
+    {
+        if (remote is null)
+            return true;
+
+        var address = remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote;
+        if (System.Net.IPAddress.IsLoopback(address))
+            return true;
+
+        var bytes = address.GetAddressBytes();
+        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
+        {
+            return bytes[0] == 10
+                || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31)
+                || (bytes[0] == 192 && bytes[1] == 168)
+                || (bytes[0] == 100 && bytes[1] >= 64 && bytes[1] <= 127)
+                || (bytes[0] == 169 && bytes[1] == 254);
+        }
+
+        if (address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6)
+        {
+            return address.IsIPv6LinkLocal || (bytes[0] & 0xFE) == 0xFC;
+        }
+
+        return false;
     }
 }

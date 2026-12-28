@@ -14,7 +14,7 @@ namespace Stigar.Api.Endpoints.Tiles;
 
 /// <summary>
 /// Public, right-click "refresh highways here" action. Refreshes the canonical z12 shards
-/// behind the visible highway tiles (any zoom) in one batch. Requires a signed-in user and
+/// behind the visible highway tiles (zooms 14+) in one batch. Requires a signed-in user and
 /// is heavily rate limited per user and per client IP (one refresh action costs one slot).
 /// </summary>
 public class RefreshHighwayTiles(
@@ -23,8 +23,9 @@ public class RefreshHighwayTiles(
     HighwayRefreshRateLimiter refreshRateLimiter,
     ILogger<RefreshHighwayTiles> logger)
 {
-    public const int MaxTilesPerRequest = 64;
-    public const int MaxZoom = 22;
+    public const int MaxTilesPerRequest = HighwayRefreshPolicy.MaxTilesPerRequest;
+    public const int MinRefreshZoom = HighwayRefreshPolicy.MinZoom;
+    public const int MaxZoom = HighwayRefreshPolicy.MaxZoom;
 
     public static RouteHandlerBuilder Map(IEndpointRouteBuilder app) =>
         app.MapPost("/api/tiles/highways/refresh",
@@ -68,7 +69,7 @@ public class RefreshHighwayTiles(
         var tiles = new List<(int z, int x, int y)>(request.Tiles.Count);
         foreach (var tile in request.Tiles)
         {
-            if (!IsValidTile(tile.Z, tile.X, tile.Y))
+            if (!HighwayRefreshPolicy.IsAllowedRefreshTile(tile.Z, tile.X, tile.Y))
                 return TypedResults.BadRequest();
 
             tiles.Add((tile.Z, tile.X, tile.Y));
@@ -109,15 +110,6 @@ public class RefreshHighwayTiles(
                 Refreshed: shard.Succeeded,
                 Error: shard.Succeeded ? null : "Shard refresh failed"))]);
         return TypedResults.Ok(response);
-    }
-
-    private static bool IsValidTile(int z, int x, int y)
-    {
-        if (z < 0 || z > MaxZoom)
-            return false;
-
-        var maxIndex = (1 << z) - 1;
-        return x >= 0 && x <= maxIndex && y >= 0 && y <= maxIndex;
     }
 
     public sealed class RefreshHighwayTilesRequest

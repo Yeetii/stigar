@@ -15,15 +15,30 @@ public class HighwayRefreshEndpointTests
 {
     private const string SessionId = "session-123";
     private const string UserId = "user-1";
+    private const string RefreshTilePath = "/api/tiles/highways/14/8800/5280.pbf";
 
     [Fact]
     public async Task ForceRefresh_WithoutSession_ReturnsUnauthorizedAndDoesNotRefresh()
     {
         var harness = CreateHarness();
 
-        var result = await harness.Endpoint.Handle(CreateContext("?forceRefresh=true"), CancellationToken.None);
+        var result = await harness.Endpoint.Handle(
+            CreateContext("?forceRefresh=true", path: RefreshTilePath), CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
+        harness.FeatureClient.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ForceRefresh_BelowMinimumZoom_ReturnsBadRequestAndDoesNotRefresh()
+    {
+        var harness = CreateHarness();
+
+        var result = await harness.Endpoint.Handle(
+            CreateContext("?forceRefresh=true", authenticated: true, path: "/api/tiles/highways/13/4400/2640.pbf"),
+            CancellationToken.None);
+
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
         harness.FeatureClient.VerifyNoOtherCalls();
     }
 
@@ -31,15 +46,19 @@ public class HighwayRefreshEndpointTests
     public async Task ForceRefresh_WithSession_RefreshesAndSetsIncompleteHeaderWhenIncomplete()
     {
         var harness = CreateHarness();
-        var context = CreateContext("?forceRefresh=true", authenticated: true);
+        var context = CreateContext("?forceRefresh=true", authenticated: true, path: RefreshTilePath);
 
         var result = await harness.Endpoint.Handle(context, CancellationToken.None);
 
         Assert.IsType<Microsoft.AspNetCore.Http.HttpResults.EmptyHttpResult>(result);
         harness.ZoomIndexService.Verify(
-            s => s.GetShardKeysAsync(12, 2200, 1320, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+            s => s.GetShardKeysAsync(14, 8800, 5280, It.IsAny<CancellationToken>()), Times.AtLeastOnce);
+        var expectedKey = (2200, 1320);
         harness.FeatureClient.Verify(
-            s => s.RefreshShards(It.IsAny<IEnumerable<(int x, int y)>>(), It.IsAny<CancellationToken>()), Times.Once);
+            s => s.RefreshShards(
+                It.Is<IEnumerable<(int x, int y)>>(keys => keys.Count() == 1 && keys.Contains(expectedKey)),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
         Assert.Equal("no-store", context.Response.Headers.CacheControl.ToString());
     }
 
@@ -49,11 +68,13 @@ public class HighwayRefreshEndpointTests
         var harness = CreateHarness();
         for (var i = 0; i < HighwayRefreshRateLimiter.DefaultUserLimit; i++)
         {
-            var allowed = await harness.Endpoint.Handle(CreateContext("?forceRefresh=true", authenticated: true), CancellationToken.None);
+            var allowed = await harness.Endpoint.Handle(
+                CreateContext("?forceRefresh=true", authenticated: true, path: RefreshTilePath),
+                CancellationToken.None);
             Assert.IsNotType<Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult>(allowed);
         }
 
-        var blockedContext = CreateContext("?forceRefresh=true", authenticated: true);
+        var blockedContext = CreateContext("?forceRefresh=true", authenticated: true, path: RefreshTilePath);
         var blocked = await harness.Endpoint.Handle(blockedContext, CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, Assert.IsAssignableFrom<IStatusCodeHttpResult>(blocked).StatusCode);
@@ -87,12 +108,23 @@ public class HighwayRefreshEndpointTests
     }
 
     [Fact]
-    public void ClientIp_UsesForwardedHeaderFromLoopbackProxyOnly()
+    public void ClientIp_UsesForwardedHeaderFromLoopbackOrPrivateProxyOnly()
     {
-        var viaProxy = CreateContext(authenticated: false);
-        viaProxy.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
-        viaProxy.Request.Headers["X-Forwarded-For"] = "198.51.100.7, 127.0.0.1";
-        Assert.Equal("198.51.100.7", HighwayRefreshClientIp.Resolve(viaProxy));
+        var viaLoopback = CreateContext(authenticated: false);
+        viaLoopback.Connection.RemoteIpAddress = System.Net.IPAddress.Loopback;
+        viaLoopback.Request.Headers["X-Forwarded-For"] = "198.51.100.7, 127.0.0.1";
+        Assert.Equal("198.51.100.7", HighwayRefreshClientIp.Resolve(viaLoopback));
+
+        // Docker port publishing forwards host loopback traffic from the compose bridge gateway.
+        var viaDockerBridge = CreateContext(authenticated: false);
+        viaDockerBridge.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("172.18.0.1");
+        viaDockerBridge.Request.Headers["X-Forwarded-For"] = "198.51.100.8";
+        Assert.Equal("198.51.100.8", HighwayRefreshClientIp.Resolve(viaDockerBridge));
+
+        var viaMappedBridge = CreateContext(authenticated: false);
+        viaMappedBridge.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("::ffff:172.18.0.1");
+        viaMappedBridge.Request.Headers["X-Forwarded-For"] = "198.51.100.9";
+        Assert.Equal("198.51.100.9", HighwayRefreshClientIp.Resolve(viaMappedBridge));
 
         var direct = CreateContext(authenticated: false);
         direct.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("198.51.100.20");
@@ -115,7 +147,7 @@ public class HighwayRefreshEndpointTests
     {
         var harness = CreateHarness();
 
-        var context = CreateBatchContext("""{"tiles":[{"z":12,"x":2200,"y":1320}]}""");
+        var context = CreateBatchContext("""{"tiles":[{"z":14,"x":8800,"y":5280}]}""");
         var result = await harness.BatchEndpoint.Handle(context, CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status401Unauthorized, Assert.IsAssignableFrom<IStatusCodeHttpResult>(result).StatusCode);
@@ -127,7 +159,7 @@ public class HighwayRefreshEndpointTests
     {
         var harness = CreateHarness();
         var context = CreateBatchContext(
-            """{"tiles":[{"z":12,"x":2200,"y":1320},{"z":13,"x":4400,"y":2640},{"z":12,"x":2200,"y":1320}]}""",
+            """{"tiles":[{"z":14,"x":8800,"y":5280},{"z":15,"x":17600,"y":10560},{"z":14,"x":8800,"y":5280}]}""",
             authenticated: true);
         context.Request.Headers["Cookie"] = $"session={SessionId}";
 
@@ -147,16 +179,21 @@ public class HighwayRefreshEndpointTests
     {
         var harness = CreateHarness();
 
+        var belowMinZoomHarness = CreateHarness();
         var empty = await harness.BatchEndpoint.Handle(CreateBatchContext("""{"tiles":[]}""", authenticated: true), CancellationToken.None);
         var invalid = await harness.BatchEndpoint.Handle(CreateBatchContext("""{"tiles":[{"z":2,"x":99,"y":0}]}""", authenticated: true), CancellationToken.None);
         var tooMany = await harness.BatchEndpoint.Handle(
-            CreateBatchContext($$"""{"tiles":[{{string.Join(",", Enumerable.Range(0, RefreshHighwayTiles.MaxTilesPerRequest + 1).Select(i => $$"""{"z":12,"x":{{i}},"y":0}"""))}}]}""", authenticated: true),
+            CreateBatchContext($$"""{"tiles":[{{string.Join(",", Enumerable.Range(0, RefreshHighwayTiles.MaxTilesPerRequest + 1).Select(i => $$"""{"z":14,"x":{{8800 + i}},"y":5280}"""))}}]}""", authenticated: true),
             CancellationToken.None);
+        var belowMinZoom = await belowMinZoomHarness.BatchEndpoint.Handle(
+            CreateBatchContext("""{"tiles":[{"z":13,"x":4400,"y":2640}]}""", authenticated: true), CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(empty).StatusCode);
         Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(invalid).StatusCode);
         Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(tooMany).StatusCode);
+        Assert.Equal(StatusCodes.Status400BadRequest, Assert.IsAssignableFrom<IStatusCodeHttpResult>(belowMinZoom).StatusCode);
         harness.FeatureClient.VerifyNoOtherCalls();
+        belowMinZoomHarness.FeatureClient.VerifyNoOtherCalls();
     }
 
     [Fact]
@@ -166,12 +203,12 @@ public class HighwayRefreshEndpointTests
         for (var i = 0; i < HighwayRefreshRateLimiter.DefaultUserLimit; i++)
         {
             var allowed = await harness.BatchEndpoint.Handle(
-                CreateBatchContext("""{"tiles":[{"z":12,"x":2200,"y":1320}]}""", authenticated: true),
+                CreateBatchContext("""{"tiles":[{"z":14,"x":8800,"y":5280}]}""", authenticated: true),
                 CancellationToken.None);
             Assert.IsNotType<Microsoft.AspNetCore.Http.HttpResults.StatusCodeHttpResult>(allowed);
         }
 
-        var blockedContext = CreateBatchContext("""{"tiles":[{"z":12,"x":2200,"y":1320}]}""", authenticated: true);
+        var blockedContext = CreateBatchContext("""{"tiles":[{"z":14,"x":8800,"y":5280}]}""", authenticated: true);
         var blocked = await harness.BatchEndpoint.Handle(blockedContext, CancellationToken.None);
 
         Assert.Equal(StatusCodes.Status429TooManyRequests, Assert.IsAssignableFrom<IStatusCodeHttpResult>(blocked).StatusCode);
@@ -208,7 +245,7 @@ public class HighwayRefreshEndpointTests
             NullLogger<BlobTileService>.Instance,
             shardZoom: 12);
 
-        await service.RefreshTilesAsync([(12, 2200, 1320), (13, 4400, 2640)], CancellationToken.None);
+        await service.RefreshTilesAsync([(14, 8800, 5280), (15, 17600, 10560)], CancellationToken.None);
 
         Assert.Equal([(2200, 1320)], featureClient.RefreshedKeys);
         Assert.Empty(zoomIndexService.RebuildRequests);
@@ -329,11 +366,14 @@ public class HighwayRefreshEndpointTests
         return context;
     }
 
-    private static DefaultHttpContext CreateContext(string query = "", bool authenticated = false)
+    private static DefaultHttpContext CreateContext(
+        string query = "",
+        bool authenticated = false,
+        string path = "/api/tiles/highways/12/2200/1320.pbf")
     {
         var context = new DefaultHttpContext();
         context.Request.Method = HttpMethods.Get;
-        context.Request.Path = "/api/tiles/highways/12/2200/1320.pbf";
+        context.Request.Path = path;
         context.Request.QueryString = new QueryString(query);
         if (authenticated)
             context.Request.Headers["Cookie"] = $"session={SessionId}";

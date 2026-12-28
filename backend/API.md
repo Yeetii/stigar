@@ -259,7 +259,7 @@ OSM highway/trail vector tile (Mapbox Vector Tile, gzip-compressed) served from 
 **Query params**
 | Param | Type | Default | Description |
 |---|---|---|---|
-| `forceRefresh` | `true` | — | Rebuild the canonical z12 shards behind the tile from Overpass and return the rebuilt tile. Requires a signed-in session. |
+| `forceRefresh` | `true` | — | Rebuild the canonical z12 shard behind the tile from Overpass and return the rebuilt tile at the requested zoom. Only allowed for `z >= 14`. Requires a signed-in session. |
 
 **Response** `200 OK` `application/x-protobuf`
 
@@ -268,10 +268,10 @@ Headers:
 - `X-Tile-Incomplete: true` — set when one or more backing shards are missing; completeness is signaled only by this header.
 - `Cache-Control: no-store` on force-refresh or incomplete responses, `public,max-age=60` otherwise.
 
-A `forceRefresh=true` request is allowed for any authenticated user and rate limited heavily per user and per client IP (`HighwayRefresh:UserLimit` / `HighwayRefresh:UserWindowSeconds`, defaults 3 per 300 s per user; `HighwayRefresh:IpLimit` / `HighwayRefresh:IpWindowSeconds`, defaults 6 per 300 s per IP). Each refresh rebuilds the requested z12 shard, rebuilds directly adjacent z12 shards when features touch the shared edge, and rebuilds any low-zoom index involved.
+A `forceRefresh=true` request is allowed for any authenticated user at zoom 14 or higher and rate limited heavily per user and per client IP (`HighwayRefresh:UserLimit` / `HighwayRefresh:UserWindowSeconds`, defaults 3 per 300 s per user; `HighwayRefresh:IpLimit` / `HighwayRefresh:IpWindowSeconds`, defaults 6 per 300 s per IP). Zoom 14+ ensures each tile maps to exactly one canonical z12 parent shard. Each refresh rebuilds the requested z12 shard and rebuilds directly adjacent z12 shards when features touch the shared edge.
 
 **Errors**
-- `400` — malformed tile coordinates
+- `400` — malformed tile coordinates, or `forceRefresh=true` below zoom 14
 - `401` — `forceRefresh=true` without a valid session
 - `429` — refresh rate limit exceeded; `Retry-After` gives the seconds to wait
 
@@ -281,7 +281,7 @@ A `forceRefresh=true` request is allowed for any authenticated user and rate lim
 
 🔒 Authenticated
 
-Batch version of the highway refresh used by the map right-click "Refresh highways here" action. Accepts up to 64 tiles at any zoom, maps each to its canonical z12 shard, refreshes the deduplicated shard set (with the same seam-neighbor rebuild), and rebuilds any low-zoom indexes for requested `z < 12` tiles. Costs one rate-limit slot per call, shared with the `forceRefresh` limiter.
+Batch version of the highway refresh used by the map right-click "Refresh highways here" action. Accepts up to 64 tiles at zoom 14 or higher, maps each to its canonical z12 parent shard, and refreshes the deduplicated shard set (with the same seam-neighbor rebuild). Costs one rate-limit slot per call, shared with the `forceRefresh` limiter.
 
 **Request body** `application/json`
 ```ts
@@ -305,7 +305,7 @@ Batch version of the highway refresh used by the map right-click "Refresh highwa
 ```
 
 **Errors**
-- `400` — empty `tiles`, more than 64 tiles, or invalid tile coordinates
+- `400` — empty `tiles`, more than 64 tiles, invalid tile coordinates, or any tile below zoom 14
 - `401` — missing or invalid session
 - `429` — refresh rate limit exceeded; `Retry-After` gives the seconds to wait
 
