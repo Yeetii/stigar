@@ -15,10 +15,14 @@
         Bike,
         RouteOff,
         LoaderCircle,
+        RefreshCw,
     } from '@lucide/svelte';
+    import { toast } from 'svelte-sonner';
     import { i18n } from '#lib/i18n.svelte.js';
     import type { PopupItem } from '#lib/components/map/map-popup.js';
     import { map } from '#lib/components/map/map.js';
+    import { settings } from '#lib/logic/settings.js';
+    import { runHighwayRefreshAction } from '#lib/components/map/highways-overlay/highway-refresh-action.js';
     import { fetchNearestTrail } from '#lib/components/map/trail-marking/trail-marking.js';
     import { trailMarkingPopup } from '#lib/components/map/gpx-layer/gpx-layer-popup.js';
     import { library, locationRef } from '#lib/logic/library.js';
@@ -28,10 +32,64 @@
 
     let { trackpoint }: { trackpoint: PopupItem<TrackPoint> } = $props();
     let extensions = $derived(trackpoint.item.getExtensions());
+    const { showHighwaysOverlay } = settings;
 
     let markingTrail = $state(false);
     let noTrailFound = $state(false);
     let createPoiOpen = $state(false);
+    let refreshingHighways = $state(false);
+
+    function formatRetryAfter(seconds: number): string {
+        if (seconds < 60) {
+            return `${seconds}s`;
+        }
+        return `${Math.ceil(seconds / 60)} min`;
+    }
+
+    async function refreshHighwaysHere() {
+        const map_ = $map;
+        if (!map_ || refreshingHighways) return;
+        refreshingHighways = true;
+        const toastId = toast.loading(i18n._('menu.refreshing_highways', 'Refreshing highways...'));
+        try {
+            const result = await runHighwayRefreshAction(map_);
+            toast.dismiss(toastId);
+            if (result.kind === 'refreshed') {
+                const message =
+                    result.refreshed === 1
+                        ? i18n._('menu.highways_refreshed_one', 'Refreshed 1 highway tile')
+                        : i18n
+                              ._('menu.highways_refreshed', 'Refreshed {count} highway tiles')
+                              .replace('{count}', String(result.refreshed));
+                if (result.failed > 0) {
+                    toast.warning(`${message} (${result.failed} failed)`);
+                } else {
+                    toast.success(message);
+                }
+            } else if (result.kind === 'rate-limited') {
+                toast.warning(
+                    i18n
+                        ._(
+                            'menu.highways_refresh_rate_limited',
+                            'Highway refresh is rate limited. Try again in {time}.'
+                        )
+                        .replace('{time}', formatRetryAfter(result.retryAfterSeconds))
+                );
+            } else if (result.kind === 'unauthorized') {
+                toast.error(
+                    i18n._('menu.highways_refresh_sign_in', 'Sign in to refresh highway tiles.')
+                );
+            } else {
+                toast.error(
+                    i18n
+                        ._('menu.highways_refresh_failed', 'Highway refresh failed: {message}')
+                        .replace('{message}', result.message)
+                );
+            }
+        } finally {
+            refreshingHighways = false;
+        }
+    }
 
     async function markNearbyTrail() {
         markingTrail = true;
@@ -131,6 +189,18 @@
                 {/if}
                 {noTrailFound ? 'No trail found nearby' : 'Mark Nearby Trail'}
             </Button>
+            {#if $showHighwaysOverlay}
+                <Button
+                    size="sm"
+                    variant="outline"
+                    class="justify-start"
+                    onclick={refreshHighwaysHere}
+                    disabled={refreshingHighways}
+                >
+                    <RefreshCw size="14" class={refreshingHighways ? 'animate-spin' : ''} />
+                    {i18n._('menu.refresh_highways_here', 'Refresh highways here')}
+                </Button>
+            {/if}
             <Button
                 size="sm"
                 variant="outline"

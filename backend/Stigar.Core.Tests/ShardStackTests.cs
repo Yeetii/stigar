@@ -321,7 +321,7 @@ public class ShardStackTests
     }
 
     [Fact]
-    public async Task BlobTileService_RefreshTileAsync_BelowCanonical_DoesNotRefreshShards()
+    public async Task BlobTileService_RefreshTileAsync_BelowCanonical_RebuildsIntersectingShardsAndIndex()
     {
         var featureClient = new RecordingShardFeatureClient();
         var zoomIndexService = new RecordingHighwayZoomIndexService(selection: new HighwayTileShardSelection(false, [(2200, 1320)]));
@@ -333,9 +333,46 @@ public class ShardStackTests
 
         await service.RefreshTileAsync(10, 550, 330, CancellationToken.None);
 
-        Assert.Equal(0, featureClient.RefreshCalls);
+        var expectedKeys = BlobTileService.GetIntersectingShardKeys(10, 550, 330, 12);
+        Assert.Equal(16, expectedKeys.Count);
+        Assert.Equal(expectedKeys.OrderBy(k => k).ToList(), featureClient.RefreshedKeys.OrderBy(k => k).ToList());
         Assert.Single(zoomIndexService.RebuildRequests);
         Assert.Equal((10, 550, 330), zoomIndexService.RebuildRequests[0]);
+    }
+
+    [Fact]
+    public async Task BlobTileService_RefreshTileAsync_Canonical_RebuildsSeamNeighborShard()
+    {
+        var featureClient = new RecordingShardFeatureClient { ShardTouchesEastEdge = true };
+        var zoomIndexService = new RecordingHighwayZoomIndexService(selection: new HighwayTileShardSelection(true, [(2200, 1320)]));
+        var service = new BlobTileService(
+            featureClient,
+            zoomIndexService,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<BlobTileService>.Instance,
+            shardZoom: 12);
+
+        await service.RefreshTileAsync(12, 2200, 1320, CancellationToken.None);
+
+        Assert.Contains((2200, 1320), featureClient.RefreshedKeys);
+        Assert.Contains((2201, 1320), featureClient.RefreshedKeys);
+        Assert.DoesNotContain((2199, 1320), featureClient.RefreshedKeys);
+        Assert.DoesNotContain((2200, 1319), featureClient.RefreshedKeys);
+        Assert.DoesNotContain((2200, 1321), featureClient.RefreshedKeys);
+    }
+
+    [Fact]
+    public async Task ShardFeatureClient_RefreshShards_ReportsPartialFailureWithoutThrowing()
+    {
+        var repository = new FailingRebuildShardRepository(failKeys: [(12, 2201, 1320)]);
+        var client = new ShardFeatureClient(
+            repository,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ShardFeatureClient>.Instance,
+            canonicalZoom: 12);
+
+        var result = await client.RefreshShards([(2200, 1320), (2201, 1320)], CancellationToken.None);
+
+        Assert.Equal([(2200, 1320)], result.Succeeded);
+        Assert.Equal([(2201, 1320)], result.Failed);
     }
 
     [Fact]
@@ -516,7 +553,8 @@ public class ShardStackTests
         Microsoft.Extensions.Logging.Abstractions.NullLogger<ShardFeatureClient>.Instance,
         canonicalZoom: 12)
     {
-        public int RefreshCalls { get; private set; }
+        public bool ShardTouchesEastEdge { get; init; }
+        public List<(int x, int y)> RefreshedKeys { get; } = [];
 
         public override Task<IReadOnlyList<Feature>> GetFeaturesForShards(
             IEnumerable<(int x, int y)> shardKeys,
@@ -526,11 +564,59 @@ public class ShardStackTests
             return Task.FromResult(features);
         }
 
-        public override Task RefreshShards(IEnumerable<(int x, int y)> shardKeys, CancellationToken cancellationToken = default)
+        public override Task<IReadOnlyList<Feature>> GetFeaturesForShards(
+            IEnumerable<(int x, int y)> shardKeys,
+            int zoom,
+            HighwayTileZoomProfile profile,
+            CancellationToken cancellationToken = default)
         {
-            RefreshCalls++;
-            return Task.CompletedTask;
+            IReadOnlyList<Feature> features = [];
+            return Task.FromResult(features);
         }
+
+        public override Task<ShardRefreshResult> RefreshShards(IEnumerable<(int x, int y)> shardKeys, CancellationToken cancellationToken = default)
+        {
+            var keys = shardKeys.Distinct().ToList();
+            RefreshedKeys.AddRange(keys);
+            return Task.FromResult(new ShardRefreshResult(keys, []));
+        }
+
+        public override async Task<IReadOnlyList<ShardFeature>> GetOwnedFeaturesAsync(
+            (int x, int y) shardKey,
+            int zoom,
+            CancellationToken cancellationToken = default)
+        {
+            if (!ShardTouchesEastEdge)
+                return [];
+
+            var (southWest, northEast) = SlippyTileCalculator.TileIndexToWGS84(shardKey.x, shardKey.y, zoom);
+            var midLat = (southWest.Lat + northEast.Lat) / 2;
+            var geometry = PackedGeometryCodec.Encode(new LineString(
+                [new Position(northEast.Lng, midLat - 0.001), new Position(northEast.Lng, midLat)])).bytes;
+            return [new ShardFeature { Id = 1, OsmId = "way-1", Type = ShardFeatureType.LineString, Geometry = geometry }];
+        }
+    }
+
+    private sealed class FailingRebuildShardRepository((int z, int x, int y)[] failKeys) : IShardRepository
+    {
+        private readonly HashSet<(int z, int x, int y)> _failing = [.. failKeys];
+
+        public Task<Shard> GetShardAsync(int z, int x, int y, CancellationToken cancellationToken = default)
+            => Task.FromResult(new Shard());
+
+        public Task<Shard?> TryGetShardAsync(int z, int x, int y, CancellationToken cancellationToken = default)
+            => Task.FromResult<Shard?>(null);
+
+        public Task<DateTimeOffset?> TryGetShardLastModifiedAsync(int z, int x, int y, CancellationToken cancellationToken = default)
+            => Task.FromResult<DateTimeOffset?>(null);
+
+        public Task<Shard> RebuildShardAsync(int z, int x, int y, CancellationToken cancellationToken = default)
+            => _failing.Contains((z, x, y))
+                ? Task.FromException<Shard>(new InvalidOperationException("overpass failed"))
+                : Task.FromResult(new Shard());
+
+        public Task DeleteShardAsync(int z, int x, int y, CancellationToken cancellationToken = default)
+            => Task.CompletedTask;
     }
 
     private sealed class RecordingHighwayZoomIndexService(HighwayTileShardSelection selection)

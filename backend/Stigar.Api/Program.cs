@@ -51,6 +51,7 @@ var configuration = builder.Configuration;
 builder.Services.AddStigarSharedServices(configuration);
 
 // API-host-only registrations.
+builder.Services.AddSingleton<HighwayRefreshRateLimiter>();
 builder.Services.AddSingleton(serviceProvider =>
 {
     var featureClient = serviceProvider.GetRequiredService<ShardFeatureClient>();
@@ -120,7 +121,7 @@ builder.Services.AddCors(options =>
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()
-            .WithExposedHeaders("Content-Range", "Content-Length", "ETag", "Accept-Ranges");
+            .WithExposedHeaders("Content-Range", "Content-Length", "ETag", "Accept-Ranges", "X-Tile-Incomplete", "X-Tile-Source-Written-At", "Retry-After");
     });
 
     options.AddPolicy(Stigar.Api.Endpoints.Tiles.GetTrailsPmtiles.CorsPolicy, policy =>

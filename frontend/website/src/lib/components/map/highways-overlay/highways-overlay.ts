@@ -21,13 +21,14 @@ import {
     buildHighwayTileUrl,
     getDescendantHighwayTileCoordinates,
     getHighwayTileSourceWrittenAt,
-    getStoredHighwayTileCoordinates,
     fetchHighwayTile,
     isHighwayTileResponseIncomplete,
+    refreshHighwayTiles,
     HIGHWAY_TILE_PROTOCOL,
     HIGHWAYS_TILE_TTL,
     normalizeWrappedTileX,
     parseHighwayProtocolTileUrl,
+    type HighwayProtocolTileCoordinates,
     type HighwayTileResult,
 } from '#lib/components/map/highways-overlay/highway-tiles.js';
 import {
@@ -38,10 +39,12 @@ import {
 } from '#lib/components/map/trails/highways-style.js';
 import {
     HIGHWAYS_MAX_ZOOM,
+    HIGHWAYS_REFRESH_MIN_ZOOM,
     HIGHWAYS_RENDER_MIN_ZOOM,
     HIGHWAYS_TILE_ZOOM,
 } from '#lib/components/map/zoom-constants.js';
 import { visitedPathVisitCounts } from '#lib/stores/visited-paths.js';
+import { lngLatToTileIndices } from '#lib/components/map/geo.js';
 import { loadVisitedTilesForViewport } from './visited-tiles';
 
 type TileRequestPriority = {
@@ -52,15 +55,12 @@ type TileRequestPriority = {
 
 type QueuedNetworkFetch = {
     signal: AbortSignal;
-    generation: number;
+    z: number;
+    x: number;
+    y: number;
     priority: TileRequestPriority;
     resolve: () => void;
     reject: (error: DOMException) => void;
-};
-
-type ActiveNetworkFetch = {
-    abortController: AbortController;
-    interactionGeneration: number;
 };
 
 function compareTileRequestPriority(a: TileRequestPriority, b: TileRequestPriority) {
@@ -77,7 +77,8 @@ function compareTileRequestPriority(a: TileRequestPriority, b: TileRequestPriori
 
 let protocolRegistered = false;
 let attachedMapInstance: maplibregl.Map | null = null;
-let notifyHighwayProtocolViewportChange: ((kind: 'begin' | 'refresh') => void) | null = null;
+let notifyHighwayProtocolViewportChange: (() => void) | null = null;
+let resetVisibleHighwaysViewportSignature: (() => void) | null = null;
 
 export function registerHighwayTileProtocol() {
     if (protocolRegistered) return;
@@ -103,10 +104,7 @@ export function registerHighwayTileProtocol() {
     const MAX_CONCURRENT_TILE_FETCHES = 8;
     let activeNetworkFetches = 0;
     const networkFetchQueue: QueuedNetworkFetch[] = [];
-    const activeFetchControllers = new Set<ActiveNetworkFetch>();
     let queuedRequestSequence = 0;
-    let viewportGeneration = 0;
-    let interactionGeneration = 0;
     let viewportSnapshot: { zoom: number; centerX: number; centerY: number } | null = null;
 
     function updateViewportSnapshot() {
@@ -158,15 +156,23 @@ export function registerHighwayTileProtocol() {
         }
     }
 
+    function refreshQueuedFetchPriorities() {
+        for (const entry of networkFetchQueue) {
+            const refreshed = getTileRequestPriority(entry.z, entry.x, entry.y);
+            // Keep the original enqueue order as the tie-breaker.
+            entry.priority = { ...refreshed, sequence: entry.priority.sequence };
+        }
+    }
+
     function sortQueuedFetches() {
+        refreshQueuedFetchPriorities();
         networkFetchQueue.sort((a, b) => compareTileRequestPriority(a.priority, b.priority));
     }
 
     function pruneObsoleteQueuedFetches() {
         for (let index = networkFetchQueue.length - 1; index >= 0; index--) {
             const entry = networkFetchQueue[index];
-            const obsolete = entry.signal.aborted || entry.generation !== viewportGeneration;
-            if (!obsolete) {
+            if (!entry.signal.aborted) {
                 continue;
             }
 
@@ -175,29 +181,23 @@ export function registerHighwayTileProtocol() {
         }
     }
 
-    function abortObsoleteActiveFetches() {
-        for (const entry of activeFetchControllers) {
-            if (entry.interactionGeneration === interactionGeneration) {
-                continue;
-            }
-
-            entry.abortController.abort();
-        }
-    }
-
-    function handleViewportChange(kind: 'begin' | 'refresh') {
+    /**
+     * Every move/zoom event only updates the priority snapshot and the queue order.
+     * Tiles are cancelled by MapLibre through their abort signal, so queued requests
+     * must never be rejected on viewport events (that used to abort tiles MapLibre
+     * still needed and left them permanently pending).
+     */
+    function handleViewportChange() {
         updateViewportSnapshot();
-        if (kind === 'begin') {
-            interactionGeneration++;
-            abortObsoleteActiveFetches();
-        }
-        viewportGeneration++;
         pruneObsoleteQueuedFetches();
         sortQueuedFetches();
     }
 
+    // Keep the protocol handler's snapshot warm while the map moves/zooms without
+    // cancelling queued requests: MapLibre aborts tiles it no longer needs through
+    // each request's own AbortSignal.
     notifyHighwayProtocolViewportChange = handleViewportChange;
-    handleViewportChange('refresh');
+    handleViewportChange();
 
     function acquireFetchSlot(
         signal: AbortSignal,
@@ -213,7 +213,9 @@ export function registerHighwayTileProtocol() {
         return new Promise<void>((resolve, reject) => {
             const entry: QueuedNetworkFetch = {
                 signal,
-                generation: viewportGeneration,
+                z,
+                x,
+                y,
                 priority,
                 resolve: () => {
                     signal.removeEventListener('abort', onAbort);
@@ -240,7 +242,7 @@ export function registerHighwayTileProtocol() {
         // Transfer the slot to the next queued request, or decrement if empty.
         while (networkFetchQueue.length > 0) {
             const next = networkFetchQueue.shift()!;
-            if (next.signal.aborted || next.generation !== viewportGeneration) {
+            if (next.signal.aborted) {
                 next.reject(new DOMException('Aborted', 'AbortError'));
                 continue;
             }
@@ -324,7 +326,6 @@ export function registerHighwayTileProtocol() {
         // dozens of in-flight requests. Queued requests respect the abort signal
         // and are dropped without fetching if MapLibre cancels them first.
         let fetchSlotAcquired = false;
-        let activeFetchEntry: ActiveNetworkFetch | null = null;
         try {
             await acquireFetchSlot(abortController.signal, z, x, y, requestPriority);
             fetchSlotAcquired = true;
@@ -333,12 +334,6 @@ export function registerHighwayTileProtocol() {
             if (abortController.signal.aborted) {
                 throw new DOMException('Aborted', 'AbortError');
             }
-
-            activeFetchEntry = {
-                abortController,
-                interactionGeneration,
-            };
-            activeFetchControllers.add(activeFetchEntry);
 
             const response = await fetch(buildHighwayTileUrl(config.apiUrl, z, x, y), {
                 signal: abortController.signal,
@@ -413,9 +408,6 @@ export function registerHighwayTileProtocol() {
 
             return { data: payload };
         } finally {
-            if (activeFetchEntry) {
-                activeFetchControllers.delete(activeFetchEntry);
-            }
             if (fetchSlotAcquired) {
                 releaseFetchSlot();
             }
@@ -451,10 +443,11 @@ export const debugHighwayTiles = writable<DebugTileInfo[]>([]);
 type TileDataEvent = maplibregl.MapSourceDataEvent & {
     sourceId: string;
     tile?: { tileID?: { canonical?: { z: number; x: number; y: number } } };
+    coord?: { canonical?: { z: number; x: number; y: number } };
 };
 
 function canonicalKey(e: TileDataEvent): string | null {
-    const c = e.tile?.tileID?.canonical;
+    const c = e.tile?.tileID?.canonical ?? e.coord?.canonical;
     return c ? `${c.z},${c.x},${c.y}` : null;
 }
 
@@ -538,7 +531,7 @@ function sameVisibleHighwaysViewportSignature(
  */
 export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     attachedMapInstance = mapInstance;
-    notifyHighwayProtocolViewportChange?.('refresh');
+    notifyHighwayProtocolViewportChange?.();
     const pendingTiles = new Set<string>();
     const failedTiles = new Set<string>();
     const emptyFeatureCollection: GeoJSON.FeatureCollection = {
@@ -546,6 +539,9 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         features: [],
     };
     let lastVisibleHighwaysViewportSignature: VisibleHighwaysViewportSignature | null = null;
+    resetVisibleHighwaysViewportSignature = () => {
+        lastVisibleHighwaysViewportSignature = null;
+    };
 
     function getQueryableHighwayLayerIds() {
         return [
@@ -637,17 +633,31 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         // loading behavior for explored trail counts.
         loadVisitedTilesForViewport(mapInstance);
         const viewportSignature = getVisibleHighwaysViewportSignature(mapInstance);
-        if (sameVisibleHighwaysViewportSignature(lastVisibleHighwaysViewportSignature, viewportSignature)) {
-            logHighwaysOverlayPerf('refreshHighwaysDataAfterViewportSettles.skip', performance.now() - t0, {
-                reason: 'viewport-signature-unchanged',
-                viewportSignature,
-            });
+        if (
+            sameVisibleHighwaysViewportSignature(
+                lastVisibleHighwaysViewportSignature,
+                viewportSignature
+            )
+        ) {
+            logHighwaysOverlayPerf(
+                'refreshHighwaysDataAfterViewportSettles.skip',
+                performance.now() - t0,
+                {
+                    reason: 'viewport-signature-unchanged',
+                    viewportSignature,
+                }
+            );
             return;
         }
 
         const queryStart = performance.now();
         const visibleFeatures = getVisibleHighwayFeatures();
-        lastVisibleHighwaysViewportSignature = viewportSignature;
+        // Only a settled viewport may be latched. The idle fallback can run while tiles
+        // are still loading; latching its partial result would skip the real refresh once
+        // the source data finishes loading.
+        if (mapInstance.areTilesLoaded()) {
+            lastVisibleHighwaysViewportSignature = viewportSignature;
+        }
         logHighwaysOverlayPerf('getVisibleHighwayFeatures', performance.now() - queryStart, {
             visibleFeatureCount: visibleFeatures.length,
         });
@@ -688,6 +698,18 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     let refreshHighwaysDataTimer: ReturnType<typeof setTimeout> | null = null;
     let refreshHighwaysAfterMove = false;
     let refreshHighwaysAfterIdle = false;
+    const REFRESH_IDLE_FALLBACK_MS = 400;
+
+    function scheduleHighwaysDataRefresh(delayMs: number) {
+        if (refreshHighwaysDataTimer !== null) {
+            clearTimeout(refreshHighwaysDataTimer);
+        }
+        refreshHighwaysDataTimer = setTimeout(() => {
+            refreshHighwaysDataTimer = null;
+            refreshHighwaysDataAfterViewportSettles();
+        }, delayMs);
+    }
+
     function scheduleRefreshHighwaysData() {
         if (mapInstance.isMoving()) {
             refreshHighwaysAfterMove = true;
@@ -695,18 +717,16 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         }
 
         if (!mapInstance.areTilesLoaded()) {
+            // Tiles may stay pending while a fetch is in flight (or after an aborted
+            // tile). Keep waiting for idle, but also refresh after a short fallback so
+            // the overlay never freezes on stale data after a move/zoom.
             refreshHighwaysAfterIdle = true;
+            scheduleHighwaysDataRefresh(REFRESH_IDLE_FALLBACK_MS);
             return;
         }
 
         refreshHighwaysAfterIdle = false;
-        if (refreshHighwaysDataTimer !== null) {
-            clearTimeout(refreshHighwaysDataTimer);
-        }
-        refreshHighwaysDataTimer = setTimeout(() => {
-            refreshHighwaysDataTimer = null;
-            refreshHighwaysDataAfterViewportSettles();
-        }, HIGHWAYS_REFRESH_DEBOUNCE_MS);
+        scheduleHighwaysDataRefresh(HIGHWAYS_REFRESH_DEBOUNCE_MS);
     }
 
     function flushDeferredViewportRefreshes() {
@@ -788,11 +808,11 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
     }
 
     function onViewportQueueReset() {
-        notifyHighwayProtocolViewportChange?.('begin');
+        notifyHighwayProtocolViewportChange?.();
     }
 
     function onViewportQueueRefresh() {
-        notifyHighwayProtocolViewportChange?.('refresh');
+        notifyHighwayProtocolViewportChange?.();
     }
 
     // Re-query the visited overlay whenever the visit count store changes
@@ -842,6 +862,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         unsubShowHighwaysOverlay();
         if (attachedMapInstance === mapInstance) {
             attachedMapInstance = null;
+            resetVisibleHighwaysViewportSignature = null;
         }
         mapInstance.off('sourcedataloading', onSourceDataLoading);
         mapInstance.off('sourcedata', onSourceData);
@@ -867,12 +888,126 @@ function bustHighwaysTileCache() {
     const map = attachedMapInstance;
     if (!map) return;
     const source = map.getSource(HIGHWAYS_VECTOR_SOURCE_ID) as
-        | { setTiles: (tiles: string[]) => void }
-        | undefined;
+        { setTiles: (tiles: string[]) => void } | undefined;
     source?.setTiles([`${HIGHWAY_TILE_PROTOCOL}://{z}/{x}/{y}?t=${Date.now()}`]);
 }
 
 // ── Force refresh ────────────────────────────────────────────────────────────
+
+function getViewportTileCoordinatesForZoom(
+    map: maplibregl.Map,
+    zoom: number
+): Array<{ z: number; x: number; y: number }> {
+    const bounds = map.getBounds();
+    const scale = 2 ** zoom;
+    const maxIndex = scale - 1;
+    const clampLat = (lat: number) => Math.max(Math.min(lat, 85.05112878), -85.05112878);
+    const toTileX = (lng: number) =>
+        Math.max(0, Math.min(maxIndex, Math.floor(((lng + 180) / 360) * scale)));
+    const toTileY = (lat: number) => {
+        const latRad = (clampLat(lat) * Math.PI) / 180;
+        const value = Math.floor(
+            ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * scale
+        );
+        return Math.max(0, Math.min(maxIndex, value));
+    };
+
+    const west = toTileX(bounds.getWest());
+    const east = toTileX(bounds.getEast());
+    const north = toTileY(bounds.getNorth());
+    const south = toTileY(bounds.getSouth());
+    const tiles: Array<{ z: number; x: number; y: number }> = [];
+
+    for (let x = west; x <= east; x++) {
+        for (let y = north; y <= south; y++) {
+            tiles.push({ z: zoom, x, y });
+        }
+    }
+
+    return tiles;
+}
+
+/**
+ * Visible highway tiles for the current viewport at the tile zoom MapLibre actually
+ * renders (clamped to the overlay's supported zoom range).
+ */
+export function getVisibleHighwayTilesForRefresh(
+    map: maplibregl.Map
+): Array<{ z: number; x: number; y: number }> {
+    const zoom = Math.max(
+        HIGHWAYS_RENDER_MIN_ZOOM,
+        Math.min(HIGHWAYS_MAX_ZOOM, Math.floor(map.getZoom()))
+    );
+    return getViewportTileCoordinatesForZoom(map, zoom);
+}
+
+/** Canonical z12 tile that serves the given tile coordinates at any zoom. */
+export function getCanonicalHighwayTileCoordinates(
+    z: number,
+    x: number,
+    y: number
+): HighwayProtocolTileCoordinates {
+    if (z >= HIGHWAYS_TILE_ZOOM) {
+        const shift = z - HIGHWAYS_TILE_ZOOM;
+        return {
+            z: HIGHWAYS_TILE_ZOOM,
+            x: normalizeWrappedTileX(x >> shift, HIGHWAYS_TILE_ZOOM),
+            y: y >> shift,
+        };
+    }
+
+    const shift = HIGHWAYS_TILE_ZOOM - z;
+    return {
+        z: HIGHWAYS_TILE_ZOOM,
+        x: normalizeWrappedTileX(x << shift, HIGHWAYS_TILE_ZOOM),
+        y: y << shift,
+    };
+}
+
+/**
+ * Canonical z12 shards that serve a visible tile at any zoom. A tile below z12 spans
+ * multiple canonical shards, so refreshing it requires requesting every intersecting shard.
+ */
+export function getCanonicalHighwayTileCoordinatesForTile(tile: {
+    z: number;
+    x: number;
+    y: number;
+}): HighwayProtocolTileCoordinates[] {
+    if (tile.z >= HIGHWAYS_TILE_ZOOM) {
+        return [getCanonicalHighwayTileCoordinates(tile.z, tile.x, tile.y)];
+    }
+
+    const shift = HIGHWAYS_TILE_ZOOM - tile.z;
+    const count = 1 << shift;
+    const startX = tile.x << shift;
+    const startY = tile.y << shift;
+    const shards: HighwayProtocolTileCoordinates[] = [];
+    for (let dx = 0; dx < count; dx++) {
+        for (let dy = 0; dy < count; dy++) {
+            shards.push({
+                z: HIGHWAYS_TILE_ZOOM,
+                x: normalizeWrappedTileX(startX + dx, HIGHWAYS_TILE_ZOOM),
+                y: startY + dy,
+            });
+        }
+    }
+    return shards;
+}
+
+/**
+ * Refresh request tile for a canonical z12 tile. The public refresh endpoints only
+ * accept zooms 14+, and each z14 tile maps to exactly one canonical z12 parent shard.
+ */
+export function getHighwayRefreshRequestTile(
+    canonicalTile: HighwayProtocolTileCoordinates
+): HighwayProtocolTileCoordinates {
+    const shift = HIGHWAYS_REFRESH_MIN_ZOOM - HIGHWAYS_TILE_ZOOM;
+    return {
+        z: HIGHWAYS_REFRESH_MIN_ZOOM,
+        x: canonicalTile.x << shift,
+        y: canonicalTile.y << shift,
+    };
+}
 
 /**
  * Force-refresh a highway tile from the backend and replace the local cached payload.
@@ -882,104 +1017,198 @@ function bustHighwaysTileCache() {
  * Highway tiles are fetched and cached at their requested zoom level, including z13+.
  *
  * Lower zoom tiles (z < 12) are computed by the backend by aggregating canonical z12 shards.
- * After force-refreshing a canonical z12 tile, the backend can serve freshly computed
- * versions of any ancestor (lower-zoom) tiles that were previously incomplete. We therefore
- * evict all ancestor tiles from IndexedDB so the protocol handler re-fetches them.
+ * Refreshing any tile rebuilds the canonical z12 shard that serves it server-side. The
+ * public refresh endpoints only accept zooms 14+, so the client requests a z14 child of
+ * the canonical z12 tile to refresh that shard (plus seam neighbors), then reloads the
+ * canonical z12 payload. After the refresh succeeds the canonical tile, its low-zoom
+ * ancestors and its z13-16 descendants are evicted from IndexedDB and only affected
+ * visible tiles are reloaded in MapLibre.
  */
 export async function forceRefreshHighwayTile(
     z: number,
     x: number,
-    y: number,
-    adminKey: string | null = null
+    y: number
 ): Promise<HighwayTileResult> {
-    const storedTile = getStoredHighwayTileCoordinates(z, x, y, HIGHWAYS_TILE_ZOOM);
+    const canonicalTile = getCanonicalHighwayTileCoordinates(z, x, y);
 
     try {
-        let refreshedTile: HighwayTileResult;
-
-        if (storedTile.z < HIGHWAYS_TILE_ZOOM) {
-            const canonicalDescendants = getDescendantHighwayTileCoordinates(
-                storedTile.z,
-                storedTile.x,
-                storedTile.y,
-                HIGHWAYS_TILE_ZOOM
-            ).filter(({ z: descendantZ }) => descendantZ === HIGHWAYS_TILE_ZOOM);
-
-            await Promise.all(
-                canonicalDescendants.map(({ z: descendantZ, x: descendantX, y: descendantY }) =>
-                    fetchHighwayTile(
-                        config.apiUrl,
-                        descendantZ,
-                        descendantX,
-                        descendantY,
-                        undefined,
-                        {
-                            forceRefresh: true,
-                            adminKey,
-                        }
-                    )
-                )
-            );
-
-            refreshedTile = await fetchHighwayTile(
-                config.apiUrl,
-                storedTile.z,
-                storedTile.x,
-                storedTile.y,
-                undefined,
-                {
-                    forceRefresh: true,
-                    adminKey,
-                }
-            );
-        } else {
-            refreshedTile = await fetchHighwayTile(
-                config.apiUrl,
-                storedTile.z,
-                storedTile.x,
-                storedTile.y,
-                undefined,
-                {
-                    forceRefresh: true,
-                    adminKey,
-                }
-            );
+        const refreshResponse = await refreshHighwayTiles(config.apiUrl, [
+            getHighwayRefreshRequestTile(canonicalTile),
+        ]);
+        const shardResult = refreshResponse.tiles.find(
+            (tile) =>
+                tile.z === canonicalTile.z &&
+                tile.x === canonicalTile.x &&
+                tile.y === canonicalTile.y
+        );
+        if (!shardResult?.refreshed) {
+            throw new Error(`Failed to refresh highway tile ${z}/${x}/${y}`);
         }
 
-        // Evict ancestor tiles only after the backend refresh succeeds. If a mirror
-        // fetch fails, keeping the existing local cache lets the next retry start
-        // from a usable map state instead of a missing tile.
-        const ancestorKeys: [number, number, number][] = [];
-        for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < storedTile.z; tz++) {
-            const dz = storedTile.z - tz;
-            ancestorKeys.push([
-                tz,
-                normalizeWrappedTileX(storedTile.x >> dz, tz),
-                storedTile.y >> dz,
-            ]);
-        }
+        const refreshedTile = await fetchHighwayTile(
+            config.apiUrl,
+            canonicalTile.z,
+            canonicalTile.x,
+            canonicalTile.y,
+            undefined,
+            { cache: 'no-store' }
+        );
 
-        const relatedKeys = [...ancestorKeys, [storedTile.z, storedTile.x, storedTile.y] as [number, number, number]];
-        if (relatedKeys.length > 0) {
-            await db.highwaytiles.bulkDelete(relatedKeys);
-        }
+        // Evict ancestor and descendant tiles only after the backend refresh succeeds. If a
+        // fetch fails, keeping the existing local cache lets the next retry start from a
+        // usable map state instead of a missing tile.
+        await db.highwaytiles.bulkDelete(getRelatedHighwayTileKeys(canonicalTile));
 
         if (refreshedTile.payload.byteLength > 0) {
             await db.highwaytiles.put({
-                z: storedTile.z,
-                x: storedTile.x,
-                y: storedTile.y,
+                z: canonicalTile.z,
+                x: canonicalTile.x,
+                y: canonicalTile.y,
                 time: Date.now(),
                 payload: refreshedTile.payload,
                 isComplete: refreshedTile.isComplete,
                 sourceWrittenAt: refreshedTile.sourceWrittenAt,
             });
         } else {
-            await db.highwaytiles.delete([storedTile.z, storedTile.x, storedTile.y]);
+            await db.highwaytiles.delete([canonicalTile.z, canonicalTile.x, canonicalTile.y]);
         }
 
         return refreshedTile;
     } finally {
-        bustHighwaysTileCache();
+        await scheduleTargetedHighwayTileRefresh();
     }
+}
+
+/**
+ * Collect the IndexedDB keys whose cached payloads depend on a refreshed canonical z12
+ * tile: the tile itself, its low-zoom ancestors (z7-11) and its overzoom descendants
+ * (z13-16).
+ */
+export function getRelatedHighwayTileKeys(
+    canonicalTile: HighwayProtocolTileCoordinates
+): [number, number, number][] {
+    const keys: [number, number, number][] = [];
+    for (let tz = HIGHWAYS_RENDER_MIN_ZOOM; tz < canonicalTile.z; tz++) {
+        const dz = canonicalTile.z - tz;
+        keys.push([tz, normalizeWrappedTileX(canonicalTile.x >> dz, tz), canonicalTile.y >> dz]);
+    }
+
+    keys.push([canonicalTile.z, canonicalTile.x, canonicalTile.y]);
+
+    for (const descendant of getDescendantHighwayTileCoordinates(
+        canonicalTile.z,
+        canonicalTile.x,
+        canonicalTile.y,
+        HIGHWAYS_MAX_ZOOM
+    )) {
+        keys.push([descendant.z, descendant.x, descendant.y]);
+    }
+
+    return keys;
+}
+
+/**
+ * Right-click "Refresh highways here" action: refreshes the canonical z12 shards behind
+ * the visible highway tiles (at any zoom) in one authenticated batch request, then evicts
+ * the affected cached tiles at every zoom and reloads the visible tiles. Each canonical
+ * shard is requested through one of its z14 children because refresh only accepts z14+.
+ */
+export async function refreshHighwaysInViewport(
+    map: maplibregl.Map
+): Promise<{ refreshed: number; failed: number }> {
+    const visibleTiles = getVisibleHighwayTilesForRefresh(map);
+    const canonicalTiles = new Map<string, { z: number; x: number; y: number }>();
+    for (const tile of visibleTiles) {
+        for (const canonical of getCanonicalHighwayTileCoordinatesForTile(tile)) {
+            canonicalTiles.set(`${canonical.z}/${canonical.x}/${canonical.y}`, canonical);
+        }
+    }
+
+    // One batch request accepts at most 64 tiles; at very low zooms a viewport spans
+    // hundreds of canonical z12 shards, so refresh the ones nearest the center first.
+    const MAX_REFRESH_TILES_PER_ACTION = 64;
+    let canonicalTilesToRefresh = [...canonicalTiles.values()];
+    if (canonicalTilesToRefresh.length > MAX_REFRESH_TILES_PER_ACTION) {
+        const center = map.getCenter();
+        const centerTile = lngLatToTileIndices(center.lng, center.lat, HIGHWAYS_TILE_ZOOM);
+        canonicalTilesToRefresh = canonicalTilesToRefresh
+            .map((tile) => ({
+                tile,
+                distance: (tile.x - centerTile.x) ** 2 + (tile.y - centerTile.y) ** 2,
+            }))
+            .sort((a, b) => a.distance - b.distance)
+            .slice(0, MAX_REFRESH_TILES_PER_ACTION)
+            .map((entry) => entry.tile);
+    }
+
+    const tilesToRefresh = canonicalTilesToRefresh.map(getHighwayRefreshRequestTile);
+    const response = await refreshHighwayTiles(config.apiUrl, tilesToRefresh);
+    const refreshedTiles = response.tiles.filter((tile) => tile.refreshed);
+    const failed = response.tiles.length - refreshedTiles.length;
+
+    const keysToDelete = new Set<string>();
+    for (const tile of refreshedTiles) {
+        for (const key of getRelatedHighwayTileKeys({ z: tile.z, x: tile.x, y: tile.y })) {
+            keysToDelete.add(`${key[0]}/${key[1]}/${key[2]}`);
+        }
+    }
+
+    if (keysToDelete.size > 0) {
+        const keys = [...keysToDelete].map(
+            (key) => key.split('/').map(Number) as [number, number, number]
+        );
+        await db.highwaytiles.bulkDelete(keys);
+    }
+
+    await scheduleTargetedHighwayTileRefresh();
+    return { refreshed: refreshedTiles.length, failed };
+}
+
+let targetedRefreshTimer: ReturnType<typeof setTimeout> | null = null;
+let targetedRefreshResolvers: Array<() => void> = [];
+
+/**
+ * Reload the current viewport's highway tiles in MapLibre so evicted ancestors and
+ * descendants are re-fetched through the protocol handler. Coalesces many per-tile
+ * refreshes into one pass.
+ */
+export function scheduleTargetedHighwayTileRefresh(): Promise<void> {
+    return new Promise<void>((resolve) => {
+        targetedRefreshResolvers.push(resolve);
+        if (targetedRefreshTimer !== null) {
+            clearTimeout(targetedRefreshTimer);
+        }
+        targetedRefreshTimer = setTimeout(() => {
+            targetedRefreshTimer = null;
+            const resolvers = targetedRefreshResolvers;
+            targetedRefreshResolvers = [];
+            refreshHighwayTilesInMap();
+            resolvers.forEach((done) => done());
+        }, 0);
+    });
+}
+
+function refreshHighwayTilesInMap(): void {
+    const map = attachedMapInstance;
+    if (!map) return;
+
+    const mapWithRefresh = map as maplibregl.Map & {
+        refreshTiles?: (
+            sourceId: string,
+            tileIds?: Array<{ z: number; x: number; y: number }>
+        ) => void;
+    };
+
+    resetVisibleHighwaysViewportSignature?.();
+
+    if (typeof mapWithRefresh.refreshTiles === 'function') {
+        const targets = getVisibleHighwayTilesForRefresh(map);
+        if (targets.length > 0) {
+            mapWithRefresh.refreshTiles(HIGHWAYS_VECTOR_SOURCE_ID, targets);
+        }
+        return;
+    }
+
+    // Fallback for older MapLibre versions: a source tile-URL bump reloads visible tiles.
+    bustHighwaysTileCache();
 }

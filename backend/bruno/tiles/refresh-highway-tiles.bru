@@ -1,0 +1,19 @@
+meta {
+  name: Refresh Highway Tiles
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/tiles/highways/refresh
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "tiles": [
+      { "z": 14, "x": 8800, "y": 5280 }
+    ]
+  }
+}

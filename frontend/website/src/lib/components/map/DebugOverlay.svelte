@@ -343,7 +343,11 @@
 
         addRefreshingTile(tileKey);
 
-        const refreshPromise = (() => {
+        const refreshPromise = ((): Promise<{
+            featureCount: number;
+            label: string;
+            snowmobileFeatureCount?: number;
+        }> | null => {
             if (source === 'admin-regions') {
                 let currentAdminKey = get(adminKey);
                 if (!currentAdminKey) {
@@ -360,15 +364,7 @@
             }
 
             if (source === 'highways') {
-                let currentAdminKey = get(adminKey);
-                if (!currentAdminKey) {
-                    const key = window.prompt('Enter admin key for highway force-refresh:');
-                    if (!key) return null;
-                    adminKey.set(key);
-                    currentAdminKey = key;
-                }
-
-                return forceRefreshHighwayTile(z, x, y, currentAdminKey).then((tile) => {
+                return forceRefreshHighwayTile(z, x, y).then((tile) => {
                     const snowmobileFeatureCount = tile.data.features.filter((feature) =>
                         hasTruthySnowmobileTag(feature.properties)
                     ).length;
