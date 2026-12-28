@@ -1,5 +1,6 @@
 import { VectorTile } from '@mapbox/vector-tile';
 import Pbf from 'pbf';
+import { sessionAuthHeaders } from '#lib/logic/session-auth.js';
 
 export const HIGHWAYS_TILE_SOURCE_PATH = 'tiles/highways';
 export const HIGHWAYS_TILE_TTL = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -18,6 +19,17 @@ export type HighwayTileResult = {
     data: GeoJSON.FeatureCollection;
     isComplete: boolean;
     sourceWrittenAt?: string;
+};
+
+export type HighwayRefreshResponse = {
+    tiles: Array<{
+        z: number;
+        x: number;
+        y: number;
+        refreshed: boolean;
+        sourceWrittenAt?: string;
+        error?: string;
+    }>;
 };
 
 export type HighwayProtocolTileCoordinates = {
@@ -156,13 +168,7 @@ export function hasHighwayFeatures(data: GeoJSON.FeatureCollection) {
 }
 
 export function isHighwayTileResponseIncomplete(headers: Headers): boolean {
-    const incompleteHeader = headers.get('x-tile-incomplete');
-    if (incompleteHeader?.trim().toLowerCase() === 'true') {
-        return true;
-    }
-
-    const cacheControl = headers.get('cache-control');
-    return cacheControl?.toLowerCase().includes('no-store') ?? false;
+    return headers.get('x-tile-incomplete')?.trim().toLowerCase() === 'true';
 }
 
 export function getHighwayTileSourceWrittenAt(headers: Headers): string | undefined {
@@ -246,16 +252,22 @@ export async function fetchHighwayTile(
     x: number,
     y: number,
     signal?: AbortSignal,
-    options: { forceRefresh?: boolean; adminKey?: string | null } = {}
+    options: { forceRefresh?: boolean } = {}
 ): Promise<HighwayTileResult> {
     const response = await fetch(buildHighwayTileUrl(apiUrl, z, x, y, options), {
         signal,
+        credentials: 'include',
         cache: options.forceRefresh ? 'no-store' : undefined,
-        headers:
-            options.forceRefresh && options.adminKey
-                ? { 'x-admin-key': options.adminKey }
-                : undefined,
+        headers: sessionAuthHeaders(),
     });
+
+    if (response.status === 401) {
+        throw new HighwayRefreshUnauthorizedError();
+    }
+
+    if (response.status === 429) {
+        throw new HighwayRefreshRateLimitedError(getRetryAfterSeconds(response.headers));
+    }
 
     if (!response.ok) {
         throw new Error(`Failed to fetch highway tile ${z}/${x}/${y}: ${response.status}`);
@@ -270,4 +282,54 @@ export async function fetchHighwayTile(
         isComplete,
         sourceWrittenAt,
     };
+}
+
+export class HighwayRefreshRateLimitedError extends Error {
+    retryAfterSeconds: number;
+
+    constructor(retryAfterSeconds: number) {
+        super(`Highway refresh is rate limited; retry after ${retryAfterSeconds}s`);
+        this.name = 'HighwayRefreshRateLimitedError';
+        this.retryAfterSeconds = retryAfterSeconds;
+    }
+}
+
+function getRetryAfterSeconds(headers: Headers): number {
+    const raw = headers.get('retry-after')?.trim();
+    const parsed = raw ? Number(raw) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? Math.ceil(parsed) : 60;
+}
+
+export class HighwayRefreshUnauthorizedError extends Error {
+    constructor() {
+        super('Sign in to refresh highway tiles');
+        this.name = 'HighwayRefreshUnauthorizedError';
+    }
+}
+
+export async function refreshHighwayTiles(
+    apiUrl: string,
+    tiles: Array<{ z: number; x: number; y: number }>,
+    signal?: AbortSignal
+): Promise<HighwayRefreshResponse> {
+    const response = await fetch(new URL('tiles/highways/refresh', apiUrl).toString(), {
+        method: 'POST',
+        signal,
+        credentials: 'include',
+        cache: 'no-store',
+        headers: sessionAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ tiles }),
+    });
+
+    if (response.status === 401) {
+        throw new HighwayRefreshUnauthorizedError();
+    }
+    if (response.status === 429) {
+        throw new HighwayRefreshRateLimitedError(getRetryAfterSeconds(response.headers));
+    }
+    if (!response.ok) {
+        throw new Error(`Failed to refresh highway tiles: ${response.status}`);
+    }
+
+    return (await response.json()) as HighwayRefreshResponse;
 }

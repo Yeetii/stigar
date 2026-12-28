@@ -6,6 +6,7 @@ import {
     isHighwayTileResponseIncomplete,
     normalizeWrappedTileX,
     parseHighwayProtocolTileUrl,
+    refreshHighwayTiles,
 } from './highway-tiles';
 
 describe('parseHighwayProtocolTileUrl', () => {
@@ -106,9 +107,11 @@ describe('isHighwayTileResponseIncomplete', () => {
         expect(isHighwayTileResponseIncomplete(headers)).toBe(true);
     });
 
-    it('returns true when cache-control is no-store', () => {
+    it('returns false when cache-control is no-store without the incomplete header', () => {
+        // Force-refresh responses use no-store so browsers never cache them, but the
+        // payload itself is complete and must be cached by the client as complete.
         const headers = new Headers({ 'cache-control': 'no-store' });
-        expect(isHighwayTileResponseIncomplete(headers)).toBe(true);
+        expect(isHighwayTileResponseIncomplete(headers)).toBe(false);
     });
 
     it('returns false when neither incompleteness marker is present', () => {
@@ -158,5 +161,90 @@ describe('fetchHighwayTile', () => {
 
         const result = await fetchHighwayTile('https://example.com/', 8, 1, 2);
         expect(result.isComplete).toBe(true);
+    });
+
+    it('throws a rate-limit error with Retry-After on 429', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(null, { status: 429, headers: { 'retry-after': '120' } })
+                )
+            )
+        );
+
+        await expect(fetchHighwayTile('https://example.com/', 12, 1, 2)).rejects.toMatchObject({
+            name: 'HighwayRefreshRateLimitedError',
+            retryAfterSeconds: 120,
+        });
+    });
+
+    it('throws an unauthorized error on 401', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(null, { status: 401 })))
+        );
+
+        await expect(fetchHighwayTile('https://example.com/', 12, 1, 2)).rejects.toMatchObject({
+            name: 'HighwayRefreshUnauthorizedError',
+        });
+    });
+});
+
+describe('refreshHighwayTiles', () => {
+    beforeEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('posts the tile list to the refresh endpoint and returns the JSON body', async () => {
+        const fetchMock = vi.fn(() =>
+            Promise.resolve(
+                new Response(JSON.stringify({ tiles: [{ z: 12, x: 1, y: 2, refreshed: true }] }), {
+                    status: 200,
+                    headers: { 'content-type': 'application/json' },
+                })
+            )
+        );
+        vi.stubGlobal('fetch', fetchMock);
+
+        const result = await refreshHighwayTiles('https://example.com/api/', [
+            { z: 12, x: 1, y: 2 },
+        ]);
+
+        expect(result.tiles[0].refreshed).toBe(true);
+        const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe('https://example.com/api/tiles/highways/refresh');
+        expect(init.method).toBe('POST');
+        expect(JSON.parse(init.body as string)).toEqual({ tiles: [{ z: 12, x: 1, y: 2 }] });
+    });
+
+    it('throws a rate-limit error with Retry-After on 429', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve(
+                    new Response(null, { status: 429, headers: { 'retry-after': '60' } })
+                )
+            )
+        );
+
+        await expect(
+            refreshHighwayTiles('https://example.com/api/', [{ z: 12, x: 1, y: 2 }])
+        ).rejects.toMatchObject({ name: 'HighwayRefreshRateLimitedError', retryAfterSeconds: 60 });
+    });
+
+    it('throws an unauthorized error on 401', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response(null, { status: 401 })))
+        );
+
+        await expect(
+            refreshHighwayTiles('https://example.com/api/', [{ z: 12, x: 1, y: 2 }])
+        ).rejects.toMatchObject({ name: 'HighwayRefreshUnauthorizedError' });
     });
 });
