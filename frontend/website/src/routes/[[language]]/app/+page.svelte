@@ -46,6 +46,7 @@
     } from '#lib/components/map/overlay-controller.js';
     import { currentTool, Tool } from '#lib/components/toolbar/tools.js';
     import { adminKey } from '#lib/stores/admin-key-store.js';
+    import { startPerfRecorder, stopPerfRecorder } from '#lib/perf/perf-runtime.js';
     import type maplibregl from 'maplibre-gl';
     const { treeFileView, rightPanelSize, activeOverlayPackages } = settings;
 
@@ -111,6 +112,7 @@
     }
 
     onMount(async () => {
+        startPerfRecorder();
         measureBottomSafeAreaInset();
         window.addEventListener('resize', measureBottomSafeAreaInset);
         settings.connectToDatabase(db);
@@ -149,6 +151,7 @@
     });
 
     onDestroy(() => {
+        stopPerfRecorder();
         window.removeEventListener('resize', measureBottomSafeAreaInset);
         teardownOverlayController?.();
         settings.disconnectFromDatabase();

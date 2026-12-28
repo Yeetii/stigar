@@ -21,7 +21,7 @@ for _ in $(seq 1 30); do
 done
 
 shopt -s nullglob
-for file in init-db/0[2-9]-*.sql; do
+for file in init-db/0[2-9]-*.sql init-db/[1-9][0-9]-*.sql; do
     echo "==> Applying $(basename "${file}")"
     docker compose exec -T postgres sh -c \
         'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f "$1"' \

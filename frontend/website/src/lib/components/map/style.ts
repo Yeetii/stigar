@@ -1,4 +1,5 @@
 import { settings } from '#lib/logic/settings.js';
+import { startPerfTimer } from '#lib/perf/perf-sink.js';
 import { get, writable, type Writable } from 'svelte/store';
 import {
     basemaps,
@@ -190,7 +191,8 @@ export class StyleManager {
 
     async updateBasemap() {
         const requestId = ++this._basemapRequestId;
-        const { style, styleKey } = await this.buildStyle();
+        const stopBuildStyle = startPerfTimer('style.build');
+        const { style, styleKey } = await this.buildStyle().finally(stopBuildStyle);
         if (requestId !== this._basemapRequestId) return;
 
         const map_ = get(this._map);
@@ -198,11 +200,16 @@ export class StyleManager {
 
         if (styleKey === this._appliedStyleKey) return;
 
-        map_.setStyle(style, {
-            diff: true,
-            transformStyle: (previousStyle, nextStyle) =>
-                this.preserveRuntimeStyle(previousStyle, nextStyle),
-        });
+        const stopSetStyle = startPerfTimer('style.setStyle');
+        try {
+            map_.setStyle(style, {
+                diff: true,
+                transformStyle: (previousStyle, nextStyle) =>
+                    this.preserveRuntimeStyle(previousStyle, nextStyle),
+            });
+        } finally {
+            stopSetStyle();
+        }
         this._appliedStyleKey = styleKey;
     }
 
@@ -364,6 +371,7 @@ export class StyleManager {
         const custom = get(customLayers);
         const overlayOpacities = get(opacities);
         const overlayPackages = get(activeOverlayPackages) ?? [];
+        const stopOverlaysTimer = startPerfTimer('overlays.update');
         try {
             const layers = getLayers(get(currentOverlays) ?? {});
             for (let overlay in layers) {
@@ -404,7 +412,10 @@ export class StyleManager {
                     this._pastOverlays.add(overlay);
                 }
             }
-        } catch (_e) {}
+        } catch (_e) {
+        } finally {
+            stopOverlaysTimer();
+        }
     }
 
     updateTerrain() {
@@ -414,13 +425,18 @@ export class StyleManager {
         const mapTerrain = map_.getTerrain();
         const terrain = this.getCurrentTerrain();
         if (JSON.stringify(mapTerrain) !== JSON.stringify(terrain)) {
-            if (terrain.exaggeration > 0) {
-                if (!map_.getSource(terrain.source)) {
-                    map_.addSource(terrain.source, terrainSources[terrain.source]);
+            const stopTerrainTimer = startPerfTimer('terrain.update');
+            try {
+                if (terrain.exaggeration > 0) {
+                    if (!map_.getSource(terrain.source)) {
+                        map_.addSource(terrain.source, terrainSources[terrain.source]);
+                    }
+                    map_.setTerrain(terrain);
+                } else {
+                    map_.setTerrain(null);
                 }
-                map_.setTerrain(terrain);
-            } else {
-                map_.setTerrain(null);
+            } finally {
+                stopTerrainTimer();
             }
         }
     }
@@ -432,7 +448,13 @@ export class StyleManager {
             let styleUrl = styleInfo as string;
             const cached = this._styleCache.get(styleUrl);
             if (cached) return structuredClone(cached);
-            const response = await fetch(styleUrl);
+            const stopStyleFetch = startPerfTimer('style.fetch');
+            let response: Response;
+            try {
+                response = await fetch(styleUrl);
+            } finally {
+                stopStyleFetch();
+            }
             if (!response.ok) {
                 throw new Error(`Style fetch failed: ${response.status} ${styleUrl}`);
             }
@@ -497,7 +519,12 @@ export class StyleManager {
 
     private async handleMapMoveEnd() {
         this.loadCompositeBasemapBoundaries();
-        await this.refreshCompositeBasemapIfNeeded();
+        const stopRefreshTimer = startPerfTimer('basemap.refresh');
+        try {
+            await this.refreshCompositeBasemapIfNeeded();
+        } finally {
+            stopRefreshTimer();
+        }
     }
 
     private loadCompositeBasemapBoundaries(map_ = get(this._map)) {

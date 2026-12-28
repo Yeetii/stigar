@@ -9,6 +9,7 @@ import { applySurfaceMetadataToTrackPoints } from '#lib/logic/file-actions.js';
 import { getElevation } from '#lib/utils.js';
 import { toast } from 'svelte-sonner';
 import { db } from '#lib/db.js';
+import { startPerfTimer } from '#lib/perf/perf-sink.js';
 
 export const racesSourceFeatureCount = writable<number | null>(null);
 
@@ -578,21 +579,26 @@ class RetryingFetchSource extends FetchSource {
         signal?: AbortSignal,
         etag?: string
     ): Promise<RangeResponse> {
-        let lastError: unknown;
-        for (let attempt = 1; attempt <= RACES_FETCH_MAX_ATTEMPTS; attempt++) {
-            try {
-                return await super.getBytes(offset, length, signal, etag);
-            } catch (error) {
-                if (signal?.aborted) throw error;
-                lastError = error;
-                if (attempt < RACES_FETCH_MAX_ATTEMPTS) {
-                    await new Promise<void>((resolve) =>
-                        setTimeout(resolve, RACES_FETCH_RETRY_DELAY_MS * attempt)
-                    );
+        const stopTimer = startPerfTimer('races.pmtiles.range');
+        try {
+            let lastError: unknown;
+            for (let attempt = 1; attempt <= RACES_FETCH_MAX_ATTEMPTS; attempt++) {
+                try {
+                    return await super.getBytes(offset, length, signal, etag);
+                } catch (error) {
+                    if (signal?.aborted) throw error;
+                    lastError = error;
+                    if (attempt < RACES_FETCH_MAX_ATTEMPTS) {
+                        await new Promise<void>((resolve) =>
+                            setTimeout(resolve, RACES_FETCH_RETRY_DELAY_MS * attempt)
+                        );
+                    }
                 }
             }
+            throw lastError;
+        } finally {
+            stopTimer();
         }
-        throw lastError;
     }
 }
 
