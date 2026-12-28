@@ -39,6 +39,7 @@ import {
 } from '#lib/components/map/trails/highways-style.js';
 import {
     HIGHWAYS_MAX_ZOOM,
+    HIGHWAYS_REFRESH_MIN_ZOOM,
     HIGHWAYS_RENDER_MIN_ZOOM,
     HIGHWAYS_TILE_ZOOM,
 } from '#lib/components/map/zoom-constants.js';
@@ -77,6 +78,7 @@ function compareTileRequestPriority(a: TileRequestPriority, b: TileRequestPriori
 let protocolRegistered = false;
 let attachedMapInstance: maplibregl.Map | null = null;
 let notifyHighwayProtocolViewportChange: (() => void) | null = null;
+let resetVisibleHighwaysViewportSignature: (() => void) | null = null;
 
 export function registerHighwayTileProtocol() {
     if (protocolRegistered) return;
@@ -537,6 +539,9 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         features: [],
     };
     let lastVisibleHighwaysViewportSignature: VisibleHighwaysViewportSignature | null = null;
+    resetVisibleHighwaysViewportSignature = () => {
+        lastVisibleHighwaysViewportSignature = null;
+    };
 
     function getQueryableHighwayLayerIds() {
         return [
@@ -647,7 +652,12 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
 
         const queryStart = performance.now();
         const visibleFeatures = getVisibleHighwayFeatures();
-        lastVisibleHighwaysViewportSignature = viewportSignature;
+        // Only a settled viewport may be latched. The idle fallback can run while tiles
+        // are still loading; latching its partial result would skip the real refresh once
+        // the source data finishes loading.
+        if (mapInstance.areTilesLoaded()) {
+            lastVisibleHighwaysViewportSignature = viewportSignature;
+        }
         logHighwaysOverlayPerf('getVisibleHighwayFeatures', performance.now() - queryStart, {
             visibleFeatureCount: visibleFeatures.length,
         });
@@ -852,6 +862,7 @@ export function attachHighwaysToMap(mapInstance: maplibregl.Map): () => void {
         unsubShowHighwaysOverlay();
         if (attachedMapInstance === mapInstance) {
             attachedMapInstance = null;
+            resetVisibleHighwaysViewportSignature = null;
         }
         mapInstance.off('sourcedataloading', onSourceDataLoading);
         mapInstance.off('sourcedata', onSourceData);
@@ -954,6 +965,51 @@ export function getCanonicalHighwayTileCoordinates(
 }
 
 /**
+ * Canonical z12 shards that serve a visible tile at any zoom. A tile below z12 spans
+ * multiple canonical shards, so refreshing it requires requesting every intersecting shard.
+ */
+export function getCanonicalHighwayTileCoordinatesForTile(tile: {
+    z: number;
+    x: number;
+    y: number;
+}): HighwayProtocolTileCoordinates[] {
+    if (tile.z >= HIGHWAYS_TILE_ZOOM) {
+        return [getCanonicalHighwayTileCoordinates(tile.z, tile.x, tile.y)];
+    }
+
+    const shift = HIGHWAYS_TILE_ZOOM - tile.z;
+    const count = 1 << shift;
+    const startX = tile.x << shift;
+    const startY = tile.y << shift;
+    const shards: HighwayProtocolTileCoordinates[] = [];
+    for (let dx = 0; dx < count; dx++) {
+        for (let dy = 0; dy < count; dy++) {
+            shards.push({
+                z: HIGHWAYS_TILE_ZOOM,
+                x: normalizeWrappedTileX(startX + dx, HIGHWAYS_TILE_ZOOM),
+                y: startY + dy,
+            });
+        }
+    }
+    return shards;
+}
+
+/**
+ * Refresh request tile for a canonical z12 tile. The public refresh endpoints only
+ * accept zooms 14+, and each z14 tile maps to exactly one canonical z12 parent shard.
+ */
+export function getHighwayRefreshRequestTile(
+    canonicalTile: HighwayProtocolTileCoordinates
+): HighwayProtocolTileCoordinates {
+    const shift = HIGHWAYS_REFRESH_MIN_ZOOM - HIGHWAYS_TILE_ZOOM;
+    return {
+        z: HIGHWAYS_REFRESH_MIN_ZOOM,
+        x: canonicalTile.x << shift,
+        y: canonicalTile.y << shift,
+    };
+}
+
+/**
  * Force-refresh a highway tile from the backend and replace the local cached payload.
  *
  * Tile storage and zoom architecture
@@ -961,11 +1017,12 @@ export function getCanonicalHighwayTileCoordinates(
  * Highway tiles are fetched and cached at their requested zoom level, including z13+.
  *
  * Lower zoom tiles (z < 12) are computed by the backend by aggregating canonical z12 shards.
- * Refreshing any tile rebuilds the canonical z12 shard that serves it server-side; the client
- * always requests that canonical tile so one action refreshes one shard (plus seam
- * neighbors). After the refresh succeeds the canonical tile, its low-zoom ancestors and its
- * z13-16 descendants are evicted from IndexedDB and only affected visible tiles are reloaded
- * in MapLibre.
+ * Refreshing any tile rebuilds the canonical z12 shard that serves it server-side. The
+ * public refresh endpoints only accept zooms 14+, so the client requests a z14 child of
+ * the canonical z12 tile to refresh that shard (plus seam neighbors), then reloads the
+ * canonical z12 payload. After the refresh succeeds the canonical tile, its low-zoom
+ * ancestors and its z13-16 descendants are evicted from IndexedDB and only affected
+ * visible tiles are reloaded in MapLibre.
  */
 export async function forceRefreshHighwayTile(
     z: number,
@@ -975,13 +1032,26 @@ export async function forceRefreshHighwayTile(
     const canonicalTile = getCanonicalHighwayTileCoordinates(z, x, y);
 
     try {
+        const refreshResponse = await refreshHighwayTiles(config.apiUrl, [
+            getHighwayRefreshRequestTile(canonicalTile),
+        ]);
+        const shardResult = refreshResponse.tiles.find(
+            (tile) =>
+                tile.z === canonicalTile.z &&
+                tile.x === canonicalTile.x &&
+                tile.y === canonicalTile.y
+        );
+        if (!shardResult?.refreshed) {
+            throw new Error(`Failed to refresh highway tile ${z}/${x}/${y}`);
+        }
+
         const refreshedTile = await fetchHighwayTile(
             config.apiUrl,
             canonicalTile.z,
             canonicalTile.x,
             canonicalTile.y,
             undefined,
-            { forceRefresh: true }
+            { cache: 'no-store' }
         );
 
         // Evict ancestor and descendant tiles only after the backend refresh succeeds. If a
@@ -1040,7 +1110,8 @@ export function getRelatedHighwayTileKeys(
 /**
  * Right-click "Refresh highways here" action: refreshes the canonical z12 shards behind
  * the visible highway tiles (at any zoom) in one authenticated batch request, then evicts
- * the affected cached tiles at every zoom and reloads the visible tiles.
+ * the affected cached tiles at every zoom and reloads the visible tiles. Each canonical
+ * shard is requested through one of its z14 children because refresh only accepts z14+.
  */
 export async function refreshHighwaysInViewport(
     map: maplibregl.Map
@@ -1048,18 +1119,19 @@ export async function refreshHighwaysInViewport(
     const visibleTiles = getVisibleHighwayTilesForRefresh(map);
     const canonicalTiles = new Map<string, { z: number; x: number; y: number }>();
     for (const tile of visibleTiles) {
-        const canonical = getCanonicalHighwayTileCoordinates(tile.z, tile.x, tile.y);
-        canonicalTiles.set(`${canonical.z}/${canonical.x}/${canonical.y}`, canonical);
+        for (const canonical of getCanonicalHighwayTileCoordinatesForTile(tile)) {
+            canonicalTiles.set(`${canonical.z}/${canonical.x}/${canonical.y}`, canonical);
+        }
     }
 
     // One batch request accepts at most 64 tiles; at very low zooms a viewport spans
     // hundreds of canonical z12 shards, so refresh the ones nearest the center first.
     const MAX_REFRESH_TILES_PER_ACTION = 64;
-    let tilesToRefresh = [...canonicalTiles.values()];
-    if (tilesToRefresh.length > MAX_REFRESH_TILES_PER_ACTION) {
+    let canonicalTilesToRefresh = [...canonicalTiles.values()];
+    if (canonicalTilesToRefresh.length > MAX_REFRESH_TILES_PER_ACTION) {
         const center = map.getCenter();
         const centerTile = lngLatToTileIndices(center.lng, center.lat, HIGHWAYS_TILE_ZOOM);
-        tilesToRefresh = tilesToRefresh
+        canonicalTilesToRefresh = canonicalTilesToRefresh
             .map((tile) => ({
                 tile,
                 distance: (tile.x - centerTile.x) ** 2 + (tile.y - centerTile.y) ** 2,
@@ -1069,6 +1141,7 @@ export async function refreshHighwaysInViewport(
             .map((entry) => entry.tile);
     }
 
+    const tilesToRefresh = canonicalTilesToRefresh.map(getHighwayRefreshRequestTile);
     const response = await refreshHighwayTiles(config.apiUrl, tilesToRefresh);
     const refreshedTiles = response.tiles.filter((tile) => tile.refreshed);
     const failed = response.tiles.length - refreshedTiles.length;
@@ -1125,6 +1198,8 @@ function refreshHighwayTilesInMap(): void {
             tileIds?: Array<{ z: number; x: number; y: number }>
         ) => void;
     };
+
+    resetVisibleHighwaysViewportSignature?.();
 
     if (typeof mapWithRefresh.refreshTiles === 'function') {
         const targets = getVisibleHighwayTilesForRefresh(map);

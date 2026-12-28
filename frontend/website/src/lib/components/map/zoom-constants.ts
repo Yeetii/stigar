@@ -27,6 +27,8 @@ export const PEAKS_MIN_FETCH_ZOOM = 6.5;
 export const HIGHWAYS_TILE_ZOOM = 12;
 export const HIGHWAYS_MAX_ZOOM = 16;
 export const HIGHWAYS_RENDER_MIN_ZOOM = 7;
+// Public force refresh accepts zooms 14+ so each request tile maps to one z12 shard.
+export const HIGHWAYS_REFRESH_MIN_ZOOM = 14;
 
 // Protected areas
 export const PROTECTED_AREAS_TILE_ZOOM = 8;

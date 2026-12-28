@@ -252,12 +252,12 @@ export async function fetchHighwayTile(
     x: number,
     y: number,
     signal?: AbortSignal,
-    options: { forceRefresh?: boolean } = {}
+    options: { forceRefresh?: boolean; cache?: RequestCache } = {}
 ): Promise<HighwayTileResult> {
     const response = await fetch(buildHighwayTileUrl(apiUrl, z, x, y, options), {
         signal,
         credentials: 'include',
-        cache: options.forceRefresh ? 'no-store' : undefined,
+        cache: options.forceRefresh ? 'no-store' : options.cache,
         headers: sessionAuthHeaders(),
     });
 

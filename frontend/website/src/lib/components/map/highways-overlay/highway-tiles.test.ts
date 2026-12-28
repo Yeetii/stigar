@@ -203,7 +203,7 @@ describe('refreshHighwayTiles', () => {
     it('posts the tile list to the refresh endpoint and returns the JSON body', async () => {
         const fetchMock = vi.fn(() =>
             Promise.resolve(
-                new Response(JSON.stringify({ tiles: [{ z: 12, x: 1, y: 2, refreshed: true }] }), {
+                new Response(JSON.stringify({ tiles: [{ z: 14, x: 1, y: 2, refreshed: true }] }), {
                     status: 200,
                     headers: { 'content-type': 'application/json' },
                 })
@@ -212,14 +212,14 @@ describe('refreshHighwayTiles', () => {
         vi.stubGlobal('fetch', fetchMock);
 
         const result = await refreshHighwayTiles('https://example.com/api/', [
-            { z: 12, x: 1, y: 2 },
+            { z: 14, x: 1, y: 2 },
         ]);
 
         expect(result.tiles[0].refreshed).toBe(true);
         const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
         expect(url).toBe('https://example.com/api/tiles/highways/refresh');
         expect(init.method).toBe('POST');
-        expect(JSON.parse(init.body as string)).toEqual({ tiles: [{ z: 12, x: 1, y: 2 }] });
+        expect(JSON.parse(init.body as string)).toEqual({ tiles: [{ z: 14, x: 1, y: 2 }] });
     });
 
     it('throws a rate-limit error with Retry-After on 429', async () => {
@@ -233,7 +233,7 @@ describe('refreshHighwayTiles', () => {
         );
 
         await expect(
-            refreshHighwayTiles('https://example.com/api/', [{ z: 12, x: 1, y: 2 }])
+            refreshHighwayTiles('https://example.com/api/', [{ z: 14, x: 1, y: 2 }])
         ).rejects.toMatchObject({ name: 'HighwayRefreshRateLimitedError', retryAfterSeconds: 60 });
     });
 
@@ -244,7 +244,7 @@ describe('refreshHighwayTiles', () => {
         );
 
         await expect(
-            refreshHighwayTiles('https://example.com/api/', [{ z: 12, x: 1, y: 2 }])
+            refreshHighwayTiles('https://example.com/api/', [{ z: 14, x: 1, y: 2 }])
         ).rejects.toMatchObject({ name: 'HighwayRefreshUnauthorizedError' });
     });
 });
