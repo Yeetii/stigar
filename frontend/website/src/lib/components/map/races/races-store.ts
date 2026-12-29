@@ -1,7 +1,7 @@
 import { get, writable } from 'svelte/store';
 import { FetchSource, PMTiles, type RangeResponse } from 'pmtiles';
 import { VectorTile } from '@mapbox/vector-tile';
-import Pbf from 'pbf';
+import { PbfReader } from 'pbf';
 import { lngLatToTileIndices } from '#lib/components/map/geo.js';
 import { buildGPX, GPXFile, type GPXStatisticsGroup, parseGPX } from 'gpx';
 import { RACES_PM_TILES_URL } from './races-layer';
@@ -385,7 +385,7 @@ export async function fetchCompleteRaceGeometryFromPmTiles(
 
         const tileData =
             tile.data instanceof Uint8Array ? tile.data : new Uint8Array(tile.data as ArrayBuffer);
-        const vt = new VectorTile(new Pbf(tileData));
+        const vt = new VectorTile(new PbfReader(tileData));
         const layer = vt.layers['trails'];
         if (!layer) return null;
 

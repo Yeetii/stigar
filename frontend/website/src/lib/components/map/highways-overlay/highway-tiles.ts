@@ -1,5 +1,5 @@
 import { VectorTile } from '@mapbox/vector-tile';
-import Pbf from 'pbf';
+import { PbfReader } from 'pbf';
 import { sessionAuthHeaders } from '#lib/logic/session-auth.js';
 
 export const HIGHWAYS_TILE_SOURCE_PATH = 'tiles/highways';
@@ -207,7 +207,7 @@ export function decodeHighwayVectorTilePayload(
     x: number,
     y: number
 ): GeoJSON.FeatureCollection {
-    const tile = new VectorTile(new Pbf(new Uint8Array(payload)));
+    const tile = new VectorTile(new PbfReader(new Uint8Array(payload)));
     const features: GeoJSON.Feature[] = [];
 
     for (const layerName of Object.keys(tile.layers)) {
