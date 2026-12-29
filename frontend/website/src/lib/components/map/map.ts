@@ -297,6 +297,9 @@ export class MapLibreGLMap {
             boxZoom: false,
             maxPitch: 90,
             renderWorldCopies: false,
+            // Rotate/tilt around the point under the pointer (on terrain when
+            // active) instead of pivoting on the center of the viewport.
+            dragRotate: { around: 'pointer' },
             trackResize: false,
             antialias: false,
             pixelRatio,
