@@ -9,7 +9,7 @@ Infrastructure is defined with Bicep and deployed to Azure Static Web Apps. GitH
 - `infra/main.bicep`
 - `infra/main.bicepparam`
 - `.github/workflows/frontend-ci.yml` at the monorepo root
-- `website/src/lib/runtime-config.ts`: runtime URL behavior used by deployed and preview environments
+- `website/src/lib/runtime-config.ts`: runtime URL behavior used by deployed environments
 - `website/staticwebapp.config.json`: Static Web Apps routing and headers when present
 
 ## Workflow Shape
@@ -25,8 +25,6 @@ Infrastructure is defined with Bicep and deployed to Azure Static Web Apps. GitH
     - logs into Azure with OIDC
     - deploys infra on `main`
     - deploys the static site from the artifact
-- `close_preview`:
-    - closes same-repo pull request preview environments
 
 ## Validation
 
@@ -40,8 +38,6 @@ Validate Bicep changes locally before finishing. For workflow changes, inspect t
 
 - Keep deploy logic aligned with the single-workflow artifact flow. Do not reintroduce a second build path unless asked.
 - Use existing repo variables and environment names instead of inventing new ones casually.
-- Preview environments depend on the current runtime-config behavior for callback URLs.
 - Infra changes should be minimal and validated before finishing.
 - Do not add secrets to workflow files or docs. Use GitHub environment variables, repository variables, OIDC, or Azure-managed configuration as already patterned.
 - Keep artifact upload/download paths aligned with `website/build`.
-- If changing preview deployment behavior, check same-repo PR preview cleanup in `close_preview` too.

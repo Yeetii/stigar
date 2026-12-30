@@ -18,7 +18,7 @@ param sku string = 'Free'
   'Disabled'
 ])
 @description('Whether pull request and branch preview environments are enabled.')
-param stagingEnvironmentPolicy string = 'Enabled'
+param stagingEnvironmentPolicy string = 'Disabled'
 
 @allowed([
   ''

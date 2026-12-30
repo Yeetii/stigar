@@ -37,7 +37,7 @@ The website also supports these optional public variables:
 - `PUBLIC_STRAVA_CLIENT_ID` to override the Strava client ID.
 - `PUBLIC_GARMIN_ALLOWED_USER_IDS` to set the comma-separated user IDs allowed to use the Garmin integration (defaults to `11908635`). The backend uses the matching `GarminAllowedUserIds` setting.
 
-For Azure Static Web Apps preview environments, the frontend automatically uses the active browser origin for OAuth callback URLs so pull request previews do not stay pinned to the production host.
+In browser builds, the frontend automatically uses the active browser origin for OAuth callback URLs.
 
 ### Performance Notes
 
