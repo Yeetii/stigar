@@ -12,16 +12,16 @@
     },
     "private": true,
     "dependencies": {
-        "fast-xml-parser": "^5.12.1",
-        "immer": "^11.1.21"
+        "fast-xml-parser": "^5.12.2",
+        "immer": "^11.2.26"
     },
     "devDependencies": {
         "@types/geojson": "^7946.0.16",
-        "@types/node": "^20.16.10",
-        "@typescript-eslint/parser": "^8.77.0",
+        "@types/node": "^20.19.43",
+        "@typescript-eslint/parser": "^8.79.0",
         "eslint": "^9.39.5",
-        "prettier": "^3.9.10",
-        "tsx": "^4.23.15",
+        "prettier": "^3.10.3",
+        "tsx": "^4.23.18",
         "typescript": "^5.9.3"
     },
     "scripts": {
